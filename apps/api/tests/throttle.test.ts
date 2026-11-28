@@ -159,14 +159,70 @@ describe("createThrottle", () => {
     expect(throttle.isBlocked("a")).toBe(true)
   })
 
-  test("cancelling a ticket does not lift a block started by another ticket", () => {
+  test("cancelling a ticket does not lift a block that still rests on the limit of counted hits", () => {
     const clock = createClock()
     const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
     const early = throttle.acquire("a")
     throttle.acquire("a")
+    throttle.record("a")
 
     early?.cancel()
 
     expect(throttle.isBlocked("a")).toBe(true)
+  })
+  describe("cancelling throwing attempts", () => {
+    const blocking = () => {
+      const clock = createClock()
+      const throttle = createThrottle({ limit: 5, windowMs: 15 * MINUTE, blockMs: 15 * MINUTE, now: clock.now })
+      return { clock, throttle }
+    }
+    const acquireFive = (throttle: ReturnType<typeof createThrottle>) =>
+      Array.from({ length: 5 }, () => throttle.acquire("a"))
+
+    test("leaves no block and no hit when every concurrent ticket is cancelled in acquisition order", () => {
+      const { throttle } = blocking()
+      const tickets = acquireFive(throttle)
+
+      for (const ticket of tickets) ticket?.cancel()
+
+      expect(throttle.isBlocked("a")).toBe(false)
+      expect(throttle.trackedKeys()).toEqual([])
+    })
+
+    test("leaves no block and no hit when every concurrent ticket is cancelled in reverse order", () => {
+      const { throttle } = blocking()
+      const tickets = acquireFive(throttle)
+
+      for (const ticket of tickets.reverse()) ticket?.cancel()
+
+      expect(throttle.isBlocked("a")).toBe(false)
+      expect(throttle.trackedKeys()).toEqual([])
+    })
+
+    test("does not block when four of five concurrent tickets are cancelled and one real failure remains", () => {
+      const { throttle } = blocking()
+      const tickets = acquireFive(throttle)
+
+      for (const ticket of tickets.slice(0, 4)) ticket?.cancel()
+
+      expect(throttle.isBlocked("a")).toBe(false)
+      expect(throttle.acquire("a")).toBeDefined()
+    })
+
+    test("removes exactly the cancelled hit, not the oldest one", () => {
+      const clock = createClock()
+      const throttle = createThrottle({ limit: 3, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
+      throttle.acquire("a")
+      clock.advance(4 * MINUTE)
+      const middle = throttle.acquire("a")
+      clock.advance(4 * MINUTE)
+      throttle.acquire("a")
+
+      middle?.cancel()
+      clock.advance(2.5 * MINUTE)
+      throttle.acquire("a")
+
+      expect(throttle.isBlocked("a")).toBe(false)
+    })
   })
 })

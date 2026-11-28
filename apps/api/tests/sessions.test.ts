@@ -352,4 +352,31 @@ describe("POST /sessions throttling", () => {
 
     expect(response.status).toBe(200)
   })
+
+  test("does not count concurrent log ins that throw after an async delay as failed attempts", async () => {
+    const store = createInMemoryAccountStore()
+    let failing = false
+    const app = createApp({
+      checkDatabase: async () => {},
+      accountStore: {
+        ...store,
+        findAccountByEmail: async (email) => {
+          if (!failing) return store.findAccountByEmail(email)
+          await new Promise((resolve) => setTimeout(resolve, 5))
+          throw new Error("store down")
+        },
+      },
+      now: () => new Date(current),
+      cookieSecure: true,
+    })
+    await signUp(app)
+    failing = true
+
+    const outage = await Promise.all(Array.from({ length: 5 }, () => logIn(app, "ada@example.com", "correct horse")))
+    failing = false
+
+    expect(outage.map((response) => response.status)).toEqual([500, 500, 500, 500, 500])
+    expect((await logIn(app, "ada@example.com", "wrong horse")).status).toBe(401)
+    expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(200)
+  })
 })

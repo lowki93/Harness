@@ -6,40 +6,49 @@ export interface ThrottleOptions {
   readonly now: () => Date
 }
 
+interface Hit {
+  readonly id: number
+  readonly at: number
+}
+
 interface Entry {
-  hits: number[]
-  blockedUntil: number
+  hits: Hit[]
+  blockedUntil: number | undefined
 }
 
 // shortcut: in-memory throttle state, resets on restart and is not shared across instances; move to the database at the first multi-instance deployment
 export const createThrottle = ({ limit, windowMs, blockMs, now }: ThrottleOptions) => {
   const entries = new Map<string, Entry>()
+  let nextHitId = 0
 
-  // Drops hits older than the window and the entries left with nothing to remember.
+  // Drops hits older than the window, a block that ended (with the hits it rested on), and the entries left with nothing to remember.
   const prune = (current: number) => {
     for (const [key, entry] of entries) {
-      entry.hits = entry.hits.filter((hit) => current - hit < windowMs)
-      if (entry.hits.length === 0 && entry.blockedUntil <= current) entries.delete(key)
+      if (entry.blockedUntil !== undefined && entry.blockedUntil <= current) {
+        entry.blockedUntil = undefined
+        entry.hits = []
+      }
+      entry.hits = entry.hits.filter((hit) => current - hit.at < windowMs)
+      if (entry.hits.length === 0 && entry.blockedUntil === undefined) entries.delete(key)
     }
   }
 
   const blockedAt = (key: string, current: number) => {
     const entry = entries.get(key)
     if (entry === undefined) return false
-    return blockMs === undefined ? entry.hits.length >= limit : entry.blockedUntil > current
+    return blockMs === undefined ? entry.hits.length >= limit : (entry.blockedUntil ?? 0) > current
   }
 
-  // Counts one hit; returns true when this hit is the one that started a block.
+  // Counts one hit and returns its id, and whether it is the one that started a block. A block starts when the
+  // hits reach the limit; the hits stay, so the block is active only while it still rests on that many counted hits.
   const count = (key: string, current: number) => {
-    const entry = entries.get(key) ?? { hits: [], blockedUntil: 0 }
-    entry.hits.push(current)
+    const entry = entries.get(key) ?? { hits: [], blockedUntil: undefined }
+    const id = nextHitId++
+    entry.hits.push({ id, at: current })
     const startsBlock = blockMs !== undefined && entry.hits.length >= limit
-    if (startsBlock) {
-      entry.blockedUntil = current + blockMs
-      entry.hits = []
-    }
+    if (startsBlock) entry.blockedUntil = current + blockMs
     entries.set(key, entry)
-    return startsBlock
+    return { id, startsBlock }
   }
 
   return {
@@ -56,30 +65,25 @@ export const createThrottle = ({ limit, windowMs, blockMs, now }: ThrottleOption
     },
 
     // Atomic check-and-count: no await sits between the check and the count, so concurrent callers cannot all pass.
-    // Returns undefined when the key is blocked. The ticket's release() forgets the key's hits (a success), except
-    // when a block that this ticket did not start is active.
+    // Returns undefined when the key is blocked. The ticket's release() forgets the key's hits (a success) unless a
+    // block that this ticket did not start is active.
     acquire: (key: string) => {
       const current = now().getTime()
       prune(current)
       if (blockedAt(key, current)) return undefined
-      const priorHits = [...(entries.get(key)?.hits ?? [])]
-      const startedBlock = count(key, current)
+      const { id, startsBlock } = count(key, current)
       return {
         release: () => {
-          if (startedBlock || !blockedAt(key, now().getTime())) entries.delete(key)
+          if (startsBlock || !blockedAt(key, now().getTime())) entries.delete(key)
         },
-        // Undoes this attempt only: its own hit, or the block it started. A block started by another attempt stays.
+        // Undoes this attempt only: removes its own hit, whatever order concurrent attempts settle in. A block
+        // that no longer rests on `limit` counted hits is lifted; one resting on real failures stays.
         cancel: () => {
           const entry = entries.get(key)
           if (entry === undefined) return
-          if (startedBlock) {
-            if (entry.blockedUntil !== current + (blockMs ?? 0)) return
-            entry.blockedUntil = 0
-            entry.hits = priorHits
-          } else {
-            const index = entry.hits.indexOf(current)
-            if (index !== -1) entry.hits.splice(index, 1)
-          }
+          entry.hits = entry.hits.filter((hit) => hit.id !== id)
+          if (entry.blockedUntil !== undefined && entry.hits.length < limit) entry.blockedUntil = undefined
+          if (entry.hits.length === 0 && entry.blockedUntil === undefined) entries.delete(key)
         },
       }
     },
