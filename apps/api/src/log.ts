@@ -13,3 +13,8 @@ export const logError = (message: string, error: unknown) => {
     }),
   )
 }
+
+// Callers pass identifiers only: never an email, password or token.
+export const logInfo = (message: string, fields: Readonly<Record<string, string>> = {}) => {
+  console.log(JSON.stringify({ message, service_name: "harness-api", environment, ...fields }))
+}

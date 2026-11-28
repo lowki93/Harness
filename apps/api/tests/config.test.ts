@@ -16,4 +16,25 @@ describe("parseConfig", () => {
   test("throws naming DATABASE_URL when it is not a URL", () => {
     expect(() => parseConfig({ DATABASE_URL: "not a url" })).toThrow("DATABASE_URL")
   })
+
+  test("defaults COOKIE_SECURE to true", () => {
+    const config = parseConfig({ DATABASE_URL: "postgres://harness:harness@localhost:5432/harness" })
+
+    expect(config.cookieSecure).toBe(true)
+  })
+
+  test("turns cookieSecure off when COOKIE_SECURE is false", () => {
+    const config = parseConfig({
+      DATABASE_URL: "postgres://harness:harness@localhost:5432/harness",
+      COOKIE_SECURE: "false",
+    })
+
+    expect(config.cookieSecure).toBe(false)
+  })
+
+  test("throws naming COOKIE_SECURE when it is neither true nor false", () => {
+    expect(() =>
+      parseConfig({ DATABASE_URL: "postgres://harness:harness@localhost:5432/harness", COOKIE_SECURE: "nope" }),
+    ).toThrow("COOKIE_SECURE")
+  })
 })
