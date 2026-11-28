@@ -99,3 +99,97 @@ describe("POST /accounts", () => {
     expect(SignUpRequest.parse({ email: " A@B.co ", password: "12345678" }).email).toBe("a@b.co")
   })
 })
+
+describe("POST /accounts throttling", () => {
+  const HOUR = 60 * 60 * 1000
+  let current = new Date("2026-01-01T00:00:00Z").getTime()
+  beforeEach(() => {
+    current = new Date("2026-01-01T00:00:00Z").getTime()
+  })
+  const buildClockedApp = () =>
+    createApp({
+      checkDatabase: async () => {},
+      accountStore: createInMemoryAccountStore(),
+      now: () => new Date(current),
+      cookieSecure: true,
+    })
+  type ClockedApp = ReturnType<typeof buildClockedApp>
+
+  const fromIp = (address: string) => ({
+    requestIP: () => ({ address, family: "IPv4", port: 5000 }),
+  })
+  const signUpAs = (app: ClockedApp, index: number, ip: string, headers: Record<string, string> = {}) =>
+    app.request(
+      "/accounts",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify({ email: `user${index}@example.com`, password: "correct horse" }),
+      },
+      fromIp(ip),
+    )
+  const signUpTimes = async (app: ClockedApp, count: number, ip: string) => {
+    for (let index = 0; index < count; index++) await signUpAs(app, index, ip)
+  }
+
+  test("accepts 10 sign-ups from one connection IP within an hour and returns 429 too_many_attempts on the 11th", async () => {
+    const app = buildClockedApp()
+    await signUpTimes(app, 10, "203.0.113.7")
+
+    const response = await signUpAs(app, 10, "203.0.113.7")
+
+    expect(response.status).toBe(429)
+    expect(ErrorResponse.parse(await response.json())).toEqual({ code: "too_many_attempts" })
+  })
+
+  test("ignores X-Forwarded-For when keying the throttle", async () => {
+    const app = buildClockedApp()
+    await signUpTimes(app, 10, "203.0.113.7")
+
+    const response = await signUpAs(app, 10, "203.0.113.7", { "x-forwarded-for": "198.51.100.99" })
+
+    expect(response.status).toBe(429)
+  })
+
+  test("does not throttle another connection IP", async () => {
+    const app = buildClockedApp()
+    await signUpTimes(app, 10, "203.0.113.7")
+
+    const response = await signUpAs(app, 10, "203.0.113.8")
+
+    expect(response.status).toBe(201)
+  })
+
+  test("accepts sign-ups again once the hour has passed", async () => {
+    const app = buildClockedApp()
+    await signUpTimes(app, 10, "203.0.113.7")
+
+    current += HOUR + 1000
+    const response = await signUpAs(app, 10, "203.0.113.7")
+
+    expect(response.status).toBe(201)
+  })
+
+  test("does not share sign-up counts between app instances", async () => {
+    const first = buildClockedApp()
+    const second = buildClockedApp()
+    await signUpTimes(first, 10, "203.0.113.7")
+
+    const response = await signUpAs(second, 0, "203.0.113.7")
+
+    expect(response.status).toBe(201)
+  })
+
+  test("logs the throttle hit as auth_throttled without the email", async () => {
+    const app = buildClockedApp()
+    await signUpTimes(app, 10, "203.0.113.7")
+    logged.mockClear()
+
+    await signUpAs(app, 10, "203.0.113.7")
+
+    const lines = logged.mock.calls.map((call) => String(call[0]))
+    expect(lines).toHaveLength(1)
+    expect(JSON.parse(lines[0] ?? "")).toMatchObject({ message: "auth_throttled", action: "sign_up" })
+    expect(lines.join("\n")).not.toContain("user10@example.com")
+  })
+})

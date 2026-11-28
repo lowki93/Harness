@@ -27,6 +27,7 @@ export const logInRoute = createRoute({
     },
     400: errorContent("The request body is invalid"),
     401: errorContent("The email or the password is wrong"),
+    429: errorContent("Too many failed attempts for this email"),
   },
 })
 

@@ -21,5 +21,6 @@ export const signUpRoute = createRoute({
     },
     400: errorContent("The email or the password is invalid"),
     409: errorContent("An account already exists with this email"),
+    429: errorContent("Too many sign-ups from this connection"),
   },
 })

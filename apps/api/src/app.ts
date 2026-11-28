@@ -1,12 +1,13 @@
 import { swaggerUI } from "@hono/swagger-ui"
 import { OpenAPIHono } from "@hono/zod-openapi"
 import { HTTPException } from "hono/http-exception"
+import { getConnInfo } from "hono/bun"
 
 import { signUpRoute } from "./accounts"
 import type { AccountStore } from "./account-store"
 import { createAuth } from "./auth"
 import { healthRoute } from "./health"
-import { logError } from "./log"
+import { logError, logInfo } from "./log"
 import { meRoute } from "./me"
 import {
   clearSessionCookie,
@@ -15,6 +16,7 @@ import {
   type SessionEnv,
 } from "./session-middleware"
 import { logInRoute, logOutRoute } from "./sessions"
+import { UNKNOWN_SOURCE, createAuthThrottles } from "./throttle"
 
 export interface AppDependencies {
   readonly checkDatabase: () => Promise<void>
@@ -23,10 +25,20 @@ export interface AppDependencies {
   readonly cookieSecure: boolean
 }
 
+// The connection IP seen by Bun (D26). Without a Bun server (no env) the caller falls into the shared bucket.
+const connectionSource = (context: Parameters<typeof getConnInfo>[0]) => {
+  try {
+    return getConnInfo(context).remote.address ?? UNKNOWN_SOURCE
+  } catch {
+    return UNKNOWN_SOURCE
+  }
+}
+
 export const openApiInfo = { openapi: "3.1.0", info: { title: "Harness API", version: "0.0.0" } } as const
 
 export const createApp = ({ checkDatabase, accountStore, now, cookieSecure }: AppDependencies) => {
   const auth = createAuth({ store: accountStore, now })
+  const throttles = createAuthThrottles(now)
   const app = new OpenAPIHono<SessionEnv>({
     // Validation failures answer with the uniform {code} body (D34).
     defaultHook: (result, context) => {
@@ -69,6 +81,12 @@ export const createApp = ({ checkDatabase, accountStore, now, cookieSecure }: Ap
   })
 
   app.openapi(signUpRoute, async (context) => {
+    const source = connectionSource(context)
+    if (throttles.signUp.isBlocked(source)) {
+      logInfo("auth_throttled", { action: "sign_up" })
+      return context.json({ code: "too_many_attempts" as const }, 429)
+    }
+    throttles.signUp.record(source)
     const result = await auth.signUp(context.req.valid("json"))
     if (result === "email_taken") return context.json({ code: "email_taken" as const }, 409)
     setSessionCookie(context, result.token, cookieSecure)
@@ -76,8 +94,18 @@ export const createApp = ({ checkDatabase, accountStore, now, cookieSecure }: Ap
   })
 
   app.openapi(logInRoute, async (context) => {
-    const result = await auth.logIn(context.req.valid("json"))
-    if (result === "invalid_credentials") return context.json({ code: "unauthenticated" as const }, 401)
+    const credentials = context.req.valid("json")
+    if (throttles.logIn.isBlocked(credentials.email)) {
+      logInfo("auth_throttled", { action: "log_in" })
+      return context.json({ code: "too_many_attempts" as const }, 429)
+    }
+    const result = await auth.logIn(credentials)
+    if (result === "invalid_credentials") {
+      throttles.logIn.record(credentials.email)
+      return context.json({ code: "unauthenticated" as const }, 401)
+    }
+    // A success outside a block clears the failure count, so a typo streak does not add up over days.
+    throttles.logIn.reset(credentials.email)
     setSessionCookie(context, result.token, cookieSecure)
     return context.json(result, 200)
   })

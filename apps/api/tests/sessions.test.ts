@@ -128,3 +128,105 @@ describe("DELETE /sessions/current", () => {
     expect(ErrorResponse.parse(await response.json())).toEqual({ code: "unauthenticated" })
   })
 })
+
+describe("POST /sessions throttling", () => {
+  const MINUTE = 60 * 1000
+  let current = new Date("2026-01-01T00:00:00Z").getTime()
+  beforeEach(() => {
+    current = new Date("2026-01-01T00:00:00Z").getTime()
+  })
+  const buildClockedApp = () =>
+    createApp({
+      checkDatabase: async () => {},
+      accountStore: createInMemoryAccountStore(),
+      now: () => new Date(current),
+      cookieSecure: true,
+    })
+
+  const logIn = (app: App, email: string, password: string) => app.request("/sessions", json({ email, password }))
+  const failTimes = async (app: App, count: number, email = "ada@example.com") => {
+    for (let attempt = 0; attempt < count; attempt++) await logIn(app, email, "wrong horse")
+  }
+
+  test("returns 429 too_many_attempts on the 6th attempt after 5 failures, even with the right password", async () => {
+    const app = buildClockedApp()
+    await signUp(app)
+    await failTimes(app, 5)
+
+    const response = await logIn(app, "ada@example.com", "correct horse")
+
+    expect(response.status).toBe(429)
+    expect(ErrorResponse.parse(await response.json())).toEqual({ code: "too_many_attempts" })
+  })
+
+  test("keeps answering 429 until the 15-minute block has passed, then accepts the right password", async () => {
+    const app = buildClockedApp()
+    await signUp(app)
+    await failTimes(app, 5)
+
+    current += 14 * MINUTE
+    expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(429)
+
+    current += 2 * MINUTE
+    expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(200)
+  })
+
+  test("counts failures per normalised email, so another email is not blocked", async () => {
+    const app = buildClockedApp()
+    await signUp(app)
+    for (const email of ["ada@example.com", " ADA@example.com ", "Ada@Example.com", "ada@example.com", "ada@EXAMPLE.com"]) {
+      await logIn(app, email, "wrong horse")
+    }
+
+    const sameAccount = await logIn(app, "ada@example.com", "correct horse")
+    const other = await logIn(app, "grace@example.com", "wrong horse")
+
+    expect(sameAccount.status).toBe(429)
+    expect(other.status).toBe(401)
+  })
+
+  test("counts failures for an unknown email too", async () => {
+    const app = buildClockedApp()
+    await failTimes(app, 5, "nobody@example.com")
+
+    const response = await logIn(app, "nobody@example.com", "wrong horse")
+
+    expect(response.status).toBe(429)
+  })
+
+  test("a successful log in resets the failure count", async () => {
+    const app = buildClockedApp()
+    await signUp(app)
+    await failTimes(app, 4)
+    expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(200)
+    await failTimes(app, 4)
+
+    const response = await logIn(app, "ada@example.com", "correct horse")
+
+    expect(response.status).toBe(200)
+  })
+
+  test("does not share failure counts between app instances", async () => {
+    const first = buildClockedApp()
+    const second = buildClockedApp()
+    await failTimes(first, 5)
+
+    const response = await logIn(second, "ada@example.com", "wrong horse")
+
+    expect(response.status).toBe(401)
+  })
+
+  test("logs each throttle hit as auth_throttled without the email", async () => {
+    const app = buildClockedApp()
+    await signUp(app)
+    await failTimes(app, 5)
+    logged.mockClear()
+
+    await logIn(app, "ada@example.com", "correct horse")
+
+    const lines = logged.mock.calls.map((call) => String(call[0]))
+    expect(lines).toHaveLength(1)
+    expect(JSON.parse(lines[0] ?? "")).toMatchObject({ message: "auth_throttled", action: "log_in" })
+    expect(lines.join("\n")).not.toContain("ada@example.com")
+  })
+})

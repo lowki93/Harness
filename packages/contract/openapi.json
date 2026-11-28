@@ -213,6 +213,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many sign-ups from this connection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -252,6 +262,16 @@
           },
           "401": {
             "description": "The email or the password is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many failed attempts for this email",
             "content": {
               "application/json": {
                 "schema": {
