@@ -16,12 +16,40 @@ The contract is code-first: `apps/api` produces `packages/contract/openapi.json`
 ## Prerequisites
 
 - All JS parts (API, web, packages): [`bun`](https://bun.sh).
+- API database: [Docker](https://docs.docker.com/get-docker/) with Compose v2.
+- `make` (preinstalled on macOS and Linux) for the root `Makefile` shortcuts.
 - iOS: macOS with Xcode 16+.
 - Android: Android Studio, a JDK 21 (use Android Studio's, e.g. `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` on macOS), and the Android SDK path, set either in `apps/android/local.properties` (`sdk.dir=/path/to/Android/sdk`) or with `ANDROID_HOME`.
 
 ## Run, test and build
 
-Install the JS dependencies once, from the root:
+### Quick start
+
+```bash
+make setup
+make dev
+```
+
+`make setup` installs the JS dependencies, creates `apps/api/.env` from `apps/api/.env.example` if it is missing, starts Postgres and waits until it is healthy, then runs the migrations. `make dev` runs the API and the web app.
+
+| Target | What it does |
+|---|---|
+| `make help` | List the targets |
+| `make setup` | Install deps, create `.env`, start Postgres, run migrations |
+| `make install` | Install workspace dependencies |
+| `make env` | Create `apps/api/.env` from `.env.example` if missing |
+| `make db-up` | Start local Postgres and wait until healthy |
+| `make db-down` | Stop local Postgres (keeps data) |
+| `make db-reset` | Delete local database data, then restart Postgres and migrate |
+| `make migrate` | Run the API database migrations |
+| `make generate` | Regenerate the OpenAPI contract and web client types |
+| `make dev` | Run API and web in dev mode |
+| `make build` | Typecheck, then build the web app |
+| `make test` | Run all tests |
+| `make typecheck` | Typecheck all workspaces |
+| `make verify` | Full CI gate |
+
+Or run the commands directly. Install the JS dependencies once, from the root:
 
 ```bash
 bun install
@@ -40,14 +68,20 @@ Each app's full build and test commands, and its test rules, are in `.claude/rul
 
 ### Database (API)
 
-The API uses PostgreSQL through Kysely. Start it locally with Docker, then apply migrations:
+The API uses PostgreSQL through Kysely. `make db-up` starts it locally with Docker and `make migrate` applies the migrations. Or run the commands directly (`--wait` waits for the database healthcheck):
 
 ```bash
-docker compose up -d
+docker compose up -d --wait
 bun run --filter @harness/api migrate
 ```
 
-The API reads `DATABASE_URL` from its environment and refuses to start without a valid one. Bun loads `apps/api/.env` (gitignored) when you run the API from `apps/api`, so create it with the dev value that matches `compose.yaml`:
+The API reads `DATABASE_URL` from its environment and refuses to start without a valid one. Bun loads `apps/api/.env` (gitignored) when you run the API from `apps/api`. Create it by copying the tracked `apps/api/.env.example` (`make env` does this when the file is missing):
+
+```bash
+cp apps/api/.env.example apps/api/.env
+```
+
+It holds the dev value that matches `compose.yaml`:
 
 ```bash
 DATABASE_URL=postgres://harness:harness@localhost:5432/harness
