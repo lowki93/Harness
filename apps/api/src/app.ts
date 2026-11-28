@@ -101,7 +101,14 @@ export const createApp = ({ checkDatabase, accountStore, now, cookieSecure }: Ap
       logInfo("auth_throttled", { action: "log_in" })
       return context.json({ code: "too_many_attempts" as const }, 429)
     }
-    const result = await auth.logIn(credentials)
+    let result
+    try {
+      result = await auth.logIn(credentials)
+    } catch (error) {
+      // A failure of ours (store down) is not a wrong guess: do not count it.
+      attempt.cancel()
+      throw error
+    }
     if (result === "invalid_credentials") {
       return context.json({ code: "unauthenticated" as const }, 401)
     }

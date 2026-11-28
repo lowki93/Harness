@@ -72,17 +72,6 @@ describe("createThrottle", () => {
     expect(throttle.isBlocked("a")).toBe(false)
   })
 
-  test("reset forgets a key", () => {
-    const clock = createClock()
-    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, now: clock.now })
-    throttle.record("a")
-    throttle.record("a")
-
-    throttle.reset("a")
-
-    expect(throttle.isBlocked("a")).toBe(false)
-  })
-
   test("prunes expired keys when another key is recorded", () => {
     const clock = createClock()
     const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, now: clock.now })
@@ -139,6 +128,44 @@ describe("createThrottle", () => {
     throttle.acquire("a")
 
     early?.release()
+
+    expect(throttle.isBlocked("a")).toBe(true)
+  })
+
+  test("cancelling a ticket removes only its own hit", () => {
+    const clock = createClock()
+    const throttle = createThrottle({ limit: 3, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
+    throttle.acquire("a")
+    const ticket = throttle.acquire("a")
+
+    ticket?.cancel()
+
+    expect(throttle.acquire("a")).toBeDefined()
+    expect(throttle.acquire("a")).toBeDefined()
+    expect(throttle.acquire("a")).toBeUndefined()
+  })
+
+  test("cancelling the ticket that started a block lifts it and keeps the earlier hits", () => {
+    const clock = createClock()
+    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
+    throttle.acquire("a")
+    const ticket = throttle.acquire("a")
+    expect(throttle.isBlocked("a")).toBe(true)
+
+    ticket?.cancel()
+
+    expect(throttle.isBlocked("a")).toBe(false)
+    expect(throttle.acquire("a")).toBeDefined()
+    expect(throttle.isBlocked("a")).toBe(true)
+  })
+
+  test("cancelling a ticket does not lift a block started by another ticket", () => {
+    const clock = createClock()
+    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
+    const early = throttle.acquire("a")
+    throttle.acquire("a")
+
+    early?.cancel()
 
     expect(throttle.isBlocked("a")).toBe(true)
   })

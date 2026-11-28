@@ -328,4 +328,28 @@ describe("POST /sessions throttling", () => {
     expect((await right).status).toBe(429)
     expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(429)
   })
+
+  test("does not count log ins that throw as failed attempts", async () => {
+    const store = createInMemoryAccountStore()
+    let failing = false
+    const app = createApp({
+      checkDatabase: async () => {},
+      accountStore: {
+        ...store,
+        findAccountByEmail: (email) => (failing ? Promise.reject(new Error("store down")) : store.findAccountByEmail(email)),
+      },
+      now: () => new Date(current),
+      cookieSecure: true,
+    })
+    await signUp(app)
+    failing = true
+    for (let attempt = 0; attempt < 6; attempt++) {
+      expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(500)
+    }
+    failing = false
+
+    const response = await logIn(app, "ada@example.com", "correct horse")
+
+    expect(response.status).toBe(200)
+  })
 })

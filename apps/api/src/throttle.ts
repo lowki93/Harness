@@ -62,16 +62,26 @@ export const createThrottle = ({ limit, windowMs, blockMs, now }: ThrottleOption
       const current = now().getTime()
       prune(current)
       if (blockedAt(key, current)) return undefined
+      const priorHits = [...(entries.get(key)?.hits ?? [])]
       const startedBlock = count(key, current)
       return {
         release: () => {
           if (startedBlock || !blockedAt(key, now().getTime())) entries.delete(key)
         },
+        // Undoes this attempt only: its own hit, or the block it started. A block started by another attempt stays.
+        cancel: () => {
+          const entry = entries.get(key)
+          if (entry === undefined) return
+          if (startedBlock) {
+            if (entry.blockedUntil !== current + (blockMs ?? 0)) return
+            entry.blockedUntil = 0
+            entry.hits = priorHits
+          } else {
+            const index = entry.hits.indexOf(current)
+            if (index !== -1) entry.hits.splice(index, 1)
+          }
+        },
       }
-    },
-
-    reset: (key: string) => {
-      entries.delete(key)
     },
 
     trackedKeys: () => [...entries.keys()],
