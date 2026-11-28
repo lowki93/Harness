@@ -103,4 +103,43 @@ describe("createThrottle", () => {
 
     expect(second.isBlocked("a")).toBe(false)
   })
+
+  test("acquire counts each call at once and refuses once the limit started a block", () => {
+    const clock = createClock()
+    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
+
+    const first = throttle.acquire("a")
+    const second = throttle.acquire("a")
+    const third = throttle.acquire("a")
+
+    expect(first).toBeDefined()
+    expect(second).toBeDefined()
+    expect(third).toBeUndefined()
+    expect(throttle.isBlocked("a")).toBe(true)
+  })
+
+  test("releasing a ticket forgets the earlier hits when no block is active", () => {
+    const clock = createClock()
+    const throttle = createThrottle({ limit: 3, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
+    throttle.acquire("a")
+    const ticket = throttle.acquire("a")
+
+    ticket?.release()
+
+    expect(throttle.acquire("a")).toBeDefined()
+    expect(throttle.acquire("a")).toBeDefined()
+    expect(throttle.acquire("a")).toBeDefined()
+    expect(throttle.acquire("a")).toBeUndefined()
+  })
+
+  test("releasing a ticket does not lift a block started by another ticket", () => {
+    const clock = createClock()
+    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
+    const early = throttle.acquire("a")
+    throttle.acquire("a")
+
+    early?.release()
+
+    expect(throttle.isBlocked("a")).toBe(true)
+  })
 })

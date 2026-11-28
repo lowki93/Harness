@@ -48,8 +48,8 @@ export const createApp = ({ checkDatabase, accountStore, now, cookieSecure }: Ap
   })
 
   app.onError((error, context) => {
-    // A body that is not JSON surfaces as a 400 HTTPException from the validator.
-    if (error instanceof HTTPException && error.status === 400) {
+    // A body that is not JSON surfaces as a 400 or 415 HTTPException from the validator.
+    if (error instanceof HTTPException && (error.status === 400 || error.status === 415)) {
       return context.json({ code: "invalid_input" as const }, 400)
     }
     logError("unhandled_error", error)
@@ -95,17 +95,18 @@ export const createApp = ({ checkDatabase, accountStore, now, cookieSecure }: Ap
 
   app.openapi(logInRoute, async (context) => {
     const credentials = context.req.valid("json")
-    if (throttles.logIn.isBlocked(credentials.email)) {
+    // The attempt is counted before the first await, so parallel guesses cannot slip past the limit.
+    const attempt = throttles.logIn.acquire(credentials.email)
+    if (attempt === undefined) {
       logInfo("auth_throttled", { action: "log_in" })
       return context.json({ code: "too_many_attempts" as const }, 429)
     }
     const result = await auth.logIn(credentials)
     if (result === "invalid_credentials") {
-      throttles.logIn.record(credentials.email)
       return context.json({ code: "unauthenticated" as const }, 401)
     }
     // A success outside a block clears the failure count, so a typo streak does not add up over days.
-    throttles.logIn.reset(credentials.email)
+    attempt.release()
     setSessionCookie(context, result.token, cookieSecure)
     return context.json(result, 200)
   })

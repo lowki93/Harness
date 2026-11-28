@@ -193,3 +193,26 @@ describe("POST /accounts throttling", () => {
     expect(lines.join("\n")).not.toContain("user10@example.com")
   })
 })
+
+describe("POST /accounts with a body that is not JSON", () => {
+  const nonJsonBodies: ReadonlyArray<readonly [string, string, string]> = [
+    ["text/plain", "text/plain", "email=ada@example.com"],
+    ["a form", "application/x-www-form-urlencoded", "email=ada%40example.com&password=correct+horse"],
+  ]
+  for (const [name, contentType, body] of nonJsonBodies) {
+    test(`returns 400 invalid_input for ${name} without an error log`, async () => {
+      const failed = spyOn(console, "error").mockImplementation(() => {})
+
+      const response = await buildApp().request("/accounts", {
+        method: "POST",
+        headers: { "content-type": contentType },
+        body,
+      })
+
+      expect(response.status).toBe(400)
+      expect(ErrorResponse.parse(await response.json())).toEqual({ code: "invalid_input" })
+      expect(failed).not.toHaveBeenCalled()
+      failed.mockRestore()
+    })
+  }
+})

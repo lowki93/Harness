@@ -6,6 +6,8 @@ import { MeResponse } from "../src/me"
 import { SessionResponse } from "../src/sessions"
 import { createInMemoryAccountStore } from "./fakes/in-memory-account-store"
 
+const DAY = 24 * 60 * 60 * 1000
+
 const buildApp = () =>
   createApp({
     checkDatabase: async () => {},
@@ -129,6 +131,81 @@ describe("DELETE /sessions/current", () => {
   })
 })
 
+describe("POST /sessions with a body that is not JSON", () => {
+  const nonJsonBodies: ReadonlyArray<readonly [string, string, string]> = [
+    ["text/plain", "text/plain", "email=ada@example.com"],
+    ["a form", "application/x-www-form-urlencoded", "email=ada%40example.com&password=correct+horse"],
+  ]
+  for (const [name, contentType, body] of nonJsonBodies) {
+    test(`returns 400 invalid_input for ${name} without an error log`, async () => {
+      const failed = spyOn(console, "error").mockImplementation(() => {})
+
+      const response = await buildApp().request("/sessions", {
+        method: "POST",
+        headers: { "content-type": contentType },
+        body,
+      })
+
+      expect(response.status).toBe(400)
+      expect(ErrorResponse.parse(await response.json())).toEqual({ code: "invalid_input" })
+      expect(failed).not.toHaveBeenCalled()
+      failed.mockRestore()
+    })
+  }
+})
+
+describe("sessions of two accounts", () => {
+  const signUpAs = async (app: App, email: string) => {
+    const response = await app.request("/accounts", json({ email, password: "correct horse" }))
+    return SessionResponse.parse(await response.json())
+  }
+  const me = (app: App, token: string) => app.request("/me", { headers: { authorization: `Bearer ${token}` } })
+  const logOut = (app: App, token: string) =>
+    app.request("/sessions/current", { method: "DELETE", headers: { authorization: `Bearer ${token}` } })
+
+  test("logging B out leaves A's session valid", async () => {
+    const app = buildApp()
+    const accountA = await signUpAs(app, "ada@example.com")
+    const accountB = await signUpAs(app, "grace@example.com")
+
+    expect((await logOut(app, accountB.token)).status).toBe(204)
+
+    expect((await me(app, accountB.token)).status).toBe(401)
+    const stillA = await me(app, accountA.token)
+    expect(stillA.status).toBe(200)
+    expect(MeResponse.parse(await stillA.json())).toEqual({ email: "ada@example.com" })
+  })
+
+  test("A's token ends A's session only, never B's", async () => {
+    const app = buildApp()
+    const accountA = await signUpAs(app, "ada@example.com")
+    const accountB = await signUpAs(app, "grace@example.com")
+
+    await logOut(app, accountA.token)
+
+    const stillB = await me(app, accountB.token)
+    expect(stillB.status).toBe(200)
+    expect(MeResponse.parse(await stillB.json())).toEqual({ email: "grace@example.com" })
+  })
+
+  test("returns 401 session_expired when logging out with an expired session", async () => {
+    let current = new Date("2026-01-01T00:00:00Z")
+    const app = createApp({
+      checkDatabase: async () => {},
+      accountStore: createInMemoryAccountStore(),
+      now: () => current,
+      cookieSecure: true,
+    })
+    const { token } = await signUpAs(app, "ada@example.com")
+    current = new Date(current.getTime() + 31 * DAY)
+
+    const response = await logOut(app, token)
+
+    expect(response.status).toBe(401)
+    expect(ErrorResponse.parse(await response.json())).toEqual({ code: "session_expired" })
+  })
+})
+
 describe("POST /sessions throttling", () => {
   const MINUTE = 60 * 1000
   let current = new Date("2026-01-01T00:00:00Z").getTime()
@@ -228,5 +305,27 @@ describe("POST /sessions throttling", () => {
     expect(lines).toHaveLength(1)
     expect(JSON.parse(lines[0] ?? "")).toMatchObject({ message: "auth_throttled", action: "log_in" })
     expect(lines.join("\n")).not.toContain("ada@example.com")
+  })
+
+  test("lets at most 5 concurrent attempts reach verification and refuses the rest, even the right password", async () => {
+    const store = createInMemoryAccountStore()
+    let lookups = 0
+    const app = createApp({
+      checkDatabase: async () => {},
+      accountStore: { ...store, findAccountByEmail: (email) => (lookups++, store.findAccountByEmail(email)) },
+      now: () => new Date(current),
+      cookieSecure: true,
+    })
+    await signUp(app)
+    lookups = 0
+
+    const wrong = Array.from({ length: 10 }, () => logIn(app, "ada@example.com", "wrong horse"))
+    const right = logIn(app, "ada@example.com", "correct horse")
+    const responses = await Promise.all([...wrong, right])
+
+    expect(lookups).toBeLessThanOrEqual(5)
+    expect(responses.filter((response) => response.status === 429)).toHaveLength(6)
+    expect((await right).status).toBe(429)
+    expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(429)
   })
 })

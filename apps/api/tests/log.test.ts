@@ -1,6 +1,10 @@
-import { describe, expect, spyOn, test } from "bun:test"
+import { afterEach, describe, expect, spyOn, test } from "bun:test"
 
-import { logError, logInfo } from "../src/log"
+import { configureLog, logError, logInfo } from "../src/log"
+
+afterEach(() => {
+  configureLog({ serviceRevision: "dev" })
+})
 
 describe("logError", () => {
   test("writes one JSON line with message, service, environment and error detail", () => {
@@ -43,5 +47,49 @@ describe("logInfo", () => {
     expect(typeof entry.environment).toBe("string")
     expect(entry.account_id).toBe("abc")
     logged.mockRestore()
+  })
+})
+
+describe("service_revision", () => {
+  test("defaults to dev on info and error lines", () => {
+    const out = spyOn(console, "log").mockImplementation(() => {})
+    const err = spyOn(console, "error").mockImplementation(() => {})
+
+    logInfo("auth_log_out")
+    logError("something_failed", new Error("boom"))
+
+    expect(JSON.parse(String(out.mock.calls[0]?.[0])).service_revision).toBe("dev")
+    expect(JSON.parse(String(err.mock.calls[0]?.[0])).service_revision).toBe("dev")
+    out.mockRestore()
+    err.mockRestore()
+  })
+
+  test("uses the revision given to configureLog", () => {
+    const out = spyOn(console, "log").mockImplementation(() => {})
+    const err = spyOn(console, "error").mockImplementation(() => {})
+    configureLog({ serviceRevision: "a1b2c3d" })
+
+    logInfo("auth_log_out")
+    logError("something_failed", "plain")
+
+    expect(JSON.parse(String(out.mock.calls[0]?.[0])).service_revision).toBe("a1b2c3d")
+    expect(JSON.parse(String(err.mock.calls[0]?.[0])).service_revision).toBe("a1b2c3d")
+    out.mockRestore()
+    err.mockRestore()
+  })
+
+  test("caller fields cannot overwrite reserved keys", () => {
+    const out = spyOn(console, "log").mockImplementation(() => {})
+    configureLog({ serviceRevision: "a1b2c3d" })
+
+    logInfo("auth_log_out", { message: "x", service_name: "x", service_revision: "x", environment: "x", account_id: "abc" })
+
+    const entry = JSON.parse(String(out.mock.calls[0]?.[0]))
+    expect(entry.message).toBe("auth_log_out")
+    expect(entry.service_name).toBe("harness-api")
+    expect(entry.service_revision).toBe("a1b2c3d")
+    expect(entry.environment).not.toBe("x")
+    expect(entry.account_id).toBe("abc")
+    out.mockRestore()
   })
 })

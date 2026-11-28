@@ -37,4 +37,17 @@ describe("parseConfig", () => {
       parseConfig({ DATABASE_URL: "postgres://harness:harness@localhost:5432/harness", COOKIE_SECURE: "nope" }),
     ).toThrow("COOKIE_SECURE")
   })
+
+  test("defaults SERVICE_REVISION to dev", () => {
+    const config = parseConfig({ DATABASE_URL: "postgres://harness:harness@localhost:5432/harness" })
+
+    expect(config.serviceRevision).toBe("dev")
+  })
+
+  test("reads SERVICE_REVISION and treats an empty value as unset", () => {
+    const url = "postgres://harness:harness@localhost:5432/harness"
+
+    expect(parseConfig({ DATABASE_URL: url, SERVICE_REVISION: "a1b2c3d" }).serviceRevision).toBe("a1b2c3d")
+    expect(parseConfig({ DATABASE_URL: url, SERVICE_REVISION: "" }).serviceRevision).toBe("dev")
+  })
 })

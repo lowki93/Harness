@@ -111,3 +111,26 @@ describe("GET /me", () => {
     expect(ErrorResponse.parse(await response.json())).toEqual({ code: "session_expired" })
   })
 })
+
+describe("GET /me with two accounts", () => {
+  const signUpAs = async (app: ReturnType<typeof setup>["app"], email: string) => {
+    const response = await app.request("/accounts", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password: "correct horse" }),
+    })
+    return SessionResponse.parse(await response.json())
+  }
+
+  test("returns each account's own email for its own token", async () => {
+    const { app } = setup()
+    const accountA = await signUpAs(app, "ada@example.com")
+    const accountB = await signUpAs(app, "grace@example.com")
+
+    const forB = await app.request("/me", { headers: { authorization: `Bearer ${accountB.token}` } })
+    const forA = await app.request("/me", { headers: { cookie: `harness_session=${accountA.token}` } })
+
+    expect(MeResponse.parse(await forB.json())).toEqual({ email: "grace@example.com" })
+    expect(MeResponse.parse(await forA.json())).toEqual({ email: "ada@example.com" })
+  })
+})

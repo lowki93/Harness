@@ -23,25 +23,51 @@ export const createThrottle = ({ limit, windowMs, blockMs, now }: ThrottleOption
     }
   }
 
+  const blockedAt = (key: string, current: number) => {
+    const entry = entries.get(key)
+    if (entry === undefined) return false
+    return blockMs === undefined ? entry.hits.length >= limit : entry.blockedUntil > current
+  }
+
+  // Counts one hit; returns true when this hit is the one that started a block.
+  const count = (key: string, current: number) => {
+    const entry = entries.get(key) ?? { hits: [], blockedUntil: 0 }
+    entry.hits.push(current)
+    const startsBlock = blockMs !== undefined && entry.hits.length >= limit
+    if (startsBlock) {
+      entry.blockedUntil = current + blockMs
+      entry.hits = []
+    }
+    entries.set(key, entry)
+    return startsBlock
+  }
+
   return {
     isBlocked: (key: string) => {
       const current = now().getTime()
       prune(current)
-      const entry = entries.get(key)
-      if (entry === undefined) return false
-      return blockMs === undefined ? entry.hits.length >= limit : entry.blockedUntil > current
+      return blockedAt(key, current)
     },
 
     record: (key: string) => {
       const current = now().getTime()
       prune(current)
-      const entry = entries.get(key) ?? { hits: [], blockedUntil: 0 }
-      entry.hits.push(current)
-      if (blockMs !== undefined && entry.hits.length >= limit) {
-        entry.blockedUntil = current + blockMs
-        entry.hits = []
+      count(key, current)
+    },
+
+    // Atomic check-and-count: no await sits between the check and the count, so concurrent callers cannot all pass.
+    // Returns undefined when the key is blocked. The ticket's release() forgets the key's hits (a success), except
+    // when a block that this ticket did not start is active.
+    acquire: (key: string) => {
+      const current = now().getTime()
+      prune(current)
+      if (blockedAt(key, current)) return undefined
+      const startedBlock = count(key, current)
+      return {
+        release: () => {
+          if (startedBlock || !blockedAt(key, now().getTime())) entries.delete(key)
+        },
       }
-      entries.set(key, entry)
     },
 
     reset: (key: string) => {

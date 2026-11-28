@@ -6,6 +6,7 @@ export const ErrorCode = z.enum([
   "session_expired",
   "email_taken",
   "too_many_attempts",
+  "internal_error",
 ])
 
 export const ErrorResponse = z.object({ code: ErrorCode }).openapi("ErrorResponse")
