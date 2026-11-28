@@ -11,3 +11,6 @@
 | [0007](0007-path-scoped-platform-coding-rules.md) | Path-scoped coding rules per app (iOS, Android, web, API); SwiftRouting for iOS navigation; Swift skills vendored |
 | [0008](0008-api-database-foundation-via-kysely.md) | API database foundation: Kysely, migrate command, database check in `/health`; PostgreSQL via `pg` |
 | [0009](0009-front-request-layers.md) | Request layers: web request modules, hand-written iOS and Android layers (Endpoint, APIClient, HTTPSession seam) with a shared error taxonomy |
+| [0010](0010-accounts-email-password-self-sign-up.md) | Accounts: email and password, self sign-up, no email verification, generic log in error |
+| [0011](0011-account-sessions-no-expiry-per-device-revocation.md) | Account sessions never expire; log out revokes server-side for this device only; launch and invalid-session behaviour |
+| [0012](0012-login-and-sign-up-throttling.md) | Throttling: 5 failed log ins per email per 15 min, 10 sign-ups per IP per hour |
