@@ -1,6 +1,6 @@
 # 0011 - Account sessions: no expiry, server-side per-device revocation
 
-**Status:** Accepted
+**Status:** Superseded by [0013](0013-account-sessions-sliding-30-day-expiry.md)
 **Date:** 2026-11-28
 
 ## Context
@@ -30,3 +30,4 @@ User choice for no expiry; server-side revocation on log out is then the only en
 | Date | Change |
 |---|---|
 | 2026-11-28 | Created |
+| 2026-11-28 | Superseded by 0013: no-expiry replaced by a sliding 30-day expiry (D24) |

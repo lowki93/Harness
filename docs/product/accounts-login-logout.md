@@ -1,6 +1,6 @@
 # Accounts: sign up, log in, log out
 
-Available on web, iOS and Android, backed by the API. Decisions: [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0011](../tech/adr/0011-account-sessions-no-expiry-per-device-revocation.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
+Available on web, iOS and Android, backed by the API. Decisions: [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
 
 ## Screens
 
@@ -13,7 +13,7 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0010](../t
 ## Rules
 
 - Email: trimmed, case-insensitive, format-checked. Password: 8 to 128 characters, no other rule. The client checks the confirmation matches before sending; the API enforces the same rules.
-- An account session lasts until the person logs out, across restarts and reloads; there is no time-based expiry.
+- An account session survives restarts and reloads and expires after 30 days without use; each use extends it. An expired session sends the person to Log in with the message "Your session has expired, please log in again". There is no refresh token.
 - At launch with a stored session, the app shows the signed-in screen from the locally kept email (works offline), then checks with the server. Not authenticated: back to Log in, local state cleared, no message. Network error: stays signed in.
 - Log out invalidates the session on the server for this device only; other devices stay signed in. If the server call fails, the client still clears local state and shows Log in.
 
@@ -26,6 +26,7 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0010](../t
 | Passwords differ (client side, nothing sent) | Passwords do not match |
 | Server or network failure | Something went wrong, try again later (input kept) |
 | Throttled | Too many attempts, try again later |
+| Session expired (30 days unused) | Your session has expired, please log in again |
 
 ## Throttling
 
@@ -41,5 +42,5 @@ Password reset or change, SSO or social log in, MFA, roles and permissions, prof
 
 ## Known risks
 
-- Sessions never expire: a stolen session stays valid until its device logs out; a log out whose server call failed leaves that session valid server-side. Revisit if the app stores sensitive data.
+- A stolen session stays valid until it expires (30 days without use) or its device logs out; a log out whose server call failed leaves that session valid server-side until it expires.
 - No email verification: anyone can sign up with an email they do not own.

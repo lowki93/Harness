@@ -14,7 +14,12 @@ Email and password log in invites brute force, and open self sign-up without ema
 | Log in | 5 failed attempts for one email within 15 minutes | 15 minutes, even with the right password | "Too many attempts, try again later" |
 | Sign up | 10 per IP address per hour | until the hour passes | "Too many attempts, try again later" |
 
-Thresholds are product values and can be adjusted later. How they are counted and stored is a planning decision.
+Thresholds are product values and can be adjusted later.
+
+Implementation (D18, D26):
+
+- Counted in memory in the API process, as sliding-window maps keyed by email (log in) and by IP (sign up). No rate-limit middleware exists in Hono.
+- The IP is the connection IP seen by Bun (`getConnInfo` from `hono/bun`). `X-Forwarded-For` is ignored because it is spoofable without a trusted proxy.
 
 ## Rationale
 
@@ -24,9 +29,12 @@ A security floor that stops casual guessing and scripted mass sign-up without ex
 
 - A person can be locked out of their own account for 15 minutes by someone else's failed attempts.
 - Users behind a shared IP share the sign-up budget.
+- Known limit: state resets on API restart and is not shared across instances. Revisit at the first multi-instance deployment (shortcut comment in code).
+- Known limit: behind a proxy all clients share one IP (true in dev through the Vite proxy). Revisit at deployment.
 
 ## History
 
 | Date | Change |
 |---|---|
 | 2026-11-28 | Created |
+| 2026-11-28 | Added storage (in memory), IP source (connection IP) and known limits (D18, D26) |

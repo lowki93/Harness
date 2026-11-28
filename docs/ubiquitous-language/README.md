@@ -21,4 +21,5 @@
 | Log in | Starting an Account session with an email and password. |
 | Log out | Ending this device's Account session on the server and clearing local state, even if the server call fails. |
 | Signed-in screen | The screen shown while an Account session is active: the Account email and a Log out button. |
-| Account session | A user's sign-in on one device or browser; it has no expiry and ends only on Log out. Distinct from the mobile `HTTPSession` / `HttpSession` network seam. |
+| Account session | A user's sign-in on one device or browser; it expires after 30 days without use (each use extends it) and otherwise ends on Log out. Distinct from the mobile `HTTPSession` / `HttpSession` network seam. |
+| Session token | The opaque random token that identifies an Account session; the client sends it (cookie on web, Bearer header on mobile) and the API stores only its SHA-256 hash. |
