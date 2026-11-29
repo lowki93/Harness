@@ -248,6 +248,21 @@ describe("POST /sessions throttling", () => {
     expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(200)
   })
 
+  test("keeps the block after the first failure left the window and lifts it 15 minutes after the last", async () => {
+    const app = buildClockedApp()
+    await signUp(app)
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await logIn(app, "ada@example.com", "wrong horse")
+      current += 3 * MINUTE
+    }
+
+    current += MINUTE
+    expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(429)
+
+    current += 11 * MINUTE
+    expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(200)
+  })
+
   test("counts failures per normalised email, so another email is not blocked", async () => {
     const app = buildClockedApp()
     await signUp(app)

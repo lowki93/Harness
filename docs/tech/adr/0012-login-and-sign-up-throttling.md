@@ -38,3 +38,4 @@ A security floor that stops casual guessing and scripted mass sign-up without ex
 |---|---|
 | 2026-11-28 | Created |
 | 2026-11-28 | Added storage (in memory), IP source (connection IP) and known limits (D18, D26) |
+| 2026-11-29 | Recorded the log-in rules: a successful log in resets the failure count (never during a block); a log in that errors is not counted; at most 5 log ins per email are in flight, extra concurrent attempts get 429. Known limit: an in-flight reservation that never settles has no expiry, revisit with a request timeout |

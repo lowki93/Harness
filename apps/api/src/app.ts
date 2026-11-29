@@ -95,7 +95,8 @@ export const createApp = ({ checkDatabase, accountStore, now, cookieSecure }: Ap
 
   app.openapi(logInRoute, async (context) => {
     const credentials = context.req.valid("json")
-    // The attempt is counted before the first await, so parallel guesses cannot slip past the limit.
+    // The attempt reserves a slot before the first await, so parallel guesses cannot slip past the limit. It settles below
+    // as a failure (wrong password), a success, or nothing (the log in threw).
     const attempt = throttles.logIn.acquire(credentials.email)
     if (attempt === undefined) {
       logInfo("auth_throttled", { action: "log_in" })

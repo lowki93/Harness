@@ -49,9 +49,8 @@ interface LogInEntry {
 export const createLogInThrottle = ({ limit, windowMs, blockMs, now }: LogInThrottleOptions) => {
   const entries = new Map<string, LogInEntry>()
 
-  const settle = (key: string, current: number) => {
-    const entry = entries.get(key)
-    if (entry === undefined) return undefined
+  // Ages the entry: drops failures that left the window and ends an elapsed block.
+  const settle = (entry: LogInEntry, current: number) => {
     entry.failures = entry.failures.filter((time) => current - time < windowMs)
     if (entry.blockedUntil !== undefined && entry.blockedUntil <= current) {
       entry.blockedUntil = undefined
@@ -65,9 +64,9 @@ export const createLogInThrottle = ({ limit, windowMs, blockMs, now }: LogInThro
   }
 
   const prune = (current: number) => {
-    for (const key of [...entries.keys()]) {
-      const entry = settle(key, current)
-      if (entry !== undefined) forgetIdle(key, entry)
+    for (const [key, entry] of [...entries]) {
+      settle(entry, current)
+      forgetIdle(key, entry)
     }
   }
 
@@ -88,11 +87,12 @@ export const createLogInThrottle = ({ limit, windowMs, blockMs, now }: LogInThro
         if (settled) return
         settled = true
         const at = now().getTime()
-        const live = settle(key, at) ?? entry
-        live.inFlight -= 1
-        apply(live, at)
-        entries.set(key, live)
-        forgetIdle(key, live)
+        // Re-age at settle time: failures may have left the window while this ticket was in flight. The entry is never
+        // forgotten while a ticket is in flight, so it is still the one stored under `key`.
+        settle(entry, at)
+        entry.inFlight -= 1
+        apply(entry, at)
+        forgetIdle(key, entry)
       }
 
       return {
@@ -101,7 +101,8 @@ export const createLogInThrottle = ({ limit, windowMs, blockMs, now }: LogInThro
           live.failures.push(at)
           if (live.failures.length >= limit) live.blockedUntil = at + blockMs
         }),
-        // A right password outside a block clears the failure count, so a typo streak does not add up over days.
+        // A right password clears the failure count, so a typo streak does not add up over days. During a block it
+        // clears nothing: a block of real failures is never lifted.
         succeed: finish((live) => {
           if (live.blockedUntil === undefined) live.failures = []
         }),

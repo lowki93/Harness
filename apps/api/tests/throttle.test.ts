@@ -159,17 +159,51 @@ describe("createLogInThrottle", () => {
     expect(throttle.acquire("a")).toBeDefined()
   })
 
-  test("settling a ticket twice is a no-op", () => {
+  test("the block outlasts the failures that started it and ends after its duration", () => {
+    const { clock, throttle } = build()
+    for (const minute of [0, 3, 6, 9, 12]) {
+      clock.advance((minute === 0 ? 0 : 3) * MINUTE)
+      throttle.acquire("a")?.fail()
+    }
+
+    clock.advance(4 * MINUTE)
+    expect(throttle.acquire("a")).toBeUndefined()
+
+    clock.advance(11 * MINUTE)
+    expect(throttle.acquire("a")).toBeDefined()
+  })
+
+  test("a failure that leaves the window while its ticket is in flight does not count", () => {
+    const { clock, throttle } = build()
+    failTimes(throttle, 4)
+    clock.advance(14.9 * MINUTE)
+    const ticket = throttle.acquire("a")
+    clock.advance(0.2 * MINUTE)
+
+    ticket?.fail()
+
+    expect(throttle.acquire("a")).toBeDefined()
+  })
+
+  test("failing the same ticket twice counts one failure", () => {
     const { throttle } = build()
     const ticket = throttle.acquire("a")
     ticket?.fail()
     ticket?.fail()
-    ticket?.cancel()
-    ticket?.succeed()
 
     failTimes(throttle, 3)
 
     expect(throttle.acquire("a")).toBeDefined()
+  })
+
+  test("cancelling a ticket after it failed does not free a second in-flight slot", () => {
+    const { throttle } = build()
+    const ticket = throttle.acquire("a")
+    ticket?.fail()
+    ticket?.cancel()
+    for (let index = 0; index < LIMIT - 1; index++) expect(throttle.acquire("a")).toBeDefined()
+
+    expect(throttle.acquire("a")).toBeUndefined()
   })
 
   test("forgets keys with nothing left to remember", () => {
