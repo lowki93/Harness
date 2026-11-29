@@ -87,7 +87,11 @@ It holds the dev value that matches `compose.yaml`:
 DATABASE_URL=postgres://harness:harness@localhost:5432/harness
 ```
 
-`GET /health` answers `200` when the database is reachable and `503` when it is not; the API keeps running if the database is down. `bun run generate` and the tests need no database or `DATABASE_URL`.
+The API also reads `COOKIE_SECURE` (default `true`). The session cookie is `Secure`, so browsers drop it over plain `http`: set `COOKIE_SECURE=false` in `apps/api/.env` for local http development, and keep it unset in production.
+
+The API also reads an optional `SERVICE_REVISION` (a git hash or image tag, default `dev`), written as `service_revision` on every log line.
+
+`GET /health` answers `200` when the database is reachable and `503` when it is not; the API keeps running if the database is down. `bun run generate` and the tests need no database or `DATABASE_URL`. The exceptions are the Kysely repository integration tests (`apps/api/tests/identity/repositories/*.test.ts`): they run only when `DATABASE_URL` is set and the migrations are applied, and are skipped otherwise; api CI sets it.
 
 After any change to the API routes or schemas, regenerate the contract and the client types and commit the result (CI fails otherwise):
 

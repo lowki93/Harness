@@ -1,0 +1,17 @@
+import { z } from "@hono/zod-openapi"
+
+export const ErrorCode = z.enum([
+  "invalid_input",
+  "unauthenticated",
+  "session_expired",
+  "email_taken",
+  "too_many_attempts",
+  "internal_error",
+])
+
+export const ErrorResponse = z.object({ code: ErrorCode }).openapi("ErrorResponse")
+
+export const errorContent = (description: string) => ({
+  description,
+  content: { "application/json": { schema: ErrorResponse } },
+})

@@ -1,16 +1,41 @@
 import { swaggerUI } from "@hono/swagger-ui"
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { HTTPException } from "hono/http-exception"
+
 import { healthRoute } from "./health"
-import { logError } from "./log"
+import { registerIdentity } from "./identity"
+import type { SessionEnv } from "./identity/controllers/session-middleware"
+import type { SessionRepository } from "./identity/repositories/session-repository"
+import type { UserRepository } from "./identity/repositories/user-repository"
+import { logError } from "./shared/log"
 
 export interface AppDependencies {
   readonly checkDatabase: () => Promise<void>
+  readonly userRepository: UserRepository
+  readonly sessionRepository: SessionRepository
+  readonly now: () => Date
+  readonly cookieSecure: boolean
 }
 
 export const openApiInfo = { openapi: "3.1.0", info: { title: "Harness API", version: "0.0.0" } } as const
 
-export const createApp = ({ checkDatabase }: AppDependencies) => {
-  const app = new OpenAPIHono()
+export const createApp = ({ checkDatabase, userRepository, sessionRepository, now, cookieSecure }: AppDependencies) => {
+  const app = new OpenAPIHono<SessionEnv>({
+    // Validation failures answer with the uniform {code} body (D34).
+    defaultHook: (result, context) => {
+      if (!result.success) return context.json({ code: "invalid_input" as const }, 400)
+      return undefined
+    },
+  })
+
+  app.onError((error, context) => {
+    // A body that is not JSON surfaces as a 400 or 415 HTTPException from the validator.
+    if (error instanceof HTTPException && (error.status === 400 || error.status === 415)) {
+      return context.json({ code: "invalid_input" as const }, 400)
+    }
+    logError("unhandled_error", error)
+    return context.json({ code: "internal_error" }, 500)
+  })
 
   app.openapi(healthRoute, async (context) => {
     try {
@@ -21,6 +46,8 @@ export const createApp = ({ checkDatabase }: AppDependencies) => {
       return context.json({ status: "degraded" as const, database: "unreachable" as const }, 503)
     }
   })
+
+  registerIdentity(app, { userRepository, sessionRepository, now, cookieSecure })
 
   app.doc31("/openapi.json", openApiInfo)
   app.get("/docs", swaggerUI({ url: "/openapi.json" }))

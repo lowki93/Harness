@@ -15,17 +15,25 @@ Rules for `apps/api`, the Hono API. The OpenAPI contract is generated from this 
 - TypeScript is strict. Do not weaken the flags in `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `verbatimModuleSyntax`, `isolatedModules`.
 - Read env vars with bracket access (`process.env["PORT"]`), as `noUncheckedIndexedAccess` requires.
 
-## 2) Resource modules
+## 2) Layout by bounded context (ADR 0016)
 
-- One module per resource in `src/`, named after it (example: `src/health.ts`).
-- A module exports its Zod schemas and its routes built with `createRoute`.
-- Schemas are named with `.openapi("Name")`, in PascalCase (example: `HealthResponse`), and exported so tests reuse them.
-- Routes are named `<resource>Route` (example: `healthRoute`).
+- One folder per bounded context in `src/` (example: `src/identity/`), with one subfolder per layer:
+  - `routes/`: `createRoute` definitions only. `registerIdentity` in the context's `index.ts` registers them (`app.ts` calls it).
+  - `controllers/`: HTTP in and out (parse, cookies, status, error mapping). No business rules.
+  - `services/`: business rules, no HTTP. They depend on repository ports and a clock.
+  - `repositories/`: ports only (interfaces such as `UserRepository`).
+  - `database/`: the Kysely adapters that implement those ports, named `<aggregate>-database.ts` (example: `user-database.ts` exports `createUserDatabase`). In-memory doubles live in `tests/`.
+- Calls go one way: routes, controllers, services, repository ports. Controllers never reach a repository.
+- Domain types are plain data; the rules live in services (light domain model). Small pure helpers shared by several services may live in `domain/` (example: `normaliseEmail` in `domain/email.ts`).
+- `src/shared/` is the shared kernel (config, log, error schema, database). `health` stays outside any context.
+- Business routes live under `/v1` (example: `/v1/auth/log-in`). `/health` is unversioned.
+- Schemas are named with `.openapi("Name")`, in PascalCase, and exported so tests reuse them.
+- Routes are named `<action>Route` (example: `logInRoute`).
 - Every response status a route can return is declared in `responses`, with a description and a schema.
 
 ## 3) Route registration
 
-- Register every API route in `src/app.ts` with `app.openapi(route, handler)`.
+- Register every API route with `app.openapi(route, handler)`: business routes in their context's `registerIdentity`-style function, `/health` in `src/app.ts`.
 - Return typed status responses: `context.json(body, 200)`. Use `as const` on literal values the schema narrows.
 - Never use plain `app.get`, `app.post`, etc. for API routes: they escape the contract. Plain methods are for tooling only (example: `/docs`).
 

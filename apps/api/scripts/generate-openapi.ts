@@ -1,7 +1,16 @@
 import { createApp, openApiInfo } from "../src/app"
 
-// The contract does not depend on the database: a stub keeps generate free of DATABASE_URL.
-const app = createApp({ checkDatabase: async () => {} })
+// The contract does not depend on the database or the repositories: stubs keep generate free of DATABASE_URL.
+const unused = () => {
+  throw new Error("generate-openapi never calls a repository")
+}
+const app = createApp({
+  checkDatabase: async () => {},
+  userRepository: { create: unused, findByEmail: unused },
+  sessionRepository: { create: unused, findByTokenHash: unused, touch: unused, delete: unused },
+  now: () => new Date(),
+  cookieSecure: true,
+})
 const document = app.getOpenAPI31Document(openApiInfo)
 const target = new URL("../../../packages/contract/openapi.json", import.meta.url)
 

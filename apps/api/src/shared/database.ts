@@ -1,10 +1,27 @@
-import { Kysely, PostgresDialect } from "kysely"
+import { Kysely, PostgresDialect, type Generated } from "kysely"
 import pg from "pg"
 
 import { logError } from "./log"
 
-// The business tables are added here by the first feature that stores data.
-export interface Database {}
+interface UsersTable {
+  id: Generated<string>
+  email: string
+  password_hash: string
+  created_at: Generated<Date>
+}
+
+interface UserSessionsTable {
+  id: Generated<string>
+  user_id: string
+  token_hash: string
+  created_at: Date
+  last_used_at: Date
+}
+
+export interface Database {
+  users: UsersTable
+  user_sessions: UserSessionsTable
+}
 
 // Only the connect timeout is set here: migrations and feature queries are not capped.
 export const createPool = (databaseUrl: string) => {

@@ -11,3 +11,10 @@
 | [0007](0007-path-scoped-platform-coding-rules.md) | Path-scoped coding rules per app (iOS, Android, web, API); SwiftRouting for iOS navigation; Swift skills vendored |
 | [0008](0008-api-database-foundation-via-kysely.md) | API database foundation: Kysely, migrate command, database check in `/health`; PostgreSQL via `pg` |
 | [0009](0009-front-request-layers.md) | Request layers: web request modules, hand-written iOS and Android layers (Endpoint, APIClient, HTTPSession seam) with a shared error taxonomy |
+| [0010](0010-accounts-email-password-self-sign-up.md) | Users: email and password, self sign-up, no email verification, generic log in error |
+| [0011](0011-account-sessions-no-expiry-per-device-revocation.md) | Superseded by 0013. User sessions never expire; log out revokes per device |
+| [0012](0012-login-and-sign-up-throttling.md) | Throttling: 5 failed log ins per email per 15 min, 10 sign-ups per IP per hour; in-memory, connection IP, known limits |
+| [0013](0013-account-sessions-sliding-30-day-expiry.md) | User sessions: sliding 30-day expiry, `session_expired` 401, no refresh token; per-device log out; launch behaviour |
+| [0014](0014-auth-mechanism-and-contract.md) | Auth mechanism: cookie on web, Bearer on mobile, opaque hashed tokens, argon2id, schema (`users`, `user_sessions`), `/v1` routes, error codes |
+| [0015](0015-mobile-token-storage-and-android-dependencies.md) | Mobile token storage (Keychain, Keystore + AES-GCM) and Android dependencies (viewmodel-compose, kotlinx-serialization, no navigation-compose) |
+| [0016](0016-api-layering-by-bounded-context-and-versioned-routes.md) | API layering: `identity` context (routes, controllers, services, repositories), `/v1` routes, light domain model, shared kernel, test seams |

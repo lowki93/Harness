@@ -33,4 +33,4 @@ Harness is an agentic sandbox ([ADR-0001](../tech/adr/0001-harness-is-an-agentic
 
 ## Out of scope
 
-Deployment, authentication, database deployment or hosting, any business table or route, mobile offline cache or retry, shared design system, store publishing, generated mobile clients.
+Deployment, authentication (see [users-login-logout.md](users-login-logout.md)), database deployment or hosting, any business table or route, mobile offline cache or retry, shared design system, store publishing, generated mobile clients.
