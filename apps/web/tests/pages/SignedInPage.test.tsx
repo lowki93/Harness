@@ -73,6 +73,36 @@ describe("SignedInPage", () => {
     expect(window.location.pathname).toBe("/login")
   })
 
+  test("checks the session once when the launch check answers 401", async () => {
+    const fetch = stubApi({ [mePath]: () => Response.json({ code: "unauthenticated" }, { status: 401 }) })
+
+    renderAt("/")
+    await screen.findByRole("heading", { name: "Log in" })
+    await flush()
+    await flush()
+    await flush()
+
+    expect(meCalls(fetch)).toHaveLength(1)
+  })
+
+  test("does not check the session again after logging out of a session checked at launch", async () => {
+    const fetch = stubApi({
+      [mePath]: () => Response.json({ email: "ada@example.com" }),
+      [logOutPath]: () => new Response(null, { status: 204 }),
+    })
+    renderAt("/")
+    await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }))
+    await screen.findByRole("heading", { name: "Log in" })
+    await flush()
+    await flush()
+    await flush()
+
+    expect(meCalls(fetch)).toHaveLength(1)
+  })
+
   test("goes to Log in with the expiry message when the session expired", async () => {
     stubApi({ [mePath]: () => Response.json({ code: "session_expired" }, { status: 401 }) })
 

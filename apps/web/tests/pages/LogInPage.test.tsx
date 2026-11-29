@@ -118,6 +118,15 @@ describe("LogInPage", () => {
     expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com")
   })
 
+  test("shows Something went wrong when the server answers internal_error", async () => {
+    stubApi({ [logInPath]: () => Response.json({ code: "internal_error" }, { status: 500 }) })
+    renderAt("/login")
+
+    fillAndSubmit("ada@example.com", "correct horse")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
+  })
+
   test("shows Something went wrong when the network fails", async () => {
     stubApi({ [logInPath]: () => Promise.reject(new TypeError("network down")) })
     renderAt("/login")

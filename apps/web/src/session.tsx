@@ -26,10 +26,12 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const [email, setEmail] = useState(readStoredEmail)
   const [notice, setNotice] = useState<string>()
   const queryClient = useQueryClient()
-  const [checkAtLaunch] = useState(() => email !== undefined)
+  const [checkAtLaunch, setCheckAtLaunch] = useState(() => email !== undefined)
 
   // A launch check still in flight belongs to the previous session: drop it and its cached result.
+  // The check is one-shot, so it never runs again once dropped (D16).
   const dropLaunchCheck = useCallback(() => {
+    setCheckAtLaunch(false)
     void queryClient.cancelQueries({ queryKey: ["session"] })
     queryClient.removeQueries({ queryKey: ["session"] })
   }, [queryClient])
@@ -57,11 +59,17 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const check = useQuery({
     queryKey: ["session"],
     queryFn: fetchCurrentUser,
-    enabled: checkAtLaunch,
+    enabled: checkAtLaunch && email !== undefined,
     retry: false,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   })
+
+  // Once the check has answered it is done: nothing refetches it.
+  const settled = check.isSuccess || check.isError
+  useEffect(() => {
+    if (settled) setCheckAtLaunch(false)
+  }, [settled])
 
   // A 401 drops the session (D14); a network or server error keeps the user signed in (D16).
   useEffect(() => {
