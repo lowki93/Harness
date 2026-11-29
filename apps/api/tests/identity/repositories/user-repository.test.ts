@@ -1,6 +1,6 @@
 import { afterAll, describe, test } from "bun:test"
 
-import { createKyselyUserRepository } from "../../../src/identity/repositories/kysely-user-repository"
+import { createUserDatabase } from "../../../src/identity/database/user-database"
 import { createDatabase, createPool } from "../../../src/shared/database"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { describeUserRepositoryContract } from "./user-repository-contract"
@@ -19,5 +19,5 @@ if (databaseUrl === undefined) {
   afterAll(async () => {
     await database.destroy()
   })
-  describeUserRepositoryContract("Kysely", () => createKyselyUserRepository(database))
+  describeUserRepositoryContract("Kysely", () => createUserDatabase(database))
 }

@@ -3,14 +3,14 @@ import { randomUUID } from "node:crypto"
 import type { Kysely } from "kysely"
 
 import type { Database } from "../../shared/database"
-import type { UserRepository } from "./user-repository"
+import type { UserRepository } from "../repositories/user-repository"
 
 const uniqueViolationCode = "23505"
 
 const isUniqueViolation = (error: unknown) =>
   typeof error === "object" && error !== null && "code" in error && error.code === uniqueViolationCode
 
-export const createKyselyUserRepository = (database: Kysely<Database>): UserRepository => ({
+export const createUserDatabase = (database: Kysely<Database>): UserRepository => ({
   create: async ({ email, passwordHash, now }) => {
     const id = randomUUID()
     try {

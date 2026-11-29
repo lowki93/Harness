@@ -27,7 +27,7 @@ Rules for tests in `apps/api`. See also the `agentic-code-testing` skill.
 ## 4) Services and repositories
 
 - Unit-test services directly with in-memory repositories and a fake clock: no HTTP, no database, no real time.
-- Kysely repositories get an integration test that runs only when `DATABASE_URL` is set.
+- The Kysely adapters in `database/` run the same port contract suite as the in-memory doubles, as an integration test that runs only when `DATABASE_URL` is set.
 
 ## 5) Coverage
 

@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi"
 import { createApp } from "./app"
-import { createKyselySessionRepository } from "./identity/repositories/kysely-session-repository"
-import { createKyselyUserRepository } from "./identity/repositories/kysely-user-repository"
+import { createSessionDatabase } from "./identity/database/session-database"
+import { createUserDatabase } from "./identity/database/user-database"
 import { parseConfig } from "./shared/config"
 import { configureLog } from "./shared/log"
 import { createCheckDatabase, createDatabase, createPool } from "./shared/database"
@@ -14,8 +14,8 @@ const database = createDatabase(pool)
 
 const app = createApp({
   checkDatabase: createCheckDatabase(pool),
-  userRepository: createKyselyUserRepository(database),
-  sessionRepository: createKyselySessionRepository(database),
+  userRepository: createUserDatabase(database),
+  sessionRepository: createSessionDatabase(database),
   now: () => new Date(),
   cookieSecure: config.cookieSecure,
 })

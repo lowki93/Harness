@@ -1,7 +1,7 @@
 import { afterAll, describe, test } from "bun:test"
 
-import { createKyselySessionRepository } from "../../../src/identity/repositories/kysely-session-repository"
-import { createKyselyUserRepository } from "../../../src/identity/repositories/kysely-user-repository"
+import { createSessionDatabase } from "../../../src/identity/database/session-database"
+import { createUserDatabase } from "../../../src/identity/database/user-database"
 import { createDatabase, createPool } from "../../../src/shared/database"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { describeSessionRepositoryContract } from "./session-repository-contract"
@@ -21,7 +21,7 @@ if (databaseUrl === undefined) {
     await database.destroy()
   })
   describeSessionRepositoryContract("Kysely", () => ({
-    userRepository: createKyselyUserRepository(database),
-    sessionRepository: createKyselySessionRepository(database),
+    userRepository: createUserDatabase(database),
+    sessionRepository: createSessionDatabase(database),
   }))
 }

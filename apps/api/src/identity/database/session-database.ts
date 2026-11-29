@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto"
 import type { Kysely } from "kysely"
 
 import type { Database } from "../../shared/database"
-import type { SessionRepository } from "./session-repository"
+import type { SessionRepository } from "../repositories/session-repository"
 
-export const createKyselySessionRepository = (database: Kysely<Database>): SessionRepository => ({
+export const createSessionDatabase = (database: Kysely<Database>): SessionRepository => ({
   create: async ({ userId, tokenHash, now }) => {
     await database
       .insertInto("user_sessions")
