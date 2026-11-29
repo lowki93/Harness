@@ -88,6 +88,17 @@ describe("LogInPage", () => {
     expect(window.location.pathname).toBe("/login")
   })
 
+  test("asks for the email and password on a 400 without revealing the sign-up password rule", async () => {
+    stubApi({ [logInPath]: () => Response.json({ code: "invalid_input" }, { status: 400 }) })
+    renderAt("/login")
+
+    fillAndSubmit("", "")
+
+    const alert = await screen.findByRole("alert")
+    expect(alert).toHaveTextContent("Enter your email and password")
+    expect(alert).not.toHaveTextContent("128")
+  })
+
   test("shows Too many attempts on a 429", async () => {
     stubApi({ [logInPath]: () => Response.json({ code: "too_many_attempts" }, { status: 429 }) })
     renderAt("/login")

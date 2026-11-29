@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
 
@@ -27,6 +27,12 @@ const renderAt = (path: string) => {
   )
 }
 
+// Lets every pending request, promise and effect run, so an assertion sees the settled UI.
+const flush = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+const meCalls = (fetch: ReturnType<typeof stubApi>) =>
+  fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === mePath)
+
 const mePath = "/api/v1/users/me"
 const logOutPath = "/api/v1/auth/log-out"
 
@@ -49,8 +55,11 @@ describe("SignedInPage", () => {
 
     renderAt("/")
 
-    await waitFor(() => expect(fetch.mock.calls.some(([request]) => new URL(request.url).pathname === mePath)).toBe(true))
+    await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
+    await flush()
+
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
+    expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
   })
 
   test("goes to Log in without a message when the session is not authenticated", async () => {
@@ -79,8 +88,36 @@ describe("SignedInPage", () => {
 
     renderAt("/")
 
-    await waitFor(() => expect(fetch.mock.calls.some(([request]) => new URL(request.url).pathname === mePath)).toBe(true))
+    await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
+    await flush()
+
+    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
+    expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
+  })
+
+  test("keeps a newer log in when the launch check answers 401 after it", async () => {
+    let answerLaunchCheck = (_response: Response) => {}
+    const launchCheck = new Promise<Response>((resolve) => {
+      answerLaunchCheck = resolve
+    })
+    stubApi({
+      [mePath]: () => launchCheck,
+      [logOutPath]: () => new Response(null, { status: 204 }),
+      "/api/v1/auth/log-in": () => Response.json({ token: "secret", email: "ada@example.com" }),
+    })
+    renderAt("/")
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }))
+    await screen.findByRole("heading", { name: "Log in" })
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } })
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+    await screen.findByRole("button", { name: "Log out" })
+
+    answerLaunchCheck(Response.json({ code: "unauthenticated" }, { status: 401 }))
+    await flush()
+
+    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
     expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
   })
 

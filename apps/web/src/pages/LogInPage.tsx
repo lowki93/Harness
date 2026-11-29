@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
 import { PasswordField } from "../components/PasswordField"
-import { authErrorMessage } from "../messages"
+import { logInErrorMessage } from "../messages"
 import { logIn } from "../requests/auth"
 import { followLink } from "../router"
 import { useSession } from "../session"
@@ -17,7 +17,7 @@ export const LogInPage = () => {
     if (!mutation.isPending) mutation.mutate({ email, password })
   }
 
-  const message = mutation.isError ? authErrorMessage(mutation.error) : notice
+  const message = mutation.isError ? logInErrorMessage(mutation.error) : notice
 
   return (
     <section>

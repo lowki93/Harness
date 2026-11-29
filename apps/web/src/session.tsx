@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import { sessionExpiredMessage } from "./messages"
 import { HttpError } from "./requests/errors"
@@ -25,19 +25,34 @@ export const useSession = () => {
 export const SessionProvider = ({ children }: { readonly children: ReactNode }) => {
   const [email, setEmail] = useState(readStoredEmail)
   const [notice, setNotice] = useState<string>()
+  const queryClient = useQueryClient()
   const [checkAtLaunch] = useState(() => email !== undefined)
 
-  const signIn = useCallback((signedInEmail: string) => {
-    saveStoredEmail(signedInEmail)
-    setNotice(undefined)
-    setEmail(signedInEmail)
-  }, [])
+  // A launch check still in flight belongs to the previous session: drop it and its cached result.
+  const dropLaunchCheck = useCallback(() => {
+    void queryClient.cancelQueries({ queryKey: ["session"] })
+    queryClient.removeQueries({ queryKey: ["session"] })
+  }, [queryClient])
 
-  const signOut = useCallback((message?: string) => {
-    clearStoredEmail()
-    setNotice(message)
-    setEmail(undefined)
-  }, [])
+  const signIn = useCallback(
+    (signedInEmail: string) => {
+      dropLaunchCheck()
+      saveStoredEmail(signedInEmail)
+      setNotice(undefined)
+      setEmail(signedInEmail)
+    },
+    [dropLaunchCheck],
+  )
+
+  const signOut = useCallback(
+    (message?: string) => {
+      dropLaunchCheck()
+      clearStoredEmail()
+      setNotice(message)
+      setEmail(undefined)
+    },
+    [dropLaunchCheck],
+  )
 
   const check = useQuery({
     queryKey: ["session"],

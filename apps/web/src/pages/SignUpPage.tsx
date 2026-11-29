@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
 import { PasswordField } from "../components/PasswordField"
-import { authErrorMessage } from "../messages"
+import { signUpErrorMessage } from "../messages"
 import { signUp } from "../requests/auth"
 import { followLink } from "../router"
 import { useSession } from "../session"
@@ -74,7 +74,7 @@ export const SignUpPage = () => {
           onChange={setConfirmation}
           error={errors.confirmation}
         />
-        {mutation.isError ? <p role="alert">{authErrorMessage(mutation.error)}</p> : null}
+        {mutation.isError ? <p role="alert">{signUpErrorMessage(mutation.error)}</p> : null}
         <button type="submit" disabled={mutation.isPending} aria-busy={mutation.isPending}>
           {mutation.isPending ? "Signing up…" : "Sign up"}
         </button>

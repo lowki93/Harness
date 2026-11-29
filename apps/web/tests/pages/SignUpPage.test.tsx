@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
 
@@ -34,6 +34,9 @@ const fillAndSubmit = (email: string, password: string, confirmation: string) =>
   fireEvent.click(screen.getByRole("button", { name: "Sign up" }))
 }
 
+// Lets any request the form wrongly sent reach the stub before the test counts calls.
+const flush = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
 const signUpPath = "/api/v1/auth/sign-up"
 
 const signUpCalls = (fetch: ReturnType<typeof stubApi>) =>
@@ -56,43 +59,48 @@ describe("SignUpPage", () => {
     expect(await signUpCalls(fetch)[0]?.[0].json()).toEqual({ email: "ada@example.com", password: "correct horse" })
   })
 
-  test("shows Passwords do not match and sends no request when the passwords differ", () => {
-    const fetch = stubApi()
+  test("shows Passwords do not match and sends no request when the passwords differ", async () => {
+    const fetch = stubApi({ [signUpPath]: () => Response.json({ token: "secret", email: "ada@example.com" }, { status: 201 }) })
     renderAt("/signup")
 
     fillAndSubmit("ada@example.com", "correct horse", "another horse")
+
+    await flush()
 
     expect(screen.getByRole("alert")).toHaveTextContent("Passwords do not match")
     expect(signUpCalls(fetch)).toHaveLength(0)
   })
 
-  test("shows a field error for a malformed email and sends no request", () => {
-    const fetch = stubApi()
+  test("shows a field error for a malformed email and sends no request", async () => {
+    const fetch = stubApi({ [signUpPath]: () => Response.json({ token: "secret", email: "ada@example.com" }, { status: 201 }) })
     renderAt("/signup")
 
     fillAndSubmit("not-an-email", "correct horse", "correct horse")
+    await flush()
 
     expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid email address")
     expect(screen.getByLabelText("Email")).toBeInvalid()
     expect(signUpCalls(fetch)).toHaveLength(0)
   })
 
-  test("shows a field error for a password under 8 characters", () => {
-    const fetch = stubApi()
+  test("shows a field error for a password under 8 characters", async () => {
+    const fetch = stubApi({ [signUpPath]: () => Response.json({ token: "secret", email: "ada@example.com" }, { status: 201 }) })
     renderAt("/signup")
 
     fillAndSubmit("ada@example.com", "short", "short")
+    await flush()
 
     expect(screen.getByRole("alert")).toHaveTextContent("Password must be 8 to 128 characters")
     expect(signUpCalls(fetch)).toHaveLength(0)
   })
 
-  test("shows a field error for a password over 128 characters", () => {
-    const fetch = stubApi()
+  test("shows a field error for a password over 128 characters", async () => {
+    const fetch = stubApi({ [signUpPath]: () => Response.json({ token: "secret", email: "ada@example.com" }, { status: 201 }) })
     renderAt("/signup")
     const tooLong = "a".repeat(129)
 
     fillAndSubmit("ada@example.com", tooLong, tooLong)
+    await flush()
 
     expect(screen.getByRole("alert")).toHaveTextContent("Password must be 8 to 128 characters")
     expect(signUpCalls(fetch)).toHaveLength(0)

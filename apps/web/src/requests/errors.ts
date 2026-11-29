@@ -1,14 +1,18 @@
-export const errorCodes = [
-  "invalid_input",
-  "unauthenticated",
-  "session_expired",
-  "email_taken",
-  "too_many_attempts",
-] as const
+import type { components } from "@harness/web-client"
 
-export type ErrorCode = (typeof errorCodes)[number]
+export type ErrorCode = components["schemas"]["ErrorResponse"]["code"]
 
-const isErrorCode = (value: unknown): value is ErrorCode => errorCodes.some((code) => code === value)
+// One entry per contract code: a code added to the contract fails typecheck until it is listed here.
+const knownErrorCodes = {
+  invalid_input: true,
+  unauthenticated: true,
+  session_expired: true,
+  email_taken: true,
+  too_many_attempts: true,
+  internal_error: true,
+} satisfies Record<ErrorCode, true>
+
+const isErrorCode = (value: unknown): value is ErrorCode => typeof value === "string" && Object.hasOwn(knownErrorCodes, value)
 
 // Reads `code` from an error body; anything else (no body, text, unknown code) is undefined.
 const decodeErrorCode = (body: unknown) => {
