@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { createThrottle } from "../src/throttle"
+import { createLogInThrottle, createThrottle } from "../src/throttle"
 
 const MINUTE = 60 * 1000
 
@@ -47,31 +47,6 @@ describe("createThrottle", () => {
     expect(throttle.isBlocked("a")).toBe(false)
   })
 
-  test("with a block duration, stays blocked for that long after the limit is reached", () => {
-    const clock = createClock()
-    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
-    throttle.record("a")
-    throttle.record("a")
-
-    clock.advance(29 * MINUTE)
-    expect(throttle.isBlocked("a")).toBe(true)
-
-    clock.advance(2 * MINUTE)
-    expect(throttle.isBlocked("a")).toBe(false)
-  })
-
-  test("starts from a clean count once a block has ended", () => {
-    const clock = createClock()
-    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
-    throttle.record("a")
-    throttle.record("a")
-    clock.advance(31 * MINUTE)
-
-    throttle.record("a")
-
-    expect(throttle.isBlocked("a")).toBe(false)
-  })
-
   test("prunes expired keys when another key is recorded", () => {
     const clock = createClock()
     const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, now: clock.now })
@@ -92,137 +67,173 @@ describe("createThrottle", () => {
 
     expect(second.isBlocked("a")).toBe(false)
   })
+})
 
-  test("acquire counts each call at once and refuses once the limit started a block", () => {
+describe("createLogInThrottle", () => {
+  const LIMIT = 5
+  const build = () => {
     const clock = createClock()
-    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
+    const throttle = createLogInThrottle({ limit: LIMIT, windowMs: 15 * MINUTE, blockMs: 15 * MINUTE, now: clock.now })
+    return { clock, throttle }
+  }
+  type LogInThrottle = ReturnType<typeof build>["throttle"]
+  const failTimes = (throttle: LogInThrottle, count: number) => {
+    for (let index = 0; index < count; index++) throttle.acquire("a")?.fail()
+  }
 
-    const first = throttle.acquire("a")
-    const second = throttle.acquire("a")
-    const third = throttle.acquire("a")
+  test("blocks the key after 5 failures", () => {
+    const { throttle } = build()
 
-    expect(first).toBeDefined()
-    expect(second).toBeDefined()
-    expect(third).toBeUndefined()
-    expect(throttle.isBlocked("a")).toBe(true)
-  })
+    failTimes(throttle, 5)
 
-  test("releasing a ticket forgets the earlier hits when no block is active", () => {
-    const clock = createClock()
-    const throttle = createThrottle({ limit: 3, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
-    throttle.acquire("a")
-    const ticket = throttle.acquire("a")
-
-    ticket?.release()
-
-    expect(throttle.acquire("a")).toBeDefined()
-    expect(throttle.acquire("a")).toBeDefined()
-    expect(throttle.acquire("a")).toBeDefined()
     expect(throttle.acquire("a")).toBeUndefined()
   })
 
-  test("releasing a ticket does not lift a block started by another ticket", () => {
-    const clock = createClock()
-    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
-    const early = throttle.acquire("a")
-    throttle.acquire("a")
+  test("does not block after 4 failures or another key", () => {
+    const { throttle } = build()
 
-    early?.release()
+    failTimes(throttle, 4)
 
-    expect(throttle.isBlocked("a")).toBe(true)
+    expect(throttle.acquire("a")).toBeDefined()
+    expect(throttle.acquire("b")).toBeDefined()
   })
 
-  test("cancelling a ticket removes only its own hit", () => {
-    const clock = createClock()
-    const throttle = createThrottle({ limit: 3, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
-    throttle.acquire("a")
-    const ticket = throttle.acquire("a")
+  test("cancelled and succeeded tickets never count as failures", () => {
+    const { throttle } = build()
 
-    ticket?.cancel()
+    for (let index = 0; index < 10; index++) throttle.acquire("a")?.cancel()
+    for (let index = 0; index < 10; index++) throttle.acquire("a")?.succeed()
 
     expect(throttle.acquire("a")).toBeDefined()
-    expect(throttle.acquire("a")).toBeDefined()
+  })
+
+  test("refuses admission once failures plus in-flight tickets reach the limit", () => {
+    const { throttle } = build()
+    failTimes(throttle, 2)
+
+    const admitted = [throttle.acquire("a"), throttle.acquire("a"), throttle.acquire("a")]
+
+    expect(admitted.every((ticket) => ticket !== undefined)).toBe(true)
     expect(throttle.acquire("a")).toBeUndefined()
   })
 
-  test("cancelling the ticket that started a block lifts it and keeps the earlier hits", () => {
-    const clock = createClock()
-    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
-    throttle.acquire("a")
-    const ticket = throttle.acquire("a")
-    expect(throttle.isBlocked("a")).toBe(true)
+  test("a settled ticket frees its in-flight slot", () => {
+    const { throttle } = build()
+    const tickets = Array.from({ length: LIMIT }, () => throttle.acquire("a"))
+    expect(throttle.acquire("a")).toBeUndefined()
 
-    ticket?.cancel()
+    tickets[0]?.cancel()
 
-    expect(throttle.isBlocked("a")).toBe(false)
     expect(throttle.acquire("a")).toBeDefined()
-    expect(throttle.isBlocked("a")).toBe(true)
   })
 
-  test("cancelling a ticket does not lift a block that still rests on the limit of counted hits", () => {
-    const clock = createClock()
-    const throttle = createThrottle({ limit: 2, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
-    const early = throttle.acquire("a")
-    throttle.acquire("a")
-    throttle.record("a")
+  test("a success clears the earlier failures", () => {
+    const { throttle } = build()
+    failTimes(throttle, 4)
+    throttle.acquire("a")?.succeed()
 
-    early?.cancel()
+    failTimes(throttle, 4)
 
-    expect(throttle.isBlocked("a")).toBe(true)
+    expect(throttle.acquire("a")).toBeDefined()
   })
-  describe("cancelling throwing attempts", () => {
-    const blocking = () => {
-      const clock = createClock()
-      const throttle = createThrottle({ limit: 5, windowMs: 15 * MINUTE, blockMs: 15 * MINUTE, now: clock.now })
-      return { clock, throttle }
+
+  test("the block ends after its duration and counting starts clean", () => {
+    const { clock, throttle } = build()
+    failTimes(throttle, 5)
+
+    clock.advance(14 * MINUTE)
+    expect(throttle.acquire("a")).toBeUndefined()
+
+    clock.advance(2 * MINUTE)
+    failTimes(throttle, 4)
+    expect(throttle.acquire("a")).toBeDefined()
+  })
+
+  test("failures older than the window no longer count", () => {
+    const { clock, throttle } = build()
+    failTimes(throttle, 4)
+
+    clock.advance(16 * MINUTE)
+    failTimes(throttle, 1)
+
+    expect(throttle.acquire("a")).toBeDefined()
+  })
+
+  test("settling a ticket twice is a no-op", () => {
+    const { throttle } = build()
+    const ticket = throttle.acquire("a")
+    ticket?.fail()
+    ticket?.fail()
+    ticket?.cancel()
+    ticket?.succeed()
+
+    failTimes(throttle, 3)
+
+    expect(throttle.acquire("a")).toBeDefined()
+  })
+
+  test("forgets keys with nothing left to remember", () => {
+    const { clock, throttle } = build()
+    throttle.acquire("a")?.fail()
+    clock.advance(16 * MINUTE)
+
+    throttle.acquire("b")?.cancel()
+
+    expect(throttle.trackedKeys()).toEqual([])
+  })
+
+  describe("every settle order of 5 concurrent tickets", () => {
+    type Outcome = "fail" | "succeed" | "cancel"
+    const OUTCOMES: readonly Outcome[] = ["fail", "succeed", "cancel"]
+
+    const permutations = <T>(items: readonly T[]): T[][] =>
+      items.length <= 1
+        ? [[...items]]
+        : items.flatMap((item, index) =>
+            permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest]),
+          )
+    const outcomeMixes = (count: number): Outcome[][] =>
+      count === 0 ? [[]] : outcomeMixes(count - 1).flatMap((rest) => OUTCOMES.map((outcome) => [outcome, ...rest]))
+
+    // Independent oracle: the key is blocked iff, replaying the settles in order, some fail() brought the count of
+    // failures since the last unblocked success to the limit.
+    const expectBlocked = (earlierFailures: number, settles: readonly Outcome[]) => {
+      let failures = earlierFailures
+      let blocked = false
+      for (const outcome of settles) {
+        if (outcome === "fail") {
+          failures += 1
+          if (failures >= LIMIT) blocked = true
+        } else if (outcome === "succeed" && !blocked) failures = 0
+      }
+      return blocked
     }
-    const acquireFive = (throttle: ReturnType<typeof createThrottle>) =>
-      Array.from({ length: 5 }, () => throttle.acquire("a"))
 
-    test("leaves no block and no hit when every concurrent ticket is cancelled in acquisition order", () => {
-      const { throttle } = blocking()
-      const tickets = acquireFive(throttle)
+    test("blocks iff the limit of failures was reached with no unblocked success after them", () => {
+      const orders = permutations([0, 1, 2, 3, 4])
+      let checked = 0
+      for (let earlier = 0; earlier <= 4; earlier++) {
+        for (const mix of outcomeMixes(5)) {
+          for (const order of orders) {
+            const { throttle } = build()
+            failTimes(throttle, earlier)
+            const tickets = Array.from({ length: 5 - earlier }, () => throttle.acquire("a"))
+            const admitted = tickets.length
+            const settles: Outcome[] = []
+            for (const position of order) {
+              if (position >= admitted) continue
+              const outcome = mix[position] ?? "cancel"
+              tickets[position]?.[outcome]()
+              settles.push(outcome)
+            }
 
-      for (const ticket of tickets) ticket?.cancel()
-
-      expect(throttle.isBlocked("a")).toBe(false)
-      expect(throttle.trackedKeys()).toEqual([])
-    })
-
-    test("leaves no block and no hit when every concurrent ticket is cancelled in reverse order", () => {
-      const { throttle } = blocking()
-      const tickets = acquireFive(throttle)
-
-      for (const ticket of tickets.reverse()) ticket?.cancel()
-
-      expect(throttle.isBlocked("a")).toBe(false)
-      expect(throttle.trackedKeys()).toEqual([])
-    })
-
-    test("does not block when four of five concurrent tickets are cancelled and one real failure remains", () => {
-      const { throttle } = blocking()
-      const tickets = acquireFive(throttle)
-
-      for (const ticket of tickets.slice(0, 4)) ticket?.cancel()
-
-      expect(throttle.isBlocked("a")).toBe(false)
-      expect(throttle.acquire("a")).toBeDefined()
-    })
-
-    test("removes exactly the cancelled hit, not the oldest one", () => {
-      const clock = createClock()
-      const throttle = createThrottle({ limit: 3, windowMs: 10 * MINUTE, blockMs: 30 * MINUTE, now: clock.now })
-      throttle.acquire("a")
-      clock.advance(4 * MINUTE)
-      const middle = throttle.acquire("a")
-      clock.advance(4 * MINUTE)
-      throttle.acquire("a")
-
-      middle?.cancel()
-      clock.advance(2.5 * MINUTE)
-      throttle.acquire("a")
-
-      expect(throttle.isBlocked("a")).toBe(false)
+            const blocked = throttle.acquire("a") === undefined
+            expect({ earlier, mix, order, blocked }).toEqual({ earlier, mix, order, blocked: expectBlocked(earlier, settles) })
+            checked++
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(0)
     })
   })
 })

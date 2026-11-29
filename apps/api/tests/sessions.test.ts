@@ -329,6 +329,36 @@ describe("POST /sessions throttling", () => {
     expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(429)
   })
 
+  test("does not block when 4 right passwords and 1 typo run in parallel, then the right password", async () => {
+    const app = buildClockedApp()
+    await signUp(app)
+
+    await Promise.all([
+      logIn(app, "ada@example.com", "correct horse"),
+      logIn(app, "ada@example.com", "correct horse"),
+      logIn(app, "ada@example.com", "wrong horse"),
+      logIn(app, "ada@example.com", "correct horse"),
+      logIn(app, "ada@example.com", "correct horse"),
+    ])
+
+    expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(200)
+  })
+
+  test("does not block when 3 wrong, 1 right and 1 wrong run in parallel, then the right password", async () => {
+    const app = buildClockedApp()
+    await signUp(app)
+
+    await Promise.all([
+      logIn(app, "ada@example.com", "wrong horse"),
+      logIn(app, "ada@example.com", "wrong horse"),
+      logIn(app, "ada@example.com", "wrong horse"),
+      logIn(app, "ada@example.com", "correct horse"),
+      logIn(app, "ada@example.com", "wrong horse"),
+    ])
+
+    expect((await logIn(app, "ada@example.com", "correct horse")).status).toBe(200)
+  })
+
   test("does not count log ins that throw as failed attempts", async () => {
     const store = createInMemoryAccountStore()
     let failing = false

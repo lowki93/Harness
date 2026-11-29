@@ -110,10 +110,10 @@ export const createApp = ({ checkDatabase, accountStore, now, cookieSecure }: Ap
       throw error
     }
     if (result === "invalid_credentials") {
+      attempt.fail()
       return context.json({ code: "unauthenticated" as const }, 401)
     }
-    // A success outside a block clears the failure count, so a typo streak does not add up over days.
-    attempt.release()
+    attempt.succeed()
     setSessionCookie(context, result.token, cookieSecure)
     return context.json(result, 200)
   })
