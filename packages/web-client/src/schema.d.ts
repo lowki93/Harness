@@ -48,7 +48,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/accounts": {
+    "/v1/auth/sign-up": {
         parameters: {
             query?: never;
             header?: never;
@@ -70,7 +70,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The account was created and the caller is signed in */
+                /** @description The user was created and the caller is signed in */
                 201: {
                     headers: {
                         [name: string]: unknown;
@@ -88,7 +88,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description An account already exists with this email */
+                /** @description A user already exists with this email */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -114,7 +114,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/sessions": {
+    "/v1/auth/log-in": {
         parameters: {
             query?: never;
             header?: never;
@@ -180,7 +180,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/sessions/current": {
+    "/v1/auth/log-out": {
         parameters: {
             query?: never;
             header?: never;
@@ -189,8 +189,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
-        delete: {
+        post: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -217,12 +216,13 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/me": {
+    "/v1/users/me": {
         parameters: {
             query?: never;
             header?: never;
@@ -238,13 +238,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The signed-in account */
+                /** @description The signed-in user */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["MeResponse"];
+                        "application/json": components["schemas"]["CurrentUserResponse"];
                     };
                 };
                 /** @description There is no valid session */
@@ -299,7 +299,7 @@ export interface components {
             email: string;
             password: string;
         };
-        MeResponse: {
+        CurrentUserResponse: {
             email: string;
         };
     };

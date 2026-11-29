@@ -131,7 +131,7 @@
           "password"
         ]
       },
-      "MeResponse": {
+      "CurrentUserResponse": {
         "type": "object",
         "properties": {
           "email": {
@@ -172,7 +172,7 @@
         }
       }
     },
-    "/accounts": {
+    "/v1/auth/sign-up": {
       "post": {
         "requestBody": {
           "required": true,
@@ -186,7 +186,7 @@
         },
         "responses": {
           "201": {
-            "description": "The account was created and the caller is signed in",
+            "description": "The user was created and the caller is signed in",
             "content": {
               "application/json": {
                 "schema": {
@@ -206,7 +206,7 @@
             }
           },
           "409": {
-            "description": "An account already exists with this email",
+            "description": "A user already exists with this email",
             "content": {
               "application/json": {
                 "schema": {
@@ -228,7 +228,7 @@
         }
       }
     },
-    "/sessions": {
+    "/v1/auth/log-in": {
       "post": {
         "requestBody": {
           "required": true,
@@ -284,8 +284,8 @@
         }
       }
     },
-    "/sessions/current": {
-      "delete": {
+    "/v1/auth/log-out": {
+      "post": {
         "security": [
           {
             "bearerAuth": []
@@ -311,7 +311,7 @@
         }
       }
     },
-    "/me": {
+    "/v1/users/me": {
       "get": {
         "security": [
           {
@@ -323,11 +323,11 @@
         ],
         "responses": {
           "200": {
-            "description": "The signed-in account",
+            "description": "The signed-in user",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeResponse"
+                  "$ref": "#/components/schemas/CurrentUserResponse"
                 }
               }
             }

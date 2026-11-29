@@ -1,8 +1,8 @@
 import { promises as fs } from "node:fs"
 import path from "node:path"
 import { FileMigrationProvider, Migrator } from "kysely/migration"
-import { parseConfig } from "../src/config"
-import { createDatabase, createPool } from "../src/database"
+import { parseConfig } from "../src/shared/config"
+import { createDatabase, createPool } from "../src/shared/database"
 
 const config = parseConfig(process.env)
 const database = createDatabase(createPool(config.databaseUrl))

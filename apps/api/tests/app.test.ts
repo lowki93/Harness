@@ -4,12 +4,12 @@ import { z } from "@hono/zod-openapi"
 
 import { createApp } from "../src/app"
 import { HealthDegradedResponse, HealthResponse } from "../src/health"
-import { createInMemoryAccountStore } from "./fakes/in-memory-account-store"
+import { createInMemoryRepositories } from "./identity/fakes/in-memory-repositories"
 
 const buildApp = (checkDatabase: () => Promise<void>) =>
   createApp({
     checkDatabase,
-    accountStore: createInMemoryAccountStore(),
+    ...createInMemoryRepositories(),
     now: () => new Date("2026-01-01T00:00:00Z"),
     cookieSecure: true,
   })
@@ -77,7 +77,7 @@ describe("GET /openapi.json", () => {
       })
       .parse(await response.json())
     expect(Object.keys(document.paths)).toEqual(
-      expect.arrayContaining(["/accounts", "/sessions", "/sessions/current", "/me"]),
+      expect.arrayContaining(["/v1/auth/sign-up", "/v1/auth/log-in", "/v1/auth/log-out", "/v1/users/me"]),
     )
     expect(Object.keys(document.components.securitySchemes)).toEqual(["bearerAuth", "cookieAuth"])
   })

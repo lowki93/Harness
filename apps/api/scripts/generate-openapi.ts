@@ -1,19 +1,13 @@
 import { createApp, openApiInfo } from "../src/app"
 
-// The contract does not depend on the database or the store: stubs keep generate free of DATABASE_URL.
+// The contract does not depend on the database or the repositories: stubs keep generate free of DATABASE_URL.
 const unused = () => {
-  throw new Error("generate-openapi never calls the account store")
+  throw new Error("generate-openapi never calls a repository")
 }
 const app = createApp({
   checkDatabase: async () => {},
-  accountStore: {
-    createAccount: unused,
-    findAccountByEmail: unused,
-    createSession: unused,
-    findSessionByTokenHash: unused,
-    touchSession: unused,
-    deleteSession: unused,
-  },
+  userRepository: { create: unused, findByEmail: unused },
+  sessionRepository: { create: unused, findByTokenHash: unused, touch: unused, delete: unused },
   now: () => new Date(),
   cookieSecure: true,
 })
