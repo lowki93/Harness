@@ -5,7 +5,7 @@
 
 ## Context
 
-Email and password log in invites brute force, and open self sign-up without email verification ([0010](0010-accounts-email-password-self-sign-up.md)) invites bulk account creation (D13).
+Email and password log in invites brute force, and open self sign-up without email verification ([0010](0010-accounts-email-password-self-sign-up.md)) invites bulk user creation (D13).
 
 ## Decision
 
@@ -27,7 +27,7 @@ A security floor that stops casual guessing and scripted mass sign-up without ex
 
 ## Consequences
 
-- A person can be locked out of their own account for 15 minutes by someone else's failed attempts.
+- A person can be locked out of their own user for 15 minutes by someone else's failed attempts.
 - Users behind a shared IP share the sign-up budget.
 - Known limit: state resets on API restart and is not shared across instances. Revisit at the first multi-instance deployment (shortcut comment in code).
 - Known limit: behind a proxy all clients share one IP (true in dev through the Vite proxy). Revisit at deployment.
@@ -39,3 +39,4 @@ A security floor that stops casual guessing and scripted mass sign-up without ex
 | 2026-11-28 | Created |
 | 2026-11-28 | Added storage (in memory), IP source (connection IP) and known limits (D18, D26) |
 | 2026-11-29 | Recorded the log-in rules: a successful log in resets the failure count (never during a block); a log in that errors is not counted; at most 5 log ins per email are in flight, extra concurrent attempts get 429. Known limit: an in-flight reservation that never settles has no expiry, revisit with a request timeout |
+| 2026-11-29 | Wording: account becomes user (D38); log-in throttle lives in `SessionService` behind the identity context ([0016](0016-api-layering-by-bounded-context-and-versioned-routes.md), D39) |

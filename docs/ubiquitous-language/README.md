@@ -16,10 +16,10 @@
 | API model (DTO) | The `XAPIModel` type that mirrors a JSON response exactly, decoded by a network service and then mapped to a domain model. |
 | Network service | A mobile class that sends an Endpoint through the API client, decodes the raw body into an API model and maps it to a domain model. |
 | Repository | A mobile class that exposes domain models to view models by calling network services, hiding where the data comes from. |
-| Account | A person's identity in Harness, identified by a unique email and a password. |
-| Sign up | Creating an Account with an email and a password typed twice; the person is signed in right after. |
-| Log in | Starting an Account session with an email and password. |
-| Log out | Ending this device's Account session on the server and clearing local state, even if the server call fails. |
-| Signed-in screen | The screen shown while an Account session is active: the Account email and a Log out button. |
-| Account session | A user's sign-in on one device or browser; it expires after 30 days without use (each use extends it) and otherwise ends on Log out. Distinct from the mobile `HTTPSession` / `HttpSession` network seam. |
-| Session token | The opaque random token that identifies an Account session; the client sends it (cookie on web, Bearer header on mobile) and the API stores only its SHA-256 hash. |
+| User | A person's identity in Harness, identified by a unique email and a password. The term Account is retired (D38): use User in code, API and docs. |
+| Sign up | Creating a User with an email and a password typed twice; the person is signed in right after. |
+| Log in | Starting a User session with an email and password. |
+| Log out | Ending this device's User session on the server and clearing local state, even if the server call fails. |
+| Signed-in screen | The screen shown while a User session is active: the User email and a Log out button. |
+| User session | A user's sign-in on one device or browser; it expires after 30 days without use (each use extends it) and otherwise ends on Log out. Distinct from the mobile `HTTPSession` / `HttpSession` network seam. |
+| Session token | The opaque random token that identifies a User session; the client sends it (cookie on web, Bearer header on mobile) and the API stores only its SHA-256 hash. |

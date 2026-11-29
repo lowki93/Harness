@@ -1,4 +1,4 @@
-# 0013 - Account sessions: sliding 30-day expiry, per-device revocation
+# 0013 - User sessions: sliding 30-day expiry, per-device revocation
 
 **Status:** Accepted
 **Date:** 2026-11-28
@@ -35,3 +35,4 @@ Refresh token: rejected, it needs a second token, a refresh endpoint and replay 
 | Date | Change |
 |---|---|
 | 2026-11-28 | Created; supersedes 0011 |
+| 2026-11-29 | Domain term Account session replaced by User session (D38) |

@@ -13,20 +13,20 @@ Sign up, log in and log out ([0010](0010-accounts-email-password-self-sign-up.md
 
 **Carrying it (D17, D27).** Web: cookie `harness_session` set by the API, same origin through the `/api` proxy: `Path=/`, `HttpOnly`, `SameSite=Strict`, `Max-Age` 30 days renewed with the sliding expiry, `Secure` unless `COOKIE_SECURE=false` (Zod-parsed config, documented in the README for http dev). SameSite=Strict plus JSON bodies covers CSRF; no CORS. Mobile: `Authorization: Bearer`. One auth middleware accepts either. Log in and sign up set the cookie and also return the token in the body; web ignores it; iOS turns off URLSession cookie storage.
 
-**Schema (D20, D29).** One migration: `accounts(id uuid pk, email text unique, password_hash, created_at)` with email stored trimmed and lower-cased; `account_sessions(id uuid pk, account_id fk on delete cascade, token_hash unique, created_at, last_used_at timestamptz)`. Expired when `last_used_at` is older than 30 days.
+**Schema (D20, D29, D38, D41).** One migration: `users(id uuid pk, email text unique, password_hash, created_at)` with email stored trimmed and lower-cased; `user_sessions(id uuid pk, user_id fk on delete cascade, token_hash unique, created_at, last_used_at timestamptz)`. Expired when `last_used_at` is older than 30 days.
 
-**Routes (D20), code-first with a security scheme.**
+**Routes (D37), all under `/v1`; `/health` stays unversioned; code-first with a security scheme.**
 
 | Route | Responses |
 |---|---|
-| `POST /accounts` | 201, 400, 409, 429 |
-| `POST /sessions` | 200, 400, 401, 429 |
-| `DELETE /sessions/current` | 204, 401 |
-| `GET /me` | 200 `{email}`, 401 |
+| `POST /v1/auth/sign-up` | 201, 400, 409, 429 |
+| `POST /v1/auth/log-in` | 200, 400, 401, 429 |
+| `POST /v1/auth/log-out` | 204, 401 |
+| `GET /v1/users/me` | 200 `{email}`, 401 |
 
 **Error bodies (D28).** Always `{code}`: `session_expired` or `unauthenticated` (401), `invalid_input` (400), `email_taken` (409), `too_many_attempts` (429). Clients map codes to copy; only `session_expired` shows the expired message. Web and mobile error types carry the decoded code.
 
-**Test seams (D23).** `createApp(deps)` takes an `AccountStore` interface and a clock; tests use an in-memory fake. The Kysely `AccountStore` has an integration test that runs only when `DATABASE_URL` is set; api CI sets it after migrate. Clients keep existing seams (fetch stub, `HTTPSession` / `HttpSession` mocks) plus repository mocks for view models.
+**Test seams (D39).** Services are tested with in-memory repositories and a fake clock; routes in-process through `createApp(deps)`. The Kysely repositories have an integration test that runs only when `DATABASE_URL` is set; api CI sets it after migrate. Clients keep existing seams (fetch stub, `HTTPSession` / `HttpSession` mocks) plus repository mocks for view models.
 
 ## Rationale
 
@@ -46,3 +46,4 @@ JWT: rejected, revocation on log out needs server state anyway.
 | Date | Change |
 |---|---|
 | 2026-11-28 | Created |
+| 2026-11-29 | Routes moved under `/v1` with auth/users names (D37); tables renamed users and user_sessions with user_id, migration 0001 edited in place (D38, D41); test seams per D39, see [0016](0016-api-layering-by-bounded-context-and-versioned-routes.md) |
