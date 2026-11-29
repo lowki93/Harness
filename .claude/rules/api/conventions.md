@@ -18,7 +18,7 @@ Rules for `apps/api`, the Hono API. The OpenAPI contract is generated from this 
 ## 2) Layout by bounded context (ADR 0016)
 
 - One folder per bounded context in `src/` (example: `src/identity/`), with one subfolder per layer:
-  - `routes/`: `createRoute` definitions only.
+  - `routes/`: `createRoute` definitions only. `registerIdentity` in the context's `index.ts` registers them (`app.ts` calls it).
   - `controllers/`: HTTP in and out (parse, cookies, status, error mapping). No business rules.
   - `services/`: business rules, no HTTP. They depend on repository ports and a clock.
   - `repositories/`: ports (interfaces) plus adapters (Kysely, in-memory).

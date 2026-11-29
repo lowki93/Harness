@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
 
 import { logInfo } from "../../shared/log"
+import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
 import type { SessionRepository } from "../repositories/session-repository"
 import type { UserRepository } from "../repositories/user-repository"
@@ -15,8 +16,6 @@ export interface SessionServiceDependencies {
   readonly sessions: SessionRepository
   readonly now: () => Date
 }
-
-const normaliseEmail = (email: string) => email.trim().toLowerCase()
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex")
 

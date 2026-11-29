@@ -25,14 +25,33 @@ const connectionSource = (context: Parameters<typeof getConnInfo>[0]) => {
 export const createAuthController = ({ userService, sessionService, cookieSecure }: AuthControllerDependencies) => {
   const signUp: RouteHandler<typeof signUpRoute, SessionEnv> = async (context) => {
     const result = await userService.signUp({ ...context.req.valid("json"), source: connectionSource(context) })
-    if (!result.ok) return context.json({ code: result.code }, result.code === "email_taken" ? 409 : 429)
+    if (!result.ok) {
+      // Exhaustive: a new service result code fails typecheck until it has a status.
+      switch (result.code) {
+        case "email_taken":
+          return context.json({ code: result.code }, 409)
+        case "too_many_attempts":
+          return context.json({ code: result.code }, 429)
+        default:
+          return result satisfies never
+      }
+    }
     setSessionCookie(context, result.token, cookieSecure)
     return context.json({ token: result.token, email: result.email }, 201)
   }
 
   const logIn: RouteHandler<typeof logInRoute, SessionEnv> = async (context) => {
     const result = await sessionService.logIn(context.req.valid("json"))
-    if (!result.ok) return context.json({ code: result.code }, result.code === "unauthenticated" ? 401 : 429)
+    if (!result.ok) {
+      switch (result.code) {
+        case "unauthenticated":
+          return context.json({ code: result.code }, 401)
+        case "too_many_attempts":
+          return context.json({ code: result.code }, 429)
+        default:
+          return result satisfies never
+      }
+    }
     setSessionCookie(context, result.token, cookieSecure)
     return context.json({ token: result.token, email: result.email }, 200)
   }

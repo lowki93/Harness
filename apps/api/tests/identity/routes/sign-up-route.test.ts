@@ -128,7 +128,10 @@ describe("POST /v1/auth/sign-up throttling", () => {
       fromIp(ip),
     )
   const signUpTimes = async (app: ClockedApp, count: number, ip: string) => {
-    for (let index = 0; index < count; index++) await signUpAs(app, index, ip)
+    for (let index = 0; index < count; index++) {
+      const response = await signUpAs(app, index, ip)
+      expect(response.status).toBe(201)
+    }
   }
 
   test("accepts 10 sign-ups from one connection IP within an hour and returns 429 too_many_attempts on the 11th", async () => {

@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi"
 
 import { errorContent } from "../../shared/errors"
+import { normaliseEmail } from "../domain/email"
 
 export const SessionResponse = z
   .object({ token: z.string(), email: z.string() })
@@ -8,7 +9,7 @@ export const SessionResponse = z
 
 export const SignUpRequest = z
   .object({
-    email: z.string().trim().toLowerCase().max(254).email(),
+    email: z.string().overwrite(normaliseEmail).max(254).email(),
     password: z.string().min(8).max(128),
   })
   .openapi("SignUpRequest")
@@ -16,7 +17,7 @@ export const SignUpRequest = z
 // Only a string of 1 to 128 characters: the sign-up rules must not leak at log in (D32).
 export const LogInRequest = z
   .object({
-    email: z.string().trim().toLowerCase().min(1).max(254),
+    email: z.string().overwrite(normaliseEmail).min(1).max(254),
     password: z.string().min(1).max(128),
   })
   .openapi("LogInRequest")

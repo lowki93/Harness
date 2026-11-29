@@ -57,7 +57,8 @@ describe("UserService.signUp", () => {
   test("returns too_many_attempts from the 11th sign-up of one source within an hour, and not for another source", async () => {
     const { userService } = setup()
     for (let index = 0; index < 10; index++) {
-      await userService.signUp({ email: `user${index}@example.com`, password: "correct horse", source })
+      const accepted = await userService.signUp({ email: `user${index}@example.com`, password: "correct horse", source })
+      expect(accepted.ok).toBe(true)
     }
 
     const blocked = await userService.signUp({ email: "user10@example.com", password: "correct horse", source })
@@ -70,7 +71,8 @@ describe("UserService.signUp", () => {
   test("accepts sign-ups from a source again once the hour has passed", async () => {
     const { userService, advance } = setup()
     for (let index = 0; index < 10; index++) {
-      await userService.signUp({ email: `user${index}@example.com`, password: "correct horse", source })
+      const accepted = await userService.signUp({ email: `user${index}@example.com`, password: "correct horse", source })
+      expect(accepted.ok).toBe(true)
     }
 
     advance(DAY / 24 + 1000)

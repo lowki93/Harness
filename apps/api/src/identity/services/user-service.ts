@@ -1,4 +1,5 @@
 import { logInfo } from "../../shared/log"
+import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
 import type { User } from "../domain/user"
 import type { UserRepository } from "../repositories/user-repository"
@@ -10,8 +11,6 @@ export interface UserServiceDependencies {
   readonly sessionService: SessionService
   readonly now: () => Date
 }
-
-const normaliseEmail = (email: string) => email.trim().toLowerCase()
 
 export const createUserService = ({ users, sessionService, now }: UserServiceDependencies) => {
   const signUpThrottle = createSignUpThrottle(now)

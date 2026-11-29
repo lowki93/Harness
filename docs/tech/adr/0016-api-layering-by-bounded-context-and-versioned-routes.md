@@ -15,7 +15,7 @@ The first business feature (sign up, log in, log out) needs a code layout for `a
 
 | Layer | Folder | Role |
 |---|---|---|
-| Routes | `routes/` | `createRoute` definitions, registered in `app.ts` |
+| Routes | `routes/` | `createRoute` definitions; `registerIdentity` in `identity/index.ts` registers them on the app |
 | Controllers | `controllers/` | HTTP in and out: parse, cookie, status, error mapping |
 | Services | `services/` | `UserService` (sign-up, current user), `SessionService` (log-in, log-out, authenticate, log-in throttle) |
 | Repositories | `repositories/` | Ports `UserRepository`, `SessionRepository`, with Kysely and in-memory adapters |

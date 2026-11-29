@@ -38,14 +38,14 @@ describe("logInfo", () => {
   test("writes one JSON line with message, service, environment and fields to stdout", () => {
     const logged = spyOn(console, "log").mockImplementation(() => {})
 
-    logInfo("auth_log_out", { account_id: "abc" })
+    logInfo("auth_log_out", { user_id: "abc" })
 
     expect(logged).toHaveBeenCalledTimes(1)
     const entry = JSON.parse(String(logged.mock.calls[0]?.[0]))
     expect(entry.message).toBe("auth_log_out")
     expect(entry.service_name).toBe("harness-api")
     expect(typeof entry.environment).toBe("string")
-    expect(entry.account_id).toBe("abc")
+    expect(entry.user_id).toBe("abc")
     logged.mockRestore()
   })
 })
@@ -82,14 +82,14 @@ describe("service_revision", () => {
     const out = spyOn(console, "log").mockImplementation(() => {})
     configureLog({ serviceRevision: "a1b2c3d" })
 
-    logInfo("auth_log_out", { message: "x", service_name: "x", service_revision: "x", environment: "x", account_id: "abc" })
+    logInfo("auth_log_out", { message: "x", service_name: "x", service_revision: "x", environment: "x", user_id: "abc" })
 
     const entry = JSON.parse(String(out.mock.calls[0]?.[0]))
     expect(entry.message).toBe("auth_log_out")
     expect(entry.service_name).toBe("harness-api")
     expect(entry.service_revision).toBe("a1b2c3d")
     expect(entry.environment).not.toBe("x")
-    expect(entry.account_id).toBe("abc")
+    expect(entry.user_id).toBe("abc")
     out.mockRestore()
   })
 })
