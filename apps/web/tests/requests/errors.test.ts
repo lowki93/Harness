@@ -33,4 +33,10 @@ describe("request errors", () => {
 
     await expect(fetchHealth()).rejects.toBeInstanceOf(DecodingError)
   })
+
+  test("leaves the HttpError code undefined when the error body has no code", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ status: "degraded" }, { status: 503 })))
+
+    await expect(fetchHealth()).rejects.toMatchObject({ status: 503, code: undefined })
+  })
 })

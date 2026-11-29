@@ -28,7 +28,8 @@ Code conventions for the React web app in `apps/web`. They describe what the cur
 ## 4) API access
 
 - Call the API only through the generated `@harness/web-client`, via `apiClient` in `src/api.ts`, from a request function in `src/requests/` (`unwrap(apiClient.GET("/health"))`). `apiClient` stays the single entry point.
-- Wrap each call in `unwrap` from `src/requests/errors.ts`: a non-2xx response throws `HttpError(status)`, a rejected fetch throws `TransportError`, an unparsable body throws `DecodingError`. Components only see these typed errors. No runtime schema validation.
+- Wrap each call in `unwrap` from `src/requests/errors.ts`: a non-2xx response throws `HttpError(status, code?)` where `code` is the `ErrorResponse.code` decoded from the body (`invalid_input`, `unauthenticated`, `session_expired`, `email_taken`, `too_many_attempts`) and stays `undefined` for a missing, unparsable or unknown code, a rejected fetch throws `TransportError`, an unparsable body throws `DecodingError`. A call whose success is 204 No Content (`POST /v1/auth/log-out`) uses `unwrapNoContent`, which resolves to `undefined` without a body. Components only see these typed errors. No runtime schema validation.
+- The token never reaches the browser code: `signUp` and `logIn` resolve to `{ email }` only (the HttpOnly cookie carries the session, sent same origin through `/api`), and `src/session-storage.ts` keeps only the email in `localStorage`, guarded against a throwing storage.
 - No hand-written `fetch` calls and no hand-written API types: types come from the generated client.
 - When the contract changes, regenerate with `bun run generate` (the contract is code-first, see `docs/tech/adr/0005-contract-is-code-first.md`). Never edit `packages/web-client` by hand.
 
