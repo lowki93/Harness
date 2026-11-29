@@ -59,7 +59,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const check = useQuery({
     queryKey: ["session"],
     queryFn: fetchCurrentUser,
-    enabled: checkAtLaunch && email !== undefined,
+    enabled: checkAtLaunch,
     retry: false,
     staleTime: Infinity,
     refetchOnWindowFocus: false,

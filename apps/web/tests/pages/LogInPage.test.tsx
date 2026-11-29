@@ -40,6 +40,24 @@ describe("LogInPage", () => {
     localStorage.clear()
   })
 
+  test("goes back to Log in after following the Sign up link", async () => {
+    stubApi()
+    window.history.pushState(null, "", "/signup")
+    window.history.pushState(null, "", "/login")
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <App />
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign up" }))
+    expect(await screen.findByRole("heading", { name: "Sign up" })).toBeInTheDocument()
+    window.history.back()
+
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/login")
+  })
+
   test("shows the Log in form with a link to Sign up", () => {
     stubApi()
 

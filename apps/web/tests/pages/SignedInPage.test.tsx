@@ -25,10 +25,15 @@ const renderAt = (path: string) => {
       <App />
     </QueryClientProvider>,
   )
+  return queryClient
 }
 
-// Lets every pending request, promise and effect run, so an assertion sees the settled UI.
-const flush = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+// Waits until no request is in flight and every effect it triggered has run, so an assertion sees the settled UI.
+const settle = async (queryClient: QueryClient) => {
+  await act(async () => {})
+  await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+  await act(async () => {})
+}
 
 const meCalls = (fetch: ReturnType<typeof stubApi>) =>
   fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === mePath)
@@ -53,10 +58,10 @@ describe("SignedInPage", () => {
   test("stays signed in when the session check succeeds", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json({ email: "ada@example.com" }) })
 
-    renderAt("/")
+    const queryClient = renderAt("/")
 
     await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
-    await flush()
+    await settle(queryClient)
 
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
     expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
@@ -76,11 +81,9 @@ describe("SignedInPage", () => {
   test("checks the session once when the launch check answers 401", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json({ code: "unauthenticated" }, { status: 401 }) })
 
-    renderAt("/")
+    const queryClient = renderAt("/")
     await screen.findByRole("heading", { name: "Log in" })
-    await flush()
-    await flush()
-    await flush()
+    await settle(queryClient)
 
     expect(meCalls(fetch)).toHaveLength(1)
   })
@@ -90,15 +93,13 @@ describe("SignedInPage", () => {
       [mePath]: () => Response.json({ email: "ada@example.com" }),
       [logOutPath]: () => new Response(null, { status: 204 }),
     })
-    renderAt("/")
+    const queryClient = renderAt("/")
     await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
-    await flush()
+    await settle(queryClient)
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }))
     await screen.findByRole("heading", { name: "Log in" })
-    await flush()
-    await flush()
-    await flush()
+    await settle(queryClient)
 
     expect(meCalls(fetch)).toHaveLength(1)
   })
@@ -116,14 +117,72 @@ describe("SignedInPage", () => {
   test("stays signed in when the session check cannot reach the network", async () => {
     const fetch = stubApi({ [mePath]: () => Promise.reject(new TypeError("network down")) })
 
-    renderAt("/")
+    const queryClient = renderAt("/")
 
     await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
-    await flush()
+    await settle(queryClient)
 
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
     expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
+  })
+
+  test("stays signed in when the session check gets a server error", async () => {
+    const fetch = stubApi({ [mePath]: () => Response.json({ code: "internal_error" }, { status: 500 }) })
+
+    const queryClient = renderAt("/")
+
+    await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
+    await settle(queryClient)
+
+    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
+    expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
+  })
+
+  test("does not check the session again when the connection comes back after a failed check", async () => {
+    const fetch = stubApi({ [mePath]: () => Response.json({ code: "internal_error" }, { status: 500 }) })
+    const queryClient = renderAt("/")
+    await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
+    await settle(queryClient)
+
+    await act(async () => {
+      window.dispatchEvent(new Event("offline"))
+      window.dispatchEvent(new Event("online"))
+    })
+    await settle(queryClient)
+
+    expect(meCalls(fetch)).toHaveLength(1)
+  })
+
+  test("does not check the session again when a launch check that failed on the network is invalidated", async () => {
+    const fetch = stubApi({ [mePath]: () => Promise.reject(new TypeError("network down")) })
+    const queryClient = renderAt("/")
+    await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
+    await settle(queryClient)
+
+    await act(() => queryClient.invalidateQueries({ queryKey: ["session"] }))
+    await settle(queryClient)
+
+    expect(meCalls(fetch)).toHaveLength(1)
+  })
+
+  test("does not check the session again after logging out during the launch check and logging in", async () => {
+    const fetch = stubApi({
+      [mePath]: () => new Promise<Response>(() => {}),
+      [logOutPath]: () => new Response(null, { status: 204 }),
+      "/api/v1/auth/log-in": () => Response.json({ token: "secret", email: "ada@example.com" }),
+    })
+    const queryClient = renderAt("/")
+    await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }))
+    await screen.findByRole("heading", { name: "Log in" })
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } })
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+    await screen.findByRole("button", { name: "Log out" })
+    await settle(queryClient)
+
+    expect(meCalls(fetch)).toHaveLength(1)
   })
 
   test("keeps a newer log in when the launch check answers 401 after it", async () => {
@@ -136,7 +195,7 @@ describe("SignedInPage", () => {
       [logOutPath]: () => new Response(null, { status: 204 }),
       "/api/v1/auth/log-in": () => Response.json({ token: "secret", email: "ada@example.com" }),
     })
-    renderAt("/")
+    const queryClient = renderAt("/")
     fireEvent.click(screen.getByRole("button", { name: "Log out" }))
     await screen.findByRole("heading", { name: "Log in" })
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } })
@@ -145,7 +204,7 @@ describe("SignedInPage", () => {
     await screen.findByRole("button", { name: "Log out" })
 
     answerLaunchCheck(Response.json({ code: "unauthenticated" }, { status: 401 }))
-    await flush()
+    await settle(queryClient)
 
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
     expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
