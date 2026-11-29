@@ -1,15 +1,38 @@
-import { useQuery } from "@tanstack/react-query"
-import { fetchHealth } from "./requests/health"
+import { useEffect } from "react"
+import { ApiStatus } from "./components/ApiStatus"
+import { LogInPage } from "./pages/LogInPage"
+import { SignedInPage } from "./pages/SignedInPage"
+import { SignUpPage } from "./pages/SignUpPage"
+import { navigate, resolveRoute, usePathname } from "./router"
+import { SessionProvider, useSession } from "./session"
 
-export const App = () => {
-  const health = useQuery({ queryKey: ["health"], queryFn: fetchHealth })
+const Pages = () => {
+  const { email } = useSession()
+  const pathname = usePathname()
+  const route = resolveRoute(pathname, email !== undefined)
 
-  const message = health.isPending ? "API: checking" : health.isError ? "API unreachable" : `API: ${health.data.status}`
+  useEffect(() => {
+    if (pathname !== route) navigate(route, { replace: true })
+  }, [pathname, route])
 
-  return (
+  switch (route) {
+    case "/login":
+      return <LogInPage />
+    case "/signup":
+      return <SignUpPage />
+    case "/":
+      return <SignedInPage />
+    default:
+      return route satisfies never
+  }
+}
+
+export const App = () => (
+  <SessionProvider>
     <main>
       <h1>Harness</h1>
-      <p role="status">{message}</p>
+      <Pages />
+      <ApiStatus />
     </main>
-  )
-}
+  </SessionProvider>
+)

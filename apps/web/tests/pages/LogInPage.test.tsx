@@ -1,0 +1,150 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { beforeEach, describe, expect, test, vi } from "vitest"
+import { App } from "../../src/App"
+
+type Handler = (request: Request) => Response | Promise<Response>
+
+const stubApi = (handlers: Record<string, Handler> = {}) => {
+  const fetch = vi.fn(async (request: Request) => {
+    const pathname = new URL(request.url).pathname
+    const handler = handlers[pathname]
+    if (handler) return handler(request)
+    if (pathname === "/api/health") return Response.json({ status: "ok" })
+    return new Response("not stubbed", { status: 500 })
+  })
+  vi.stubGlobal("fetch", fetch)
+  return fetch
+}
+
+const renderAt = (path: string) => {
+  window.history.replaceState(null, "", path)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <App />
+    </QueryClientProvider>,
+  )
+}
+
+const fillAndSubmit = (email: string, password: string) => {
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } })
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: password } })
+  fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+}
+
+const logInPath = "/api/v1/auth/log-in"
+
+describe("LogInPage", () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  test("shows the Log in form with a link to Sign up", () => {
+    stubApi()
+
+    renderAt("/login")
+
+    expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Sign up" })).toHaveAttribute("href", "/signup")
+  })
+
+  test("opens Sign up from the link and comes back to Log in", () => {
+    stubApi()
+    renderAt("/login")
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign up" }))
+    expect(screen.getByRole("heading", { name: "Sign up" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/signup")
+
+    fireEvent.click(screen.getByRole("link", { name: "Log in" }))
+    expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/login")
+  })
+
+  test("logs in and lands on the signed-in page with the account email", async () => {
+    const fetch = stubApi({ [logInPath]: () => Response.json({ token: "secret", email: "ada@example.com" }) })
+    renderAt("/login")
+
+    fillAndSubmit("Ada@Example.com", "correct horse")
+
+    expect(await screen.findByText("ada@example.com")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/")
+    expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
+    const request = fetch.mock.calls.map(([call]) => call).find((call) => new URL(call.url).pathname === logInPath)
+    expect(await request?.json()).toEqual({ email: "Ada@Example.com", password: "correct horse" })
+  })
+
+  test("shows Incorrect email or password on a 401 and keeps the input", async () => {
+    stubApi({ [logInPath]: () => Response.json({ code: "unauthenticated" }, { status: 401 }) })
+    renderAt("/login")
+
+    fillAndSubmit("ada@example.com", "wrong password")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect email or password")
+    expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com")
+    expect(screen.getByLabelText("Password")).toHaveValue("wrong password")
+    expect(window.location.pathname).toBe("/login")
+  })
+
+  test("shows Too many attempts on a 429", async () => {
+    stubApi({ [logInPath]: () => Response.json({ code: "too_many_attempts" }, { status: 429 }) })
+    renderAt("/login")
+
+    fillAndSubmit("ada@example.com", "correct horse")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many attempts, try again later")
+  })
+
+  test("shows Something went wrong on a server error and keeps the input", async () => {
+    stubApi({ [logInPath]: () => new Response("boom", { status: 500 }) })
+    renderAt("/login")
+
+    fillAndSubmit("ada@example.com", "correct horse")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
+    expect(screen.getByLabelText("Email")).toHaveValue("ada@example.com")
+  })
+
+  test("shows Something went wrong when the network fails", async () => {
+    stubApi({ [logInPath]: () => Promise.reject(new TypeError("network down")) })
+    renderAt("/login")
+
+    fillAndSubmit("ada@example.com", "correct horse")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
+  })
+
+  test("disables the submit button and shows progress while sending", async () => {
+    stubApi({ [logInPath]: () => new Promise<Response>(() => {}) })
+    renderAt("/login")
+
+    fillAndSubmit("ada@example.com", "correct horse")
+
+    const button = await screen.findByRole("button", { name: "Logging in…" })
+    expect(button).toBeDisabled()
+  })
+
+  test("labels the fields for autofill and submits through a form", () => {
+    stubApi()
+    renderAt("/login")
+
+    expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "email")
+    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "current-password")
+    expect(screen.getByRole("button", { name: "Log in" })).toHaveAttribute("type", "submit")
+  })
+
+  test("masks the password and reveals it with the toggle", () => {
+    stubApi()
+    renderAt("/login")
+    const password = screen.getByLabelText("Password")
+    expect(password).toHaveAttribute("type", "password")
+
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }))
+    expect(password).toHaveAttribute("type", "text")
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }))
+    expect(password).toHaveAttribute("type", "password")
+  })
+})
