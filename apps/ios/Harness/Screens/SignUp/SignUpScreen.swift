@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SignUpScreen: View {
     @State var viewModel: SignUpViewModel
+    private let formatter = AuthErrorFormatter()
     @FocusState private var focus: Field?
 
     private enum Field { case email, password, confirmation }
@@ -31,9 +32,9 @@ struct SignUpScreen: View {
                 errorText(viewModel.confirmationError)
             }
 
-            if let message = viewModel.message {
+            if let error = viewModel.message {
                 Section {
-                    Text(message)
+                    Text(formatter.string(for: error))
                         .foregroundStyle(.red)
                 }
             }
@@ -54,20 +55,20 @@ struct SignUpScreen: View {
         .navigationTitle("Sign up")
         .onChange(of: announcement) { _, announcement in
             if let announcement {
-                AccessibilityNotification.Announcement(announcement).post()
+                AccessibilityNotification.Announcement(formatter.string(for: announcement)).post()
             }
         }
     }
 
     /// The first error on screen, read out to VoiceOver when it appears.
-    private var announcement: String? {
+    private var announcement: SignUpError? {
         viewModel.emailError ?? viewModel.passwordError ?? viewModel.confirmationError ?? viewModel.message
     }
 
     @ViewBuilder
-    private func errorText(_ error: String?) -> some View {
+    private func errorText(_ error: SignUpError?) -> some View {
         if let error {
-            Text(error)
+            Text(formatter.string(for: error))
                 .font(.footnote)
                 .foregroundStyle(.red)
         }

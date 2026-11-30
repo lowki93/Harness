@@ -34,3 +34,4 @@ One reference architecture across the owner's projects. A screen with a single d
 | 2026-11-30 | Created |
 | 2026-11-30 | `Core/Model` also holds validated value types (`Email`, `Password`) that the repository, network service and endpoint accept instead of raw strings (D50) |
 | 2026-11-30 | `Password` has only `init?(new:)` and is used by sign up only; log in sends a plain `String`; `Email` uses the API's exact zod format and never prints a password (D51, supersedes D50 for `Password`) |
+| 2026-12-01 | User-facing text moves out of view models: they expose typed error states and `Design/Formatter/AuthErrorFormatter` renders them from `Resources/Localizable.xcstrings` (English and French); `AuthMessage` and `AuthError+Message` are removed (D52) |

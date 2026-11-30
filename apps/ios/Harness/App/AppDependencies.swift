@@ -34,7 +34,7 @@ final class AppDependencies {
         RootViewModel(repository: makeAuthRepository())
     }
 
-    func makeLogInViewModel(notice: String?, router: any RouterModel) -> LogInViewModel {
+    func makeLogInViewModel(notice: LogInError?, router: any RouterModel) -> LogInViewModel {
         LogInViewModel(repository: makeAuthRepository(), router: router, notice: notice)
     }
 

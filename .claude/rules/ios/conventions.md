@@ -55,12 +55,13 @@ The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders
 - `Core/Services/ModelConvertible/`: `ModelConvertible` protocol and the array conversion strategy (`.allElements`, `.dropFailingElements`).
 - `Core/Services/Network/`: shared infrastructure (`Endpoint`, `HTTPMethod`, `APIConfiguration`, `HTTPSession`, `APIClient`, `TokenProvider`, `APIError`, `ErrorAPIModel`). `Core/Services/Network/<Resource>/`: `<Resource>Endpoint` enum, `<Resource>NetworkService`, `<Resource>APIModel` DTOs.
 - `Core/Services/Storage/`: storage services as actors (see Storage below).
-- `Design/Components/`, `Design/Formatter/` (domain value to user-facing text, such as `AuthError+Message`), `Design/Style/` when a theme exists.
+- `Design/Components/`, `Design/Formatter/` (typed state to localized text, such as `AuthErrorFormatter`), `Design/Style/` when a theme exists.
 - `Screens/<Name>/`: `<Name>Screen` and `<Name>ViewModel`, one folder per screen.
-- `Resources/`: `Assets.xcassets` and any plist.
+- `Resources/`: `Assets.xcassets`, `Localizable.xcstrings` (English source plus French) and any plist.
 
 ### Screens
 
+- View models expose typed states (enums), never user-facing text; formatters in `Design/Formatter` produce the localized text from the String Catalog (D52). Screen labels are catalog keys too.
 - A screen's `init` takes only its view model (`<Name>Screen(viewModel:)`): no repository, no environment entry for a repository (D47).
 - `AppRoute+Destination` builds each screen from `appDependencies.make<Name>ViewModel(...)`. The router comes from the stack's environment and is passed to the factory, since view models navigate through it.
 

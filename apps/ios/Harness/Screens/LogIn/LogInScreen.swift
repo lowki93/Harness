@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LogInScreen: View {
     @State var viewModel: LogInViewModel
+    private let formatter = AuthErrorFormatter()
     @FocusState private var focus: Field?
 
     private enum Field { case email, password }
@@ -22,9 +23,9 @@ struct LogInScreen: View {
                     .onSubmit { submit() }
             }
 
-            if let message = viewModel.message {
+            if let error = viewModel.error {
                 Section {
-                    Text(message)
+                    Text(formatter.string(for: error))
                         .foregroundStyle(.red)
                 }
             }
@@ -45,9 +46,9 @@ struct LogInScreen: View {
             }
         }
         .navigationTitle("Log in")
-        .onChange(of: viewModel.message) { _, message in
-            if let message {
-                AccessibilityNotification.Announcement(message).post()
+        .onChange(of: viewModel.error) { _, error in
+            if let error {
+                AccessibilityNotification.Announcement(formatter.string(for: error)).post()
             }
         }
     }

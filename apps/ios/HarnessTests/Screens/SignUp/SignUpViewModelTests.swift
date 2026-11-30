@@ -27,7 +27,7 @@ struct SignUpViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.confirmationError == "Passwords do not match")
+            #expect(sut.confirmationError == .passwordsDiffer)
             #expect(await repository.calls.isEmpty)
             #expect(test.updatedRoots.isEmpty)
         }
@@ -40,7 +40,7 @@ struct SignUpViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.emailError == "Enter a valid email address")
+            #expect(sut.emailError == .invalidEmail)
             #expect(await repository.calls.isEmpty)
         }
 
@@ -52,7 +52,7 @@ struct SignUpViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.passwordError == "Password must be 8 to 128 characters")
+            #expect(sut.passwordError == .invalidPassword)
             #expect(await repository.calls.isEmpty)
         }
 
@@ -86,7 +86,7 @@ struct SignUpViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.passwordError == "Password must be 8 to 128 characters")
+            #expect(sut.passwordError == .invalidPassword)
             #expect(await repository.calls.isEmpty)
         }
 
@@ -116,20 +116,21 @@ struct SignUpViewModelTests {
         }
 
         @MainActor @Test(arguments: [
-            (AuthError.emailTaken, "An account already exists with this email"),
-            (AuthError.tooManyAttempts, "Too many attempts, try again later"),
-            (AuthError.transport, "Something went wrong, try again later"),
-            (AuthError.unexpected, "Something went wrong, try again later"),
-            (AuthError.invalidInput, "Something went wrong, try again later"),
-        ] as [(AuthError, String)])
-        static func givenRepositoryFailure_whenSubmit_thenShowsTheMessageAndKeepsTheInput(error: AuthError, message: String) async {
+            (AuthError.emailTaken, SignUpError.emailTaken),
+            (AuthError.tooManyAttempts, SignUpError.tooManyAttempts),
+            (AuthError.transport, SignUpError.unexpected),
+            (AuthError.unexpected, SignUpError.unexpected),
+            (AuthError.invalidInput, SignUpError.unexpected),
+            (AuthError.invalidCredentials, SignUpError.unexpected),
+        ] as [(AuthError, SignUpError)])
+        static func givenRepositoryFailure_whenSubmit_thenShowsTheMessageAndKeepsTheInput(error: AuthError, expected: SignUpError) async {
             let repository = AuthRepositoryMock(authResult: .failure(error))
             let test = SignUpViewModelTests()
             let sut = test.makeSUT(repository)
 
             await sut.submit()
 
-            #expect(sut.message == message)
+            #expect(sut.message == expected)
             #expect(sut.email == "ada@example.com")
             #expect(sut.password == "secret123")
             #expect(sut.confirmation == "secret123")

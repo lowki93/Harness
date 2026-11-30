@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Masked password field with a show/hide toggle.
 struct PasswordField: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var text: String
     let contentType: UITextContentType
     var submitLabel: SubmitLabel = .done
@@ -22,7 +22,7 @@ struct PasswordField: View {
             .autocorrectionDisabled()
             .submitLabel(submitLabel)
 
-            Button(isRevealed ? "Hide password" : "Show password", systemImage: isRevealed ? "eye.slash" : "eye") {
+            Button(isRevealed ? LocalizedStringKey("Hide password") : LocalizedStringKey("Show password"), systemImage: isRevealed ? "eye.slash" : "eye") {
                 isRevealed.toggle()
             }
             .labelStyle(.iconOnly)

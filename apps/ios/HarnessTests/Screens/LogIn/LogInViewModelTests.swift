@@ -6,7 +6,7 @@ import Testing
 struct LogInViewModelTests {
     let router = RouterSpy(root: AppRoute.logIn(notice: nil))
 
-    private func makeSUT(_ repository: AuthRepositoryMock, notice: String? = nil) -> LogInViewModel {
+    private func makeSUT(_ repository: AuthRepositoryMock, notice: LogInError? = nil) -> LogInViewModel {
         LogInViewModel(repository: repository, router: router, notice: notice)
     }
 
@@ -17,16 +17,16 @@ struct LogInViewModelTests {
     enum Notice {
         @MainActor @Test static func givenExpiredNotice_whenCreated_thenShowsItAsTheMessage() {
             let router = RouterSpy(root: AppRoute.logIn(notice: nil))
-            let sut = LogInViewModel(repository: AuthRepositoryMock(), router: router, notice: "Your session has expired, please log in again")
+            let sut = LogInViewModel(repository: AuthRepositoryMock(), router: router, notice: .sessionExpired)
 
-            #expect(sut.message == "Your session has expired, please log in again")
+            #expect(sut.error == .sessionExpired)
         }
 
         @MainActor @Test static func givenNoNotice_whenCreated_thenShowsNoMessage() {
             let router = RouterSpy(root: AppRoute.logIn(notice: nil))
             let sut = LogInViewModel(repository: AuthRepositoryMock(), router: router, notice: nil)
 
-            #expect(sut.message == nil)
+            #expect(sut.error == nil)
         }
     }
 
@@ -78,7 +78,7 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.message == "Enter your email and password")
+            #expect(sut.error == .missingInput)
             #expect(await repository.calls.isEmpty)
             #expect(test.updatedRoots.isEmpty)
         }
@@ -93,7 +93,7 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.message == "Incorrect email or password")
+            #expect(sut.error == .incorrectCredentials)
             #expect(await repository.calls.isEmpty)
             #expect(test.updatedRoots.isEmpty)
         }
@@ -112,13 +112,13 @@ struct LogInViewModelTests {
         }
 
         @MainActor @Test(arguments: [
-            (AuthError.invalidCredentials, "Incorrect email or password"),
-            (AuthError.tooManyAttempts, "Too many attempts, try again later"),
-            (AuthError.invalidInput, "Enter your email and password"),
-            (AuthError.transport, "Something went wrong, try again later"),
-            (AuthError.unexpected, "Something went wrong, try again later"),
-        ] as [(AuthError, String)])
-        static func givenRepositoryFailure_whenSubmit_thenShowsTheMessageAndKeepsTheInput(error: AuthError, message: String) async {
+            (AuthError.invalidCredentials, LogInError.incorrectCredentials),
+            (AuthError.tooManyAttempts, LogInError.tooManyAttempts),
+            (AuthError.invalidInput, LogInError.missingInput),
+            (AuthError.transport, LogInError.unexpected),
+            (AuthError.unexpected, LogInError.unexpected),
+        ] as [(AuthError, LogInError)])
+        static func givenRepositoryFailure_whenSubmit_thenShowsTheMessageAndKeepsTheInput(error: AuthError, expected: LogInError) async {
             let repository = AuthRepositoryMock(authResult: .failure(error))
             let test = LogInViewModelTests()
             let sut = test.makeSUT(repository)
@@ -127,7 +127,7 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.message == message)
+            #expect(sut.error == expected)
             #expect(sut.email == "ada@example.com")
             #expect(sut.password == "secret123")
             #expect(!sut.isSending)
@@ -137,13 +137,13 @@ struct LogInViewModelTests {
         @MainActor @Test static func givenAPreviousMessage_whenSubmitSucceeds_thenClearsIt() async {
             let repository = AuthRepositoryMock()
             let test = LogInViewModelTests()
-            let sut = test.makeSUT(repository, notice: "Your session has expired, please log in again")
+            let sut = test.makeSUT(repository, notice: .sessionExpired)
             sut.email = "ada@example.com"
             sut.password = "secret123"
 
             await sut.submit()
 
-            #expect(sut.message == nil)
+            #expect(sut.error == nil)
         }
     }
 

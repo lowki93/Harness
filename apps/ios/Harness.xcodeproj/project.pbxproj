@@ -155,6 +155,7 @@
 			knownRegions = (
 				en,
 				Base,
+				fr,
 			);
 			mainGroup = A10000000000000000000005;
 			packageReferences = (

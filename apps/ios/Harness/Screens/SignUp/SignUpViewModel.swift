@@ -2,16 +2,29 @@ import Foundation
 import Observation
 import SwiftRouting
 
+/// What the sign-up screen reports, per field or for the whole form; the text comes from `AuthErrorFormatter` (D52).
+enum SignUpError: Equatable {
+    case invalidEmail, invalidPassword, passwordsDiffer, emailTaken, tooManyAttempts, unexpected
+
+    init(_ error: AuthError) {
+        switch error {
+        case .emailTaken: self = .emailTaken
+        case .tooManyAttempts: self = .tooManyAttempts
+        default: self = .unexpected
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class SignUpViewModel {
     var email = ""
     var password = ""
     var confirmation = ""
-    private(set) var emailError: String?
-    private(set) var passwordError: String?
-    private(set) var confirmationError: String?
-    private(set) var message: String?
+    private(set) var emailError: SignUpError?
+    private(set) var passwordError: SignUpError?
+    private(set) var confirmationError: SignUpError?
+    private(set) var message: SignUpError?
     private(set) var isSending = false
 
     var canSubmit: Bool { !isSending }
@@ -28,9 +41,9 @@ final class SignUpViewModel {
         guard canSubmit else { return }
         let validEmail = Email(email)
         let validPassword = Password(new: password)
-        emailError = validEmail == nil ? AuthMessage.invalidEmail : nil
-        passwordError = validPassword == nil ? AuthMessage.invalidPassword : nil
-        confirmationError = password == confirmation ? nil : AuthMessage.passwordsDiffer
+        emailError = validEmail == nil ? .invalidEmail : nil
+        passwordError = validPassword == nil ? .invalidPassword : nil
+        confirmationError = password == confirmation ? nil : .passwordsDiffer
         message = nil
         guard let validEmail, let validPassword, confirmationError == nil else { return }
 
@@ -42,7 +55,7 @@ final class SignUpViewModel {
             router.popToRoot()
             router.update(root: AppRoute.signedIn(email: user.email, verifySession: false))
         } catch {
-            message = error.signUpMessage
+            message = SignUpError(error)
         }
     }
 }

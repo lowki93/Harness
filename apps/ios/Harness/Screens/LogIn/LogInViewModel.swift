@@ -2,12 +2,28 @@ import Foundation
 import Observation
 import SwiftRouting
 
+/// What the log-in screen reports; the text comes from `AuthErrorFormatter` (D52).
+enum LogInError: Equatable {
+    case missingInput, incorrectCredentials, tooManyAttempts, unexpected
+    /// A notice carried in by the route, not a failure of this screen.
+    case sessionExpired
+
+    init(_ error: AuthError) {
+        switch error {
+        case .invalidCredentials: self = .incorrectCredentials
+        case .tooManyAttempts: self = .tooManyAttempts
+        case .invalidInput: self = .missingInput
+        default: self = .unexpected
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class LogInViewModel {
     var email = ""
     var password = ""
-    private(set) var message: String?
+    private(set) var error: LogInError?
     private(set) var isSending = false
 
     var canSubmit: Bool { !isSending }
@@ -15,32 +31,32 @@ final class LogInViewModel {
     @ObservationIgnored private let repository: any AuthRepository
     @ObservationIgnored private let router: any RouterModel
 
-    init(repository: any AuthRepository, router: any RouterModel, notice: String?) {
+    init(repository: any AuthRepository, router: any RouterModel, notice: LogInError?) {
         self.repository = repository
         self.router = router
-        self.message = notice
+        self.error = notice
     }
 
     func submit() async {
         guard canSubmit else { return }
         // Log in only checks that something was typed; the sign-up password rule must not leak here (D32, D51).
         guard !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !password.isEmpty else {
-            message = AuthMessage.missingLogInInput
+            error = .missingInput
             return
         }
         // No account can have a malformed email, so answer like the API would, without a request.
         guard let email = Email(email) else {
-            message = AuthMessage.incorrectCredentials
+            error = .incorrectCredentials
             return
         }
-        message = nil
+        error = nil
         isSending = true
         defer { isSending = false }
         do {
             let user = try await repository.logIn(email: email, password: password)
             router.update(root: AppRoute.signedIn(email: user.email, verifySession: false))
         } catch {
-            message = error.logInMessage
+            self.error = LogInError(error)
         }
     }
 

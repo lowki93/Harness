@@ -50,7 +50,7 @@ final class SignedInViewModel {
             switch error {
             case .sessionExpired:
                 end()
-                router.update(root: AppRoute.logIn(notice: AuthMessage.sessionExpired))
+                router.update(root: AppRoute.logIn(notice: .sessionExpired))
             case .signedOut:
                 end()
                 router.update(root: AppRoute.logIn(notice: nil))

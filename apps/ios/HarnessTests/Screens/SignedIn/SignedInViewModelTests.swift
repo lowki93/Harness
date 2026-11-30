@@ -69,7 +69,7 @@ struct SignedInViewModelTests {
 
             await sut.verify()
 
-            #expect(test.updatedRoots == [.logIn(notice: "Your session has expired, please log in again")])
+            #expect(test.updatedRoots == [.logIn(notice: .sessionExpired)])
         }
 
         @MainActor @Test static func givenSignedOutByTheServer_whenVerify_thenReturnsToLogInSilently() async {
