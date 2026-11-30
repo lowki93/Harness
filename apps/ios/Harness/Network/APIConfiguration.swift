@@ -5,11 +5,7 @@ struct APIConfiguration: Sendable, Equatable {
 
     /// Base URL of the current build configuration.
     static var current: APIConfiguration {
-        #if DEBUG
-        APIConfiguration(baseURL: URL(string: "http://localhost:3000")!)
-        #else
-        // shortcut: no production API is deployed yet, so Release reuses the dev URL as a placeholder.
-        APIConfiguration(baseURL: URL(string: "http://localhost:3000")!)
-        #endif
+        // shortcut: no production API is deployed yet, so every build uses the dev tunnel to the local API (D45).
+        APIConfiguration(baseURL: URL(string: "https://equal-catering-tropics.ngrok-free.dev")!)
     }
 }

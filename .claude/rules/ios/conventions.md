@@ -90,7 +90,7 @@ Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository`
 - No DI framework. `@MainActor final class AppDependencies` is the composition root with `make…()` factories returning protocol types.
 - It owns one shared `URLSession` (10 s request timeout, no cookie storage) and builds the `JSONDecoder` (`convertFromSnakeCase`, `iso8601` dates when the API needs them) injected into services.
 - No other layer reads `AppDependencies`.
-- The base URL comes from `APIConfiguration.current` (`#if DEBUG`).
+- The base URL comes from `APIConfiguration.current`: the dev tunnel `https://equal-catering-tropics.ngrok-free.dev` for every build until a production API exists (D45).
 
 ## 7) Skills to load
 

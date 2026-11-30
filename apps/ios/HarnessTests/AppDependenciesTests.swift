@@ -18,7 +18,7 @@ struct AppDependenciesTests {
 
     #if DEBUG
     @Test func givenDebugBuild_whenMakeAPIConfiguration_thenBaseURLIsLocalhost() {
-        #expect(sut.makeAPIConfiguration().baseURL == URL(string: "http://localhost:3000"))
+        #expect(sut.makeAPIConfiguration().baseURL == URL(string: "https://equal-catering-tropics.ngrok-free.dev"))
     }
     #endif
 }
