@@ -32,7 +32,7 @@ struct RootViewModelTests {
             session: Session(token: "tok_abc123", email: "ada@example.com"),
             loadError: SessionStorageMockError.unreadable
         )
-        let repository = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+        let repository = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: UserNetworkServiceMock(), storage: storage)
         let sut = RootViewModel(repository: repository)
 
         await sut.load()

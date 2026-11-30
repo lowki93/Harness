@@ -37,14 +37,4 @@ struct AuthEndpointTests {
         #expect(sut.headers.isEmpty)
         #expect(sut.requiresAuthentication)
     }
-
-    @Test func givenMe_thenGetsAndRequiresAuthentication() {
-        let sut = AuthEndpoint.me
-
-        #expect(sut.path == "/v1/users/me")
-        #expect(sut.method == .get)
-        #expect(sut.body == nil)
-        #expect(sut.headers.isEmpty)
-        #expect(sut.requiresAuthentication)
-    }
 }

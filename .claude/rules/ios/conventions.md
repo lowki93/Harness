@@ -17,6 +17,8 @@ Swift and SwiftUI coding rules for the iOS app in `apps/ios/` (iOS 18, Swift 6).
 
 - `private` by default; widen to `internal` only when another file needs it.
 - No `public` in the app target unless a module boundary requires it.
+- Every private helper function of a type lives in a `private extension` of that type, below the type, never among its stored properties and public members (D54).
+- No nested `switch`: match on value patterns in one flat switch, e.g. `case .httpStatus(_, "invalid_input"): .invalidInput` (D54).
 
 ## 3) Concurrency
 
@@ -73,7 +75,7 @@ The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders
 
 ### Endpoint
 
-- One internal `enum` per resource conforming to `Endpoint`, one case per call.
+- One internal `enum` per resource conforming to `Endpoint`, one case per call: `AuthEndpoint` holds `/v1/auth/*`, `UserEndpoint` holds `/v1/users/me` (D54), each with its own network service.
 - `path`, `method` and `queryItems` are `switch`-based; `method`, `queryItems`, `headers` and `body` default to `.get`, `[]`, `[:]` and `nil`.
 - `body` is already-encoded JSON `Data`; the client adds `Content-Type: application/json` when it is set. The Bearer token is never set by hand (D48): each endpoint declares `requiresAuthentication` (default `true`) and the client attaches the token. Public cases, such as sign-up and log-in, return `false`.
 

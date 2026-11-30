@@ -35,7 +35,7 @@ struct AppDependenciesTests {
     @Test func givenSavedSession_whenClientSendsAuthenticatedRequest_thenCarriesTheStoredBearer() async throws {
         try await sut.sessionStorage.save(Session(token: "tok_abc123", email: "ada@example.com"))
 
-        _ = try await sut.makeAPIClient().send(AuthEndpoint.me)
+        _ = try await sut.makeAPIClient().send(UserEndpoint.me)
 
         let request = try #require(await session.requests.first)
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok_abc123")

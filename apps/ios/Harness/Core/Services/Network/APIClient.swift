@@ -39,8 +39,10 @@ struct DefaultAPIClient: APIClient {
         }
         return data
     }
+}
 
-    private func makeRequest(for endpoint: some Endpoint) async throws(APIError) -> URLRequest {
+private extension DefaultAPIClient {
+    func makeRequest(for endpoint: some Endpoint) async throws(APIError) -> URLRequest {
         let url = configuration.baseURL.appending(path: endpoint.path)
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             throw .invalidURL

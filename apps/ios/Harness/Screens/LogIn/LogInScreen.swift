@@ -52,8 +52,10 @@ struct LogInScreen: View {
             }
         }
     }
+}
 
-    private func submit() {
+private extension LogInScreen {
+    func submit() {
         Task { await viewModel.submit() }
     }
 }

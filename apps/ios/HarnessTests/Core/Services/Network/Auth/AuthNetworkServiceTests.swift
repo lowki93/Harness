@@ -32,31 +32,12 @@ struct AuthNetworkServiceTests {
         #expect(await client.endpoints == [.logOut])
     }
 
-    @Test func givenMeFixture_whenMe_thenReturnsUser() async throws {
-        let client = APIClientMock(result: .success(try Fixture.data("me")))
-        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
-
-        let user = try await sut.me()
-
-        #expect(user == User(email: "ada@example.com"))
-        #expect(await client.endpoints == [.me])
-    }
-
     @Test func givenAPIError_whenLogIn_thenPropagatesIt() async {
         let client = APIClientMock(result: .failure(.httpStatus(401, code: "unauthenticated")))
         let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
 
         await #expect(throws: APIError.httpStatus(401, code: "unauthenticated")) {
             _ = try await sut.logIn(email: .fixture("a@b.co"), password: "x")
-        }
-    }
-
-    @Test func givenMalformedBody_whenMe_thenDecodingErrorPropagates() async {
-        let client = APIClientMock(result: .success(Data("{}".utf8)))
-        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
-
-        await #expect(throws: DecodingError.self) {
-            _ = try await sut.me()
         }
     }
 }

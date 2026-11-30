@@ -34,8 +34,10 @@ struct AuthErrorFormatter {
         case .unexpected: localized("auth.error.unexpected")
         }
     }
+}
 
-    private func localized(_ key: String.LocalizationValue) -> String {
+private extension AuthErrorFormatter {
+    func localized(_ key: String.LocalizationValue) -> String {
         String(localized: LocalizedStringResource(key, table: "Localizable", locale: locale))
     }
 }

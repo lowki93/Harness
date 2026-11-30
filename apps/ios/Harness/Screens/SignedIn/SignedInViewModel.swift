@@ -41,8 +41,10 @@ final class SignedInViewModel {
             task.cancel()
         }
     }
+}
 
-    private func runVerification() async {
+private extension SignedInViewModel {
+    func runVerification() async {
         do {
             _ = try await repository.verifySession()
         } catch {
@@ -60,7 +62,7 @@ final class SignedInViewModel {
         }
     }
 
-    private func end() {
+    func end() {
         isEnded = true
         verification?.cancel()
     }

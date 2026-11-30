@@ -29,12 +29,14 @@ protocol AuthRepository: Sendable {
 
 actor DefaultAuthRepository: AuthRepository {
     private let networkService: any AuthNetworkService
+    private let userService: any UserNetworkService
     private let storage: any SessionStorage
     /// Bumped on every save and clear, so a late verification can tell its session was replaced (D16).
     private var generation = 0
 
-    init(networkService: any AuthNetworkService, storage: any SessionStorage) {
+    init(networkService: any AuthNetworkService, userService: any UserNetworkService, storage: any SessionStorage) {
         self.networkService = networkService
+        self.userService = userService
         self.storage = storage
     }
 
@@ -83,7 +85,7 @@ actor DefaultAuthRepository: AuthRepository {
             throw .transport
         }
         do {
-            return try await networkService.me()
+            return try await userService.me()
         } catch let error as APIError {
             if case .httpStatus(401, let code) = error {
                 if generation == startedAt {
@@ -96,8 +98,10 @@ actor DefaultAuthRepository: AuthRepository {
             throw .unexpected
         }
     }
+}
 
-    private func open(_ request: () async throws -> Session) async throws(AuthError) -> Session {
+private extension DefaultAuthRepository {
+    func open(_ request: () async throws -> Session) async throws(AuthError) -> Session {
         let session: Session
         do {
             session = try await request()
@@ -115,26 +119,20 @@ actor DefaultAuthRepository: AuthRepository {
         return session
     }
 
-    private func clearSession() async {
+    func clearSession() async {
         generation += 1
         await storage.clear()
     }
 
-    private static func map(_ error: APIError) -> AuthError {
+    static func map(_ error: APIError) -> AuthError {
         switch error {
-        case .transport:
-            .transport
-        case .httpStatus(_, let code):
-            switch code {
-            case "invalid_input": .invalidInput
-            case "email_taken": .emailTaken
-            case "too_many_attempts": .tooManyAttempts
-            case "unauthenticated": .invalidCredentials
-            case "session_expired": .sessionExpired
-            default: .unexpected
-            }
-        case .invalidURL, .invalidResponse:
-            .unexpected
+        case .transport: .transport
+        case .httpStatus(_, "invalid_input"): .invalidInput
+        case .httpStatus(_, "email_taken"): .emailTaken
+        case .httpStatus(_, "too_many_attempts"): .tooManyAttempts
+        case .httpStatus(_, "unauthenticated"): .invalidCredentials
+        case .httpStatus(_, "session_expired"): .sessionExpired
+        case .httpStatus, .invalidURL, .invalidResponse: .unexpected
         }
     }
 }

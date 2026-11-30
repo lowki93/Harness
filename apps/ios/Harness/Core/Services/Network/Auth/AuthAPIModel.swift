@@ -9,14 +9,3 @@ extension SessionAPIModel: ModelConvertible {
         Session(token: token, email: email)
     }
 }
-
-/// `MeResponse` of `GET /v1/users/me`.
-struct MeAPIModel: Decodable, Sendable {
-    let email: String
-}
-
-extension MeAPIModel: ModelConvertible {
-    func toModel() throws -> User {
-        User(email: email)
-    }
-}

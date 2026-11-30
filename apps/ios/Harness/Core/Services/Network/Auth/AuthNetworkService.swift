@@ -4,7 +4,6 @@ protocol AuthNetworkService: Sendable {
     func signUp(email: Email, password: Password) async throws -> Session
     func logIn(email: Email, password: String) async throws -> Session
     func logOut() async throws
-    func me() async throws -> User
 }
 
 struct DefaultAuthNetworkService: AuthNetworkService {
@@ -28,10 +27,5 @@ struct DefaultAuthNetworkService: AuthNetworkService {
 
     func logOut() async throws {
         _ = try await apiClient.send(AuthEndpoint.logOut)
-    }
-
-    func me() async throws -> User {
-        let data = try await apiClient.send(AuthEndpoint.me)
-        return try decoder.decode(MeAPIModel.self, from: data).toModel()
     }
 }

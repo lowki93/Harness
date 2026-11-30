@@ -13,7 +13,7 @@ struct AuthRepositoryTests {
         @Test static func givenSuccess_whenSignUp_thenStoresSessionAndReturnsUser() async throws {
             let service = AuthNetworkServiceMock()
             let storage = SessionStorageMock()
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: storage)
 
             let user = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
 
@@ -31,7 +31,7 @@ struct AuthRepositoryTests {
         static func givenAPIFailure_whenSignUp_thenMapsToDomainErrorAndStoresNothing(status: Int, code: String?, expected: AuthError) async {
             let service = AuthNetworkServiceMock(sessionResult: AuthRepositoryTests.apiFailure(status, code))
             let storage = SessionStorageMock()
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: storage)
 
             await #expect(throws: expected) {
                 _ = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
@@ -41,7 +41,7 @@ struct AuthRepositoryTests {
 
         @Test static func givenTransportFailure_whenSignUp_thenThrowsTransport() async {
             let service = AuthNetworkServiceMock(sessionResult: .failure(APIError.transport(URLError(.notConnectedToInternet))))
-            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: SessionStorageMock())
 
             await #expect(throws: AuthError.transport) {
                 _ = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
@@ -50,7 +50,7 @@ struct AuthRepositoryTests {
 
         @Test static func givenStorageFailure_whenSignUp_thenThrowsUnexpected() async {
             let storage = SessionStorageMock(saveError: URLError(.cannotWriteToFile))
-            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: UserNetworkServiceMock(), storage: storage)
 
             await #expect(throws: AuthError.unexpected) {
                 _ = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
@@ -62,7 +62,7 @@ struct AuthRepositoryTests {
         @Test static func givenSuccess_whenLogIn_thenStoresSessionAndReturnsUser() async throws {
             let service = AuthNetworkServiceMock()
             let storage = SessionStorageMock()
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: storage)
 
             let user = try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
 
@@ -73,7 +73,7 @@ struct AuthRepositoryTests {
 
         @Test static func givenWrongCredentials_whenLogIn_thenThrowsInvalidCredentials() async {
             let service = AuthNetworkServiceMock(sessionResult: AuthRepositoryTests.apiFailure(401, "unauthenticated"))
-            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: SessionStorageMock())
 
             await #expect(throws: AuthError.invalidCredentials) {
                 _ = try await sut.logIn(email: .fixture("a@b.co"), password: "bad")
@@ -82,7 +82,7 @@ struct AuthRepositoryTests {
 
         @Test static func givenThrottled_whenLogIn_thenThrowsTooManyAttempts() async {
             let service = AuthNetworkServiceMock(sessionResult: AuthRepositoryTests.apiFailure(429, "too_many_attempts"))
-            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: SessionStorageMock())
 
             await #expect(throws: AuthError.tooManyAttempts) {
                 _ = try await sut.logIn(email: .fixture("a@b.co"), password: "bad")
@@ -94,7 +94,7 @@ struct AuthRepositoryTests {
         @Test static func givenStoredSession_whenLogOut_thenCallsAPIAndClears() async {
             let service = AuthNetworkServiceMock()
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: storage)
 
             await sut.logOut()
 
@@ -105,7 +105,7 @@ struct AuthRepositoryTests {
         @Test static func givenAPIFailure_whenLogOut_thenStillClears() async {
             let service = AuthNetworkServiceMock(logOutResult: .failure(APIError.transport(URLError(.timedOut))))
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: storage)
 
             await sut.logOut()
 
@@ -115,7 +115,7 @@ struct AuthRepositoryTests {
         @Test static func givenHTTPError_whenLogOut_thenStillClears() async {
             let service = AuthNetworkServiceMock(logOutResult: .failure(APIError.httpStatus(401, code: "unauthenticated")))
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: storage)
 
             await sut.logOut()
 
@@ -126,7 +126,7 @@ struct AuthRepositoryTests {
         @Test static func givenNoSession_whenLogOut_thenNoCallAndStillClears() async {
             let service = AuthNetworkServiceMock()
             let storage = SessionStorageMock()
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: storage)
 
             await sut.logOut()
 
@@ -139,7 +139,7 @@ struct AuthRepositoryTests {
         @Test static func givenStoredSession_whenLogOutCallIsInFlight_thenLocalSessionIsStillStored() async {
             let service = AuthNetworkServiceMock(holds: .logOut)
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: storage)
 
             let logOut = Task { await sut.logOut() }
             var started = service.heldCallStarted.makeAsyncIterator()
@@ -158,7 +158,7 @@ struct AuthRepositoryTests {
     enum StorageReadError {
         @Test static func givenStorageReadErrorAndStoredEmail_whenStoredUser_thenReturnsUserAndKeepsSession() async {
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored, loadError: SessionStorageMockError.unreadable)
-            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: UserNetworkServiceMock(), storage: storage)
 
             #expect(await sut.storedUser() == User(email: "ada@example.com"))
             #expect(await storage.clearCount == 0)
@@ -166,7 +166,7 @@ struct AuthRepositoryTests {
 
         @Test static func givenStorageReadErrorAndNoStoredEmail_whenStoredUser_thenNil() async {
             let storage = SessionStorageMock(loadError: SessionStorageMockError.unreadable)
-            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: UserNetworkServiceMock(), storage: storage)
 
             #expect(await sut.storedUser() == nil)
             #expect(await storage.clearCount == 0)
@@ -174,7 +174,7 @@ struct AuthRepositoryTests {
 
         @Test static func givenStorageReadError_whenVerify_thenThrowsTransportAndKeepsSession() async {
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored, loadError: SessionStorageMockError.unreadable)
-            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: UserNetworkServiceMock(), storage: storage)
 
             await #expect(throws: AuthError.transport) { _ = try await sut.verifySession() }
             #expect(await storage.clearCount == 0)
@@ -182,7 +182,7 @@ struct AuthRepositoryTests {
 
         @Test static func givenStorageReadError_whenLogOut_thenStillClears() async {
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored, loadError: SessionStorageMockError.unreadable)
-            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: UserNetworkServiceMock(), storage: storage)
 
             await sut.logOut()
 
@@ -193,13 +193,13 @@ struct AuthRepositoryTests {
     enum Session_ {
         @Test static func givenStoredSession_whenStoredUser_thenReturnsEmail() async {
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: UserNetworkServiceMock(), storage: storage)
 
             #expect(await sut.storedUser() == User(email: "ada@example.com"))
         }
 
         @Test static func givenNoSession_whenStoredUser_thenNil() async {
-            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: UserNetworkServiceMock(), storage: SessionStorageMock())
 
             #expect(await sut.storedUser() == nil)
         }
@@ -207,9 +207,9 @@ struct AuthRepositoryTests {
 
     enum VerifySession {
         @Test static func givenValidSession_whenVerify_thenReturnsUserAndKeepsSession() async throws {
-            let service = AuthNetworkServiceMock()
+            let service = UserNetworkServiceMock()
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: service, storage: storage)
 
             let user = try await sut.verifySession()
 
@@ -219,36 +219,36 @@ struct AuthRepositoryTests {
         }
 
         @Test static func givenSessionExpired_whenVerify_thenThrowsExpiredAndClears() async {
-            let service = AuthNetworkServiceMock(meResult: .failure(APIError.httpStatus(401, code: "session_expired")))
+            let service = UserNetworkServiceMock(meResult: .failure(APIError.httpStatus(401, code: "session_expired")))
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: service, storage: storage)
 
             await #expect(throws: AuthError.sessionExpired) { _ = try await sut.verifySession() }
             #expect(await storage.session == nil)
         }
 
         @Test static func givenOtherUnauthorized_whenVerify_thenThrowsSignedOutAndClears() async {
-            let service = AuthNetworkServiceMock(meResult: .failure(APIError.httpStatus(401, code: "unauthenticated")))
+            let service = UserNetworkServiceMock(meResult: .failure(APIError.httpStatus(401, code: "unauthenticated")))
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: service, storage: storage)
 
             await #expect(throws: AuthError.signedOut) { _ = try await sut.verifySession() }
             #expect(await storage.session == nil)
         }
 
         @Test static func givenTransportError_whenVerify_thenThrowsTransportAndKeepsSession() async {
-            let service = AuthNetworkServiceMock(meResult: .failure(APIError.transport(URLError(.notConnectedToInternet))))
+            let service = UserNetworkServiceMock(meResult: .failure(APIError.transport(URLError(.notConnectedToInternet))))
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: service, storage: storage)
 
             await #expect(throws: AuthError.transport) { _ = try await sut.verifySession() }
             #expect(await storage.session == AuthRepositoryTests.stored)
         }
 
         @Test static func givenStorageReadError_whenVerify_thenThrowsTransportAndKeepsSession() async {
-            let service = AuthNetworkServiceMock()
+            let service = UserNetworkServiceMock()
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored, loadError: SessionStorageMockError.unreadable)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: service, storage: storage)
 
             await #expect(throws: AuthError.transport) { _ = try await sut.verifySession() }
             #expect(await storage.clearCount == 0)
@@ -257,8 +257,8 @@ struct AuthRepositoryTests {
         }
 
         @Test static func givenNoSession_whenVerify_thenThrowsSignedOutWithoutCall() async {
-            let service = AuthNetworkServiceMock()
-            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+            let service = UserNetworkServiceMock()
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: service, storage: SessionStorageMock())
 
             await #expect(throws: AuthError.signedOut) { _ = try await sut.verifySession() }
             #expect(await service.calls.isEmpty)
@@ -268,13 +268,10 @@ struct AuthRepositoryTests {
     enum LateVerification {
         @Test static func givenLogOutAndLogInDuringVerification_whenLateUnauthorizedArrives_thenNewerSessionIsKept() async throws {
             let bob = Session(token: "tok_bob", email: "bob@example.com")
-            let service = AuthNetworkServiceMock(
-                sessionResult: .success(bob),
-                meResult: .failure(APIError.httpStatus(401, code: "session_expired")),
-                holds: .me
-            )
+            let service = UserNetworkServiceMock(meResult: .failure(APIError.httpStatus(401, code: "session_expired")), holds: true)
+            let auth = AuthNetworkServiceMock(sessionResult: .success(bob))
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: auth, userService: service, storage: storage)
 
             let verification = Task { try await sut.verifySession() }
             var started = service.heldCallStarted.makeAsyncIterator()
@@ -289,12 +286,10 @@ struct AuthRepositoryTests {
 
         @Test static func givenLogOutAndLogInDuringStorageLoad_whenLateUnauthorizedArrives_thenNewerSessionIsKept() async throws {
             let bob = Session(token: "tok_bob", email: "bob@example.com")
-            let service = AuthNetworkServiceMock(
-                sessionResult: .success(bob),
-                meResult: .failure(APIError.httpStatus(401, code: "session_expired"))
-            )
+            let service = UserNetworkServiceMock(meResult: .failure(APIError.httpStatus(401, code: "session_expired")))
+            let auth = AuthNetworkServiceMock(sessionResult: .success(bob))
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored, holdsFirstLoad: true)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: auth, userService: service, storage: storage)
 
             let verification = Task { try await sut.verifySession() }
             var started = storage.heldLoadStarted.makeAsyncIterator()
@@ -308,9 +303,9 @@ struct AuthRepositoryTests {
         }
 
         @Test static func givenNoNewSession_whenLateUnauthorizedArrives_thenStoredSessionIsStillCleared() async {
-            let service = AuthNetworkServiceMock(meResult: .failure(APIError.httpStatus(401, code: "session_expired")), holds: .me)
+            let service = UserNetworkServiceMock(meResult: .failure(APIError.httpStatus(401, code: "session_expired")), holds: true)
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
-            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: service, storage: storage)
 
             let verification = Task { try await sut.verifySession() }
             var started = service.heldCallStarted.makeAsyncIterator()

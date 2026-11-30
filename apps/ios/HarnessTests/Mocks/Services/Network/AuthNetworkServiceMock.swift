@@ -8,11 +8,9 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         case signUp(email: Email, password: Password)
         case logIn(email: Email, password: String)
         case logOut
-        case me
     }
 
     enum Held {
-        case me
         case logOut
     }
 
@@ -21,7 +19,6 @@ actor AuthNetworkServiceMock: AuthNetworkService {
     nonisolated let heldCallStarted: AsyncStream<Void>
     private let sessionResult: Result<Session, any Error>
     private let logOutResult: Result<Void, any Error>
-    private let meResult: Result<User, any Error>
     private let held: Held?
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
@@ -29,14 +26,12 @@ actor AuthNetworkServiceMock: AuthNetworkService {
     init(
         sessionResult: Result<Session, any Error> = .success(Session(token: "tok_abc123", email: "ada@example.com")),
         logOutResult: Result<Void, any Error> = .success(()),
-        meResult: Result<User, any Error> = .success(User(email: "ada@example.com")),
         holds held: Held? = nil
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.held = held
         self.sessionResult = sessionResult
         self.logOutResult = logOutResult
-        self.meResult = meResult
     }
 
     func signUp(email: Email, password: Password) async throws -> Session {
@@ -53,12 +48,6 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         calls.append(.logOut)
         if held == .logOut { await hold() }
         try logOutResult.get()
-    }
-
-    func me() async throws -> User {
-        calls.append(.me)
-        if held == .me { await hold() }
-        return try meResult.get()
     }
 
     /// Resumes the held call.

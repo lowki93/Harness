@@ -9,12 +9,6 @@ struct AuthAPIModelTests {
         #expect(try dto.toModel() == Session(token: "tok_abc123", email: "ada@example.com"))
     }
 
-    @Test func givenMeFixture_whenToModel_thenUserHasEmail() throws {
-        let dto = try JSONDecoder().decode(MeAPIModel.self, from: Fixture.data("me"))
-
-        #expect(try dto.toModel() == User(email: "ada@example.com"))
-    }
-
     @Test func givenArrayWithFailingElement_whenDropFailing_thenKeepsOthers() throws {
         let values = [1, -1, 2].map(ThrowingDTO.init)
 

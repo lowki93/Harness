@@ -64,9 +64,11 @@ struct SignUpScreen: View {
     private var announcement: SignUpError? {
         viewModel.emailError ?? viewModel.passwordError ?? viewModel.confirmationError ?? viewModel.message
     }
+}
 
+private extension SignUpScreen {
     @ViewBuilder
-    private func errorText(_ error: SignUpError?) -> some View {
+    func errorText(_ error: SignUpError?) -> some View {
         if let error {
             Text(formatter.string(for: error))
                 .font(.footnote)
@@ -74,7 +76,7 @@ struct SignUpScreen: View {
         }
     }
 
-    private func submit() {
+    func submit() {
         Task { await viewModel.submit() }
     }
 }

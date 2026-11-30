@@ -16,7 +16,11 @@ final class AppDependencies {
     /// It owns its own `UserDefaults` suite, never `.standard`.
     let sessionStorage: KeychainSessionStorage
     /// One repository for the app: its generation counter must see every sign up, log in and log out (D16).
-    private lazy var authRepository = DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage)
+    private lazy var authRepository = DefaultAuthRepository(
+        networkService: makeAuthNetworkService(),
+        userService: makeUserNetworkService(),
+        storage: sessionStorage
+    )
 
     /// Production uses the defaults; tests inject a session, a keychain and a unique suite.
     init(
@@ -56,6 +60,10 @@ final class AppDependencies {
 
     func makeAuthNetworkService() -> some AuthNetworkService {
         DefaultAuthNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
+    }
+
+    func makeUserNetworkService() -> some UserNetworkService {
+        DefaultUserNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
     }
 
     // MARK: - Network
