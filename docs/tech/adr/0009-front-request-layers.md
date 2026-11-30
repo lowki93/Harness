@@ -11,11 +11,11 @@ The next feature must call the API from every front app, but iOS and Android hav
 
 - **Web** (D3, D11, D19): light reorganization only, no new dependency. `src/services/requests/health.ts` holds `fetchHealth`; `src/services/requests/errors.ts` maps `openapi-fetch` results to typed `HttpError(status)`, `TransportError` (rejected fetch) and `DecodingError` (unparsable JSON), with no runtime schema validation. `apiClient` stays in `src/services/api.ts` as the single entry point; the screen is unchanged.
 - **iOS** (D20), modelled on a reference project, hand-written, not generated:
-  - `Network/`: `Endpoint` protocol (one enum per resource), `HTTPMethod`, `APIConfiguration(baseURL)`, `HTTPSession` protocol (`URLSession` conforms), `APIClient` / `DefaultAPIClient.send(_:) async throws(APIError) -> Data` returning the raw body.
+  - `Core/Services/Network/` (layout per ADR 0017: `App/`, `Core/{Model,Repository,Services/{ModelConvertible,Network,Storage}}`, `Design/`, `Screens/`): `Endpoint` protocol (one enum per resource), `HTTPMethod`, `APIConfiguration(baseURL)`, `HTTPSession` protocol (`URLSession` conforms), `APIClient` / `DefaultAPIClient.send(_:) async throws(APIError) -> Data` returning the raw body.
   - `APIError`: `invalidURL`, `invalidResponse`, `httpStatus(Int)`, `transport` (wraps `URLError`).
   - `AppDependencies` is the composition root and builds the `URLSession` with a 10 s timeout.
   - Pattern for the next feature, documented in `.claude/rules/ios/conventions.md` and `testing.md`: Endpoint, then `NetworkService` (decodes the `XAPIModel` DTO and maps it via `ModelConvertible`), then Repository, then ViewModel. No service or repository ships yet.
-  - Tests: `DefaultAPIClientTests` with an actor `HTTPSessionMock` in `HarnessTests/Mock/`.
+  - Tests: `DefaultAPIClientTests` with an actor `HTTPSessionMock` in `HarnessTests/Mocks/Services/Network/`.
 - **Android** (D21, D22): the same split in Kotlin.
   - `Endpoint` interface (path, method, query), `HttpMethod`, `ApiConfiguration(baseUrl)`, `HttpSession` interface (`suspend execute`) implemented on `HttpURLConnection` with 10 s timeouts and injected `Dispatchers.IO`, `ApiClient` / `DefaultApiClient.send(endpoint): ByteArray`, sealed `ApiError` (`InvalidUrl`, `HttpStatus(code)`, `Transport`), `AppDependencies` composition root. Same rules added under `.claude/rules/android/`.
   - Dependencies: `kotlinx-coroutines-core`; test: `junit`, `kotlinx-coroutines-test`. No `kotlinx-serialization` until the first service. `MockWebServer` dropped: the `HttpSession` seam covers it.

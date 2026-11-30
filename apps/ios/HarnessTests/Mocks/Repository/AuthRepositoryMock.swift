@@ -24,6 +24,7 @@ actor AuthRepositoryMock: AuthRepository {
     private let verifyResult: Result<User, AuthError>
     private let holdsAuthentication: Bool
     private let holdsVerification: Bool
+    private let holdsLogOut: Bool
     private var heldContinuation: CheckedContinuation<Void, Never>?
 
     init(
@@ -31,7 +32,8 @@ actor AuthRepositoryMock: AuthRepository {
         storedUser: User? = nil,
         verifyResult: Result<User, AuthError> = .success(User(email: "ada@example.com")),
         holdsAuthentication: Bool = false,
-        holdsVerification: Bool = false
+        holdsVerification: Bool = false,
+        holdsLogOut: Bool = false
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.authResult = authResult
@@ -39,6 +41,7 @@ actor AuthRepositoryMock: AuthRepository {
         self.verifyResult = verifyResult
         self.holdsAuthentication = holdsAuthentication
         self.holdsVerification = holdsVerification
+        self.holdsLogOut = holdsLogOut
     }
 
     func signUp(email: String, password: String) async throws(AuthError) -> User {
@@ -55,6 +58,7 @@ actor AuthRepositoryMock: AuthRepository {
 
     func logOut() async {
         calls.append(.logOut)
+        if holdsLogOut { await hold() }
     }
 
     func storedUser() async -> User? {

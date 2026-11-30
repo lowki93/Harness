@@ -10,11 +10,23 @@ import SwiftRouting
 @MainActor
 final class AppDependencies {
     /// Shared network session, kept so connections are reused.
-    private lazy var session = makeURLSession()
+    private lazy var session: any HTTPSession = injectedSession ?? makeURLSession()
+    private let injectedSession: (any HTTPSession)?
     /// One storage for the app: it is the single owner of the Keychain item and the token provider of the API client (D48, D49).
-    private lazy var sessionStorage = KeychainSessionStorage()
+    /// It owns its own `UserDefaults` suite, never `.standard`.
+    let sessionStorage: KeychainSessionStorage
     /// One repository for the app: its generation counter must see every sign up, log in and log out (D16).
     private lazy var authRepository = DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage)
+
+    /// Production uses the defaults; tests inject a session, a keychain and a unique suite.
+    init(
+        session: (any HTTPSession)? = nil,
+        keychain: any TokenKeychain = KeychainAccessTokenStore(service: "com.harness.session"),
+        defaultsSuite: String = "Session"
+    ) {
+        injectedSession = session
+        sessionStorage = KeychainSessionStorage(keychain: keychain, suiteName: defaultsSuite)
+    }
 
     // MARK: - ViewModels
 
@@ -44,10 +56,6 @@ final class AppDependencies {
 
     func makeAuthNetworkService() -> some AuthNetworkService {
         DefaultAuthNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
-    }
-
-    func makeSessionStorage() -> some SessionStorage {
-        sessionStorage
     }
 
     // MARK: - Network

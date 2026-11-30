@@ -59,11 +59,11 @@ struct DefaultAPIClientTests {
             let sut = DefaultAPIClientTests.makeSUT(session: session)
             let body = Data(#"{"email":"a@b.co"}"#.utf8)
 
-            _ = try await sut.send(TestEndpoint(headers: ["Authorization": "Bearer tok"], body: body))
+            _ = try await sut.send(TestEndpoint(headers: ["Accept": "application/json"], body: body))
 
             let request = try #require(await session.requests.first)
             #expect(request.httpBody == body)
-            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
+            #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
             #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
         }
 
@@ -98,6 +98,46 @@ struct DefaultAPIClientTests {
 
             let request = try #require(await session.requests.first)
             #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        }
+
+        @Test static func givenPublicEndpointWithHandSetAuthorization_whenSend_thenTheHeaderIsDropped() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let sut = DefaultAPIClientTests.makeSUT(session: session, tokenProvider: TokenProviderMock(token: "tok_abc123"))
+
+            _ = try await sut.send(TestEndpoint(headers: ["Authorization": "Bearer forged"], requiresAuthentication: false))
+
+            let request = try #require(await session.requests.first)
+            #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        }
+
+        @Test static func givenAuthenticatedEndpointWithHandSetAuthorization_whenSend_thenTheProviderTokenWins() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let sut = DefaultAPIClientTests.makeSUT(session: session, tokenProvider: TokenProviderMock(token: "tok_abc123"))
+
+            _ = try await sut.send(TestEndpoint(headers: ["authorization": "Bearer forged"]))
+
+            let request = try #require(await session.requests.first)
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok_abc123")
+        }
+
+        @Test static func givenPublicEndpoint_whenSend_thenTheTokenIsNeverRead() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let provider = TokenProviderMock(token: "tok_abc123")
+            let sut = DefaultAPIClientTests.makeSUT(session: session, tokenProvider: provider)
+
+            _ = try await sut.send(TestEndpoint(requiresAuthentication: false))
+
+            #expect(await provider.readCount == 0)
+        }
+
+        @Test static func givenAuthenticatedEndpoint_whenSend_thenTheTokenIsReadOnce() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let provider = TokenProviderMock(token: "tok_abc123")
+            let sut = DefaultAPIClientTests.makeSUT(session: session, tokenProvider: provider)
+
+            _ = try await sut.send(TestEndpoint(requiresAuthentication: true))
+
+            #expect(await provider.readCount == 1)
         }
 
         @Test static func givenAuthenticatedEndpointAndNoToken_whenSend_thenSendsWithoutAuthorization() async throws {

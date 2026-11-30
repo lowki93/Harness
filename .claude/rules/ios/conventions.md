@@ -38,7 +38,7 @@ All app navigation uses the SwiftRouting library (https://github.com/lowki93/swi
 - `RoutingView` sits at the root of the navigation hierarchy.
 - `Router` performs push and present.
 - No raw `NavigationStack` or `NavigationLink(destination:)` for app navigation.
-- The SPM package is added with the first screen that navigates. It is not a dependency yet.
+- The SPM package is a dependency of the app target; routes and destinations live in `App/` (`AppRoute`, `AppRoute+Destination`).
 - Check the `swift-routing` skill for the exact API (routes, `TabRouter`, deeplinks, `@Routable` macros) before writing navigation code. Do not guess signatures.
 
 ## 6) Networking

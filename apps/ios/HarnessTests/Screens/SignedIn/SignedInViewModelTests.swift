@@ -25,6 +25,29 @@ struct SignedInViewModelTests {
             #expect(await repository.calls == [.logOut])
             #expect(test.updatedRoots == [.logIn(notice: nil)])
         }
+
+        @MainActor @Test static func givenIdle_whenCreated_thenIsNotLoggingOut() {
+            let test = SignedInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock())
+
+            #expect(!sut.isLoggingOut)
+        }
+
+        @MainActor @Test static func givenLogOutInFlight_thenIsLoggingOutUntilItReturns() async {
+            let repository = AuthRepositoryMock(holdsLogOut: true)
+            let test = SignedInViewModelTests()
+            let sut = test.makeSUT(repository)
+
+            let logOut = Task { await sut.logOut() }
+            var started = repository.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            #expect(sut.isLoggingOut)
+            #expect(test.updatedRoots.isEmpty)
+            await repository.release()
+            await logOut.value
+
+            #expect(test.updatedRoots == [.logIn(notice: nil)])
+        }
     }
 
     enum Verify {

@@ -9,8 +9,15 @@ struct SignedInScreen: View {
                 .foregroundStyle(.secondary)
             Text(viewModel.email)
                 .font(.title2.bold())
-            Button("Log out") {
+            Button {
                 Task { await viewModel.logOut() }
+            } label: {
+                HStack {
+                    Text("Log out")
+                    if viewModel.isLoggingOut {
+                        ProgressView()
+                    }
+                }
             }
             .buttonStyle(.borderedProminent)
             .disabled(viewModel.isLoggingOut)

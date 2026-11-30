@@ -53,7 +53,8 @@ struct DefaultAPIClient: APIClient {
         }
         var request = URLRequest(url: finalURL)
         request.httpMethod = endpoint.method.rawValue
-        for (name, value) in endpoint.headers {
+        for (name, value) in endpoint.headers where name.caseInsensitiveCompare("Authorization") != .orderedSame {
+            // Only the token provider sets Authorization (D48); a hand-set one is ignored.
             request.setValue(value, forHTTPHeaderField: name)
         }
         if endpoint.requiresAuthentication {

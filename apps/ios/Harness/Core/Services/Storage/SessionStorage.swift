@@ -19,12 +19,14 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
     private let keychain: any TokenKeychain
     private let defaults: UserDefaults
 
-    init(keychain: any TokenKeychain, suiteName: String? = nil) {
+    /// Always owns a named suite, so the email never lands in `UserDefaults.standard`.
+    init(keychain: any TokenKeychain, suiteName: String) {
         self.keychain = keychain
-        self.defaults = suiteName.flatMap { UserDefaults(suiteName: $0) } ?? .standard
+        // `UserDefaults(suiteName:)` only returns nil for the app's own bundle id or the global domain.
+        self.defaults = UserDefaults(suiteName: suiteName) ?? UserDefaults()
     }
 
-    init(service: String = "com.harness.session", suiteName: String? = nil) {
+    init(service: String, suiteName: String) {
         self.init(keychain: KeychainAccessTokenStore(service: service), suiteName: suiteName)
     }
 

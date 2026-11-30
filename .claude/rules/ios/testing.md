@@ -37,7 +37,7 @@ struct HomeViewModelTests {
 ```
 HarnessTests/
   App/                      AppDependenciesTests, RootViewModelTests
-  Core/Model/  Core/Repository/
+  Core/Repository/
   Core/Services/Network/    DefaultAPIClientTests, Auth/ (endpoint, network service, API model)
   Core/Services/Storage/
   Design/Formatter/
@@ -70,7 +70,8 @@ HarnessTests/
 
 ### One suite per layer
 
-- `DefaultAPIClientTests` with `HTTPSessionMock` and `TokenProviderMock`: the header is present when authentication is required, absent when not, and absent without a token.
+- `DefaultAPIClientTests` with `HTTPSessionMock` and `TokenProviderMock` (which counts `token()` reads): the header is present when authentication is required, absent when not, absent without a token, never taken from `endpoint.headers`; public endpoints read the token zero times.
+- `AppDependenciesTests`: build `AppDependencies(session:keychain:defaultsSuite:)` with `HTTPSessionMock`, `TokenKeychainFake` and a unique suite; pin the shared repository and the Bearer wiring.
 - `<Resource>EndpointTests`: path, method, query per case.
 - `<Resource>NetworkServiceTests` with `APIClientMock` and JSON fixtures.
 - `<X>APIModelTests`: DTO to domain mapping.
