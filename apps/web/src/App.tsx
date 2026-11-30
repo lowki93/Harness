@@ -3,8 +3,8 @@ import { ApiStatus } from "./components/ApiStatus"
 import { LogInPage } from "./pages/LogInPage"
 import { SignedInPage } from "./pages/SignedInPage"
 import { SignUpPage } from "./pages/SignUpPage"
-import { navigate, resolveRoute, usePathname } from "./router"
-import { SessionProvider, useSession } from "./session"
+import { navigate, resolveRoute, usePathname } from "./services/router"
+import { SessionProvider, useSession } from "./services/session"
 
 const Pages = () => {
   const { email } = useSession()

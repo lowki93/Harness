@@ -1,10 +1,10 @@
 import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
 import { PasswordField } from "../components/PasswordField"
-import { signUpErrorMessage } from "../messages"
-import { signUp } from "../requests/auth"
-import { followLink } from "../router"
-import { useSession } from "../session"
+import { signUpErrorMessage } from "../services/messages"
+import { signUp } from "../services/requests/auth"
+import { followLink } from "../services/router"
+import { useSession } from "../services/session"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 

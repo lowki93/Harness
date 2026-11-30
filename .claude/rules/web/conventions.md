@@ -12,6 +12,13 @@ Code conventions for the React web app in `apps/web`. They describe what the cur
 - `agentic-typescript-engineer` for any TypeScript written in `apps/web`.
 - `agentic-code-testing` when writing or reviewing tests (see `testing.md`).
 
+## Layout
+
+- `src/` root keeps only `main.tsx` and `App.tsx`.
+- `src/services/`: everything that is not UI: `api.ts` (the single `apiClient`), `requests/` (one module per resource, plus `errors.ts`), `router.ts`, `session.tsx` (session provider), `session-storage.ts`, `messages.ts` (error code → copy).
+- `src/pages/`: one component per route. `src/components/`: shared UI pieces.
+- Tests mirror `src/` under `tests/` (example: `src/services/requests/auth.ts` → `tests/services/requests/auth.test.ts`).
+
 ## 2) Components and exports
 
 - Components are React function components written as arrow functions: `export const App = () => { ... }`.
@@ -20,16 +27,16 @@ Code conventions for the React web app in `apps/web`. They describe what the cur
 ## 3) Server state
 
 - Server state goes through TanStack Query: `useQuery` with a stable `queryKey` (example: `["health"]`).
-- Query functions live outside the component (example: `fetchHealth` in `src/requests/health.ts`).
+- Query functions live outside the component (example: `fetchHealth` in `src/services/requests/health.ts`).
 - A query function throws on failure so the query reaches its error state. Never return an error value as data.
-- Request functions live in `src/requests/`, one module per resource (`health.ts`), never in components.
+- Request functions live in `src/services/requests/`, one module per resource (`health.ts`), never in components.
 - The `QueryClient` is created and provided in `main.tsx`; components never create one.
 
 ## 4) API access
 
-- Call the API only through the generated `@harness/web-client`, via `apiClient` in `src/api.ts`, from a request function in `src/requests/` (`unwrap(apiClient.GET("/health"))`). `apiClient` stays the single entry point.
-- Wrap each call in `unwrap` from `src/requests/errors.ts`: a non-2xx response throws `HttpError(status, code?)` where `code` is the `ErrorResponse.code` decoded from the body (`invalid_input`, `unauthenticated`, `session_expired`, `email_taken`, `too_many_attempts`, `internal_error`) and stays `undefined` for a missing, unparsable or unknown code, a rejected fetch throws `TransportError`, an unparsable body throws `DecodingError`. A call whose success is 204 No Content (`POST /v1/auth/log-out`) uses `unwrapNoContent`, which resolves to `undefined` without a body. Components only see these typed errors. No runtime schema validation.
-- The token never reaches the browser code: `signUp` and `logIn` resolve to `{ email }` only (the HttpOnly cookie carries the session, sent same origin through `/api`), and `src/session-storage.ts` keeps only the email in `localStorage`, guarded against a throwing storage.
+- Call the API only through the generated `@harness/web-client`, via `apiClient` in `src/services/api.ts`, from a request function in `src/services/requests/` (`unwrap(apiClient.GET("/health"))`). `apiClient` stays the single entry point.
+- Wrap each call in `unwrap` from `src/services/requests/errors.ts`: a non-2xx response throws `HttpError(status, code?)` where `code` is the `ErrorResponse.code` decoded from the body (`invalid_input`, `unauthenticated`, `session_expired`, `email_taken`, `too_many_attempts`, `internal_error`) and stays `undefined` for a missing, unparsable or unknown code, a rejected fetch throws `TransportError`, an unparsable body throws `DecodingError`. A call whose success is 204 No Content (`POST /v1/auth/log-out`) uses `unwrapNoContent`, which resolves to `undefined` without a body. Components only see these typed errors. No runtime schema validation.
+- The token never reaches the browser code: `signUp` and `logIn` resolve to `{ email }` only (the HttpOnly cookie carries the session, sent same origin through `/api`), and `src/services/session-storage.ts` keeps only the email in `localStorage`, guarded against a throwing storage.
 - No hand-written `fetch` calls and no hand-written API types: types come from the generated client.
 - When the contract changes, regenerate with `bun run generate` (the contract is code-first, see `docs/tech/adr/0005-contract-is-code-first.md`). Never edit `packages/web-client` by hand.
 

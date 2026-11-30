@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest"
-import { DecodingError, HttpError, TransportError } from "../../src/requests/errors"
-import { logIn, logOut, signUp } from "../../src/requests/auth"
+import { DecodingError, HttpError, TransportError } from "../../../src/services/requests/errors"
+import { logIn, logOut, signUp } from "../../../src/services/requests/auth"
 
 const credentials = { email: "ada@example.com", password: "correct horse" }
 

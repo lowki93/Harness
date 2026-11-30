@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest"
-import { DecodingError, HttpError, TransportError } from "../../src/requests/errors"
-import { fetchCurrentUser } from "../../src/requests/users"
+import { DecodingError, HttpError, TransportError } from "../../../src/services/requests/errors"
+import { fetchCurrentUser } from "../../../src/services/requests/users"
 
 describe("fetchCurrentUser", () => {
   test("resolves to the signed-in email and asks GET /api/v1/users/me", async () => {
