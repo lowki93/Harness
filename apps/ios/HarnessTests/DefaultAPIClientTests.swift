@@ -7,6 +7,8 @@ struct DefaultAPIClientTests {
         var path = "/items"
         var method = HTTPMethod.get
         var queryItems = [URLQueryItem(name: "page", value: "2")]
+        var headers: [String: String] = [:]
+        var body: Data?
     }
 
     private static func makeSUT(session: some HTTPSession) -> DefaultAPIClient {
@@ -46,13 +48,57 @@ struct DefaultAPIClientTests {
         }
     }
 
+    enum Request {
+        @Test static func givenBodyAndHeaders_whenSend_thenRequestCarriesThem() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+            let body = Data(#"{"email":"a@b.co"}"#.utf8)
+
+            _ = try await sut.send(TestEndpoint(headers: ["Authorization": "Bearer tok"], body: body))
+
+            let request = try #require(await session.requests.first)
+            #expect(request.httpBody == body)
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
+            #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+        }
+
+        @Test static func givenNoBody_whenSend_thenNoContentType() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            _ = try await sut.send(TestEndpoint())
+
+            let request = try #require(await session.requests.first)
+            #expect(request.httpBody == nil)
+            #expect(request.value(forHTTPHeaderField: "Content-Type") == nil)
+        }
+    }
+
     enum Failure {
+        @Test static func givenErrorBodyWithCode_whenSend_thenHTTPStatusCarriesCode() async throws {
+            let session = HTTPSessionMock(statusCode: 401, body: try Fixture.data("error-session-expired"))
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            await #expect(throws: APIError.httpStatus(401, code: "session_expired")) {
+                _ = try await sut.send(TestEndpoint())
+            }
+        }
+
+        @Test static func givenErrorBodyWithoutCode_whenSend_thenCodeIsNil() async {
+            let session = HTTPSessionMock(statusCode: 500, body: Data(#"{"message":"boom"}"#.utf8))
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            await #expect(throws: APIError.httpStatus(500, code: nil)) {
+                _ = try await sut.send(TestEndpoint())
+            }
+        }
+
         @Test(arguments: [400, 401, 404, 500, 503])
         static func givenFailureStatus_whenSend_thenThrowsHTTPStatus(statusCode: Int) async {
             let session = HTTPSessionMock(statusCode: statusCode)
             let sut = DefaultAPIClientTests.makeSUT(session: session)
 
-            await #expect(throws: APIError.httpStatus(statusCode)) {
+            await #expect(throws: APIError.httpStatus(statusCode, code: nil)) {
                 _ = try await sut.send(TestEndpoint())
             }
         }

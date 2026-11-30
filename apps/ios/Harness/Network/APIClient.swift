@@ -32,7 +32,8 @@ struct DefaultAPIClient: APIClient {
             throw .invalidResponse
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
-            throw .httpStatus(httpResponse.statusCode)
+            let code = (try? JSONDecoder().decode(ErrorAPIModel.self, from: data))?.code
+            throw .httpStatus(httpResponse.statusCode, code: code)
         }
         return data
     }
@@ -50,6 +51,13 @@ struct DefaultAPIClient: APIClient {
         }
         var request = URLRequest(url: finalURL)
         request.httpMethod = endpoint.method.rawValue
+        for (name, value) in endpoint.headers {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
+        if let body = endpoint.body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         return request
     }
 }

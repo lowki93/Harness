@@ -43,25 +43,27 @@ All app navigation uses the SwiftRouting library (https://github.com/lowki93/swi
 
 ## 6) Networking
 
-Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository` → `ViewModel`. Nothing calls the API yet; the next feature adds its resource following these rules.
+Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository` → `ViewModel`. The `Auth` resource is the reference implementation.
 
 ### Folder layout
 
-- `Network/`: `Endpoint`, `HTTPMethod`, `APIConfiguration`, `HTTPSession`, `APIClient`, `APIError` (shared infrastructure).
+- `Network/`: `Endpoint`, `HTTPMethod`, `APIConfiguration`, `HTTPSession`, `APIClient`, `APIError`, `ErrorAPIModel` (shared infrastructure).
 - `Network/<Resource>/`: `<Resource>Endpoint` enum, `<Resource>NetworkService`, `<Resource>APIModel` DTOs.
 - `ModelConvertible/`: `ModelConvertible` protocol and the array conversion strategy (`.allElements`, `.dropFailingElements`).
 - `Repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
 - `Model/`: domain models.
+- `Storage/`: `<Name>Storage` protocol plus its implementation (for example the Keychain-backed `KeychainSessionStorage`). Protocol methods are `async` so actor mocks can conform; a type holding a non-`Sendable` system object keeps a `Sendable` handle (for example a suite name) instead.
 
 ### Endpoint
 
 - One internal `enum` per resource conforming to `Endpoint`, one case per call.
-- `path`, `method` and `queryItems` are `switch`-based; `method` and `queryItems` default to `.get` and `[]`.
+- `path`, `method` and `queryItems` are `switch`-based; `method`, `queryItems`, `headers` and `body` default to `.get`, `[]`, `[:]` and `nil`.
+- `body` is already-encoded JSON `Data`; the client adds `Content-Type: application/json` when it is set. Authenticated cases take the Bearer token as an associated value and set `Authorization` in `headers`; there is no client interceptor.
 
 ### APIClient
 
 - `send(_ endpoint: some Endpoint) async throws(APIError) -> Data` returns the raw body on 2xx.
-- No decoding in the client. Failures are typed `APIError`: `.invalidURL`, `.invalidResponse`, `.httpStatus(Int)`, `.transport(URLError)` (`CancellationError` maps to `.transport(URLError(.cancelled))`).
+- No decoding in the client. Failures are typed `APIError`: `.invalidURL`, `.invalidResponse`, `.httpStatus(Int, code: String?)` (`code` is decoded from the `{code}` error body, nil when absent), `.transport(URLError)` (`CancellationError` maps to `.transport(URLError(.cancelled))`).
 
 ### NetworkService
 
@@ -86,7 +88,7 @@ Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository`
 
 - A protocol for every layer; dependencies are protocol-typed properties received through `init`.
 - No DI framework. `@MainActor final class AppDependencies` is the composition root with `make…()` factories returning protocol types.
-- It owns one shared `URLSession` (10 s request timeout) and builds the `JSONDecoder` (`convertFromSnakeCase`, `iso8601` dates when the API needs them) injected into services.
+- It owns one shared `URLSession` (10 s request timeout, no cookie storage) and builds the `JSONDecoder` (`convertFromSnakeCase`, `iso8601` dates when the API needs them) injected into services.
 - No other layer reads `AppDependencies`.
 - The base URL comes from `APIConfiguration.current` (`#if DEBUG`).
 

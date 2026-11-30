@@ -4,6 +4,7 @@ import Foundation
 enum APIError: Error, Equatable {
     case invalidURL
     case invalidResponse
-    case httpStatus(Int)
+    /// A non-2xx answer; `code` is the API error code decoded from the body, nil when the body has none.
+    case httpStatus(Int, code: String?)
     case transport(URLError)
 }

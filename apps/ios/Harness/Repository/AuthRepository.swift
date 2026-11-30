@@ -1,0 +1,111 @@
+import Foundation
+
+/// Domain failures the screens map to copy.
+enum AuthError: Error, Equatable {
+    case invalidInput
+    case emailTaken
+    case invalidCredentials
+    case tooManyAttempts
+    /// The stored session expired on the server (shows the expired message).
+    case sessionExpired
+    /// No session, or the server rejected it for another reason (back to Log in silently).
+    case signedOut
+    /// The server could not be reached; the stored session is kept.
+    case transport
+    case unexpected
+}
+
+/// Single facade for sign up, log in, log out and the stored session.
+protocol AuthRepository: Sendable {
+    func signUp(email: String, password: String) async throws(AuthError) -> User
+    func logIn(email: String, password: String) async throws(AuthError) -> User
+    /// Always clears the local session, even when the API call fails.
+    func logOut() async
+    /// The user from local storage, without any request (works offline).
+    func storedUser() async -> User?
+    /// Checks the stored session against the API.
+    func verifySession() async throws(AuthError) -> User
+}
+
+actor DefaultAuthRepository: AuthRepository {
+    private let networkService: any AuthNetworkService
+    private let storage: any SessionStorage
+
+    init(networkService: any AuthNetworkService, storage: any SessionStorage) {
+        self.networkService = networkService
+        self.storage = storage
+    }
+
+    func signUp(email: String, password: String) async throws(AuthError) -> User {
+        let session = try await open { try await networkService.signUp(email: email, password: password) }
+        return User(email: session.email)
+    }
+
+    func logIn(email: String, password: String) async throws(AuthError) -> User {
+        let session = try await open { try await networkService.logIn(email: email, password: password) }
+        return User(email: session.email)
+    }
+
+    func logOut() async {
+        if let session = await storage.load() {
+            try? await networkService.logOut(token: session.token)
+        }
+        await storage.clear()
+    }
+
+    func storedUser() async -> User? {
+        await storage.load().map { User(email: $0.email) }
+    }
+
+    func verifySession() async throws(AuthError) -> User {
+        guard let session = await storage.load() else {
+            throw .signedOut
+        }
+        do {
+            return try await networkService.me(token: session.token)
+        } catch let error as APIError {
+            if case .httpStatus(401, let code) = error {
+                await storage.clear()
+                throw code == "session_expired" ? .sessionExpired : .signedOut
+            }
+            throw Self.map(error)
+        } catch {
+            throw .unexpected
+        }
+    }
+
+    private func open(_ request: () async throws -> Session) async throws(AuthError) -> Session {
+        let session: Session
+        do {
+            session = try await request()
+        } catch let error as APIError {
+            throw Self.map(error)
+        } catch {
+            throw .unexpected
+        }
+        do {
+            try await storage.save(session)
+        } catch {
+            throw .unexpected
+        }
+        return session
+    }
+
+    private static func map(_ error: APIError) -> AuthError {
+        switch error {
+        case .transport:
+            .transport
+        case .httpStatus(_, let code):
+            switch code {
+            case "invalid_input": .invalidInput
+            case "email_taken": .emailTaken
+            case "too_many_attempts": .tooManyAttempts
+            case "unauthenticated": .invalidCredentials
+            case "session_expired": .sessionExpired
+            default: .unexpected
+            }
+        case .invalidURL, .invalidResponse:
+            .unexpected
+        }
+    }
+}

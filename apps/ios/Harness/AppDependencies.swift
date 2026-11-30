@@ -11,6 +11,9 @@ final class AppDependencies {
     func makeURLSession() -> URLSession {
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 10
+        // The token travels as a Bearer header; no cookie must be stored or sent (D17).
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
         return URLSession(configuration: configuration)
     }
 
@@ -23,6 +26,21 @@ final class AppDependencies {
     }
 
     func makeJSONDecoder() -> JSONDecoder {
-        JSONDecoder()
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return decoder
+    }
+
+    func makeAuthNetworkService() -> some AuthNetworkService {
+        DefaultAuthNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
+    }
+
+    func makeSessionStorage() -> some SessionStorage {
+        KeychainSessionStorage()
+    }
+
+    /// The repository holds no mutable state of its own, but it is the single facade for the session (ADR-0009).
+    func makeAuthRepository() -> some AuthRepository {
+        DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: makeSessionStorage())
     }
 }
