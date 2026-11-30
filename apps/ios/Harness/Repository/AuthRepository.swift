@@ -59,8 +59,15 @@ actor DefaultAuthRepository: AuthRepository {
     }
 
     func storedUser() async -> User? {
-        // A read error reads as signed out for now, but the stored session is left in place.
-        (try? await storage.load()).map { User(email: $0.email) }
+        // A read error never signs the user out (D44): fall back to the email kept beside the token.
+        // verifySession() then reports the unreadable store as a transport error and the session stays.
+        let email: String?
+        do {
+            email = try await storage.load()?.email
+        } catch {
+            email = await storage.storedEmail()
+        }
+        return email.map { User(email: $0) }
     }
 
     func verifySession() async throws(AuthError) -> User {

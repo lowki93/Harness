@@ -5,6 +5,8 @@ import KeychainAccess
 protocol SessionStorage: Sendable {
     /// `nil` when nothing (or only half a session) is stored; throws when the store cannot be read, without touching it.
     func load() async throws -> Session?
+    /// The email kept beside the token, readable even when the Keychain is not; `nil` when none.
+    func storedEmail() async -> String?
     func save(_ session: Session) async throws
     func clear() async
 }
@@ -77,6 +79,10 @@ struct KeychainSessionStorage: SessionStorage {
             return nil
         }
         return Session(token: token, email: email)
+    }
+
+    func storedEmail() async -> String? {
+        defaults.string(forKey: Self.emailKey)
     }
 
     func save(_ session: Session) async throws {

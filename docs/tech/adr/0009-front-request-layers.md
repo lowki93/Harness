@@ -47,5 +47,6 @@ With no screen calling the API, tests are the only proof. One transport taxonomy
 |---|---|
 | 2026-11-27 | Created |
 | 2026-11-27 | Added web structure, iOS and Android layer designs, Android config, mobile CI, and the D24 error taxonomy replacing D13 (D19-D24) |
+| 2026-11-30 | iOS base URL is the ngrok dev tunnel for every build (D45) |
 
 > 2026-11-30 (D43): web request modules, `api.ts` and the session services moved under `src/services/`; paths above updated.

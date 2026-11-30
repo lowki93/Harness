@@ -31,6 +31,17 @@ struct KeychainSessionStorageTests {
         #expect(try await sut.load() == nil)
     }
 
+    @Test func givenSavedSession_whenStoredEmail_thenReturnsEmailWithoutTouchingKeychain() async throws {
+        try await sut.save(session)
+
+        #expect(await sut.storedEmail() == "ada@example.com")
+        await sut.clear()
+    }
+
+    @Test func givenNothingStored_whenStoredEmail_thenNil() async {
+        #expect(await sut.storedEmail() == nil)
+    }
+
     @Test func givenSavedSession_whenLoad_thenReturnsIt() async throws {
         try await sut.save(session)
 

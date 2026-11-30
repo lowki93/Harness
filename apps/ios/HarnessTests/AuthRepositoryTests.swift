@@ -143,11 +143,27 @@ struct AuthRepositoryTests {
     }
 
     enum StorageReadError {
-        @Test static func givenStorageReadError_whenStoredUser_thenNilAndKeepsSession() async {
+        @Test static func givenStorageReadErrorAndStoredEmail_whenStoredUser_thenReturnsUserAndKeepsSession() async {
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored, loadError: SessionStorageMockError.unreadable)
             let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
 
+            #expect(await sut.storedUser() == User(email: "ada@example.com"))
+            #expect(await storage.clearCount == 0)
+        }
+
+        @Test static func givenStorageReadErrorAndNoStoredEmail_whenStoredUser_thenNil() async {
+            let storage = SessionStorageMock(loadError: SessionStorageMockError.unreadable)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+
             #expect(await sut.storedUser() == nil)
+            #expect(await storage.clearCount == 0)
+        }
+
+        @Test static func givenStorageReadError_whenVerify_thenThrowsTransportAndKeepsSession() async {
+            let storage = SessionStorageMock(session: AuthRepositoryTests.stored, loadError: SessionStorageMockError.unreadable)
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+
+            await #expect(throws: AuthError.transport) { _ = try await sut.verifySession() }
             #expect(await storage.clearCount == 0)
         }
 

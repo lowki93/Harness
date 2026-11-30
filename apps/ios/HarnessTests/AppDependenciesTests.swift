@@ -16,9 +16,7 @@ struct AppDependenciesTests {
         #expect(!configuration.httpShouldSetCookies)
     }
 
-    #if DEBUG
-    @Test func givenDebugBuild_whenMakeAPIConfiguration_thenBaseURLIsLocalhost() {
+    @Test func givenAnyBuild_whenMakeAPIConfiguration_thenBaseURLIsTheDevTunnel() {
         #expect(sut.makeAPIConfiguration().baseURL == URL(string: "https://equal-catering-tropics.ngrok-free.dev"))
     }
-    #endif
 }

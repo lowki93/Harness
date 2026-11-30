@@ -16,7 +16,7 @@ Mobile clients keep the session token ([0014](0014-auth-mechanism-and-contract.m
 
 ## Rationale
 
-Platform secure storage with no new dependency. ViewModel survives rotation; `org.json` is stubbed in JVM unit tests; three screens need no navigation library.
+Platform secure storage. On iOS, KeychainAccess (D44) replaces hand-written Security framework code and tells a missing item from a read error, so a transient error never wipes the session; Android keeps the Keystore with no new dependency. ViewModel survives rotation; `org.json` is stubbed in JVM unit tests; three screens need no navigation library.
 
 ## Consequences
 
