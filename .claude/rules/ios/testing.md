@@ -30,6 +30,22 @@ struct HomeViewModelTests {
 }
 ```
 
+### Test tree
+
+`HarnessTests/` mirrors `Harness/`:
+
+```
+HarnessTests/
+  App/                      AppDependenciesTests, RootViewModelTests
+  Core/Model/  Core/Repository/
+  Core/Services/Network/    DefaultAPIClientTests, Auth/ (endpoint, network service, API model)
+  Core/Services/Storage/
+  Design/Formatter/
+  Screens/<Name>/           <Name>ViewModelTests
+  Fixtures/                 JSON files and the `Fixture` loader
+  Mocks/{Model,Repository,Services/Network,Services/Storage}/
+```
+
 ## 3) Group by behaviour
 
 - Group related tests in nested `enum` blocks, one enum per behaviour area.
@@ -48,13 +64,13 @@ struct HomeViewModelTests {
 
 ## 6) Mocks
 
-- Reusable mocks and test models live in `HarnessTests/Mock/<layer>/` (`Network/` today).
+- Reusable mocks and test models live in `HarnessTests/Mocks/<layer>/` (`Model/`, `Repository/`, `Services/Network/`, `Services/Storage/`).
 - A mock is an `actor` implementing the protocol, built from a `Result` and recording calls in `private(set)` arrays (`HTTPSessionMock` records `requests`).
 - Keep mocks minimal and reuse existing ones before adding new ones.
 
 ### One suite per layer
 
-- `DefaultAPIClientTests` with `HTTPSessionMock`.
+- `DefaultAPIClientTests` with `HTTPSessionMock` and `TokenProviderMock`: the header is present when authentication is required, absent when not, and absent without a token.
 - `<Resource>EndpointTests`: path, method, query per case.
 - `<Resource>NetworkServiceTests` with `APIClientMock` and JSON fixtures.
 - `<X>APIModelTests`: DTO to domain mapping.

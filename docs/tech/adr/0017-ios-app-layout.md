@@ -1,0 +1,34 @@
+# 0017 - iOS app layout after VoodooTest
+
+**Status:** Accepted
+**Date:** 2026-11-30
+
+## Context
+
+The first iOS layout (`Network/`, `Repository/`, `Feature/Auth/`, a repository in the SwiftUI environment, the Bearer token passed to each call) did not match the owner's reference architecture, the VoodooTest project (D46-D49).
+
+## Decision
+
+**Layout (D46).** Under `apps/ios/Harness/`: `App/` (`HarnessApp`, `AppDependencies`, `AppRoute`, `AppRoute+Destination`, `RootScreen`, `RootViewModel`), `Core/` (`Extensions/`, `Model/`, `Repository/`, `Services/ModelConvertible/`, `Services/Network/` with one subfolder per resource, `Services/Storage/`), `Design/` (`Components/`, `Formatter/`, `Style/`), `Screens/<Name>/` (`<Name>Screen`, `<Name>ViewModel`) and `Resources/`. `HarnessTests/` mirrors it, with `Fixtures/` and `Mocks/<layer>/`.
+
+**Screens (D47).** A screen's init takes only its view model. `AppDependencies` is exposed as a global `@MainActor let appDependencies`; route destinations build view models through `make<Name>ViewModel(...)`. Nothing else reads it. The router is read from the environment by the destination and passed to the factory.
+
+**Authentication per endpoint (D48, supersedes D35).** `Endpoint.requiresAuthentication` defaults to `true`; sign-up and log-in return `false`. `DefaultAPIClient` asks an injected `TokenProvider` and sets `Authorization: Bearer <token>`. No token: the request is sent without the header and the server answers 401. Log-out calls the API first, then clears local storage whatever the outcome.
+
+**Storage actors (D49).** `KeychainSessionStorage` is an `actor` owning its KeychainAccess keychain (behind `TokenKeychain`) and its `UserDefaults` suite; it is the `SessionStorage` and the `TokenProvider`.
+
+## Rationale
+
+One reference architecture across the owner's projects. A screen with a single dependency is easy to preview and test. Per-route headers do not scale, and authenticated-by-default fails safe. Actors serialise storage access without locks.
+
+## Consequences
+
+- The app shares one session storage and one repository from `AppDependencies`: the repository's generation guard (late verification) needs a single instance.
+- A token that cannot be read fails the call as a transport error instead of sending it without the header, so an unreadable Keychain never turns into a 401 that wipes the session.
+- Log-out waits for the API call (bounded by the 10 s request timeout) before the local session goes.
+
+## History
+
+| Date | Change |
+|---|---|
+| 2026-11-30 | Created |

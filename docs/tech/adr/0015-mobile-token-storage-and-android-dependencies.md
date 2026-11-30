@@ -29,3 +29,4 @@ Platform secure storage. On iOS, KeychainAccess (D44) replaces hand-written Secu
 |---|---|
 | 2026-11-28 | Created |
 | 2026-11-30 | iOS storage moved to KeychainAccess; read errors no longer clear the session (D44, supersedes D21) |
+| 2026-11-30 | iOS session storage is an actor and the token provider of the API client, which attaches the Bearer token per endpoint (D48, D49; see [0017](0017-ios-app-layout.md)) |

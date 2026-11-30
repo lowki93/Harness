@@ -47,22 +47,39 @@ Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository`
 
 ### Folder layout
 
-- `Network/`: `Endpoint`, `HTTPMethod`, `APIConfiguration`, `HTTPSession`, `APIClient`, `APIError`, `ErrorAPIModel` (shared infrastructure).
-- `Network/<Resource>/`: `<Resource>Endpoint` enum, `<Resource>NetworkService`, `<Resource>APIModel` DTOs.
-- `ModelConvertible/`: `ModelConvertible` protocol and the array conversion strategy (`.allElements`, `.dropFailingElements`).
-- `Repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
-- `Model/`: domain models.
-- `Storage/`: `<Name>Storage` protocol plus its implementation (for example the Keychain-backed `KeychainSessionStorage`). Protocol methods are `async` so actor mocks can conform; a type holding a non-`Sendable` system object keeps a `Sendable` handle (for example a suite name) instead. The Keychain goes through the KeychainAccess package (D44) behind the `TokenKeychain` seam; `load()` returns `nil` for a missing item and throws on a read error without clearing, and the repository treats that throw like a transport error.
+The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders are file-system synchronised in Xcode, so a move on disk is enough.
+
+- `App/`: `HarnessApp`, `AppDependencies` (composition root), `AppRoute`, `AppRoute+Destination`, `RootScreen` and `RootViewModel`.
+- `Core/Model/`: domain models. `Core/Extensions/`: only when an extension exists.
+- `Core/Repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
+- `Core/Services/ModelConvertible/`: `ModelConvertible` protocol and the array conversion strategy (`.allElements`, `.dropFailingElements`).
+- `Core/Services/Network/`: shared infrastructure (`Endpoint`, `HTTPMethod`, `APIConfiguration`, `HTTPSession`, `APIClient`, `TokenProvider`, `APIError`, `ErrorAPIModel`). `Core/Services/Network/<Resource>/`: `<Resource>Endpoint` enum, `<Resource>NetworkService`, `<Resource>APIModel` DTOs.
+- `Core/Services/Storage/`: storage services as actors (see Storage below).
+- `Design/Components/`, `Design/Formatter/` (domain value to user-facing text, such as `AuthError+Message`), `Design/Style/` when a theme exists.
+- `Screens/<Name>/`: `<Name>Screen` and `<Name>ViewModel`, one folder per screen.
+- `Resources/`: `Assets.xcassets` and any plist.
+
+### Screens
+
+- A screen's `init` takes only its view model (`<Name>Screen(viewModel:)`): no repository, no environment entry for a repository (D47).
+- `AppRoute+Destination` builds each screen from `appDependencies.make<Name>ViewModel(...)`. The router comes from the stack's environment and is passed to the factory, since view models navigate through it.
+
+### Storage
+
+- Storage services are `actor`s (D49): `KeychainSessionStorage` owns its KeychainAccess keychain (behind the `TokenKeychain` seam) and its `UserDefaults` suite, so access is serialised. Protocol methods are `async` so actor mocks conform.
+- The Keychain goes through the KeychainAccess package (D44); `load()` returns `nil` for a missing item and throws on a read error without clearing, and the repository treats that throw like a transport error.
+- `KeychainSessionStorage` is also the `TokenProvider` of the API client, so there is one owner of the token.
 
 ### Endpoint
 
 - One internal `enum` per resource conforming to `Endpoint`, one case per call.
 - `path`, `method` and `queryItems` are `switch`-based; `method`, `queryItems`, `headers` and `body` default to `.get`, `[]`, `[:]` and `nil`.
-- `body` is already-encoded JSON `Data`; the client adds `Content-Type: application/json` when it is set. Authenticated cases take the Bearer token as an associated value and set `Authorization` in `headers`; there is no client interceptor.
+- `body` is already-encoded JSON `Data`; the client adds `Content-Type: application/json` when it is set. The Bearer token is never set by hand (D48): each endpoint declares `requiresAuthentication` (default `true`) and the client attaches the token. Public cases, such as sign-up and log-in, return `false`.
 
 ### APIClient
 
 - `send(_ endpoint: some Endpoint) async throws(APIError) -> Data` returns the raw body on 2xx.
+- When `endpoint.requiresAuthentication`, the client asks its injected `TokenProvider` and sets `Authorization: Bearer <token>`; no token means the request goes without the header and the server answers 401. A token that cannot be read fails with `.transport` and sends nothing, so an unreadable store never looks like a rejected session.
 - No decoding in the client. Failures are typed `APIError`: `.invalidURL`, `.invalidResponse`, `.httpStatus(Int, code: String?)` (`code` is decoded from the `{code}` error body, nil when absent), `.transport(URLError)` (`CancellationError` maps to `.transport(URLError(.cancelled))`).
 
 ### NetworkService
@@ -82,14 +99,15 @@ Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository`
 - `protocol <Domain>Repository: Sendable` plus `Default<Domain>Repository`.
 - Aggregates one or more network and storage services behind one facade for view models, and owns business rules (dedupe, limits, caching).
 - Make it an `actor` when it holds mutable state.
+- A log-out calls the API first (the client adds the token), then clears local storage whatever the outcome.
 - View models talk only to repositories, never to services or the `APIClient`.
 
 ### Dependency injection
 
 - A protocol for every layer; dependencies are protocol-typed properties received through `init`.
-- No DI framework. `@MainActor final class AppDependencies` is the composition root with `make…()` factories returning protocol types.
+- No DI framework. `@MainActor final class AppDependencies` is the composition root, exposed as the global `@MainActor let appDependencies = AppDependencies()`, with `make…()` factories (`make<Name>ViewModel`, repositories, services). It shares one session storage and one repository, because the repository's generation guard must see every sign-up, log-in and log-out.
 - It owns one shared `URLSession` (10 s request timeout, no cookie storage) and builds the `JSONDecoder` (`convertFromSnakeCase`, `iso8601` dates when the API needs them) injected into services.
-- No other layer reads `AppDependencies`.
+- Only the App layer (`HarnessApp`, route destinations) reads `appDependencies`; view models, repositories and services receive their dependencies through `init`.
 - The base URL comes from `APIConfiguration.current`: the dev tunnel `https://equal-catering-tropics.ngrok-free.dev` for every build until a production API exists (D45).
 
 ## 7) Skills to load

@@ -18,3 +18,4 @@
 | [0014](0014-auth-mechanism-and-contract.md) | Auth mechanism: cookie on web, Bearer on mobile, opaque hashed tokens, argon2id, schema (`users`, `user_sessions`), `/v1` routes, error codes |
 | [0015](0015-mobile-token-storage-and-android-dependencies.md) | Mobile token storage (Keychain, Keystore + AES-GCM) and Android dependencies (viewmodel-compose, kotlinx-serialization, no navigation-compose) |
 | [0016](0016-api-layering-by-bounded-context-and-versioned-routes.md) | API layering: `identity` context (routes, controllers, services, repositories), `/v1` routes, light domain model, shared kernel, test seams |
+| [0017](0017-ios-app-layout.md) | iOS app layout after VoodooTest: App/Core/Design/Screens, screens take only a view model, per-endpoint Bearer token, storage actors |
