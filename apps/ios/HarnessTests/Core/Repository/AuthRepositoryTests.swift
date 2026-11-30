@@ -15,11 +15,11 @@ struct AuthRepositoryTests {
             let storage = SessionStorageMock()
             let sut = DefaultAuthRepository(networkService: service, storage: storage)
 
-            let user = try await sut.signUp(email: "a@b.co", password: "secret123")
+            let user = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
 
             #expect(user == User(email: "ada@example.com"))
             #expect(await storage.session == AuthRepositoryTests.stored)
-            #expect(await service.calls == [.signUp(email: "a@b.co", password: "secret123")])
+            #expect(await service.calls == [.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))])
         }
 
         @Test(arguments: [
@@ -34,7 +34,7 @@ struct AuthRepositoryTests {
             let sut = DefaultAuthRepository(networkService: service, storage: storage)
 
             await #expect(throws: expected) {
-                _ = try await sut.signUp(email: "a@b.co", password: "secret123")
+                _ = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
             }
             #expect(await storage.session == nil)
         }
@@ -44,7 +44,7 @@ struct AuthRepositoryTests {
             let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
 
             await #expect(throws: AuthError.transport) {
-                _ = try await sut.signUp(email: "a@b.co", password: "secret123")
+                _ = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
             }
         }
 
@@ -53,7 +53,7 @@ struct AuthRepositoryTests {
             let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
 
             await #expect(throws: AuthError.unexpected) {
-                _ = try await sut.signUp(email: "a@b.co", password: "secret123")
+                _ = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
             }
         }
     }
@@ -64,11 +64,11 @@ struct AuthRepositoryTests {
             let storage = SessionStorageMock()
             let sut = DefaultAuthRepository(networkService: service, storage: storage)
 
-            let user = try await sut.logIn(email: "a@b.co", password: "secret123")
+            let user = try await sut.logIn(email: .fixture("a@b.co"), password: .fixture("secret123"))
 
             #expect(user == User(email: "ada@example.com"))
             #expect(await storage.session == AuthRepositoryTests.stored)
-            #expect(await service.calls == [.logIn(email: "a@b.co", password: "secret123")])
+            #expect(await service.calls == [.logIn(email: .fixture("a@b.co"), password: .fixture("secret123"))])
         }
 
         @Test static func givenWrongCredentials_whenLogIn_thenThrowsInvalidCredentials() async {
@@ -76,7 +76,7 @@ struct AuthRepositoryTests {
             let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
 
             await #expect(throws: AuthError.invalidCredentials) {
-                _ = try await sut.logIn(email: "a@b.co", password: "bad")
+                _ = try await sut.logIn(email: .fixture("a@b.co"), password: .fixture("bad"))
             }
         }
 
@@ -85,7 +85,7 @@ struct AuthRepositoryTests {
             let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
 
             await #expect(throws: AuthError.tooManyAttempts) {
-                _ = try await sut.logIn(email: "a@b.co", password: "bad")
+                _ = try await sut.logIn(email: .fixture("a@b.co"), password: .fixture("bad"))
             }
         }
     }
@@ -280,7 +280,7 @@ struct AuthRepositoryTests {
             var started = service.heldCallStarted.makeAsyncIterator()
             await started.next()
             await sut.logOut()
-            _ = try await sut.logIn(email: "bob@example.com", password: "secret123")
+            _ = try await sut.logIn(email: .fixture("bob@example.com"), password: .fixture("secret123"))
             await service.release()
             _ = await verification.result
 
@@ -300,7 +300,7 @@ struct AuthRepositoryTests {
             var started = storage.heldLoadStarted.makeAsyncIterator()
             await started.next()
             await sut.logOut()
-            _ = try await sut.logIn(email: "bob@example.com", password: "secret123")
+            _ = try await sut.logIn(email: .fixture("bob@example.com"), password: .fixture("secret123"))
             await storage.release()
             _ = await verification.result
 

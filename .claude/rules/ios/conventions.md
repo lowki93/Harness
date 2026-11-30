@@ -50,7 +50,7 @@ Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository`
 The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders are file-system synchronised in Xcode, so a move on disk is enough.
 
 - `App/`: `HarnessApp`, `AppDependencies` (composition root), `AppRoute`, `AppRoute+Destination`, `RootScreen` and `RootViewModel`.
-- `Core/Model/`: domain models. `Core/Extensions/`: only when an extension exists.
+- `Core/Model/`: domain models and validated value types (`Email`, `Password`: failable `init`, so an invalid value cannot exist; view models build them and show the field error on nil, D50). `Core/Extensions/`: only when an extension exists.
 - `Core/Repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
 - `Core/Services/ModelConvertible/`: `ModelConvertible` protocol and the array conversion strategy (`.allElements`, `.dropFailingElements`).
 - `Core/Services/Network/`: shared infrastructure (`Endpoint`, `HTTPMethod`, `APIConfiguration`, `HTTPSession`, `APIClient`, `TokenProvider`, `APIError`, `ErrorAPIModel`). `Core/Services/Network/<Resource>/`: `<Resource>Endpoint` enum, `<Resource>NetworkService`, `<Resource>APIModel` DTOs.

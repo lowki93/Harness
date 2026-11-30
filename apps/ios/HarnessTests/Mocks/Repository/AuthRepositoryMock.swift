@@ -5,8 +5,8 @@ import Foundation
 /// A held call suspends until `release()`, so a late result can be simulated deterministically.
 actor AuthRepositoryMock: AuthRepository {
     enum Call: Equatable {
-        case signUp(email: String, password: String)
-        case logIn(email: String, password: String)
+        case signUp(email: Email, password: Password)
+        case logIn(email: Email, password: Password)
         case logOut
         case storedUser
         case verifySession
@@ -44,13 +44,13 @@ actor AuthRepositoryMock: AuthRepository {
         self.holdsLogOut = holdsLogOut
     }
 
-    func signUp(email: String, password: String) async throws(AuthError) -> User {
+    func signUp(email: Email, password: Password) async throws(AuthError) -> User {
         calls.append(.signUp(email: email, password: password))
         if holdsAuthentication { await hold() }
         return try authResult.get()
     }
 
-    func logIn(email: String, password: String) async throws(AuthError) -> User {
+    func logIn(email: Email, password: Password) async throws(AuthError) -> User {
         calls.append(.logIn(email: email, password: password))
         if holdsAuthentication { await hold() }
         return try authResult.get()

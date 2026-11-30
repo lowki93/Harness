@@ -7,6 +7,6 @@ enum AuthMessage {
     static let unexpected = "Something went wrong, try again later"
     static let missingLogInInput = "Enter your email and password"
     static let invalidEmail = "Enter a valid email address"
-    static let invalidPassword = "Password must be 8 to 128 characters"
+    static let invalidPassword = "Password must be \(Password.minimumLength) to \(Password.maximumLength) characters"
     static let passwordsDiffer = "Passwords do not match"
 }

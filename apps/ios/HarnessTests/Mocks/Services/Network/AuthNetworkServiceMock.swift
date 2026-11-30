@@ -5,8 +5,8 @@ import Foundation
 /// A held call suspends until `release()`, so a late result can be simulated deterministically.
 actor AuthNetworkServiceMock: AuthNetworkService {
     enum Call: Equatable {
-        case signUp(email: String, password: String)
-        case logIn(email: String, password: String)
+        case signUp(email: Email, password: Password)
+        case logIn(email: Email, password: Password)
         case logOut
         case me
     }
@@ -39,12 +39,12 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         self.meResult = meResult
     }
 
-    func signUp(email: String, password: String) async throws -> Session {
+    func signUp(email: Email, password: Password) async throws -> Session {
         calls.append(.signUp(email: email, password: password))
         return try sessionResult.get()
     }
 
-    func logIn(email: String, password: String) async throws -> Session {
+    func logIn(email: Email, password: Password) async throws -> Session {
         calls.append(.logIn(email: email, password: password))
         return try sessionResult.get()
     }

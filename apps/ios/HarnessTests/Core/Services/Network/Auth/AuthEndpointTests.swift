@@ -9,7 +9,7 @@ struct AuthEndpointTests {
     }
 
     @Test func givenSignUp_thenPostsCredentialsToV1() throws {
-        let sut = AuthEndpoint.signUp(email: "a@b.co", password: "secret123")
+        let sut = AuthEndpoint.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
 
         #expect(sut.path == "/v1/auth/sign-up")
         #expect(sut.method == .post)
@@ -19,7 +19,7 @@ struct AuthEndpointTests {
     }
 
     @Test func givenLogIn_thenPostsCredentialsToV1() throws {
-        let sut = AuthEndpoint.logIn(email: "a@b.co", password: "secret123")
+        let sut = AuthEndpoint.logIn(email: .fixture("a@b.co"), password: .fixture("secret123"))
 
         #expect(sut.path == "/v1/auth/log-in")
         #expect(sut.method == .post)

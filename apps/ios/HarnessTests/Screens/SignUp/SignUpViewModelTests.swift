@@ -65,7 +65,29 @@ struct SignUpViewModelTests {
             await sut.submit()
 
             #expect(sut.passwordError == nil)
-            #expect(await repository.calls == [.signUp(email: "ada@example.com", password: password)])
+            #expect(await repository.calls == [.signUp(email: .fixture("ada@example.com"), password: .fixture(password))])
+        }
+
+        @MainActor @Test static func givenMixedCaseEmail_whenSubmit_thenSignsUpWithTheLowerCasedEmail() async {
+            let repository = AuthRepositoryMock()
+            let test = SignUpViewModelTests()
+            let sut = test.makeSUT(repository, email: "Ada@Example.com")
+
+            await sut.submit()
+
+            #expect(await repository.calls == [.signUp(email: .fixture("ada@example.com"), password: .fixture("secret123"))])
+        }
+
+        @MainActor @Test static func givenPasswordWithMultiCodeUnitCharacters_whenSubmit_thenCountsLikeTheAPI() async {
+            let repository = AuthRepositoryMock()
+            let test = SignUpViewModelTests()
+            let password = String(repeating: "😀", count: 65)
+            let sut = test.makeSUT(repository, password: password, confirmation: password)
+
+            await sut.submit()
+
+            #expect(sut.passwordError == "Password must be 8 to 128 characters")
+            #expect(await repository.calls.isEmpty)
         }
 
         @MainActor @Test static func givenPreviousFieldErrors_whenSubmitIsValid_thenClearsThem() async {
@@ -89,7 +111,7 @@ struct SignUpViewModelTests {
 
             await sut.submit()
 
-            #expect(await repository.calls == [.signUp(email: "ada@example.com", password: "secret123")])
+            #expect(await repository.calls == [.signUp(email: .fixture("ada@example.com"), password: .fixture("secret123"))])
             #expect(test.updatedRoots == [.signedIn(email: "ada@example.com", verifySession: false)])
         }
 

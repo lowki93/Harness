@@ -40,11 +40,35 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(await repository.calls == [.logIn(email: "ada@example.com", password: "secret123")])
+            #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: .fixture("secret123"))])
             #expect(test.updatedRoots == [.signedIn(email: "ada@example.com", verifySession: false)])
         }
 
-        @MainActor @Test(arguments: [("", ""), ("ada@example.com", ""), ("", "secret123"), ("   ", "secret123")])
+        @MainActor @Test static func givenMixedCaseEmail_whenSubmit_thenLogsInWithTheLowerCasedEmail() async {
+            let repository = AuthRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            sut.email = "Ada@Example.com"
+            sut.password = "secret123"
+
+            await sut.submit()
+
+            #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: .fixture("secret123"))])
+        }
+
+        @MainActor @Test static func givenPasswordBelowTheSignUpMinimum_whenSubmit_thenStillLogsIn() async {
+            let repository = AuthRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            sut.email = "ada@example.com"
+            sut.password = "abc"
+
+            await sut.submit()
+
+            #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: .fixture("abc"))])
+        }
+
+        @MainActor @Test(arguments: [("", ""), ("ada@example.com", ""), ("", "secret123"), ("   ", "secret123"), ("ada", "secret123"), ("ada@example.com", String(repeating: "a", count: 129))])
         static func givenMissingInput_whenSubmit_thenAsksForEmailAndPasswordWithoutCallingTheRepository(email: String, password: String) async {
             let repository = AuthRepositoryMock()
             let test = LogInViewModelTests()

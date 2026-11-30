@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import SwiftRouting
 
@@ -22,9 +23,8 @@ final class LogInViewModel {
 
     func submit() async {
         guard canSubmit else { return }
-        let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
         // Log in only checks that something was typed; the sign-up length rule must not leak here (D32).
-        guard !email.isEmpty, !password.isEmpty else {
+        guard let email = Email(email), let password = Password(existing: password) else {
             message = AuthMessage.missingLogInInput
             return
         }

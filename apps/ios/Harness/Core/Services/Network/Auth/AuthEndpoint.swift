@@ -2,8 +2,8 @@ import Foundation
 
 /// The `/v1` identity routes. `signUp` and `logIn` are public; the client adds the Bearer token to the others (D48).
 enum AuthEndpoint: Endpoint, Equatable {
-    case signUp(email: String, password: String)
-    case logIn(email: String, password: String)
+    case signUp(email: Email, password: Password)
+    case logIn(email: Email, password: Password)
     case logOut
     case me
 
@@ -33,7 +33,7 @@ enum AuthEndpoint: Endpoint, Equatable {
     var body: Data? {
         switch self {
         case .signUp(let email, let password), .logIn(let email, let password):
-            try? JSONEncoder().encode(Credentials(email: email, password: password))
+            try? JSONEncoder().encode(Credentials(email: email.rawValue, password: password.rawValue))
         case .logOut, .me:
             nil
         }

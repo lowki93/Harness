@@ -32,3 +32,4 @@ One reference architecture across the owner's projects. A screen with a single d
 | Date | Change |
 |---|---|
 | 2026-11-30 | Created |
+| 2026-11-30 | `Core/Model` also holds validated value types (`Email`, `Password`) that the repository, network service and endpoint accept instead of raw strings (D50) |

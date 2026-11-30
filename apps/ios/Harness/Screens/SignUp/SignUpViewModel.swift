@@ -26,26 +26,23 @@ final class SignUpViewModel {
 
     func submit() async {
         guard canSubmit else { return }
-        let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        emailError = Self.isValid(email: email) ? nil : AuthMessage.invalidEmail
-        passwordError = (8...128).contains(password.count) ? nil : AuthMessage.invalidPassword
+        let validEmail = Email(email)
+        let validPassword = Password(new: password)
+        emailError = validEmail == nil ? AuthMessage.invalidEmail : nil
+        passwordError = validPassword == nil ? AuthMessage.invalidPassword : nil
         confirmationError = password == confirmation ? nil : AuthMessage.passwordsDiffer
         message = nil
-        guard emailError == nil, passwordError == nil, confirmationError == nil else { return }
+        guard let validEmail, let validPassword, confirmationError == nil else { return }
 
         isSending = true
         defer { isSending = false }
         do {
-            let user = try await repository.signUp(email: email, password: password)
+            let user = try await repository.signUp(email: validEmail, password: validPassword)
             // Sign up is pushed on Log in and `update(root:)` keeps pushed screens, so pop first.
             router.popToRoot()
             router.update(root: AppRoute.signedIn(email: user.email, verifySession: false))
         } catch {
             message = error.signUpMessage
         }
-    }
-
-    private static func isValid(email: String) -> Bool {
-        email.wholeMatch(of: /[^\s@]+@[^\s@]+\.[^\s@]+/) != nil
     }
 }

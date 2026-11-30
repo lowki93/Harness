@@ -7,20 +7,20 @@ struct AuthNetworkServiceTests {
         let client = APIClientMock(result: .success(try Fixture.data("session")))
         let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
 
-        let session = try await sut.signUp(email: "a@b.co", password: "secret123")
+        let session = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
 
         #expect(session == Session(token: "tok_abc123", email: "ada@example.com"))
-        #expect(await client.endpoints == [.signUp(email: "a@b.co", password: "secret123")])
+        #expect(await client.endpoints == [.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))])
     }
 
     @Test func givenSessionFixture_whenLogIn_thenReturnsSessionAndSendsEndpoint() async throws {
         let client = APIClientMock(result: .success(try Fixture.data("session")))
         let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
 
-        let session = try await sut.logIn(email: "a@b.co", password: "secret123")
+        let session = try await sut.logIn(email: .fixture("a@b.co"), password: .fixture("secret123"))
 
         #expect(session.token == "tok_abc123")
-        #expect(await client.endpoints == [.logIn(email: "a@b.co", password: "secret123")])
+        #expect(await client.endpoints == [.logIn(email: .fixture("a@b.co"), password: .fixture("secret123"))])
     }
 
     @Test func givenNoContent_whenLogOut_thenSendsLogOutEndpoint() async throws {
@@ -47,7 +47,7 @@ struct AuthNetworkServiceTests {
         let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
 
         await #expect(throws: APIError.httpStatus(401, code: "unauthenticated")) {
-            _ = try await sut.logIn(email: "a@b.co", password: "x")
+            _ = try await sut.logIn(email: .fixture("a@b.co"), password: .fixture("x"))
         }
     }
 
