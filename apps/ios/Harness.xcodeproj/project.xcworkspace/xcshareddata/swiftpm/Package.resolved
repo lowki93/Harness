@@ -1,0 +1,24 @@
+{
+  "originHash" : "bb8aec6437ff8ddc48972558cf3b91c363331c67c31c003f816774bf17df7ae6",
+  "pins" : [
+    {
+      "identity" : "swift-routing",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/lowki93/swift-routing",
+      "state" : {
+        "revision" : "3f2a3ddcf19f85f7f456bc9933cddd24e514a78f",
+        "version" : "1.2.1"
+      }
+    },
+    {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax.git",
+      "state" : {
+        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
+        "version" : "604.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

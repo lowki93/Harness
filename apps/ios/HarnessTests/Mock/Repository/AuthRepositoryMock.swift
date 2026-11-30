@@ -1,0 +1,81 @@
+import Foundation
+@testable import Harness
+
+/// Replays fixed results and records the calls, so view models are tested without a repository.
+/// A held call suspends until `release()`, so a late result can be simulated deterministically.
+actor AuthRepositoryMock: AuthRepository {
+    enum Call: Equatable {
+        case signUp(email: String, password: String)
+        case logIn(email: String, password: String)
+        case logOut
+        case storedUser
+        case verifySession
+    }
+
+    private(set) var calls: [Call] = []
+    /// Yields once each time a held call starts waiting.
+    nonisolated let heldCallStarted: AsyncStream<Void>
+
+    private let startedContinuation: AsyncStream<Void>.Continuation
+    private let authResult: Result<User, AuthError>
+    private let storedUserValue: User?
+    private let verifyResult: Result<User, AuthError>
+    private let holdsAuthentication: Bool
+    private let holdsVerification: Bool
+    private var heldContinuation: CheckedContinuation<Void, Never>?
+
+    init(
+        authResult: Result<User, AuthError> = .success(User(email: "ada@example.com")),
+        storedUser: User? = nil,
+        verifyResult: Result<User, AuthError> = .success(User(email: "ada@example.com")),
+        holdsAuthentication: Bool = false,
+        holdsVerification: Bool = false
+    ) {
+        (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
+        self.authResult = authResult
+        self.storedUserValue = storedUser
+        self.verifyResult = verifyResult
+        self.holdsAuthentication = holdsAuthentication
+        self.holdsVerification = holdsVerification
+    }
+
+    func signUp(email: String, password: String) async throws(AuthError) -> User {
+        calls.append(.signUp(email: email, password: password))
+        if holdsAuthentication { await hold() }
+        return try authResult.get()
+    }
+
+    func logIn(email: String, password: String) async throws(AuthError) -> User {
+        calls.append(.logIn(email: email, password: password))
+        if holdsAuthentication { await hold() }
+        return try authResult.get()
+    }
+
+    func logOut() async {
+        calls.append(.logOut)
+    }
+
+    func storedUser() async -> User? {
+        calls.append(.storedUser)
+        return storedUserValue
+    }
+
+    func verifySession() async throws(AuthError) -> User {
+        calls.append(.verifySession)
+        if holdsVerification { await hold() }
+        return try verifyResult.get()
+    }
+
+    /// Resumes the held call.
+    func release() {
+        heldContinuation?.resume()
+        heldContinuation = nil
+    }
+
+    private func hold() async {
+        await withCheckedContinuation { continuation in
+            heldContinuation = continuation
+            startedContinuation.yield()
+        }
+    }
+}
