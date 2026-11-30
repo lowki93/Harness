@@ -37,6 +37,8 @@ final class SignUpViewModel {
         defer { isSending = false }
         do {
             let user = try await repository.signUp(email: email, password: password)
+            // Sign up is pushed on Log in and `update(root:)` keeps pushed screens, so pop first.
+            router.popToRoot()
             router.update(root: AppRoute.signedIn(email: user.email, verifySession: false))
         } catch {
             message = Self.message(for: error)

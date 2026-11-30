@@ -124,6 +124,24 @@ struct AuthRepositoryTests {
         }
     }
 
+    enum LogOutOrder {
+        @Test static func givenStoredSession_whenLogOutCallIsInFlight_thenLocalSessionIsAlreadyCleared() async {
+            let service = AuthNetworkServiceMock(holds: .logOut)
+            let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+
+            let logOut = Task { await sut.logOut() }
+            var started = service.heldCallStarted.makeAsyncIterator()
+            await started.next()
+
+            #expect(await storage.session == nil)
+            #expect(await service.calls == [.logOut(token: "tok_abc123")])
+
+            await service.release()
+            await logOut.value
+        }
+    }
+
     enum Session_ {
         @Test static func givenStoredSession_whenStoredUser_thenReturnsEmail() async {
             let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
@@ -185,6 +203,43 @@ struct AuthRepositoryTests {
 
             await #expect(throws: AuthError.signedOut) { _ = try await sut.verifySession() }
             #expect(await service.calls.isEmpty)
+        }
+    }
+
+    enum LateVerification {
+        @Test static func givenLogOutAndLogInDuringVerification_whenLateUnauthorizedArrives_thenNewerSessionIsKept() async throws {
+            let bob = Session(token: "tok_bob", email: "bob@example.com")
+            let service = AuthNetworkServiceMock(
+                sessionResult: .success(bob),
+                meResult: .failure(APIError.httpStatus(401, code: "session_expired")),
+                holds: .me
+            )
+            let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+
+            let verification = Task { try await sut.verifySession() }
+            var started = service.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            await sut.logOut()
+            _ = try await sut.logIn(email: "bob@example.com", password: "secret123")
+            await service.release()
+            _ = await verification.result
+
+            #expect(await storage.session == bob)
+        }
+
+        @Test static func givenNoNewSession_whenLateUnauthorizedArrives_thenStoredSessionIsStillCleared() async {
+            let service = AuthNetworkServiceMock(meResult: .failure(APIError.httpStatus(401, code: "session_expired")), holds: .me)
+            let storage = SessionStorageMock(session: AuthRepositoryTests.stored)
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+
+            let verification = Task { try await sut.verifySession() }
+            var started = service.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            await service.release()
+            _ = await verification.result
+
+            #expect(await storage.session == nil)
         }
     }
 }

@@ -95,6 +95,21 @@ struct SignedInViewModelTests {
             #expect(test.updatedRoots == [.logIn(notice: nil)])
         }
 
+        @MainActor @Test static func givenVerificationInFlight_whenLogOut_thenCancelsTheVerification() async {
+            let repository = AuthRepositoryMock(holdsVerification: true)
+            let test = SignedInViewModelTests()
+            let sut = test.makeSUT(repository)
+
+            let verification = Task { await sut.verify() }
+            var started = repository.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            await sut.logOut()
+            await repository.release()
+            await verification.value
+
+            #expect(await repository.verificationWasCancelled)
+        }
+
         @MainActor @Test static func givenVerificationInFlight_whenScreenIsLeft_thenIgnoresTheLateResult() async {
             let repository = AuthRepositoryMock(verifyResult: .failure(.sessionExpired), holdsVerification: true)
             let test = SignedInViewModelTests()

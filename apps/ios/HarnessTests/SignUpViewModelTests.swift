@@ -1,3 +1,4 @@
+import SwiftRouting
 import SwiftRoutingTestSupport
 import Testing
 @testable import Harness
@@ -112,6 +113,24 @@ struct SignUpViewModelTests {
             #expect(sut.confirmation == "secret123")
             #expect(!sut.isSending)
             #expect(test.updatedRoots.isEmpty)
+        }
+    }
+
+    enum Navigation {
+        /// A real `Router` keeps pushed screens on `update(root:)`, so the spy cannot show a leftover Sign up.
+        @MainActor @Test static func givenSignUpPushedOnLogIn_whenSignUpSucceeds_thenStackIsEmptyAndRootIsSignedIn() async {
+            let router = Router(configuration: .default)
+            router.update(root: AppRoute.logIn(notice: nil))
+            router.push(AppRoute.signUp)
+            let sut = SignUpViewModel(repository: AuthRepositoryMock(), router: router)
+            sut.email = "ada@example.com"
+            sut.password = "secret123"
+            sut.confirmation = "secret123"
+
+            await sut.submit()
+
+            #expect(router.pathCount == 0)
+            #expect(router.root.wrapped as? AppRoute == .signedIn(email: "ada@example.com", verifySession: false))
         }
     }
 

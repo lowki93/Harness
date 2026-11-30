@@ -13,6 +13,8 @@ actor AuthRepositoryMock: AuthRepository {
     }
 
     private(set) var calls: [Call] = []
+    /// True when the verification task was cancelled while the call was held.
+    private(set) var verificationWasCancelled = false
     /// Yields once each time a held call starts waiting.
     nonisolated let heldCallStarted: AsyncStream<Void>
 
@@ -62,7 +64,10 @@ actor AuthRepositoryMock: AuthRepository {
 
     func verifySession() async throws(AuthError) -> User {
         calls.append(.verifySession)
-        if holdsVerification { await hold() }
+        if holdsVerification {
+            await hold()
+            verificationWasCancelled = Task.isCancelled
+        }
         return try verifyResult.get()
     }
 

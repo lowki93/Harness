@@ -30,6 +30,8 @@ protocol AuthRepository: Sendable {
 actor DefaultAuthRepository: AuthRepository {
     private let networkService: any AuthNetworkService
     private let storage: any SessionStorage
+    /// Bumped on every save and clear, so a late verification can tell its session was replaced (D16).
+    private var generation = 0
 
     init(networkService: any AuthNetworkService, storage: any SessionStorage) {
         self.networkService = networkService
@@ -47,10 +49,12 @@ actor DefaultAuthRepository: AuthRepository {
     }
 
     func logOut() async {
-        if let session = await storage.load() {
+        // Clear first: a killed app must not revive the session; the API call uses the saved token.
+        let session = await storage.load()
+        await clearSession()
+        if let session {
             try? await networkService.logOut(token: session.token)
         }
-        await storage.clear()
     }
 
     func storedUser() async -> User? {
@@ -61,11 +65,14 @@ actor DefaultAuthRepository: AuthRepository {
         guard let session = await storage.load() else {
             throw .signedOut
         }
+        let startedAt = generation
         do {
             return try await networkService.me(token: session.token)
         } catch let error as APIError {
             if case .httpStatus(401, let code) = error {
-                await storage.clear()
+                if generation == startedAt {
+                    await clearSession()
+                }
                 throw code == "session_expired" ? .sessionExpired : .signedOut
             }
             throw Self.map(error)
@@ -84,11 +91,17 @@ actor DefaultAuthRepository: AuthRepository {
             throw .unexpected
         }
         do {
+            generation += 1
             try await storage.save(session)
         } catch {
             throw .unexpected
         }
         return session
+    }
+
+    private func clearSession() async {
+        generation += 1
+        await storage.clear()
     }
 
     private static func map(_ error: APIError) -> AuthError {

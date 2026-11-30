@@ -3,26 +3,28 @@ import Security
 import Testing
 @testable import Harness
 
-/// Unsigned builds (`CODE_SIGNING_ALLOWED=NO`) have no keychain entitlement and fail with -34018, so these tests run only when the host can use the Keychain.
-private let keychainIsAvailable: Bool = {
-    let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "harness.tests.probe",
-        kSecValueData as String: Data("probe".utf8),
-    ]
-    let status = SecItemAdd(query as CFDictionary, nil)
-    SecItemDelete(query as CFDictionary)
-    return status == errSecSuccess
-}()
-
-@Suite(.enabled(if: keychainIsAvailable, "Keychain needs a signed test host"))
+/// Needs a Keychain entitlement: build with ad-hoc signing (`CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO`, see testing.md §8).
+/// An unsigned build fails these tests with -34018 instead of skipping them.
 struct KeychainSessionStorageTests {
     let service = "harness.tests.\(UUID().uuidString)"
     let sut: KeychainSessionStorage
+    let suiteName = "harness.tests.\(UUID().uuidString)"
     let session = Session(token: "tok_abc123", email: "ada@example.com")
 
     init() {
-        sut = KeychainSessionStorage(service: service, suiteName: "harness.tests.\(UUID().uuidString)")
+        sut = KeychainSessionStorage(service: service, suiteName: suiteName)
+    }
+
+    private var storedEmail: String? {
+        UserDefaults(suiteName: suiteName)?.string(forKey: "session.email")
+    }
+
+    private var keychainHasItem: Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+        ]
+        return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
     }
 
     @Test func givenNothingStored_whenLoad_thenNil() async {
@@ -51,6 +53,21 @@ struct KeychainSessionStorageTests {
         await sut.clear()
 
         #expect(await sut.load() == nil)
+    }
+
+    @Test func givenTokenWithoutEmail_whenLoad_thenNilAndTokenIsCleared() async throws {
+        try await sut.save(session)
+        UserDefaults(suiteName: suiteName)?.removeObject(forKey: "session.email")
+
+        #expect(await sut.load() == nil)
+        #expect(!keychainHasItem)
+    }
+
+    @Test func givenEmailWithoutToken_whenLoad_thenNilAndEmailIsCleared() async throws {
+        UserDefaults(suiteName: suiteName)?.set("ada@example.com", forKey: "session.email")
+
+        #expect(await sut.load() == nil)
+        #expect(storedEmail == nil)
     }
 
     @Test func givenSavedSession_whenInspectKeychainItem_thenAfterFirstUnlockThisDeviceOnly() async throws {

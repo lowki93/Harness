@@ -28,6 +28,8 @@ struct KeychainSessionStorage: SessionStorage {
 
     func load() async -> Session? {
         guard let token = readToken(), let email = defaults.string(forKey: Self.emailKey) else {
+            // Half a session (token or email alone) reads as signed out and is removed.
+            await clear()
             return nil
         }
         return Session(token: token, email: email)
