@@ -9,7 +9,7 @@ The next feature must call the API from every front app, but iOS and Android hav
 
 ## Decision
 
-- **Web** (D3, D11, D19): light reorganization only, no new dependency. `src/requests/health.ts` holds `fetchHealth`; `src/requests/errors.ts` maps `openapi-fetch` results to typed `HttpError(status)`, `TransportError` (rejected fetch) and `DecodingError` (unparsable JSON), with no runtime schema validation. `apiClient` stays in `src/api.ts` as the single entry point; the screen is unchanged.
+- **Web** (D3, D11, D19): light reorganization only, no new dependency. `src/services/requests/health.ts` holds `fetchHealth`; `src/services/requests/errors.ts` maps `openapi-fetch` results to typed `HttpError(status)`, `TransportError` (rejected fetch) and `DecodingError` (unparsable JSON), with no runtime schema validation. `apiClient` stays in `src/services/api.ts` as the single entry point; the screen is unchanged.
 - **iOS** (D20), modelled on a reference project, hand-written, not generated:
   - `Network/`: `Endpoint` protocol (one enum per resource), `HTTPMethod`, `APIConfiguration(baseURL)`, `HTTPSession` protocol (`URLSession` conforms), `APIClient` / `DefaultAPIClient.send(_:) async throws(APIError) -> Data` returning the raw body.
   - `APIError`: `invalidURL`, `invalidResponse`, `httpStatus(Int)`, `transport` (wraps `URLError`).
@@ -21,7 +21,7 @@ The next feature must call the API from every front app, but iOS and Android hav
   - Dependencies: `kotlinx-coroutines-core`; test: `junit`, `kotlinx-coroutines-test`. No `kotlinx-serialization` until the first service. `MockWebServer` dropped: the `HttpSession` seam covers it.
   - Configuration: base URL from `BuildConfig.API_BASE_URL` (debug `http://10.0.2.2:3000`); `INTERNET` permission; a debug-only `network_security_config` allows cleartext to `10.0.2.2`.
   - Tests: JUnit 4 with a hand-written `HttpSessionMock`.
-- **Error taxonomy** (D24, superseding D13): mobile clients return the raw body on 2xx; non-2xx is a typed HTTP status error; network error or timeout (10 s on mobile) is a typed transport error. Decoding errors belong to services on mobile (verified with the first service) and to `src/requests/errors.ts` on web. The base URL is configurable (dev: `http://localhost:3000` on the iOS simulator, `http://10.0.2.2:3000` on the Android emulator).
+- **Error taxonomy** (D24, superseding D13): mobile clients return the raw body on 2xx; non-2xx is a typed HTTP status error; network error or timeout (10 s on mobile) is a typed transport error. Decoding errors belong to services on mobile (verified with the first service) and to `src/services/requests/errors.ts` on web. The base URL is configurable (dev: `http://localhost:3000` on the iOS simulator, `http://10.0.2.2:3000` on the Android emulator).
 - **No new code calls `/health` on mobile**; screens are unchanged (D6).
 - **Verification** (D12, D23): unit tests with a stubbed transport. iOS: new `HarnessTests` target (Swift Testing) in the scheme, `ios.yml` runs `xcodebuild test` on a simulator. Android: `src/test`, `android.yml` adds `./gradlew testDebugUnitTest`.
 
@@ -47,3 +47,5 @@ With no screen calling the API, tests are the only proof. One transport taxonomy
 |---|---|
 | 2026-11-27 | Created |
 | 2026-11-27 | Added web structure, iOS and Android layer designs, Android config, mobile CI, and the D24 error taxonomy replacing D13 (D19-D24) |
+
+> 2026-11-30 (D43): web request modules, `api.ts` and the session services moved under `src/services/`; paths above updated.

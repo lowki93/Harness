@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { fetchHealth } from "../requests/health"
+import { fetchHealth } from "../services/requests/health"
 
 export const ApiStatus = () => {
   const health = useQuery({ queryKey: ["health"], queryFn: fetchHealth })

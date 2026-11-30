@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query"
-import { logOut } from "../requests/auth"
-import { useSession } from "../session"
+import { logOut } from "../services/requests/auth"
+import { useSession } from "../services/session"
 
 export const SignedInPage = () => {
   const { email, signOut } = useSession()

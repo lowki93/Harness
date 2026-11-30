@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest"
-import { clearStoredEmail, readStoredEmail, saveStoredEmail } from "../src/session-storage"
+import { clearStoredEmail, readStoredEmail, saveStoredEmail } from "../../src/services/session-storage"
 
 beforeEach(() => localStorage.clear())
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { navigate, resolveRoute } from "../src/router"
+import { navigate, resolveRoute } from "../../src/services/router"
 
 describe("resolveRoute", () => {
   test("sends a signed-out visitor of the signed-in page to /login", () => {

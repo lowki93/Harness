@@ -1,10 +1,10 @@
 import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
 import { PasswordField } from "../components/PasswordField"
-import { logInErrorMessage } from "../messages"
-import { logIn } from "../requests/auth"
-import { followLink } from "../router"
-import { useSession } from "../session"
+import { logInErrorMessage } from "../services/messages"
+import { logIn } from "../services/requests/auth"
+import { followLink } from "../services/router"
+import { useSession } from "../services/session"
 
 export const LogInPage = () => {
   const { signIn, notice } = useSession()
