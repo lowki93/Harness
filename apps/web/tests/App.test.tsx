@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
-import { describe, expect, test, vi } from "vitest"
+import { beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../src/App"
 
-const renderApp = () => {
+const renderApp = (path = "/login") => {
+  window.history.replaceState(null, "", path)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={queryClient}>
@@ -13,6 +14,10 @@ const renderApp = () => {
 }
 
 describe("App", () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
   test("shows API: ok when the health call succeeds", async () => {
     const fetch = vi.fn(async (_request: Request) => Response.json({ status: "ok" }))
     vi.stubGlobal("fetch", fetch)
@@ -56,5 +61,40 @@ describe("App", () => {
     renderApp()
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("API unreachable"))
+  })
+
+  test("shows the API status on the Sign up page", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ status: "ok" })))
+
+    renderApp("/signup")
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("API: ok"))
+    expect(screen.getByRole("heading", { name: "Sign up" })).toBeInTheDocument()
+  })
+
+  test("shows the API status on the signed-in page", async () => {
+    localStorage.setItem("harness.email", "ada@example.com")
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) =>
+        new URL(request.url).pathname === "/api/health"
+          ? Response.json({ status: "ok" })
+          : Response.json({ email: "ada@example.com" }),
+      ),
+    )
+
+    renderApp("/")
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("API: ok"))
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument()
+  })
+
+  test("sends an unknown path to Log in when signed out", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})))
+
+    renderApp("/nowhere")
+
+    expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/login")
   })
 })
