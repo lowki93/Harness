@@ -6,7 +6,7 @@ import Foundation
 actor AuthNetworkServiceMock: AuthNetworkService {
     enum Call: Equatable {
         case signUp(email: Email, password: Password)
-        case logIn(email: Email, password: Password)
+        case logIn(email: Email, password: String)
         case logOut
         case me
     }
@@ -44,7 +44,7 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         return try sessionResult.get()
     }
 
-    func logIn(email: Email, password: Password) async throws -> Session {
+    func logIn(email: Email, password: String) async throws -> Session {
         calls.append(.logIn(email: email, password: password))
         return try sessionResult.get()
     }

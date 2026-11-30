@@ -25,13 +25,17 @@ struct PasswordTests {
         #expect(Password(new: String(repeating: "😀", count: 65)) == nil)
     }
 
-    @Test(arguments: [(0, false), (1, true), (128, true), (129, false)])
-    func givenLength_whenInitExisting_thenAcceptsOneTo128(length: Int, isValid: Bool) {
-        let input = String(repeating: "a", count: length)
-        #expect((Password(existing: input) != nil) == isValid)
-    }
-
-    @Test func givenShortPassword_whenInitExisting_thenDoesNotApplyTheSignUpMinimum() {
-        #expect(Password(existing: "abc")?.rawValue == "abc")
+    @Test func givenPassword_whenPrinted_thenNeverShowsTheValue() throws {
+        let password = try #require(Password(new: "secret-value-123"))
+        let printed = [
+            password.description,
+            password.debugDescription,
+            String(describing: password),
+            String(reflecting: password),
+            "\(password)",
+        ]
+        for text in printed {
+            #expect(!text.contains("secret-value-123"))
+        }
     }
 }

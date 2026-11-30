@@ -1,7 +1,7 @@
-/// A password that passed the rule of the screen that built it. Never trimmed.
+/// A new password that passed the sign-up rule. Used by sign up only: log in sends a plain String (D51). Never trimmed.
 /// Lengths count UTF-16 code units, like the API (JS string length).
 struct Password: Sendable, Hashable {
-    /// The sign-up rule, in one place (D50).
+    /// The sign-up rule, in one place (D51).
     static let minimumLength = 8
     static let maximumLength = 128
 
@@ -12,10 +12,10 @@ struct Password: Sendable, Hashable {
         guard (Self.minimumLength...Self.maximumLength).contains(input.utf16.count) else { return nil }
         self.rawValue = input
     }
+}
 
-    /// Log in: 1 to `maximumLength`, so log in never reveals the sign-up rule (D32).
-    init?(existing input: String) {
-        guard (1...Self.maximumLength).contains(input.utf16.count) else { return nil }
-        self.rawValue = input
-    }
+/// Never prints the value, so a log or a debugger cannot leak it.
+extension Password: CustomStringConvertible, CustomDebugStringConvertible {
+    var description: String { "Password(redacted)" }
+    var debugDescription: String { description }
 }

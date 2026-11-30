@@ -23,9 +23,14 @@ final class LogInViewModel {
 
     func submit() async {
         guard canSubmit else { return }
-        // Log in only checks that something was typed; the sign-up length rule must not leak here (D32).
-        guard let email = Email(email), let password = Password(existing: password) else {
+        // Log in only checks that something was typed; the sign-up password rule must not leak here (D32, D51).
+        guard !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !password.isEmpty else {
             message = AuthMessage.missingLogInInput
+            return
+        }
+        // No account can have a malformed email, so answer like the API would, without a request.
+        guard let email = Email(email) else {
+            message = AuthMessage.incorrectCredentials
             return
         }
         message = nil

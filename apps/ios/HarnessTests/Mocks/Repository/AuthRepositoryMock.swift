@@ -6,7 +6,7 @@ import Foundation
 actor AuthRepositoryMock: AuthRepository {
     enum Call: Equatable {
         case signUp(email: Email, password: Password)
-        case logIn(email: Email, password: Password)
+        case logIn(email: Email, password: String)
         case logOut
         case storedUser
         case verifySession
@@ -50,7 +50,7 @@ actor AuthRepositoryMock: AuthRepository {
         return try authResult.get()
     }
 
-    func logIn(email: Email, password: Password) async throws(AuthError) -> User {
+    func logIn(email: Email, password: String) async throws(AuthError) -> User {
         calls.append(.logIn(email: email, password: password))
         if holdsAuthentication { await hold() }
         return try authResult.get()

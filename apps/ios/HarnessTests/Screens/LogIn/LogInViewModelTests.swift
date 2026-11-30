@@ -40,7 +40,7 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: .fixture("secret123"))])
+            #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: "secret123")])
             #expect(test.updatedRoots == [.signedIn(email: "ada@example.com", verifySession: false)])
         }
 
@@ -53,7 +53,7 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: .fixture("secret123"))])
+            #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: "secret123")])
         }
 
         @MainActor @Test static func givenPasswordBelowTheSignUpMinimum_whenSubmit_thenStillLogsIn() async {
@@ -65,10 +65,10 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: .fixture("abc"))])
+            #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: "abc")])
         }
 
-        @MainActor @Test(arguments: [("", ""), ("ada@example.com", ""), ("", "secret123"), ("   ", "secret123"), ("ada", "secret123"), ("ada@example.com", String(repeating: "a", count: 129))])
+        @MainActor @Test(arguments: [("", ""), ("ada@example.com", ""), ("", "secret123"), ("   ", "secret123")])
         static func givenMissingInput_whenSubmit_thenAsksForEmailAndPasswordWithoutCallingTheRepository(email: String, password: String) async {
             let repository = AuthRepositoryMock()
             let test = LogInViewModelTests()
@@ -81,6 +81,34 @@ struct LogInViewModelTests {
             #expect(sut.message == "Enter your email and password")
             #expect(await repository.calls.isEmpty)
             #expect(test.updatedRoots.isEmpty)
+        }
+
+        @MainActor @Test(arguments: ["ada", "x@y.z", "ada..b@example.com", "é@example.com"])
+        static func givenMalformedEmail_whenSubmit_thenShowsIncorrectCredentialsWithoutCallingTheRepository(email: String) async {
+            let repository = AuthRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            sut.email = email
+            sut.password = "secret123"
+
+            await sut.submit()
+
+            #expect(sut.message == "Incorrect email or password")
+            #expect(await repository.calls.isEmpty)
+            #expect(test.updatedRoots.isEmpty)
+        }
+
+        @MainActor @Test static func givenVeryLongPassword_whenSubmit_thenSendsItWithoutAnyClientRule() async {
+            let repository = AuthRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            let long = String(repeating: "a", count: 300)
+            sut.email = "ada@example.com"
+            sut.password = long
+
+            await sut.submit()
+
+            #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: long)])
         }
 
         @MainActor @Test(arguments: [

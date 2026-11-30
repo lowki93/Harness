@@ -18,7 +18,7 @@ enum AuthError: Error, Equatable {
 /// Single facade for sign up, log in, log out and the stored session.
 protocol AuthRepository: Sendable {
     func signUp(email: Email, password: Password) async throws(AuthError) -> User
-    func logIn(email: Email, password: Password) async throws(AuthError) -> User
+    func logIn(email: Email, password: String) async throws(AuthError) -> User
     /// Always clears the local session, even when the API call fails.
     func logOut() async
     /// The user from local storage, without any request (works offline).
@@ -43,7 +43,7 @@ actor DefaultAuthRepository: AuthRepository {
         return User(email: session.email)
     }
 
-    func logIn(email: Email, password: Password) async throws(AuthError) -> User {
+    func logIn(email: Email, password: String) async throws(AuthError) -> User {
         let session = try await open { try await networkService.logIn(email: email, password: password) }
         return User(email: session.email)
     }

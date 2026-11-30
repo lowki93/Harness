@@ -9,9 +9,9 @@ extension Email {
 }
 
 extension Password {
-    /// A known-valid password for tests that are not about validation (log-in rule: any 1...128).
+    /// A known-valid new password for tests that are not about validation (the sign-up rule).
     static func fixture(_ input: String = "secret123") -> Password {
-        guard let password = Password(existing: input) else { preconditionFailure("Invalid password fixture: \(input)") }
+        guard let password = Password(new: input) else { preconditionFailure("Invalid password fixture: \(input)") }
         return password
     }
 }
