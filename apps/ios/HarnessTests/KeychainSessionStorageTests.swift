@@ -27,14 +27,14 @@ struct KeychainSessionStorageTests {
         return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
     }
 
-    @Test func givenNothingStored_whenLoad_thenNil() async {
-        #expect(await sut.load() == nil)
+    @Test func givenNothingStored_whenLoad_thenNil() async throws {
+        #expect(try await sut.load() == nil)
     }
 
     @Test func givenSavedSession_whenLoad_thenReturnsIt() async throws {
         try await sut.save(session)
 
-        #expect(await sut.load() == session)
+        #expect(try await sut.load() == session)
         await sut.clear()
     }
 
@@ -43,7 +43,7 @@ struct KeychainSessionStorageTests {
         let latest = Session(token: "tok_new", email: "bob@example.com")
         try await sut.save(latest)
 
-        #expect(await sut.load() == latest)
+        #expect(try await sut.load() == latest)
         await sut.clear()
     }
 
@@ -52,22 +52,33 @@ struct KeychainSessionStorageTests {
 
         await sut.clear()
 
-        #expect(await sut.load() == nil)
+        #expect(try await sut.load() == nil)
     }
 
     @Test func givenTokenWithoutEmail_whenLoad_thenNilAndTokenIsCleared() async throws {
         try await sut.save(session)
         UserDefaults(suiteName: suiteName)?.removeObject(forKey: "session.email")
 
-        #expect(await sut.load() == nil)
+        #expect(try await sut.load() == nil)
         #expect(!keychainHasItem)
     }
 
     @Test func givenEmailWithoutToken_whenLoad_thenNilAndEmailIsCleared() async throws {
         UserDefaults(suiteName: suiteName)?.set("ada@example.com", forKey: "session.email")
 
-        #expect(await sut.load() == nil)
+        #expect(try await sut.load() == nil)
         #expect(storedEmail == nil)
+    }
+
+    @Test func givenKeychainReadError_whenLoad_thenThrowsAndKeepsTokenAndEmail() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.set("ada@example.com", forKey: "session.email")
+        let keychain = TokenKeychainFake(token: "tok_abc123", readError: SessionStorageMockError.unreadable)
+        let sut = KeychainSessionStorage(keychain: keychain, suiteName: suiteName)
+
+        await #expect(throws: SessionStorageMockError.unreadable) { _ = try await sut.load() }
+        #expect(keychain.removeCount == 0)
+        #expect(storedEmail == "ada@example.com")
     }
 
     @Test func givenSavedSession_whenInspectKeychainItem_thenAfterFirstUnlockThisDeviceOnly() async throws {

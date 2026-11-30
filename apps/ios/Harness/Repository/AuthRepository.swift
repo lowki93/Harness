@@ -50,7 +50,8 @@ actor DefaultAuthRepository: AuthRepository {
 
     func logOut() async {
         // Clear first: a killed app must not revive the session; the API call uses the saved token.
-        let session = await storage.load()
+        // A read error still logs out: the local session is cleared either way.
+        let session = try? await storage.load()
         await clearSession()
         if let session {
             try? await networkService.logOut(token: session.token)
@@ -58,14 +59,25 @@ actor DefaultAuthRepository: AuthRepository {
     }
 
     func storedUser() async -> User? {
-        await storage.load().map { User(email: $0.email) }
+        // A read error reads as signed out for now, but the stored session is left in place.
+        (try? await storage.load()).map { User(email: $0.email) }
     }
 
     func verifySession() async throws(AuthError) -> User {
-        guard let session = await storage.load() else {
-            throw .signedOut
-        }
+        // Before the first await, so a log out and log in during the load make this verification stale.
         let startedAt = generation
+        let session: Session
+        do {
+            guard let stored = try await storage.load() else {
+                throw AuthError.signedOut
+            }
+            session = stored
+        } catch let error as AuthError {
+            throw error
+        } catch {
+            // Like a transport error: the session stays and the user stays signed in.
+            throw .transport
+        }
         do {
             return try await networkService.me(token: session.token)
         } catch let error as APIError {

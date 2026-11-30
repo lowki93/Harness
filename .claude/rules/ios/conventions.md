@@ -52,7 +52,7 @@ Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository`
 - `ModelConvertible/`: `ModelConvertible` protocol and the array conversion strategy (`.allElements`, `.dropFailingElements`).
 - `Repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
 - `Model/`: domain models.
-- `Storage/`: `<Name>Storage` protocol plus its implementation (for example the Keychain-backed `KeychainSessionStorage`). Protocol methods are `async` so actor mocks can conform; a type holding a non-`Sendable` system object keeps a `Sendable` handle (for example a suite name) instead.
+- `Storage/`: `<Name>Storage` protocol plus its implementation (for example the Keychain-backed `KeychainSessionStorage`). Protocol methods are `async` so actor mocks can conform; a type holding a non-`Sendable` system object keeps a `Sendable` handle (for example a suite name) instead. The Keychain goes through the KeychainAccess package (D44) behind the `TokenKeychain` seam; `load()` returns `nil` for a missing item and throws on a read error without clearing, and the repository treats that throw like a transport error.
 
 ### Endpoint
 
