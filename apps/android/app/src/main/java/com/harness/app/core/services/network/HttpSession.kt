@@ -2,7 +2,13 @@ package com.harness.app.core.services.network
 
 import java.net.URL
 
-internal data class HttpRequest(val url: URL, val method: HttpMethod)
+/** [body] is sent as is; [headers] are set on the connection. */
+internal class HttpRequest(
+    val url: URL,
+    val method: HttpMethod,
+    val headers: Map<String, String> = emptyMap(),
+    val body: ByteArray? = null,
+)
 
 /** [body] is the response body, or the error body on a non-2xx status. */
 internal class HttpResponse(val statusCode: Int, val body: ByteArray)

@@ -5,6 +5,7 @@ import com.harness.app.core.services.network.ApiClient
 import com.harness.app.core.services.network.ApiConfiguration
 import com.harness.app.core.services.network.DefaultApiClient
 import com.harness.app.core.services.network.HttpSession
+import com.harness.app.core.services.network.TokenProvider
 import com.harness.app.core.services.network.UrlConnectionHttpSession
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -22,5 +23,6 @@ internal class AppDependencies {
 
     fun makeHttpSession(): HttpSession = UrlConnectionHttpSession(makeIoDispatcher())
 
-    fun makeApiClient(): ApiClient = DefaultApiClient(makeApiConfiguration(), makeHttpSession())
+    fun makeApiClient(tokenProvider: TokenProvider): ApiClient =
+        DefaultApiClient(makeApiConfiguration(), makeHttpSession(), tokenProvider)
 }

@@ -70,6 +70,23 @@ private class RecordingConnection(url: URL, private val real: HttpURLConnection)
         super.setConnectTimeout(timeout)
     }
 
+    override fun setUseCaches(usecaches: Boolean) {
+        real.useCaches = usecaches
+        super.setUseCaches(usecaches)
+    }
+
+    override fun setDoOutput(dooutput: Boolean) {
+        real.doOutput = dooutput
+        super.setDoOutput(dooutput)
+    }
+
+    override fun setRequestProperty(key: String, value: String) {
+        real.setRequestProperty(key, value)
+        super.setRequestProperty(key, value)
+    }
+
+    override fun getOutputStream(): java.io.OutputStream = real.outputStream
+
     override fun setReadTimeout(timeout: Int) {
         real.readTimeout = timeout
         super.setReadTimeout(timeout)
@@ -161,6 +178,33 @@ class UrlConnectionHttpSessionTests {
 
             assertEquals("POST", received)
         }
+
+        @Test
+        fun givenHeaders_whenExecuting_thenServerReceivesThem() = runTest {
+            var received: String? = null
+            val local = serve {
+                received = it.requestHeaders.getFirst("Authorization")
+                it.reply(200)
+            }
+
+            session.execute(HttpRequest(local.url(), HttpMethod.GET, headers = mapOf("Authorization" to "Bearer tok")))
+
+            assertEquals("Bearer tok", received)
+        }
+
+        @Test
+        fun givenBody_whenExecuting_thenServerReceivesIt() = runTest {
+            val body = """{"email":"ada@example.com"}""".toByteArray()
+            var received: ByteArray? = null
+            val local = serve {
+                received = it.requestBody.readBytes()
+                it.reply(200)
+            }
+
+            session.execute(HttpRequest(local.url(), HttpMethod.POST, body = body))
+
+            assertArrayEquals(body, received)
+        }
     }
 
     class Configuration : ServerTest() {
@@ -181,6 +225,11 @@ class UrlConnectionHttpSessionTests {
         @Test
         fun givenDefaultSession_whenExecuting_thenReadTimeoutIsTenSeconds() = runTest {
             assertEquals(10_000, executeDefaultSession().readTimeout)
+        }
+
+        @Test
+        fun givenDefaultSession_whenExecuting_thenHttpCacheIsOff() = runTest {
+            assertEquals(false, executeDefaultSession().useCaches)
         }
 
         @Test

@@ -1,12 +1,13 @@
 package com.harness.app.core.services.network
 
-import java.io.IOException
 import java.net.MalformedURLException
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
 import java.net.URLEncoder
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 /** Sends requests and returns the raw response body. Decoding is the job of the network services. */
 internal interface ApiClient {
@@ -14,24 +15,45 @@ internal interface ApiClient {
     suspend fun send(endpoint: Endpoint): ByteArray
 }
 
+/** Adds the Bearer token from [tokenProvider] to authenticated endpoints only; a hand-set `Authorization` is dropped (D48). */
 internal class DefaultApiClient(
     private val configuration: ApiConfiguration,
     private val session: HttpSession,
+    private val tokenProvider: TokenProvider,
 ) : ApiClient {
 
     override suspend fun send(endpoint: Endpoint): ByteArray {
-        val request = HttpRequest(makeUrl(endpoint), endpoint.method)
+        val request = HttpRequest(makeUrl(endpoint), endpoint.method, makeHeaders(endpoint), endpoint.body)
         val response = try {
             session.execute(request)
         } catch (error: CancellationException) {
             throw error
-        } catch (error: IOException) {
-            throw ApiError.Transport(error)
         } catch (error: Exception) {
             throw ApiError.Transport(error)
         }
-        if (response.statusCode !in 200..299) throw ApiError.HttpStatus(response.statusCode)
+        if (response.statusCode !in 200..299) {
+            throw ApiError.HttpStatus(response.statusCode, response.body.errorCode())
+        }
         return response.body
+    }
+
+    private suspend fun makeHeaders(endpoint: Endpoint): Map<String, String> {
+        val headers = endpoint.headers.filterKeys { !it.equals(AUTHORIZATION, ignoreCase = true) }.toMutableMap()
+        if (endpoint.body != null) headers[CONTENT_TYPE] = JSON_MEDIA_TYPE
+        if (endpoint.requiresAuthentication) {
+            // No token: send as is, the server answers 401.
+            readToken()?.let { headers[AUTHORIZATION] = "Bearer $it" }
+        }
+        return headers
+    }
+
+    /** An unreadable store is not "no session": a header-less call would come back 401 and wipe it. */
+    private suspend fun readToken(): String? = try {
+        tokenProvider.token()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        throw ApiError.Transport(error)
     }
 
     private fun makeUrl(endpoint: Endpoint): URL {
@@ -52,4 +74,19 @@ internal class DefaultApiClient(
         if (url.port !in -1..65535) throw ApiError.InvalidUrl
         return url
     }
+}
+
+private const val AUTHORIZATION = "Authorization"
+private const val CONTENT_TYPE = "Content-Type"
+private const val JSON_MEDIA_TYPE = "application/json"
+
+private val errorJson = Json { ignoreUnknownKeys = true }
+
+/** The `code` of an error body, `null` when the body is not one. */
+private fun ByteArray.errorCode(): String? = try {
+    errorJson.decodeFromString<ErrorApiModel>(decodeToString()).code
+} catch (error: SerializationException) {
+    null
+} catch (error: IllegalArgumentException) {
+    null
 }
