@@ -10,32 +10,41 @@ struct SignUpScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                BrandHeader(title: "Sign up")
+                BrandHeader()
+                Text("Sign up")
+                    .font(Typography.title)
+                    .foregroundStyle(Color(.textPrimary))
+                    .accessibilityAddTraits(.isHeader)
 
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
-                        TextField("Email", text: $viewModel.email)
-                            .textFieldStyle(.harness(isInvalid: viewModel.emailError != nil))
-                            .textContentType(.username)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .submitLabel(.next)
-                            .focused($focus, equals: .email)
-                            .onSubmit { focus = .password }
+                        LabeledField(title: "Email") {
+                            TextField("Email", text: $viewModel.email, prompt: Text(verbatim: "name@example.com"))
+                                .textFieldStyle(.harness(isInvalid: viewModel.emailError != nil, isFocused: focus == .email))
+                                .textContentType(.username)
+                                .keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .submitLabel(.next)
+                                .focused($focus, equals: .email)
+                                .onSubmit { focus = .password }
+                        }
                         fieldError(viewModel.emailError)
                     }
 
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
-                        PasswordField(
-                            title: "Password",
-                            text: $viewModel.password,
-                            contentType: .newPassword,
-                            submitLabel: .next,
-                            isInvalid: viewModel.passwordError != nil
-                        )
-                        .focused($focus, equals: .password)
-                        .onSubmit { focus = .confirmation }
+                        LabeledField(title: "Password") {
+                            PasswordField(
+                                title: "Password",
+                                text: $viewModel.password,
+                                contentType: .newPassword,
+                                submitLabel: .next,
+                                isInvalid: viewModel.passwordError != nil,
+                                isFocused: focus == .password
+                            )
+                            .focused($focus, equals: .password)
+                            .onSubmit { focus = .confirmation }
+                        }
                         if let error = viewModel.passwordError {
                             FieldError(message: formatter.string(for: error))
                         } else {
@@ -44,14 +53,17 @@ struct SignUpScreen: View {
                     }
 
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
-                        PasswordField(
-                            title: "Confirm password",
-                            text: $viewModel.confirmation,
-                            contentType: .newPassword,
-                            isInvalid: viewModel.confirmationError != nil
-                        )
-                        .focused($focus, equals: .confirmation)
-                        .onSubmit { submit() }
+                        LabeledField(title: "Confirm password") {
+                            PasswordField(
+                                title: "Confirm password",
+                                text: $viewModel.confirmation,
+                                contentType: .newPassword,
+                                isInvalid: viewModel.confirmationError != nil,
+                                isFocused: focus == .confirmation
+                            )
+                            .focused($focus, equals: .confirmation)
+                            .onSubmit { submit() }
+                        }
                         fieldError(viewModel.confirmationError)
                     }
                 }

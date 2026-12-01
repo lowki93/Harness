@@ -3,13 +3,16 @@ import SwiftUI
 /// Filled accent button, 52 pt tall; dims when pressed and when disabled.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Typography.body.weight(.semibold))
             .foregroundStyle(Color(.onAccent))
             .frame(maxWidth: .infinity, minHeight: ControlSize.primaryButton)
+            .tint(Color(.onAccent))
             .background(Color(.accent), in: RoundedRectangle(cornerRadius: Radius.control))
+            .focusRing(isFocused, cornerRadius: Radius.control)
             .opacity(opacity(isPressed: configuration.isPressed))
             .contentShape(RoundedRectangle(cornerRadius: Radius.control))
     }
@@ -17,7 +20,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 private extension PrimaryButtonStyle {
     func opacity(isPressed: Bool) -> Double {
-        guard isEnabled else { return 0.4 }
+        guard isEnabled else { return Fade.disabledButton }
         return isPressed ? 0.85 : 1
     }
 }
@@ -25,6 +28,7 @@ private extension PrimaryButtonStyle {
 /// Outlined button on the surface colour, used for secondary actions such as Log out.
 struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -32,7 +36,8 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(Color(.textPrimary))
             .frame(maxWidth: .infinity, minHeight: ControlSize.secondaryButton)
             .background(Color(.surface), in: shape)
-            .overlay(shape.strokeBorder(Color(.borderField), lineWidth: 1))
+            .overlay(shape.strokeBorder(Color(.borderField), lineWidth: Stroke.hairline))
+            .focusRing(isFocused, cornerRadius: Radius.control)
             .opacity(opacity(isPressed: configuration.isPressed))
             .contentShape(shape)
     }
@@ -44,7 +49,7 @@ private extension SecondaryButtonStyle {
     }
 
     func opacity(isPressed: Bool) -> Double {
-        guard isEnabled else { return 0.4 }
+        guard isEnabled else { return Fade.disabledButton }
         return isPressed ? 0.7 : 1
     }
 }
@@ -55,4 +60,18 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
 
 extension ButtonStyle where Self == SecondaryButtonStyle {
     static var secondary: SecondaryButtonStyle { SecondaryButtonStyle() }
+}
+
+extension View {
+    /// 2 pt accent ring drawn just outside the control while it has keyboard focus.
+    nonisolated func focusRing(_ isFocused: Bool, cornerRadius: CGFloat) -> some View {
+        overlay {
+            if isFocused {
+                RoundedRectangle(cornerRadius: cornerRadius + Stroke.focusInset)
+                    .strokeBorder(Color(.accent), lineWidth: Stroke.focusRing)
+                    .padding(-(Stroke.focusInset + Stroke.focusRing))
+                    .allowsHitTesting(false)
+            }
+        }
+    }
 }

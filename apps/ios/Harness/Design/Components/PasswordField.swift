@@ -7,15 +7,16 @@ struct PasswordField: View {
     let contentType: UITextContentType
     var submitLabel: SubmitLabel = .done
     var isInvalid = false
+    var isFocused = false
     @State private var isRevealed = false
 
     var body: some View {
         HStack(spacing: Spacing.xs) {
             Group {
                 if isRevealed {
-                    TextField(title, text: $text)
+                    TextField(title, text: $text, prompt: Text(verbatim: ""))
                 } else {
-                    SecureField(title, text: $text)
+                    SecureField(title, text: $text, prompt: Text(verbatim: ""))
                 }
             }
             .textFieldStyle(.plain)
@@ -32,6 +33,6 @@ struct PasswordField: View {
             .foregroundStyle(Color(.textSecondary))
             .frame(minWidth: ControlSize.minimumTarget, minHeight: ControlSize.minimumTarget)
         }
-        .fieldChrome(isInvalid: isInvalid)
+        .fieldChrome(isInvalid: isInvalid, isFocused: isFocused)
     }
 }

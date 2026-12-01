@@ -1,23 +1,15 @@
 import SwiftUI
 
-/// Monogram, title and optional subtitle at the top of an auth screen.
+/// Monogram and the "Harness" wordmark in a row, at the top of every screen.
 struct BrandHeader: View {
-    let title: LocalizedStringKey
-    var subtitle: LocalizedStringKey?
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
+        HStack(spacing: Spacing.sm) {
             Monogram(size: .small)
-            Text(title)
-                .font(Typography.title)
+            Text(verbatim: "Harness")
+                .font(Typography.headline)
                 .foregroundStyle(Color(.textPrimary))
-                .accessibilityAddTraits(.isHeader)
-            if let subtitle {
-                Text(subtitle)
-                    .font(Typography.body)
-                    .foregroundStyle(Color(.textSecondary))
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

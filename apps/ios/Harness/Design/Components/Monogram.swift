@@ -23,8 +23,8 @@ struct Monogram: View {
 }
 
 private extension Monogram {
-    var side: CGFloat { size == .small ? 40 : 88 }
-    var fontSize: CGFloat { size == .small ? 17 : 38 }
-    var cornerRadius: CGFloat { size == .small ? 9 : 20 }
-    var lineWidth: CGFloat { size == .small ? 1.5 : 2 }
+    var side: CGFloat { size == .small ? MonogramMetrics.smallSide : MonogramMetrics.largeSide }
+    var fontSize: CGFloat { size == .small ? MonogramMetrics.smallFont : MonogramMetrics.largeFont }
+    var cornerRadius: CGFloat { size == .small ? MonogramMetrics.smallRadius : MonogramMetrics.largeRadius }
+    var lineWidth: CGFloat { size == .small ? MonogramMetrics.smallLine : MonogramMetrics.largeLine }
 }

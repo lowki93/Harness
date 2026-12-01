@@ -5,21 +5,9 @@ struct SignedInScreen: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
-            BrandHeader(title: "Harness")
+            BrandHeader()
 
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Text("Signed in as")
-                    .font(Typography.label)
-                    .foregroundStyle(Color(.textSecondary))
-                Text(viewModel.email)
-                    .font(Typography.mono)
-                    .foregroundStyle(Color(.textPrimary))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Spacing.md)
-            .background(Color(.surface), in: RoundedRectangle(cornerRadius: Radius.card))
-            .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Color(.border), lineWidth: 1))
-            .accessibilityElement(children: .combine)
+            InfoCard(label: "Signed in as", value: viewModel.email)
 
             Spacer()
 
@@ -29,7 +17,7 @@ struct SignedInScreen: View {
                 HStack(spacing: Spacing.xs) {
                     Text("Log out")
                     if viewModel.isLoggingOut {
-                        ProgressView()
+                        ProgressView().tint(Color(.textPrimary))
                     }
                 }
             }

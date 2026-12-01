@@ -10,21 +10,34 @@ struct LogInScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                BrandHeader(title: "Log in")
+                BrandHeader()
+                Text("Log in")
+                    .font(Typography.title)
+                    .foregroundStyle(Color(.textPrimary))
+                    .accessibilityAddTraits(.isHeader)
 
                 VStack(alignment: .leading, spacing: Spacing.md) {
-                    TextField("Email", text: $viewModel.email)
-                        .textFieldStyle(.harness)
-                        .textContentType(.username)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.next)
-                        .focused($focus, equals: .email)
-                        .onSubmit { focus = .password }
-                    PasswordField(title: "Password", text: $viewModel.password, contentType: .password)
+                    LabeledField(title: "Email") {
+                        TextField("Email", text: $viewModel.email, prompt: Text(verbatim: "name@example.com"))
+                            .textFieldStyle(.harness(isFocused: focus == .email))
+                            .textContentType(.username)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.next)
+                            .focused($focus, equals: .email)
+                            .onSubmit { focus = .password }
+                    }
+                    LabeledField(title: "Password") {
+                        PasswordField(
+                            title: "Password",
+                            text: $viewModel.password,
+                            contentType: .password,
+                            isFocused: focus == .password
+                        )
                         .focused($focus, equals: .password)
                         .onSubmit { submit() }
+                    }
                 }
 
                 if let error = viewModel.error {
