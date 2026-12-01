@@ -205,4 +205,14 @@ class LogInViewModelTests {
             assertEquals(0, router.popCount)
         }
     }
+
+    class Printing {
+        @Test
+        fun givenTypedPassword_whenPrintingTheState_thenThePasswordIsRedacted() {
+            val state = LogInUiState(email = "ada@example.com", password = "hunter2-secret")
+
+            assertFalse(state.toString().contains("hunter2-secret"))
+            assertTrue(state.toString().contains("ada@example.com"))
+        }
+    }
 }

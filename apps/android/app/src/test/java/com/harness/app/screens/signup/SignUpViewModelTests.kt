@@ -159,4 +159,15 @@ class SignUpViewModelTests {
             assertEquals(1, router.popCount)
         }
     }
+
+    class Printing {
+        @Test
+        fun givenTypedPasswords_whenPrintingTheState_thenNeitherIsPrinted() {
+            val state = SignUpUiState(email = "ada@example.com", password = "hunter2-first", confirmation = "hunter2-again")
+
+            assertFalse(state.toString().contains("hunter2-first"))
+            assertFalse(state.toString().contains("hunter2-again"))
+            assertTrue(state.toString().contains("ada@example.com"))
+        }
+    }
 }

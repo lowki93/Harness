@@ -33,6 +33,10 @@ internal data class LogInUiState(
     val isSending: Boolean = false,
 ) {
     val canSubmit: Boolean get() = !isSending
+
+    /** Never prints the typed password. */
+    override fun toString(): String =
+        "LogInUiState(email=$email, password=redacted, error=$error, isSending=$isSending)"
 }
 
 internal class LogInViewModel(

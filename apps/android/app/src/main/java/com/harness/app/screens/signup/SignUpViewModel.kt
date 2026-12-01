@@ -28,6 +28,11 @@ internal data class SignUpUiState(
     val isSending: Boolean = false,
 ) {
     val canSubmit: Boolean get() = !isSending
+
+    /** Never prints the typed password or its confirmation. */
+    override fun toString(): String =
+        "SignUpUiState(email=$email, password=redacted, confirmation=redacted, emailError=$emailError, " +
+            "passwordError=$passwordError, confirmationError=$confirmationError, message=$message, isSending=$isSending)"
 }
 
 internal class SignUpViewModel(
