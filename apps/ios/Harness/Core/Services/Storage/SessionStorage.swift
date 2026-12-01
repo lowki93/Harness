@@ -7,6 +7,8 @@ protocol SessionStorage: Sendable {
     /// The email kept beside the token, readable even when the Keychain is not; `nil` when none.
     func storedEmail() async -> String?
     func save(_ session: Session) async throws
+    /// Saves only when no save or clear happened since `generation` was read; returns whether it saved.
+    func save(_ session: Session, ifGenerationIs generation: Int) async throws -> Bool
     func clear() async
     /// Bumped on every save and clear, so a caller can tell its session was replaced or removed meanwhile (D16, D57).
     func generation() async -> Int
@@ -84,6 +86,12 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
     func clear(ifGenerationIs generation: Int) async -> Bool {
         guard currentGeneration == generation else { return false }
         await clear()
+        return true
+    }
+
+    func save(_ session: Session, ifGenerationIs generation: Int) async throws -> Bool {
+        guard currentGeneration == generation else { return false }
+        try await save(session)
         return true
     }
 }

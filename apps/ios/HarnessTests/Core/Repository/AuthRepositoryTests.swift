@@ -144,4 +144,38 @@ struct AuthRepositoryTests {
             #expect(await storage.session == nil)
         }
     }
+
+    /// Run against the real storage actor, which owns the generation guard (D16, D57).
+    enum LateLogIn {
+        @Test static func givenLogOutWhileLogInIsInFlight_whenResponseArrives_thenNothingIsSaved() async throws {
+            let service = AuthNetworkServiceMock(holds: .logIn)
+            let storage = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: "harness.tests.\(UUID().uuidString)")
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+
+            let logIn = Task { try await sut.logIn(email: .fixture("ada@example.com"), password: "secret123") }
+            var started = service.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            await sut.logOut()
+            await service.release()
+            _ = await logIn.result
+
+            #expect(try await storage.load() == nil)
+        }
+
+        @Test static func givenAnotherSessionSavedWhileLogInIsInFlight_whenResponseArrives_thenNewerSessionIsKept() async throws {
+            let bob = Session(token: "tok_bob", email: "bob@example.com")
+            let service = AuthNetworkServiceMock(holds: .logIn)
+            let storage = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: "harness.tests.\(UUID().uuidString)")
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+
+            let logIn = Task { try await sut.logIn(email: .fixture("ada@example.com"), password: "secret123") }
+            var started = service.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            try await storage.save(bob)
+            await service.release()
+            _ = await logIn.result
+
+            #expect(try await storage.load() == bob)
+        }
+    }
 }

@@ -82,6 +82,12 @@ actor SessionStorageMock: SessionStorage {
         return true
     }
 
+    func save(_ session: Session, ifGenerationIs generation: Int) async throws -> Bool {
+        guard currentGeneration == generation else { return false }
+        try await save(session)
+        return true
+    }
+
     /// Resumes the held load.
     func release() {
         heldContinuation?.resume()

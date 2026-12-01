@@ -132,6 +132,26 @@ struct KeychainSessionStorageTests {
         #expect(try await sut.load() == latest)
     }
 
+    @Test func givenClearSinceGeneration_whenSaveIfGenerationIs_thenSavesNothing() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        let stale = await sut.generation()
+        await sut.clear()
+
+        let didSave = try await sut.save(session, ifGenerationIs: stale)
+
+        #expect(!didSave)
+        #expect(try await sut.load() == nil)
+    }
+
+    @Test func givenUnchangedGeneration_whenSaveIfGenerationIs_thenSaves() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+
+        let didSave = try await sut.save(session, ifGenerationIs: await sut.generation())
+
+        #expect(didSave)
+        #expect(try await sut.load() == session)
+    }
+
     @Test(.timeLimit(.minutes(1))) func givenNothingStored_whenStates_thenYieldsSignedOutFirst() async {
         var states = await sut.states().makeAsyncIterator()
 

@@ -11,6 +11,7 @@ actor AuthNetworkServiceMock: AuthNetworkService {
     }
 
     enum Held {
+        case logIn
         case logOut
     }
 
@@ -41,6 +42,7 @@ actor AuthNetworkServiceMock: AuthNetworkService {
 
     func logIn(email: Email, password: String) async throws(AuthError) -> Session {
         calls.append(.logIn(email: email, password: password))
+        if held == .logIn { await hold() }
         return try sessionResult.get()
     }
 

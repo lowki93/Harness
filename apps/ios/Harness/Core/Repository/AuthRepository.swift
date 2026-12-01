@@ -37,10 +37,13 @@ final class DefaultAuthRepository: AuthRepository {
 }
 
 private extension DefaultAuthRepository {
+    /// Read before the request, so a log out or another session saved while it is in flight makes its response stale:
+    /// a stale response is dropped and never signs anyone in (D16).
     func save(_ request: () async throws(AuthError) -> Session) async throws(AuthError) {
+        let startedAt = await storage.generation()
         let session = try await request()
         do {
-            try await storage.save(session)
+            _ = try await storage.save(session, ifGenerationIs: startedAt)
         } catch {
             throw .unexpected
         }
