@@ -1,0 +1,32 @@
+import Foundation
+import Testing
+@testable import Harness
+
+struct AuthAPIModelTests {
+    @Test func givenSessionFixture_whenToModel_thenSessionHasTokenAndEmail() throws {
+        let dto = try JSONDecoder().decode(SessionAPIModel.self, from: Fixture.data("session"))
+
+        #expect(try dto.toModel() == Session(token: "tok_abc123", email: "ada@example.com"))
+    }
+
+    @Test func givenArrayWithFailingElement_whenDropFailing_thenKeepsOthers() throws {
+        let values = [1, -1, 2].map(ThrowingDTO.init)
+
+        #expect(try values.toDomainModel(.dropFailingElements) == [1, 2])
+    }
+
+    @Test func givenArrayWithFailingElement_whenAllElements_thenThrows() {
+        let values = [1, -1].map(ThrowingDTO.init)
+
+        #expect(throws: (any Error).self) { try values.toDomainModel(.allElements) }
+    }
+}
+
+private struct ThrowingDTO: ModelConvertible {
+    let value: Int
+
+    func toModel() throws -> Int {
+        if value < 0 { throw URLError(.badServerResponse) }
+        return value
+    }
+}

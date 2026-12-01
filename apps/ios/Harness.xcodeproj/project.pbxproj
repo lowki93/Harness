@@ -16,6 +16,12 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXBuildFile section */
+		A10000000000000000000021 /* SwiftRouting in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000020 /* SwiftRouting */; };
+		A10000000000000000000024 /* SwiftRoutingTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000023 /* SwiftRoutingTestSupport */; };
+		A10000000000000000000032 /* KeychainAccess in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000031 /* KeychainAccess */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		A10000000000000000000002 /* Harness.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Harness.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000011 /* HarnessTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HarnessTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -39,6 +45,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000021 /* SwiftRouting in Frameworks */,
+				A10000000000000000000032 /* KeychainAccess in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -46,6 +54,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000024 /* SwiftRoutingTestSupport in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -89,6 +98,10 @@
 				A10000000000000000000003 /* Harness */,
 			);
 			name = Harness;
+			packageProductDependencies = (
+				A10000000000000000000020 /* SwiftRouting */,
+				A10000000000000000000031 /* KeychainAccess */,
+			);
 			productName = Harness;
 			productReference = A10000000000000000000002 /* Harness.app */;
 			productType = "com.apple.product-type.application";
@@ -110,6 +123,9 @@
 				A10000000000000000000012 /* HarnessTests */,
 			);
 			name = HarnessTests;
+			packageProductDependencies = (
+				A10000000000000000000023 /* SwiftRoutingTestSupport */,
+			);
 			productName = HarnessTests;
 			productReference = A10000000000000000000011 /* HarnessTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -139,8 +155,13 @@
 			knownRegions = (
 				en,
 				Base,
+				fr,
 			);
 			mainGroup = A10000000000000000000005;
+			packageReferences = (
+				A10000000000000000000022 /* XCRemoteSwiftPackageReference "swift-routing" */,
+				A10000000000000000000030 /* XCRemoteSwiftPackageReference "KeychainAccess" */,
+			);
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000006 /* Products */;
@@ -326,6 +347,42 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+/* Begin XCRemoteSwiftPackageReference section */
+		A10000000000000000000022 /* XCRemoteSwiftPackageReference "swift-routing" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/lowki93/swift-routing";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.2.1;
+			};
+		};
+		A10000000000000000000030 /* XCRemoteSwiftPackageReference "KeychainAccess" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/kishikawakatsumi/KeychainAccess";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.2.2;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A10000000000000000000020 /* SwiftRouting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000022 /* XCRemoteSwiftPackageReference "swift-routing" */;
+			productName = SwiftRouting;
+		};
+		A10000000000000000000023 /* SwiftRoutingTestSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000022 /* XCRemoteSwiftPackageReference "swift-routing" */;
+			productName = SwiftRoutingTestSupport;
+		};
+		A10000000000000000000031 /* KeychainAccess */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000030 /* XCRemoteSwiftPackageReference "KeychainAccess" */;
+			productName = KeychainAccess;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A10000000000000000000001 /* Project object */;
 }

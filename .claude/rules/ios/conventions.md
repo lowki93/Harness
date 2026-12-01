@@ -17,6 +17,8 @@ Swift and SwiftUI coding rules for the iOS app in `apps/ios/` (iOS 18, Swift 6).
 
 - `private` by default; widen to `internal` only when another file needs it.
 - No `public` in the app target unless a module boundary requires it.
+- Every private helper (function or computed property) of a type lives in a `private extension` of that type, below the type, never among its stored properties and public members (D54).
+- No nested `switch`: match on value patterns in one flat switch, e.g. `case .httpStatus(_, "invalid_input"): .invalidInput` (D54).
 
 ## 3) Concurrency
 
@@ -35,39 +37,61 @@ Swift and SwiftUI coding rules for the iOS app in `apps/ios/` (iOS 18, Swift 6).
 All app navigation uses the SwiftRouting library (https://github.com/lowki93/swift-routing).
 
 - Routes are `Route` enums.
-- `RoutingView` sits at the root of the navigation hierarchy.
+- Two flows, each with its own `RoutingView` and route enum: `AuthFlow` (`AuthRoute { logIn, signUp }`, `App/Auth/`) and `AppFlow` (`AppRoute { home }`, `App/Main/`). Signed-in and signed-out routes never share an enum (D59).
+- `RootScreen` switches between the flows on `RootViewModel.state` (`SessionState`, `nil` until the first value), which follows `UserRepository.sessionStates()`. View models never navigate after log in, sign up or log out: the state change swaps the root.
+- Inside a flow, `RoutingView` sits at the root of its hierarchy.
 - `Router` performs push and present.
 - No raw `NavigationStack` or `NavigationLink(destination:)` for app navigation.
-- The SPM package is added with the first screen that navigates. It is not a dependency yet.
+- The SPM package is a dependency of the app target; routes and destinations live in `App/<Flow>/` (`<Name>Route`, `<Name>Route+Destination`, `<Name>FlowScreen`).
 - Check the `swift-routing` skill for the exact API (routes, `TabRouter`, deeplinks, `@Routable` macros) before writing navigation code. Do not guess signatures.
 
 ## 6) Networking
 
-Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository` → `ViewModel`. Nothing calls the API yet; the next feature adds its resource following these rules.
+Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository` → `ViewModel`. The `Auth` resource is the reference implementation.
 
 ### Folder layout
 
-- `Network/`: `Endpoint`, `HTTPMethod`, `APIConfiguration`, `HTTPSession`, `APIClient`, `APIError` (shared infrastructure).
-- `Network/<Resource>/`: `<Resource>Endpoint` enum, `<Resource>NetworkService`, `<Resource>APIModel` DTOs.
-- `ModelConvertible/`: `ModelConvertible` protocol and the array conversion strategy (`.allElements`, `.dropFailingElements`).
-- `Repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
-- `Model/`: domain models.
+The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders are file-system synchronised in Xcode, so a move on disk is enough.
+
+- `App/`: `HarnessApp`, `AppDependencies` (composition root), `AppRoute`, `AppRoute+Destination`, `RootScreen` and `RootViewModel`.
+- `Core/Model/`: domain models and validated value types (`Email`, `Password`: failable `init`, so an invalid value cannot exist; view models build them and show the field error on nil, D50). `Core/Extensions/`: only when an extension exists.
+- `Core/Repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
+- `Core/Services/ModelConvertible/`: `ModelConvertible` protocol and the array conversion strategy (`.allElements`, `.dropFailingElements`).
+- `Core/Services/Network/`: shared infrastructure (`Endpoint`, `HTTPMethod`, `APIConfiguration`, `HTTPSession`, `APIClient`, `TokenProvider`, `APIError`, `ErrorAPIModel`). `Core/Services/Network/<Resource>/`: `<Resource>Endpoint` enum, `<Resource>NetworkService`, `<Resource>APIModel` DTOs.
+- `Core/Services/Storage/`: storage services as actors (see Storage below).
+- `Design/Components/`, `Design/Formatter/` (typed state to localized text, such as `AuthErrorFormatter`), `Design/Style/` when a theme exists.
+- `Screens/<Name>/`: `<Name>Screen` and `<Name>ViewModel`, one folder per screen.
+- `Resources/`: `Assets.xcassets`, `Localizable.xcstrings` (English source plus French) and any plist.
+
+### Screens
+
+- View models expose typed states (enums), never user-facing text; formatters in `Design/Formatter` produce the localized text from the String Catalog (D52). Screen labels are catalog keys too.
+- A screen's `init` takes only its view model (`<Name>Screen(viewModel:)`): no repository, no environment entry for a repository (D47).
+- `AppRoute+Destination` builds each screen from `appDependencies.make<Name>ViewModel(...)`. The router comes from the stack's environment and is passed to the factory, since view models navigate through it.
+
+### Storage
+
+- Storage services are `actor`s (D49): `KeychainSessionStorage` owns its KeychainAccess keychain (behind the `TokenKeychain` seam) and its `UserDefaults` suite, so access is serialised. Protocol methods are `async` so actor mocks conform.
+- The Keychain goes through the KeychainAccess package (D44); `load()` returns `nil` for a missing item and throws on a read error without clearing, and the repository treats that throw like a transport error.
+- `KeychainSessionStorage` is also the `TokenProvider` of the API client, so there is one owner of the token.
 
 ### Endpoint
 
-- One internal `enum` per resource conforming to `Endpoint`, one case per call.
-- `path`, `method` and `queryItems` are `switch`-based; `method` and `queryItems` default to `.get` and `[]`.
+- One internal `enum` per resource conforming to `Endpoint`, one case per call: `AuthEndpoint` holds `/v1/auth/*`, `UserEndpoint` holds `/v1/users/me` (D54), each with its own network service.
+- `path`, `method` and `queryItems` are `switch`-based; `method`, `queryItems`, `headers` and `body` default to `.get`, `[]`, `[:]` and `nil`.
+- `body` is already-encoded JSON `Data`; the client adds `Content-Type: application/json` when it is set. The Bearer token is never set by hand (D48): each endpoint declares `requiresAuthentication` (default `true`) and the client attaches the token. Public cases, such as sign-up and log-in, return `false`.
 
 ### APIClient
 
 - `send(_ endpoint: some Endpoint) async throws(APIError) -> Data` returns the raw body on 2xx.
-- No decoding in the client. Failures are typed `APIError`: `.invalidURL`, `.invalidResponse`, `.httpStatus(Int)`, `.transport(URLError)` (`CancellationError` maps to `.transport(URLError(.cancelled))`).
+- When `endpoint.requiresAuthentication`, the client asks its injected `TokenProvider` and sets `Authorization: Bearer <token>`; no token means the request goes without the header and the server answers 401. A token that cannot be read fails with `.transport` and sends nothing, so an unreadable store never looks like a rejected session.
+- No decoding in the client. Failures are typed `APIError`: `.invalidURL`, `.invalidResponse`, `.httpStatus(Int, code: String?)` (`code` is decoded from the `{code}` error body, nil when absent), `.transport(URLError)` (`CancellationError` maps to `.transport(URLError(.cancelled))`).
 
 ### NetworkService
 
 - `protocol <Resource>NetworkService: Sendable` plus a `Default<Resource>NetworkService` struct with `init(apiClient:decoder:)`.
 - One method per call: pick the endpoint, `send`, decode the `<X>APIModel`, map to the domain model through `ModelConvertible` (`toModel()` for one value, `toDomainModel(.allElements)` or `.dropFailingElements` for arrays).
-- Returns domain types only, never DTOs. Decoding errors propagate to the caller.
+- Returns domain types only, never DTOs. Methods use typed throws of the domain error (`throws(AuthError)`): the service maps `APIError` (flat switch in a private or shared extension) and turns decoding failures into the domain's `unexpected` case, so the repository never sees `APIError` (D56).
 
 ### DTO and domain
 
@@ -78,17 +102,21 @@ Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository`
 ### Repository
 
 - `protocol <Domain>Repository: Sendable` plus `Default<Domain>Repository`.
+- Never references `APIError`: it receives domain errors from the services and keeps only business logic (session save and clear, late-verification guard).
+- Auth is split in two (D57): `AuthRepository` holds the actions (`signUp` and `logIn` save the session and return nothing, `logOut` always clears); `UserRepository` owns the current user (`sessionStates()` from storage, whose first state falls back to the stored email on a Keychain read error; the Signed in view model takes the `User` of the signed-in state, passed down the environment by `AppFlowScreen`; `refreshCurrentUser()` via `GET /v1/users/me`, which clears the session on 401 unless it changed since the call started). Each view model receives only the repository it needs.
+- The generation guard lives in the session storage actor (`generation()`, `clear(ifGenerationIs:)`), so both repositories share it without sharing an instance. A refresh that ends the session as expired records a `SignOutReason` (in memory) that Log in reads once through `consumeSignOutReason()` (D58); `AppRoute.logIn` carries nothing.
 - Aggregates one or more network and storage services behind one facade for view models, and owns business rules (dedupe, limits, caching).
 - Make it an `actor` when it holds mutable state.
+- A log-out calls the API first (the client adds the token), then clears local storage whatever the outcome.
 - View models talk only to repositories, never to services or the `APIClient`.
 
 ### Dependency injection
 
 - A protocol for every layer; dependencies are protocol-typed properties received through `init`.
-- No DI framework. `@MainActor final class AppDependencies` is the composition root with `make…()` factories returning protocol types.
-- It owns one shared `URLSession` (10 s request timeout) and builds the `JSONDecoder` (`convertFromSnakeCase`, `iso8601` dates when the API needs them) injected into services.
-- No other layer reads `AppDependencies`.
-- The base URL comes from `APIConfiguration.current` (`#if DEBUG`).
+- No DI framework. `@MainActor final class AppDependencies` is the composition root, exposed as the global `@MainActor let appDependencies = AppDependencies()`, with `make…()` factories (`make<Name>ViewModel`, repositories, services). It shares one session storage, one `AuthRepository` and one `UserRepository` (the user repository holds the in-memory sign-out reason); the storage owns the generation guard.
+- It owns one shared `URLSession` (10 s request timeout, no cookie storage, no URL cache) and builds the `JSONDecoder` (`convertFromSnakeCase`, `iso8601` dates when the API needs them) injected into services.
+- Only the App layer (`HarnessApp`, route destinations) reads `appDependencies`; view models, repositories and services receive their dependencies through `init`.
+- The base URL comes from `APIConfiguration.current`: the dev tunnel `https://equal-catering-tropics.ngrok-free.dev` for every build until a production API exists (D45).
 
 ## 7) Skills to load
 

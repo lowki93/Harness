@@ -30,6 +30,23 @@ struct HomeViewModelTests {
 }
 ```
 
+### Test tree
+
+`HarnessTests/` mirrors `Harness/`:
+
+```
+HarnessTests/
+  App/                      AppDependenciesTests, RootViewModelTests
+  Core/Model/               EmailTests, PasswordTests
+  Core/Repository/
+  Core/Services/Network/    DefaultAPIClientTests, Auth/ and User/ (endpoint, network service, API model)
+  Core/Services/Storage/
+  Design/Formatter/
+  Screens/<Name>/           <Name>ViewModelTests
+  Fixtures/                 JSON files, the `Fixture` loader, `Credentials.swift` (`Email.fixture`, `Password.fixture`)
+  Mocks/{Model,Repository,Services/Network,Services/Storage}/
+```
+
 ## 3) Group by behaviour
 
 - Group related tests in nested `enum` blocks, one enum per behaviour area.
@@ -48,13 +65,14 @@ struct HomeViewModelTests {
 
 ## 6) Mocks
 
-- Reusable mocks and test models live in `HarnessTests/Mock/<layer>/` (`Network/` today).
+- Reusable mocks and test models live in `HarnessTests/Mocks/<layer>/` (`Model/`, `Repository/`, `Services/Network/`, `Services/Storage/`).
 - A mock is an `actor` implementing the protocol, built from a `Result` and recording calls in `private(set)` arrays (`HTTPSessionMock` records `requests`).
 - Keep mocks minimal and reuse existing ones before adding new ones.
 
 ### One suite per layer
 
-- `DefaultAPIClientTests` with `HTTPSessionMock`.
+- `DefaultAPIClientTests` with `HTTPSessionMock` and `TokenProviderMock` (which counts `token()` reads): the header is present when authentication is required, absent when not, absent without a token, never taken from `endpoint.headers`; public endpoints read the token zero times.
+- `AppDependenciesTests`: build `AppDependencies(session:keychain:defaultsSuite:)` with `HTTPSessionMock`, `TokenKeychainFake` and a unique suite; pin the shared repository and the Bearer wiring.
 - `<Resource>EndpointTests`: path, method, query per case.
 - `<Resource>NetworkServiceTests` with `APIClientMock` and JSON fixtures.
 - `<X>APIModelTests`: DTO to domain mapping.
@@ -74,6 +92,8 @@ struct HomeViewModelTests {
 
 Single source for build and test commands; other docs point here.
 
+Toolchain: Xcode 27.2, locally and in CI (the `xcode-27` runner selects `/Applications/Xcode_27.2.app`). Keep both on the same version: an older compiler can crash on code the newer one builds.
+
 Build:
 
 ```bash
@@ -83,5 +103,7 @@ xcodebuild -project apps/ios/Harness.xcodeproj -scheme Harness -destination 'gen
 Test (`HarnessTests`, Swift Testing). Pick an available iPhone simulator (list them with `xcrun simctl list devices available`); CI picks one at run time:
 
 ```bash
-xcodebuild test -project apps/ios/Harness.xcodeproj -scheme Harness -destination 'platform=iOS Simulator,name=<an available iPhone>' CODE_SIGNING_ALLOWED=NO
+xcodebuild test -project apps/ios/Harness.xcodeproj -scheme Harness -destination 'platform=iOS Simulator,name=<an available iPhone>' CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO
 ```
+
+Tests sign ad hoc (`CODE_SIGN_IDENTITY=-`, no team) because the Keychain tests need a keychain entitlement; with `CODE_SIGNING_ALLOWED=NO` they fail with -34018 instead of skipping, and a run must show 0 skipped.
