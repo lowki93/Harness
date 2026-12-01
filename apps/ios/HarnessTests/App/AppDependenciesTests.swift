@@ -27,12 +27,9 @@ struct AppDependenciesTests {
     }
 
     @Test func whenMakeAuthRepositoryTwice_thenReturnsTheSameInstance() {
-        // Both instances stay alive so a fresh one cannot reuse the first's address.
         let first = sut.makeAuthRepository() as AnyObject
         let second = sut.makeAuthRepository() as AnyObject
-        // ObjectIdentifier, not `===` inside #expect: Swift 6.3.3 (Xcode 26.6, CI) crashes lowering that macro expansion.
-        let isSameInstance = withExtendedLifetime((first, second)) { ObjectIdentifier(first) == ObjectIdentifier(second) }
-        #expect(isSameInstance)
+        #expect(first === second)
     }
 
     @Test func givenSavedSession_whenClientSendsAuthenticatedRequest_thenCarriesTheStoredBearer() async throws {

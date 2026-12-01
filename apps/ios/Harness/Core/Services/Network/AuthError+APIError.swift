@@ -1,6 +1,6 @@
 import Foundation
 
-/// The one mapping from request failures to domain errors, shared by the auth network services (D56).
+/// The one mapping from request failures to domain errors, shared by the Auth and User network services (D56).
 extension AuthError {
     init(_ error: APIError) {
         self = switch error {
