@@ -49,5 +49,6 @@ With no screen calling the API, tests are the only proof. One transport taxonomy
 | 2026-11-27 | Added web structure, iOS and Android layer designs, Android config, mobile CI, and the D24 error taxonomy replacing D13 (D19-D24) |
 | 2026-11-30 | iOS base URL is the ngrok dev tunnel for every build (D45) |
 | 2026-12-01 | Android base URL is the ngrok dev tunnel for every build; the debug cleartext `network_security_config` for `10.0.2.2` is removed; the Android layers moved under `core/services/network` ([0018](0018-android-app-layout.md), D45, D61) |
+| 2026-12-01 | A design system is now in scope, see [0019](0019-cross-platform-design-system.md) |
 
 > 2026-11-30 (D43): web request modules, `api.ts` and the session services moved under `src/services/`; paths above updated.
