@@ -1,4 +1,4 @@
-package com.harness.app.network
+package com.harness.app.core.services.network
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer

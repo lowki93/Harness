@@ -1,6 +1,6 @@
-package com.harness.app.network
+package com.harness.app.core.services.network
 
-import com.harness.app.mock.network.HttpSessionMock
+import com.harness.app.mock.services.network.HttpSessionMock
 import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlin.coroutines.cancellation.CancellationException

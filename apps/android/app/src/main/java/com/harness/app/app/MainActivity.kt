@@ -1,4 +1,4 @@
-package com.harness.app
+package com.harness.app.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity

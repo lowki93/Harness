@@ -1,4 +1,4 @@
-package com.harness.app.network
+package com.harness.app.core.services.network
 
 /** Failures of the request layer. Decoding errors belong to the network services, not here. */
 internal sealed class ApiError(message: String, cause: Throwable? = null) : Exception(message, cause) {

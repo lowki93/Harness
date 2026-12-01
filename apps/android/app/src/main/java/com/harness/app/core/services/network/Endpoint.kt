@@ -1,4 +1,4 @@
-package com.harness.app.network
+package com.harness.app.core.services.network
 
 /** Describes one API call. Declare one sealed class or enum per resource that implements it. */
 internal interface Endpoint {

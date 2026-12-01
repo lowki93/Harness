@@ -1,10 +1,11 @@
-package com.harness.app
+package com.harness.app.app
 
-import com.harness.app.network.ApiClient
-import com.harness.app.network.ApiConfiguration
-import com.harness.app.network.DefaultApiClient
-import com.harness.app.network.HttpSession
-import com.harness.app.network.UrlConnectionHttpSession
+import com.harness.app.BuildConfig
+import com.harness.app.core.services.network.ApiClient
+import com.harness.app.core.services.network.ApiConfiguration
+import com.harness.app.core.services.network.DefaultApiClient
+import com.harness.app.core.services.network.HttpSession
+import com.harness.app.core.services.network.UrlConnectionHttpSession
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 

@@ -1,8 +1,8 @@
-package com.harness.app.mock.network
+package com.harness.app.mock.services.network
 
-import com.harness.app.network.HttpRequest
-import com.harness.app.network.HttpResponse
-import com.harness.app.network.HttpSession
+import com.harness.app.core.services.network.HttpRequest
+import com.harness.app.core.services.network.HttpResponse
+import com.harness.app.core.services.network.HttpSession
 
 /** Records every request and replays a fixed [Result], so the API client is tested without a network. */
 internal class HttpSessionMock(private val result: Result<HttpResponse>) : HttpSession {

@@ -1,4 +1,4 @@
-package com.harness.app.network
+package com.harness.app.core.services.network
 
 import java.net.HttpURLConnection
 import kotlinx.coroutines.CoroutineDispatcher
