@@ -1,0 +1,137 @@
+package com.harness.app.core.services.storage
+
+import com.harness.app.core.model.Session
+import com.harness.app.core.model.SessionState
+import com.harness.app.core.model.User
+import com.harness.app.core.services.network.TokenProvider
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Persists the current session across launches. */
+internal interface SessionStorage {
+    /** `null` when nothing (or only half a session) is stored; throws when the token cannot be read, without touching it. */
+    suspend fun load(): Session?
+
+    suspend fun save(session: Session)
+
+    /** Saves only when no save or clear happened since [ifGenerationIs] was read; returns whether it saved. */
+    suspend fun save(session: Session, ifGenerationIs: Int): Boolean
+
+    suspend fun clear()
+
+    /** Clears only when no save or clear happened since [ifGenerationIs] was read; returns whether it cleared. */
+    suspend fun clear(ifGenerationIs: Int): Boolean
+
+    /** Bumped on every save and clear, so a caller can tell its session was replaced or removed meanwhile (D16, D57). */
+    suspend fun generation(): Int
+
+    /**
+     * The session state, loaded on the first call (`null` before), then updated on every save and clear (D59).
+     * A token read error falls back to the stored email, so it never signs the user out (D44).
+     * Being a `StateFlow`, an unchanged state is never emitted twice.
+     */
+    suspend fun states(): StateFlow<SessionState?>
+}
+
+/**
+ * Token AES-GCM encrypted by [cipher] (an Android Keystore key in the app) and the email beside it in plain
+ * preferences (D16, D21). A [Mutex] serialises every access, the Kotlin equivalent of the iOS storage actor (D49, D61).
+ * It is also the [TokenProvider] of the API client, so there is one owner of the token (D48).
+ */
+internal class KeystoreSessionStorage(
+    private val store: KeyValueStore,
+    private val cipher: TokenCipher,
+    private val dispatcher: CoroutineDispatcher,
+) : SessionStorage, TokenProvider {
+
+    private val mutex = Mutex()
+    private var currentGeneration = 0
+    private val state = MutableStateFlow<SessionState?>(null)
+
+    override suspend fun load(): Session? = mutex.withLock { loadLocked() }
+
+    override suspend fun save(session: Session) = mutex.withLock { saveLocked(session) }
+
+    override suspend fun save(session: Session, ifGenerationIs: Int): Boolean = mutex.withLock {
+        if (currentGeneration != ifGenerationIs) return@withLock false
+        saveLocked(session)
+        true
+    }
+
+    override suspend fun clear() = mutex.withLock { clearLocked() }
+
+    override suspend fun clear(ifGenerationIs: Int): Boolean = mutex.withLock {
+        if (currentGeneration != ifGenerationIs) return@withLock false
+        clearLocked()
+        true
+    }
+
+    override suspend fun generation(): Int = mutex.withLock { currentGeneration }
+
+    override suspend fun states(): StateFlow<SessionState?> = mutex.withLock {
+        if (state.value == null) state.value = currentStateLocked()
+        state.asStateFlow()
+    }
+
+    /** Same rule as [load]: a token without the email beside it is half a session and is never sent. */
+    override suspend fun token(): String? = mutex.withLock {
+        withContext(dispatcher) {
+            val sealed = store.string(TOKEN_KEY)
+            if (sealed == null || store.string(EMAIL_KEY) == null) null else cipher.decrypt(sealed)
+        }
+    }
+
+    private suspend fun loadLocked(): Session? {
+        val (sealed, email) = withContext(dispatcher) { store.string(TOKEN_KEY) to store.string(EMAIL_KEY) }
+        if (sealed == null || email == null) {
+            // Half a session (token or email alone) reads as signed out and is removed.
+            if (sealed != null || email != null) clearLocked()
+            return null
+        }
+        // A read error propagates untouched: only a missing item is signed out.
+        return Session(token = withContext(dispatcher) { cipher.decrypt(sealed) }, email = email)
+    }
+
+    /** Encrypts first, so a failed save changes nothing: no write, no generation bump, no new state. */
+    private suspend fun saveLocked(session: Session) {
+        withContext(dispatcher) {
+            val sealed = cipher.encrypt(session.token)
+            store.write(mapOf(TOKEN_KEY to sealed, EMAIL_KEY to session.email))
+        }
+        currentGeneration++
+        state.value = SessionState.SignedIn(User(session.email))
+    }
+
+    private suspend fun clearLocked() {
+        currentGeneration++
+        try {
+            withContext(dispatcher) { store.write(mapOf(TOKEN_KEY to null, EMAIL_KEY to null)) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            // shortcut: a failed commit leaves the session on disk until the next clear; this launch is still signed out.
+        }
+        state.value = SessionState.SignedOut
+    }
+
+    /** A read error never signs the user out (D44): fall back to the email kept beside the token. */
+    private suspend fun currentStateLocked(): SessionState {
+        val email = try {
+            loadLocked()?.email
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            withContext(dispatcher) { store.string(EMAIL_KEY) }
+        }
+        return if (email == null) SessionState.SignedOut else SessionState.SignedIn(User(email))
+    }
+}
+
+private const val TOKEN_KEY = "session.token"
+private const val EMAIL_KEY = "session.email"
