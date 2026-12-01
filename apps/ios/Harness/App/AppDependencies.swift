@@ -15,12 +15,9 @@ final class AppDependencies {
     /// One storage for the app: it is the single owner of the Keychain item and the token provider of the API client (D48, D49).
     /// It owns its own `UserDefaults` suite, never `.standard`.
     let sessionStorage: KeychainSessionStorage
-    /// One repository for the app: its generation counter must see every sign up, log in and log out (D16).
-    private lazy var authRepository = DefaultAuthRepository(
-        networkService: makeAuthNetworkService(),
-        userService: makeUserNetworkService(),
-        storage: sessionStorage
-    )
+    /// One of each repository for the app; both share the one storage, whose generation guard sees every save and clear (D16, D57).
+    private lazy var authRepository = DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage)
+    private lazy var userRepository = DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage)
 
     /// Production uses the defaults; tests inject a session, a keychain and a unique suite.
     init(
@@ -35,25 +32,34 @@ final class AppDependencies {
     // MARK: - ViewModels
 
     func makeRootViewModel() -> RootViewModel {
-        RootViewModel(repository: makeAuthRepository())
+        RootViewModel(repository: makeUserRepository())
     }
 
-    func makeLogInViewModel(notice: LogInError?, router: any RouterModel) -> LogInViewModel {
-        LogInViewModel(repository: makeAuthRepository(), router: router, notice: notice)
+    func makeLogInViewModel(router: any RouterModel) -> LogInViewModel {
+        LogInViewModel(authRepository: makeAuthRepository(), userRepository: makeUserRepository(), router: router)
     }
 
     func makeSignUpViewModel(router: any RouterModel) -> SignUpViewModel {
         SignUpViewModel(repository: makeAuthRepository(), router: router)
     }
 
-    func makeSignedInViewModel(email: String, verifiesSession: Bool, router: any RouterModel) -> SignedInViewModel {
-        SignedInViewModel(email: email, verifiesSession: verifiesSession, repository: makeAuthRepository(), router: router)
+    func makeSignedInViewModel(verifiesSession: Bool, router: any RouterModel) -> SignedInViewModel {
+        SignedInViewModel(
+            verifiesSession: verifiesSession,
+            userRepository: makeUserRepository(),
+            authRepository: makeAuthRepository(),
+            router: router
+        )
     }
 
     // MARK: - Repositories
 
     func makeAuthRepository() -> some AuthRepository {
         authRepository
+    }
+
+    func makeUserRepository() -> some UserRepository {
+        userRepository
     }
 
     // MARK: - Services

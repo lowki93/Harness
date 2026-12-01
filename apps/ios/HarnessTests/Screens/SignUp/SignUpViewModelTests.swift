@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 struct SignUpViewModelTests {
-    let router = RouterSpy(root: AppRoute.logIn(notice: nil))
+    let router = RouterSpy(root: AppRoute.logIn)
 
     enum Validation {
         @MainActor @Test static func givenDifferentPasswords_whenSubmit_thenShowsMismatchAndSendsNothing() async {
@@ -93,14 +93,14 @@ struct SignUpViewModelTests {
 
     enum Submit {
         @MainActor @Test static func givenValidInput_whenSubmit_thenSignsUpAndShowsSignedInWithTheEmail() async {
-            let repository = AuthRepositoryMock(authResult: .success(User(email: "ada@example.com")))
+            let repository = AuthRepositoryMock()
             let test = SignUpViewModelTests()
             let sut = test.makeSUT(repository, email: " ada@example.com ")
 
             await sut.submit()
 
             #expect(await repository.calls == [.signUp(email: .fixture("ada@example.com"), password: .fixture("secret123"))])
-            #expect(test.updatedRoots == [.signedIn(email: "ada@example.com", verifySession: false)])
+            #expect(test.updatedRoots == [.signedIn(verifySession: false)])
         }
 
         @MainActor @Test(arguments: [
@@ -131,7 +131,7 @@ struct SignUpViewModelTests {
         /// A real `Router` keeps pushed screens on `update(root:)`, so the spy cannot show a leftover Sign up.
         @MainActor @Test static func givenSignUpPushedOnLogIn_whenSignUpSucceeds_thenStackIsEmptyAndRootIsSignedIn() async {
             let router = Router(configuration: .default)
-            router.update(root: AppRoute.logIn(notice: nil))
+            router.update(root: AppRoute.logIn)
             router.push(AppRoute.signUp)
             let sut = SignUpViewModel(repository: AuthRepositoryMock(), router: router)
             sut.email = "ada@example.com"
@@ -141,7 +141,7 @@ struct SignUpViewModelTests {
             await sut.submit()
 
             #expect(router.pathCount == 0)
-            #expect(router.root.wrapped as? AppRoute == .signedIn(email: "ada@example.com", verifySession: false))
+            #expect(router.root.wrapped as? AppRoute == .signedIn(verifySession: false))
         }
     }
 

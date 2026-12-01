@@ -1,38 +1,29 @@
 import Foundation
 
-/// Single facade for sign up, log in, log out and the stored session.
+/// The auth actions: sign up and log in save the session and return nothing, log out ends it (D57).
+/// The signed-in user is read from `UserRepository`.
 protocol AuthRepository: Sendable {
-    func signUp(email: Email, password: Password) async throws(AuthError) -> User
-    func logIn(email: Email, password: String) async throws(AuthError) -> User
+    func signUp(email: Email, password: Password) async throws(AuthError)
+    func logIn(email: Email, password: String) async throws(AuthError)
     /// Always clears the local session, even when the API call fails.
     func logOut() async
-    /// The user from local storage, without any request (works offline).
-    func storedUser() async -> User?
-    /// Checks the stored session against the API.
-    func verifySession() async throws(AuthError) -> User
 }
 
-actor DefaultAuthRepository: AuthRepository {
+final class DefaultAuthRepository: AuthRepository {
     private let networkService: any AuthNetworkService
-    private let userService: any UserNetworkService
     private let storage: any SessionStorage
-    /// Bumped on every save and clear, so a late verification can tell its session was replaced (D16).
-    private var generation = 0
 
-    init(networkService: any AuthNetworkService, userService: any UserNetworkService, storage: any SessionStorage) {
+    init(networkService: any AuthNetworkService, storage: any SessionStorage) {
         self.networkService = networkService
-        self.userService = userService
         self.storage = storage
     }
 
-    func signUp(email: Email, password: Password) async throws(AuthError) -> User {
-        let session = try await open { () async throws(AuthError) in try await networkService.signUp(email: email, password: password) }
-        return User(email: session.email)
+    func signUp(email: Email, password: Password) async throws(AuthError) {
+        try await save { () async throws(AuthError) in try await networkService.signUp(email: email, password: password) }
     }
 
-    func logIn(email: Email, password: String) async throws(AuthError) -> User {
-        let session = try await open { () async throws(AuthError) in try await networkService.logIn(email: email, password: password) }
-        return User(email: session.email)
+    func logIn(email: Email, password: String) async throws(AuthError) {
+        try await save { () async throws(AuthError) in try await networkService.logIn(email: email, password: password) }
     }
 
     func logOut() async {
@@ -41,66 +32,17 @@ actor DefaultAuthRepository: AuthRepository {
         if (try? await storage.load()) != nil {
             try? await networkService.logOut()
         }
-        await clearSession()
-    }
-
-    func storedUser() async -> User? {
-        // A read error never signs the user out (D44): fall back to the email kept beside the token.
-        // verifySession() then reports the unreadable store as a transport error and the session stays.
-        let email: String?
-        do {
-            email = try await storage.load()?.email
-        } catch {
-            email = await storage.storedEmail()
-        }
-        return email.map { User(email: $0) }
-    }
-
-    func verifySession() async throws(AuthError) -> User {
-        // Before the first await, so a log out and log in during the load make this verification stale.
-        let startedAt = generation
-        do {
-            guard try await storage.load() != nil else {
-                throw AuthError.signedOut
-            }
-        } catch let error as AuthError {
-            throw error
-        } catch {
-            // Like a transport error: the session stays and the user stays signed in.
-            throw .transport
-        }
-        do {
-            return try await userService.me()
-        } catch {
-            if error == .sessionExpired || error == .signedOut {
-                await clearSession(ifStartedAt: startedAt)
-            }
-            throw error
-        }
+        await storage.clear()
     }
 }
 
 private extension DefaultAuthRepository {
-    func open(_ request: () async throws(AuthError) -> Session) async throws(AuthError) -> Session {
+    func save(_ request: () async throws(AuthError) -> Session) async throws(AuthError) {
         let session = try await request()
         do {
-            generation += 1
             try await storage.save(session)
         } catch {
             throw .unexpected
-        }
-        return session
-    }
-
-    func clearSession() async {
-        generation += 1
-        await storage.clear()
-    }
-
-    /// Clears only when the session was not replaced since `startedAt` (D16).
-    func clearSession(ifStartedAt startedAt: Int) async {
-        if generation == startedAt {
-            await clearSession()
         }
     }
 }

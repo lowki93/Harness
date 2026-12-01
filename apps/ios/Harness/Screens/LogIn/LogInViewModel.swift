@@ -5,7 +5,7 @@ import SwiftRouting
 /// What the log-in screen reports; the text comes from `AuthErrorFormatter` (D52).
 enum LogInError: Equatable {
     case missingInput, incorrectCredentials, tooManyAttempts, unexpected
-    /// A notice carried in by the route, not a failure of this screen.
+    /// The session ended by itself (D58), not a failure of this screen.
     case sessionExpired
 
     init(_ error: AuthError) {
@@ -28,13 +28,21 @@ final class LogInViewModel {
 
     var canSubmit: Bool { !isSending }
 
-    @ObservationIgnored private let repository: any AuthRepository
+    @ObservationIgnored private let authRepository: any AuthRepository
+    @ObservationIgnored private let userRepository: any UserRepository
     @ObservationIgnored private let router: any RouterModel
 
-    init(repository: any AuthRepository, router: any RouterModel, notice: LogInError?) {
-        self.repository = repository
+    init(authRepository: any AuthRepository, userRepository: any UserRepository, router: any RouterModel) {
+        self.authRepository = authRepository
+        self.userRepository = userRepository
         self.router = router
-        self.error = notice
+    }
+
+    /// Shows why the session ended, once, when the screen appears.
+    func load() async {
+        if await userRepository.consumeSignOutReason() == .sessionExpired {
+            error = .sessionExpired
+        }
     }
 
     func submit() async {
@@ -53,8 +61,8 @@ final class LogInViewModel {
         isSending = true
         defer { isSending = false }
         do {
-            let user = try await repository.logIn(email: email, password: password)
-            router.update(root: AppRoute.signedIn(email: user.email, verifySession: false))
+            try await authRepository.logIn(email: email, password: password)
+            router.update(root: AppRoute.signedIn(verifySession: false))
         } catch {
             self.error = LogInError(error)
         }

@@ -4,21 +4,28 @@ import SwiftRouting
 @MainActor
 @Observable
 final class SignedInViewModel {
-    let email: String
+    /// `nil` until the stored user is read.
+    private(set) var email: String?
     private(set) var isLoggingOut = false
 
     @ObservationIgnored private let verifiesSession: Bool
-    @ObservationIgnored private let repository: any AuthRepository
+    @ObservationIgnored private let userRepository: any UserRepository
+    @ObservationIgnored private let authRepository: any AuthRepository
     @ObservationIgnored private let router: any RouterModel
     @ObservationIgnored private var verification: Task<Void, Never>?
     /// Set once this screen is no longer the current session, so a late verification result is ignored.
     @ObservationIgnored private var isEnded = false
 
-    init(email: String, verifiesSession: Bool, repository: any AuthRepository, router: any RouterModel) {
-        self.email = email
+    init(verifiesSession: Bool, userRepository: any UserRepository, authRepository: any AuthRepository, router: any RouterModel) {
         self.verifiesSession = verifiesSession
-        self.repository = repository
+        self.userRepository = userRepository
+        self.authRepository = authRepository
         self.router = router
+    }
+
+    /// Shows the user kept on the device, without any request.
+    func load() async {
+        email = await userRepository.currentUser()?.email
     }
 
     /// Returns to Log in even when the API call fails: the repository always clears the local session.
@@ -26,8 +33,8 @@ final class SignedInViewModel {
         guard !isLoggingOut else { return }
         isLoggingOut = true
         end()
-        await repository.logOut()
-        router.update(root: AppRoute.logIn(notice: nil))
+        await authRepository.logOut()
+        router.update(root: AppRoute.logIn)
     }
 
     /// Checks a stored session once: expired or rejected goes back to Log in, a transport error stays signed in.
@@ -46,16 +53,15 @@ final class SignedInViewModel {
 private extension SignedInViewModel {
     func runVerification() async {
         do {
-            _ = try await repository.verifySession()
+            let user = try await userRepository.refreshCurrentUser()
+            guard !Task.isCancelled, !isEnded else { return }
+            email = user.email
         } catch {
             guard !Task.isCancelled, !isEnded else { return }
             switch error {
-            case .sessionExpired:
+            case .sessionExpired, .signedOut:
                 end()
-                router.update(root: AppRoute.logIn(notice: .sessionExpired))
-            case .signedOut:
-                end()
-                router.update(root: AppRoute.logIn(notice: nil))
+                router.update(root: AppRoute.logIn)
             default:
                 break
             }

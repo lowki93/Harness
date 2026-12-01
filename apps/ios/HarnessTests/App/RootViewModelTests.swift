@@ -4,27 +4,27 @@ import Testing
 @MainActor
 struct RootViewModelTests {
     @Test func givenNothingLoaded_whenCreated_thenHasNoInitialRoute() {
-        let sut = RootViewModel(repository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: UserRepositoryMock())
 
         #expect(sut.initialRoute == nil)
     }
 
     @Test func givenNoStoredUser_whenLoad_thenOpensOnLogInWithoutNotice() async {
-        let sut = RootViewModel(repository: AuthRepositoryMock(storedUser: nil))
+        let sut = RootViewModel(repository: UserRepositoryMock(currentUser: nil))
 
         await sut.load()
 
-        #expect(sut.initialRoute == .logIn(notice: nil))
+        #expect(sut.initialRoute == .logIn)
     }
 
     @Test func givenStoredUser_whenLoad_thenOpensOnSignedInAndVerifiesTheSession() async {
-        let repository = AuthRepositoryMock(storedUser: User(email: "ada@example.com"))
+        let repository = UserRepositoryMock(currentUser: User(email: "ada@example.com"))
         let sut = RootViewModel(repository: repository)
 
         await sut.load()
 
-        #expect(sut.initialRoute == .signedIn(email: "ada@example.com", verifySession: true))
-        #expect(await repository.calls == [.storedUser])
+        #expect(sut.initialRoute == .signedIn(verifySession: true))
+        #expect(await repository.calls == [.currentUser])
     }
 
     @Test func givenKeychainReadErrorAndStoredEmail_whenLoad_thenOpensOnSignedIn() async {
@@ -32,11 +32,11 @@ struct RootViewModelTests {
             session: Session(token: "tok_abc123", email: "ada@example.com"),
             loadError: SessionStorageMockError.unreadable
         )
-        let repository = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), userService: UserNetworkServiceMock(), storage: storage)
+        let repository = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage)
         let sut = RootViewModel(repository: repository)
 
         await sut.load()
 
-        #expect(sut.initialRoute == .signedIn(email: "ada@example.com", verifySession: true))
+        #expect(sut.initialRoute == .signedIn(verifySession: true))
     }
 }

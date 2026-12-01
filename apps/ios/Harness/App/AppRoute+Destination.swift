@@ -15,16 +15,12 @@ private struct AppRouteDestination: View {
 
     var body: some View {
         switch route {
-        case .logIn(let notice):
-            LogInScreen(viewModel: appDependencies.makeLogInViewModel(notice: notice, router: router))
+        case .logIn:
+            LogInScreen(viewModel: appDependencies.makeLogInViewModel(router: router))
         case .signUp:
             SignUpScreen(viewModel: appDependencies.makeSignUpViewModel(router: router))
-        case .signedIn(let email, let verifySession):
-            SignedInScreen(viewModel: appDependencies.makeSignedInViewModel(
-                email: email,
-                verifiesSession: verifySession,
-                router: router
-            ))
+        case .signedIn(let verifySession):
+            SignedInScreen(viewModel: appDependencies.makeSignedInViewModel(verifiesSession: verifySession, router: router))
         }
     }
 }

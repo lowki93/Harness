@@ -6,6 +6,7 @@ import Foundation
 actor SessionStorageMock: SessionStorage {
     private(set) var session: Session?
     private(set) var clearCount = 0
+    private var currentGeneration = 0
     /// Yields once when the held load starts waiting.
     nonisolated let heldLoadStarted: AsyncStream<Void>
     private let saveError: (any Error)?
@@ -46,13 +47,25 @@ actor SessionStorageMock: SessionStorage {
     }
 
     func save(_ session: Session) async throws {
+        currentGeneration += 1
         if let saveError { throw saveError }
         self.session = session
     }
 
     func clear() async {
+        currentGeneration += 1
         clearCount += 1
         session = nil
+    }
+
+    func generation() async -> Int {
+        currentGeneration
+    }
+
+    func clear(ifGenerationIs generation: Int) async -> Bool {
+        guard currentGeneration == generation else { return false }
+        await clear()
+        return true
     }
 
     /// Resumes the held load.

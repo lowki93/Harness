@@ -8,6 +8,10 @@ protocol SessionStorage: Sendable {
     func storedEmail() async -> String?
     func save(_ session: Session) async throws
     func clear() async
+    /// Bumped on every save and clear, so a caller can tell its session was replaced or removed meanwhile (D16, D57).
+    func generation() async -> Int
+    /// Clears only when no save or clear happened since `generation` was read; returns whether it cleared.
+    func clear(ifGenerationIs generation: Int) async -> Bool
 }
 
 /// Token in the Keychain, email beside it in `UserDefaults` (D16, D44).
@@ -18,6 +22,7 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
 
     private let keychain: any TokenKeychain
     private let defaults: UserDefaults
+    private var currentGeneration = 0
 
     /// Always owns a named suite, so the email never lands in `UserDefaults.standard`.
     init(keychain: any TokenKeychain, suiteName: String) {
@@ -50,12 +55,24 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
     }
 
     func save(_ session: Session) async throws {
+        currentGeneration += 1
         try keychain.setToken(session.token)
         defaults.set(session.email, forKey: Self.emailKey)
     }
 
     func clear() async {
+        currentGeneration += 1
         try? keychain.removeToken()
         defaults.removeObject(forKey: Self.emailKey)
+    }
+
+    func generation() async -> Int {
+        currentGeneration
+    }
+
+    func clear(ifGenerationIs generation: Int) async -> Bool {
+        guard currentGeneration == generation else { return false }
+        await clear()
+        return true
     }
 }

@@ -32,6 +32,12 @@ struct AppDependenciesTests {
         #expect(first === second)
     }
 
+    @Test func whenMakeUserRepositoryTwice_thenReturnsTheSameInstance() {
+        let first = sut.makeUserRepository() as AnyObject
+        let second = sut.makeUserRepository() as AnyObject
+        #expect(first === second)
+    }
+
     @Test func givenSavedSession_whenClientSendsAuthenticatedRequest_thenCarriesTheStoredBearer() async throws {
         try await sut.sessionStorage.save(Session(token: "tok_abc123", email: "ada@example.com"))
 

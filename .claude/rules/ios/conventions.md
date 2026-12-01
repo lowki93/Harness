@@ -100,7 +100,9 @@ The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders
 ### Repository
 
 - `protocol <Domain>Repository: Sendable` plus `Default<Domain>Repository`.
-- Never references `APIError`: it receives domain errors from the services and keeps only business logic (session clearing, generation guard).
+- Never references `APIError`: it receives domain errors from the services and keeps only business logic (session save and clear, late-verification guard).
+- Auth is split in two (D57): `AuthRepository` holds the actions (`signUp` and `logIn` save the session and return nothing, `logOut` always clears); `UserRepository` owns the current user (`currentUser()` from storage with the stored-email fallback on a Keychain read error, `refreshCurrentUser()` via `GET /v1/users/me`, which clears the session on 401 unless it changed since the call started). Each view model receives only the repository it needs.
+- The generation guard lives in the session storage actor (`generation()`, `clear(ifGenerationIs:)`), so both repositories share it without sharing an instance. A refresh that ends the session as expired records a `SignOutReason` (in memory) that Log in reads once through `consumeSignOutReason()` (D58); `AppRoute.logIn` carries nothing.
 - Aggregates one or more network and storage services behind one facade for view models, and owns business rules (dedupe, limits, caching).
 - Make it an `actor` when it holds mutable state.
 - A log-out calls the API first (the client adds the token), then clears local storage whatever the outcome.
@@ -109,7 +111,7 @@ The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders
 ### Dependency injection
 
 - A protocol for every layer; dependencies are protocol-typed properties received through `init`.
-- No DI framework. `@MainActor final class AppDependencies` is the composition root, exposed as the global `@MainActor let appDependencies = AppDependencies()`, with `make…()` factories (`make<Name>ViewModel`, repositories, services). It shares one session storage and one repository, because the repository's generation guard must see every sign-up, log-in and log-out.
+- No DI framework. `@MainActor final class AppDependencies` is the composition root, exposed as the global `@MainActor let appDependencies = AppDependencies()`, with `make…()` factories (`make<Name>ViewModel`, repositories, services). It shares one session storage, one `AuthRepository` and one `UserRepository` (the user repository holds the in-memory sign-out reason); the storage owns the generation guard.
 - It owns one shared `URLSession` (10 s request timeout, no cookie storage) and builds the `JSONDecoder` (`convertFromSnakeCase`, `iso8601` dates when the API needs them) injected into services.
 - Only the App layer (`HarnessApp`, route destinations) reads `appDependencies`; view models, repositories and services receive their dependencies through `init`.
 - The base URL comes from `APIConfiguration.current`: the dev tunnel `https://equal-catering-tropics.ngrok-free.dev` for every build until a production API exists (D45).

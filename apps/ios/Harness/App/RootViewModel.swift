@@ -6,17 +6,17 @@ import Observation
 final class RootViewModel {
     private(set) var initialRoute: AppRoute?
 
-    @ObservationIgnored private let repository: any AuthRepository
+    @ObservationIgnored private let repository: any UserRepository
 
-    init(repository: any AuthRepository) {
+    init(repository: any UserRepository) {
         self.repository = repository
     }
 
     func load() async {
-        if let user = await repository.storedUser() {
-            initialRoute = .signedIn(email: user.email, verifySession: true)
+        if await repository.currentUser() != nil {
+            initialRoute = .signedIn(verifySession: true)
         } else {
-            initialRoute = .logIn(notice: nil)
+            initialRoute = .logIn
         }
     }
 }

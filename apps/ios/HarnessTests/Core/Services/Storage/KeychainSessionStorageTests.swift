@@ -96,6 +96,42 @@ struct KeychainSessionStorageTests {
         #expect(storedEmail == "ada@example.com")
     }
 
+    @Test func givenFreshStorage_whenSaveAndClear_thenGenerationIncreasesEachTime() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        let start = await sut.generation()
+
+        try await sut.save(session)
+        let afterSave = await sut.generation()
+        await sut.clear()
+        let afterClear = await sut.generation()
+
+        #expect(afterSave > start)
+        #expect(afterClear > afterSave)
+    }
+
+    @Test func givenUnchangedGeneration_whenClearIfGenerationIs_thenClears() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        try await sut.save(session)
+
+        let didClear = await sut.clear(ifGenerationIs: await sut.generation())
+
+        #expect(didClear)
+        #expect(try await sut.load() == nil)
+    }
+
+    @Test func givenSaveSinceGeneration_whenClearIfGenerationIs_thenKeepsTheSession() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        try await sut.save(session)
+        let stale = await sut.generation()
+        let latest = Session(token: "tok_new", email: "bob@example.com")
+        try await sut.save(latest)
+
+        let didClear = await sut.clear(ifGenerationIs: stale)
+
+        #expect(!didClear)
+        #expect(try await sut.load() == latest)
+    }
+
     @Test func givenSavedSession_whenInspectKeychainItem_thenAfterFirstUnlockThisDeviceOnly() async throws {
         try await sut.save(session)
         let query: [String: Any] = [

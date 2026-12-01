@@ -4,23 +4,52 @@ import Testing
 
 @MainActor
 struct SignedInViewModelTests {
-    let router = RouterSpy(root: AppRoute.signedIn(email: "ada@example.com", verifySession: true))
+    let router = RouterSpy(root: AppRoute.signedIn(verifySession: true))
+
+    enum Load {
+        @MainActor @Test static func givenStoredUser_whenLoad_thenShowsItsEmail() async {
+            let test = SignedInViewModelTests()
+            let sut = test.makeSUT(UserRepositoryMock(currentUser: User(email: "ada@example.com")))
+
+            await sut.load()
+
+            #expect(sut.email == "ada@example.com")
+        }
+
+        @MainActor @Test static func givenNothingLoaded_whenCreated_thenHasNoEmail() {
+            let test = SignedInViewModelTests()
+            let sut = test.makeSUT()
+
+            #expect(sut.email == nil)
+        }
+
+        @MainActor @Test static func givenRefreshedUser_whenVerify_thenShowsTheRefreshedEmail() async {
+            let users = UserRepositoryMock(currentUser: User(email: "ada@example.com"), refreshResult: .success(User(email: "new@example.com")))
+            let test = SignedInViewModelTests()
+            let sut = test.makeSUT(users)
+
+            await sut.load()
+            await sut.verify()
+
+            #expect(sut.email == "new@example.com")
+        }
+    }
 
     enum LogOut {
         @MainActor @Test static func whenLogOut_thenCallsTheRepositoryAndReturnsToLogIn() async {
             let repository = AuthRepositoryMock()
             let test = SignedInViewModelTests()
-            let sut = test.makeSUT(repository)
+            let sut = test.makeSUT(auth: repository)
 
             await sut.logOut()
 
             #expect(await repository.calls == [.logOut])
-            #expect(test.updatedRoots == [.logIn(notice: nil)])
+            #expect(test.updatedRoots == [.logIn])
         }
 
         @MainActor @Test static func givenIdle_whenCreated_thenIsNotLoggingOut() {
             let test = SignedInViewModelTests()
-            let sut = test.makeSUT(AuthRepositoryMock())
+            let sut = test.makeSUT()
 
             #expect(!sut.isLoggingOut)
         }
@@ -28,7 +57,7 @@ struct SignedInViewModelTests {
         @MainActor @Test static func givenLogOutInFlight_thenIsLoggingOutUntilItReturns() async {
             let repository = AuthRepositoryMock(holdsLogOut: true)
             let test = SignedInViewModelTests()
-            let sut = test.makeSUT(repository)
+            let sut = test.makeSUT(auth: repository)
 
             let logOut = Task { await sut.logOut() }
             var started = repository.heldCallStarted.makeAsyncIterator()
@@ -38,45 +67,45 @@ struct SignedInViewModelTests {
             await repository.release()
             await logOut.value
 
-            #expect(test.updatedRoots == [.logIn(notice: nil)])
+            #expect(test.updatedRoots == [.logIn])
         }
     }
 
     enum Verify {
         @MainActor @Test static func givenSessionStillValid_whenVerify_thenStaysSignedIn() async {
-            let repository = AuthRepositoryMock(verifyResult: .success(User(email: "ada@example.com")))
+            let repository = UserRepositoryMock(refreshResult: .success(User(email: "ada@example.com")))
             let test = SignedInViewModelTests()
             let sut = test.makeSUT(repository)
 
             await sut.verify()
 
-            #expect(await repository.calls == [.verifySession])
+            #expect(await repository.calls == [.refreshCurrentUser])
             #expect(test.updatedRoots.isEmpty)
         }
 
         @MainActor @Test static func givenSessionExpired_whenVerify_thenReturnsToLogInWithTheExpiredMessage() async {
-            let repository = AuthRepositoryMock(verifyResult: .failure(.sessionExpired))
+            let repository = UserRepositoryMock(refreshResult: .failure(.sessionExpired))
             let test = SignedInViewModelTests()
             let sut = test.makeSUT(repository)
 
             await sut.verify()
 
-            #expect(test.updatedRoots == [.logIn(notice: .sessionExpired)])
+            #expect(test.updatedRoots == [.logIn])
         }
 
         @MainActor @Test static func givenSignedOutByTheServer_whenVerify_thenReturnsToLogInSilently() async {
-            let repository = AuthRepositoryMock(verifyResult: .failure(.signedOut))
+            let repository = UserRepositoryMock(refreshResult: .failure(.signedOut))
             let test = SignedInViewModelTests()
             let sut = test.makeSUT(repository)
 
             await sut.verify()
 
-            #expect(test.updatedRoots == [.logIn(notice: nil)])
+            #expect(test.updatedRoots == [.logIn])
         }
 
         @MainActor @Test(arguments: [AuthError.transport, .unexpected, .tooManyAttempts])
         static func givenTheServerCannotAnswer_whenVerify_thenStaysSignedIn(error: AuthError) async {
-            let repository = AuthRepositoryMock(verifyResult: .failure(error))
+            let repository = UserRepositoryMock(refreshResult: .failure(error))
             let test = SignedInViewModelTests()
             let sut = test.makeSUT(repository)
 
@@ -86,7 +115,7 @@ struct SignedInViewModelTests {
         }
 
         @MainActor @Test static func givenAlreadyVerifiedSession_whenVerify_thenDoesNotCheckAgain() async {
-            let repository = AuthRepositoryMock()
+            let repository = UserRepositoryMock()
             let test = SignedInViewModelTests()
             let sut = test.makeSUT(repository, verifySession: false)
 
@@ -96,7 +125,7 @@ struct SignedInViewModelTests {
         }
 
         @MainActor @Test static func givenVerificationInFlight_whenLogOutThenResultArrivesLate_thenDoesNotChangeTheScreenAgain() async {
-            let repository = AuthRepositoryMock(verifyResult: .failure(.sessionExpired), holdsVerification: true)
+            let repository = UserRepositoryMock(refreshResult: .failure(.sessionExpired), holdsRefresh: true)
             let test = SignedInViewModelTests()
             let sut = test.makeSUT(repository)
 
@@ -107,11 +136,11 @@ struct SignedInViewModelTests {
             await repository.release()
             await verification.value
 
-            #expect(test.updatedRoots == [.logIn(notice: nil)])
+            #expect(test.updatedRoots == [.logIn])
         }
 
         @MainActor @Test static func givenVerificationInFlight_whenLogOut_thenCancelsTheVerification() async {
-            let repository = AuthRepositoryMock(holdsVerification: true)
+            let repository = UserRepositoryMock(holdsRefresh: true)
             let test = SignedInViewModelTests()
             let sut = test.makeSUT(repository)
 
@@ -122,11 +151,11 @@ struct SignedInViewModelTests {
             await repository.release()
             await verification.value
 
-            #expect(await repository.verificationWasCancelled)
+            #expect(await repository.refreshWasCancelled)
         }
 
         @MainActor @Test static func givenVerificationInFlight_whenScreenIsLeft_thenIgnoresTheLateResult() async {
-            let repository = AuthRepositoryMock(verifyResult: .failure(.sessionExpired), holdsVerification: true)
+            let repository = UserRepositoryMock(refreshResult: .failure(.sessionExpired), holdsRefresh: true)
             let test = SignedInViewModelTests()
             let sut = test.makeSUT(repository)
 
@@ -143,8 +172,12 @@ struct SignedInViewModelTests {
 }
 
 private extension SignedInViewModelTests {
-    func makeSUT(_ repository: AuthRepositoryMock, verifySession: Bool = true) -> SignedInViewModel {
-        SignedInViewModel(email: "ada@example.com", verifiesSession: verifySession, repository: repository, router: router)
+    func makeSUT(
+        _ users: UserRepositoryMock = UserRepositoryMock(),
+        auth: AuthRepositoryMock = AuthRepositoryMock(),
+        verifySession: Bool = true
+    ) -> SignedInViewModel {
+        SignedInViewModel(verifiesSession: verifySession, userRepository: users, authRepository: auth, router: router)
     }
 
     var updatedRoots: [AppRoute?] {

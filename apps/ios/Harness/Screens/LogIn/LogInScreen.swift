@@ -46,6 +46,7 @@ struct LogInScreen: View {
             }
         }
         .navigationTitle("Log in")
+        .task { await viewModel.load() }
         .onChange(of: viewModel.error) { _, error in
             if let error {
                 AccessibilityNotification.Announcement(formatter.string(for: error)).post()

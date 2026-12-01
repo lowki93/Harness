@@ -4,19 +4,32 @@ import Testing
 
 @MainActor
 struct LogInViewModelTests {
-    let router = RouterSpy(root: AppRoute.logIn(notice: nil))
+    let router = RouterSpy(root: AppRoute.logIn)
 
-    enum Notice {
-        @MainActor @Test static func givenExpiredNotice_whenCreated_thenShowsItAsTheMessage() {
-            let router = RouterSpy(root: AppRoute.logIn(notice: nil))
-            let sut = LogInViewModel(repository: AuthRepositoryMock(), router: router, notice: .sessionExpired)
+    enum SignOutNotice {
+        @MainActor @Test static func givenSessionExpiredReason_whenLoad_thenShowsTheExpiredMessage() async {
+            let users = UserRepositoryMock(signOutReason: .sessionExpired)
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock(), users: users)
+
+            await sut.load()
 
             #expect(sut.error == .sessionExpired)
+            #expect(await users.calls == [.consumeSignOutReason])
         }
 
-        @MainActor @Test static func givenNoNotice_whenCreated_thenShowsNoMessage() {
-            let router = RouterSpy(root: AppRoute.logIn(notice: nil))
-            let sut = LogInViewModel(repository: AuthRepositoryMock(), router: router, notice: nil)
+        @MainActor @Test static func givenNoReason_whenLoad_thenShowsNoMessage() async {
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock(), users: UserRepositoryMock(signOutReason: nil))
+
+            await sut.load()
+
+            #expect(sut.error == nil)
+        }
+
+        @MainActor @Test static func givenNothingLoaded_whenCreated_thenShowsNoMessage() {
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock())
 
             #expect(sut.error == nil)
         }
@@ -24,7 +37,7 @@ struct LogInViewModelTests {
 
     enum Submit {
         @MainActor @Test static func givenCredentials_whenSubmit_thenLogsInAndShowsSignedInWithTheEmail() async {
-            let repository = AuthRepositoryMock(authResult: .success(User(email: "ada@example.com")))
+            let repository = AuthRepositoryMock()
             let test = LogInViewModelTests()
             let sut = test.makeSUT(repository)
             sut.email = " ada@example.com "
@@ -33,7 +46,7 @@ struct LogInViewModelTests {
             await sut.submit()
 
             #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: "secret123")])
-            #expect(test.updatedRoots == [.signedIn(email: "ada@example.com", verifySession: false)])
+            #expect(test.updatedRoots == [.signedIn(verifySession: false)])
         }
 
         @MainActor @Test static func givenMixedCaseEmail_whenSubmit_thenLogsInWithTheLowerCasedEmail() async {
@@ -129,9 +142,10 @@ struct LogInViewModelTests {
         @MainActor @Test static func givenAPreviousMessage_whenSubmitSucceeds_thenClearsIt() async {
             let repository = AuthRepositoryMock()
             let test = LogInViewModelTests()
-            let sut = test.makeSUT(repository, notice: .sessionExpired)
+            let sut = test.makeSUT(repository, users: UserRepositoryMock(signOutReason: .sessionExpired))
             sut.email = "ada@example.com"
             sut.password = "secret123"
+            await sut.load()
 
             await sut.submit()
 
@@ -179,8 +193,8 @@ struct LogInViewModelTests {
 
     enum Navigation {
         @MainActor @Test static func whenShowSignUp_thenPushesTheSignUpRoute() {
-            let router = RouterSpy(root: AppRoute.logIn(notice: nil))
-            let sut = LogInViewModel(repository: AuthRepositoryMock(), router: router, notice: nil)
+            let router = RouterSpy(root: AppRoute.logIn)
+            let sut = LogInViewModel(authRepository: AuthRepositoryMock(), userRepository: UserRepositoryMock(), router: router)
 
             sut.showSignUp()
 
@@ -190,8 +204,8 @@ struct LogInViewModelTests {
 }
 
 private extension LogInViewModelTests {
-    func makeSUT(_ repository: AuthRepositoryMock, notice: LogInError? = nil) -> LogInViewModel {
-        LogInViewModel(repository: repository, router: router, notice: notice)
+    func makeSUT(_ repository: AuthRepositoryMock, users: UserRepositoryMock = UserRepositoryMock()) -> LogInViewModel {
+        LogInViewModel(authRepository: repository, userRepository: users, router: router)
     }
 
     var updatedRoots: [AppRoute?] {
