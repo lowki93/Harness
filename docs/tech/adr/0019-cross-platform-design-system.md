@@ -32,16 +32,17 @@ A design system keeps the three apps consistent and makes future screens cheap. 
 
 - Per-screen restyle without a system (D18): rejected; consistency would depend on copying values by hand.
 - Other visual directions (D1): the calmer indigo option was recommended, but the developer-tool tone was preferred.
-- A shared token package generated for all platforms: not decided; tokens are mirrored by hand per platform.
+- A shared token package generated for all platforms (D23): rejected for now; 13 colours do not justify a generator. Revisit if the mirrored files drift.
 
 ## Consequences
 
 - Each platform gains a design layer and a rule file; new screens must compose it.
 - A token change is made in the mockup and doc, then mirrored in three places.
-- Light and dark are verified by side-by-side screenshots of the four screens on three apps (D5).
+- Light and dark are verified by side-by-side screenshots of the four screens on three apps (D5), attached to each PR; no UI or snapshot test infrastructure is added (D24). Behaviour stays covered by web page tests and native ViewModel tests.
 
 ## History
 
 | Date | Change |
 |---|---|
 | 2026-12-01 | Created |
+| 2026-12-01 | Token sync (D23) and test seams (D24) settled during planning |
