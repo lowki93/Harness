@@ -11,7 +11,7 @@ struct AuthFooter: View {
             Text(prompt)
                 .foregroundStyle(Color(.textSecondary))
             Button(action, action: perform)
-                .buttonStyle(.plain)
+                .buttonStyle(.link)
                 .fontWeight(.semibold)
                 .foregroundStyle(Color(.accent))
                 .frame(minHeight: ControlSize.minimumTarget)

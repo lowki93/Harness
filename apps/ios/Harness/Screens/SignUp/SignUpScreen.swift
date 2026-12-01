@@ -11,10 +11,7 @@ struct SignUpScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 BrandHeader()
-                Text("Sign up")
-                    .font(Typography.title)
-                    .foregroundStyle(Color(.textPrimary))
-                    .accessibilityAddTraits(.isHeader)
+                ScreenTitle("Sign up")
 
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
@@ -77,6 +74,7 @@ struct SignUpScreen: View {
                         Text("Sign up")
                         if viewModel.isSending {
                             ProgressView()
+                                .tint(Color(.onAccent))
                         }
                     }
                 }

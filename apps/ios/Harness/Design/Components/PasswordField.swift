@@ -29,7 +29,7 @@ struct PasswordField: View {
                 isRevealed.toggle()
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
+            .buttonStyle(.link)
             .foregroundStyle(Color(.textSecondary))
             .frame(minWidth: ControlSize.minimumTarget, minHeight: ControlSize.minimumTarget)
         }

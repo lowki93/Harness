@@ -11,10 +11,7 @@ struct LogInScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 BrandHeader()
-                Text("Log in")
-                    .font(Typography.title)
-                    .foregroundStyle(Color(.textPrimary))
-                    .accessibilityAddTraits(.isHeader)
+                ScreenTitle("Log in")
 
                 VStack(alignment: .leading, spacing: Spacing.md) {
                     LabeledField(title: "Email") {
@@ -49,6 +46,7 @@ struct LogInScreen: View {
                         Text("Log in")
                         if viewModel.isSending {
                             ProgressView()
+                                .tint(Color(.onAccent))
                         }
                     }
                 }
