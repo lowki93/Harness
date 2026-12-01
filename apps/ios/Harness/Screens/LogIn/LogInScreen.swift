@@ -8,50 +8,47 @@ struct LogInScreen: View {
     private enum Field { case email, password }
 
     var body: some View {
-        Form {
-            Section {
-                TextField("Email", text: $viewModel.email)
-                    .textContentType(.username)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.next)
-                    .focused($focus, equals: .email)
-                    .onSubmit { focus = .password }
-                PasswordField(title: "Password", text: $viewModel.password, contentType: .password)
-                    .focused($focus, equals: .password)
-                    .onSubmit { submit() }
-            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.lg) {
+                BrandHeader(title: "Log in")
 
-            if let error = viewModel.error {
-                Section {
-                    Text(formatter.string(for: error))
-                        .foregroundStyle(.red)
+                VStack(alignment: .leading, spacing: Spacing.md) {
+                    TextField("Email", text: $viewModel.email)
+                        .textFieldStyle(.harness)
+                        .textContentType(.username)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.next)
+                        .focused($focus, equals: .email)
+                        .onSubmit { focus = .password }
+                    PasswordField(title: "Password", text: $viewModel.password, contentType: .password)
+                        .focused($focus, equals: .password)
+                        .onSubmit { submit() }
                 }
-            }
 
-            Section {
+                if let error = viewModel.error {
+                    ErrorBanner(message: formatter.string(for: error))
+                }
+
                 Button(action: submit) {
-                    HStack {
+                    HStack(spacing: Spacing.xs) {
                         Text("Log in")
                         if viewModel.isSending {
-                            Spacer()
                             ProgressView()
                         }
                     }
                 }
+                .buttonStyle(.primary)
                 .disabled(!viewModel.canSubmit)
 
-                Button("Create an account", action: viewModel.showSignUp)
+                AuthFooter(prompt: "No account yet?", action: "Sign up", perform: viewModel.showSignUp)
             }
+            .padding(Spacing.lg)
         }
-        .navigationTitle("Log in")
+        .background(Color(.background))
+        .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
-        .onChange(of: viewModel.error) { _, error in
-            if let error {
-                AccessibilityNotification.Announcement(formatter.string(for: error)).post()
-            }
-        }
     }
 }
 

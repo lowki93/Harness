@@ -1,14 +1,16 @@
 import Foundation
 import Observation
+import SwiftRouting
 
 /// What the sign-up screen reports, per field or for the whole form; the text comes from `AuthErrorFormatter` (D52).
 enum SignUpError: Equatable {
-    case invalidEmail, invalidPassword, passwordsDiffer, emailTaken, tooManyAttempts, unexpected
+    case invalidEmail, invalidPassword, invalidInput, passwordsDiffer, emailTaken, tooManyAttempts, unexpected
 
     init(_ error: AuthError) {
         switch error {
         case .emailTaken: self = .emailTaken
         case .tooManyAttempts: self = .tooManyAttempts
+        case .invalidInput: self = .invalidInput
         default: self = .unexpected
         }
     }
@@ -30,8 +32,16 @@ final class SignUpViewModel {
 
     @ObservationIgnored private let repository: any AuthRepository
 
-    init(repository: any AuthRepository) {
+    @ObservationIgnored private let router: any RouterModel
+
+    init(repository: any AuthRepository, router: any RouterModel) {
         self.repository = repository
+        self.router = router
+    }
+
+    /// Back to Log in, which sits right below Sign up in the stack.
+    func showLogIn() {
+        router.pop()
     }
 
     func submit() async {

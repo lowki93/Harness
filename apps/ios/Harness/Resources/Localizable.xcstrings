@@ -1,22 +1,32 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "8 to 128 characters": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De 8 à 128 caractères"
+          }
+        }
+      }
+    },
+    "Already have an account?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjà un compte ?"
+          }
+        }
+      }
+    },
     "Confirm password": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Confirmer le mot de passe"
-          }
-        }
-      }
-    },
-    "Create an account": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Créer un compte"
           }
         }
       }
@@ -57,6 +67,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Se déconnecter"
+          }
+        }
+      }
+    },
+    "No account yet?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas encore de compte ?"
           }
         }
       }
@@ -165,6 +185,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Le mot de passe doit contenir de %lld à %lld caractères"
+          }
+        }
+      }
+    },
+    "auth.error.invalidSignUpInput": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid email address and a password of 8 to 128 characters"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez une adresse e-mail valide et un mot de passe de 8 à 128 caractères"
           }
         }
       }

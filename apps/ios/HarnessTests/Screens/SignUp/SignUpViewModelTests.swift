@@ -1,3 +1,4 @@
+import SwiftRoutingTestSupport
 import Testing
 @testable import Harness
 
@@ -102,7 +103,7 @@ struct SignUpViewModelTests {
             (AuthError.tooManyAttempts, SignUpError.tooManyAttempts),
             (AuthError.transport, SignUpError.unexpected),
             (AuthError.unexpected, SignUpError.unexpected),
-            (AuthError.invalidInput, SignUpError.unexpected),
+            (AuthError.invalidInput, SignUpError.invalidInput),
             (AuthError.invalidCredentials, SignUpError.unexpected),
         ] as [(AuthError, SignUpError)])
         static func givenRepositoryFailure_whenSubmit_thenShowsTheMessageAndKeepsTheInput(error: AuthError, expected: SignUpError) async {
@@ -117,6 +118,17 @@ struct SignUpViewModelTests {
             #expect(sut.password == "secret123")
             #expect(sut.confirmation == "secret123")
             #expect(!sut.isSending)
+        }
+    }
+
+    enum Navigation {
+        @MainActor @Test static func whenShowLogIn_thenPopsBackToLogIn() {
+            let router = RouterSpy(root: AuthRoute.logIn)
+            let sut = SignUpViewModel(repository: AuthRepositoryMock(), router: router)
+
+            sut.showLogIn()
+
+            #expect(router.popCallCount == 1)
         }
     }
 
@@ -142,7 +154,7 @@ struct SignUpViewModelTests {
 
 private extension SignUpViewModelTests {
     func makeSUT(_ repository: AuthRepositoryMock, email: String = "ada@example.com", password: String = "secret123", confirmation: String = "secret123") -> SignUpViewModel {
-        let sut = SignUpViewModel(repository: repository)
+        let sut = SignUpViewModel(repository: repository, router: RouterSpy(root: AuthRoute.logIn))
         sut.email = email
         sut.password = password
         sut.confirmation = confirmation

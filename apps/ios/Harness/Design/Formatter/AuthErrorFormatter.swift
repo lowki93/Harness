@@ -28,6 +28,7 @@ struct AuthErrorFormatter {
                 Password.minimumLength,
                 Password.maximumLength
             )
+        case .invalidInput: localized("auth.error.invalidSignUpInput")
         case .passwordsDiffer: localized("auth.error.passwordsDiffer")
         case .emailTaken: localized("auth.error.emailTaken")
         case .tooManyAttempts: localized("auth.error.tooManyAttempts")

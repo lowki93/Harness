@@ -4,24 +4,40 @@ struct SignedInScreen: View {
     @State var viewModel: SignedInViewModel
 
     var body: some View {
-        VStack(spacing: 24) {
-            Text("Signed in as")
-                .foregroundStyle(.secondary)
-            Text(viewModel.email)
-                .font(.title2.bold())
+        VStack(alignment: .leading, spacing: Spacing.lg) {
+            BrandHeader(title: "Harness")
+
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text("Signed in as")
+                    .font(Typography.label)
+                    .foregroundStyle(Color(.textSecondary))
+                Text(viewModel.email)
+                    .font(Typography.mono)
+                    .foregroundStyle(Color(.textPrimary))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Spacing.md)
+            .background(Color(.surface), in: RoundedRectangle(cornerRadius: Radius.card))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Color(.border), lineWidth: 1))
+            .accessibilityElement(children: .combine)
+
+            Spacer()
+
             Button {
                 Task { await viewModel.logOut() }
             } label: {
-                HStack {
+                HStack(spacing: Spacing.xs) {
                     Text("Log out")
                     if viewModel.isLoggingOut {
                         ProgressView()
                     }
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.secondary)
             .disabled(viewModel.isLoggingOut)
         }
-        .navigationTitle("Harness")
+        .padding(Spacing.lg)
+        .background(Color(.background))
+        .toolbar(.hidden, for: .navigationBar)
     }
 }

@@ -21,6 +21,7 @@ struct AuthErrorFormatterTests {
     @Test(arguments: [
         (SignUpError.invalidEmail, "Enter a valid email address", "Saisissez une adresse e-mail valide"),
         (.invalidPassword, "Password must be 8 to 128 characters", "Le mot de passe doit contenir de 8 à 128 caractères"),
+        (.invalidInput, "Enter a valid email address and a password of 8 to 128 characters", "Saisissez une adresse e-mail valide et un mot de passe de 8 à 128 caractères"),
         (.passwordsDiffer, "Passwords do not match", "Les mots de passe ne correspondent pas"),
         (.emailTaken, "An account already exists with this email", "Un compte existe déjà avec cet e-mail"),
         (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),
