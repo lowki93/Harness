@@ -76,14 +76,14 @@ Under `app/src/main/java/com/harness/app/`:
 
 - No navigation-compose (D22). `RootScreen` switches on `RootViewModel.state` (`SessionState?`, `null` until loaded) between `AuthFlow` and `AppFlow`; signed-in and signed-out routes never share an enum (D59).
 - Routes are enums that carry no data (`AuthRoute { LogIn, SignUp }`, `AppRoute { Home }`). Data a screen needs comes from the state (the `User` of `SignedIn`) or a repository, never from a route.
-- Each flow owns a `RouterViewModel<R>`: a state-driven back stack whose entries own a `ViewModelStore`, cleared on pop; `RoutingHost` shows the top entry and pops on system back. Each flow sits in a `ViewModelStoreScope`, cleared when the flow leaves (not on rotation), so a new sign-out starts from fresh view models.
+- Each flow owns a `RouterViewModel<R>`: a state-driven back stack whose entries own a `ViewModelStore`, cleared on pop; `RoutingHost` shows the top entry and pops on system back. Each flow sits in a `ViewModelStoreScope`, cleared when the flow leaves (not on rotation), so a new sign-out starts from fresh view models. `ScopedViewModelStores` keeps one flow store at a time: asking for a key clears every other one.
 - View models that navigate receive a `Router<R>` (`push`, `pop`). They never navigate after log in, sign up or log out: the session state change swaps the root.
-- `RootViewModel` checks the session against `/v1/users/me` only when the first loaded state is signed in (a session restored at launch).
+- `RootViewModel` checks the session against `/v1/users/me` only when the first loaded state is signed in (a session restored at launch), and only once per process (`UserRepository.claimLaunchCheck()`), so a re-created activity does not check again.
 
 ### Screens
 
 - A screen composable takes only its ViewModel (`LogInScreen(viewModel)`). The flow builds it with `viewModel { dependencies.make<Name>ViewModel(...) }`.
-- View models expose one immutable UI state `data class` through `StateFlow` (conventions 4), with typed error enums, never text. `AuthErrorFormatter` returns a `StringMessage` (resource id + format args) resolved in Compose with `stringResource(message)`.
+- View models expose one immutable UI state `data class` through `StateFlow` (conventions 4), with typed error enums, never text. A UI state holding a typed password overrides `toString()` to redact it. `AuthErrorFormatter` returns a `StringMessage` (resource id + format args) resolved in Compose with `stringResource(message)`.
 - Below the screen, composables are stateless (conventions 5). UI-only state (password visibility, focus) is remembered in the screen and passed down.
 - Accessibility and UX: labelled fields, IME Next/Done, autofill `ContentType` (`Username`, `Password`, `NewPassword`), show/hide password, error lines in a polite live region, submit disabled with a progress indicator while sending, edge-to-edge insets.
 
@@ -91,7 +91,11 @@ Under `app/src/main/java/com/harness/app/`:
 
 - Storage services serialise access with a `Mutex` (the Kotlin equivalent of the iOS actor) and run I/O on the injected dispatcher.
 - `KeystoreSessionStorage`: token AES-GCM encrypted by `TokenCipher` (`AesGcmTokenCipher` with a `KeystoreSecretKeyProvider` key) in `SharedPreferences` behind `KeyValueStore`, email beside it (D16, D21). Generation guard (`generation()`, `save(_, ifGenerationIs)`, `clear(ifGenerationIs)`); `states()` returns a `StateFlow<SessionState?>` loaded on first call.
-- Half a session reads as signed out and is removed; a token without its email is never handed out; a decrypt error propagates from `load()` without touching the store, and `states()` falls back to the stored email so it never signs the user out.
+- Half a session reads as signed out and is removed; a token without its email is never handed out.
+- A token that can never be decrypted again (`UnrecoverableTokenException`: no key, `KeyPermanentlyInvalidatedException`, `UnrecoverableKeyException`, a bad tag, bad Base64 or truncated data) is a missing session: removed, signed out. Any other decrypt error is transient: it propagates from `load()` without touching the store, and `states()` falls back to the stored email so it never signs the user out (D44).
+- Decryption uses `SecretKeyProvider.existingKey()` and never creates a key; only encryption creates one (`key()`).
+- A failed commit on clear is remembered: `load()` and `token()` return `null` and retry the removal until a write succeeds.
+- The session preferences (`session.xml`) are excluded from cloud backup and device transfer (`data_extraction_rules.xml`, `backup_rules.xml`).
 - It is also the `TokenProvider` of the API client: one owner of the token.
 
 ### Endpoint
@@ -121,7 +125,7 @@ Under `app/src/main/java/com/harness/app/`:
 ### Repository
 
 - `interface <Domain>Repository` plus `Default<Domain>Repository`; business rules only.
-- `AuthRepository`: `signUp(Email, Password)`, `logIn(Email, String)` save the session with the generation read before the request (a stale response is dropped) and return `Unit`; `logOut()` calls the API when a session exists, then always clears.
+- `AuthRepository`: `signUp(Email, Password)`, `logIn(Email, String)` save the session with the generation read before the request (a stale response is dropped) and return `Unit`; `logOut()` calls the API when a session exists, then always clears, in a `finally` under `NonCancellable` so a cancelled caller still clears.
 - `UserRepository`: `sessionStates()`, `refreshCurrentUser()` (401 `session_expired` clears and records `SignOutReason.SessionExpired` before the clear publishes, rolled back when nothing was cleared; other 401 clears silently; transport and read errors keep the session), `consumeSignOutReason()` (once).
 - Each view model receives only the repositories it needs; view models never talk to services or the `ApiClient`.
 

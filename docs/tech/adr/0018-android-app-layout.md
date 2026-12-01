@@ -13,9 +13,9 @@ The owner asked Android to follow the same guidelines as iOS (D61): the iOS app 
 
 **Screens.** A screen composable takes only its ViewModel. Flows build view models with `viewModel { appDependencies.make<Name>ViewModel(...) }` (lifecycle-viewmodel-compose). `AppDependencies` is owned by `HarnessApplication` (it needs a `Context` and must outlive activities) and reaches the App layer through `LocalAppDependencies`; nothing below the App layer reads it.
 
-**Navigation.** `RootScreen` switches on `SessionState` between `AuthFlow` and `AppFlow`. Each flow has a state-driven back stack (`RouterViewModel`) whose entries own their `ViewModelStore`, cleared on pop; each flow sits in a `ViewModelStoreScope`, cleared when the flow leaves the screen (not on rotation). Routes carry no data; view models never navigate after log in, sign up or log out. View models that navigate receive a `Router<R>`.
+**Navigation.** `RootScreen` switches on `SessionState` between `AuthFlow` and `AppFlow`. Each flow has a state-driven back stack (`RouterViewModel`) whose entries own their `ViewModelStore`, cleared on pop; each flow sits in a `ViewModelStoreScope`, cleared when the flow leaves the screen (not on rotation); only one flow store exists at a time, so a flow disposed during a configuration change cannot come back with its old view models. Routes carry no data; view models never navigate after log in, sign up or log out. View models that navigate receive a `Router<R>`.
 
-**Storage.** `KeystoreSessionStorage` serialises every access with a `Mutex` (the actor equivalent), keeps the generation guard, publishes a `StateFlow<SessionState?>` and is the API client's `TokenProvider`. The cipher (`TokenCipher`, AES-GCM with a Keystore key) and the preferences (`KeyValueStore`) sit behind interfaces so JVM tests use fakes.
+**Storage.** `KeystoreSessionStorage` serialises every access with a `Mutex` (the actor equivalent), keeps the generation guard, publishes a `StateFlow<SessionState?>` and is the API client's `TokenProvider`. A token that can never be decrypted again (Keystore key lost or invalidated, corrupt data) is a missing session: removed, signed out; a transient Keystore error keeps the stored-email fallback (D44). Decryption never creates a key, and the session preferences are excluded from backup and device transfer. The cipher (`TokenCipher`, AES-GCM with a Keystore key) and the preferences (`KeyValueStore`) sit behind interfaces so JVM tests use fakes.
 
 **Request layer.** `Endpoint.requiresAuthentication` (default `true`); `DefaultApiClient` sets the Bearer header and ignores a hand-set `Authorization`; `ApiError.HttpStatus(code, errorCode)`; no HTTP cache. Network services map `ApiError` to `AuthError` in one flat `when`; repositories never see `ApiError`.
 
@@ -29,10 +29,11 @@ One architecture across the owner's apps, in Kotlin idioms: a `Mutex` instead of
 
 - The navigation helpers are hand-written (about 100 lines); revisit navigation-compose if flows grow.
 - `KeystoreSecretKeyProvider` and `SharedPreferencesKeyValueStore` are Android-only and not covered by JVM tests; the AES-GCM framing is tested with a software key.
-- A failed `SharedPreferences` commit on clear leaves the session on disk until the next clear (`shortcut` comment in code); the current launch is still signed out.
+- A failed `SharedPreferences` commit on clear is remembered in memory: the process never reads that session again and retries the removal on the next read. A new process (the next launch) would still restore it (`shortcut` comment in code).
 
 ## History
 
 | Date | Change |
 |---|---|
 | 2026-12-01 | Created |
+| 2026-12-01 | Review 27 fixes (D62): one flow store at a time, unrecoverable token reads as signed out, backup rules, failed clear remembered in memory, log out clears even when cancelled, launch check once per process |

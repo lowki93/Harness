@@ -59,7 +59,7 @@ class RouterTests {
 - Reusable mocks and test models live in `apps/android/app/src/test/java/com/harness/app/mock/<layer>/`, mirroring production: `mock/services/network/`, `mock/services/storage/`, `mock/repository/`, `mock/app/` (`RouterMock`), `mock/coroutines/` (`MainDispatcherRule`), `mock/fixtures/` (`fixture(name)`).
 - A mock is a hand-written class implementing the interface, built from a `Result` and recording calls in a list exposed read-only (`HttpSessionMock` records `requests`). No mocking library.
 - To act while a call is in flight, a mock exposes a `gate: CompletableDeferred<Unit>?` it awaits before answering.
-- Android-only seams get fakes: `KeyValueStoreFake` (in-memory preferences), `TokenCipherFake` (reversible cipher, injectable errors).
+- Android-only seams get fakes: `KeyValueStoreFake` (in-memory preferences), `TokenCipherFake` (reversible cipher, injectable errors), `SecretKeyProviderFake` (software AES key, a lost key or a lookup error).
 - Keep mocks minimal and reuse existing ones before adding new ones.
 
 ### One test class per layer
