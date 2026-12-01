@@ -16,6 +16,7 @@ internal class UserRepositoryMock(
     val states = MutableStateFlow(initial)
     var refreshCount = 0
         private set
+    private var isLaunchClaimed = false
 
     override suspend fun sessionStates(): StateFlow<SessionState?> = states
 
@@ -25,4 +26,7 @@ internal class UserRepositoryMock(
     }
 
     override suspend fun consumeSignOutReason(): SignOutReason? = signOutReason.also { signOutReason = null }
+
+    /** The real rule: `true` once, like one process. */
+    override suspend fun claimLaunchCheck(): Boolean = !isLaunchClaimed.also { isLaunchClaimed = true }
 }

@@ -86,6 +86,27 @@ class RootViewModelTests {
             assertEquals(SessionState.SignedIn(User("bob@example.com")), viewModel.state.value)
             assertEquals(1, repository.refreshCount)
         }
+
+        @Test
+        fun givenEarlierActivityInThisProcess_whenANewOneStartsSignedIn_thenNothingMoreIsRefreshed() = runTest {
+            val repository = UserRepositoryMock(signedIn)
+            RootViewModel(repository)
+
+            RootViewModel(repository)
+
+            assertEquals(1, repository.refreshCount)
+        }
+
+        @Test
+        fun givenLaunchSignedOutThenLoggedIn_whenANewActivityStarts_thenNothingIsRefreshed() = runTest {
+            val repository = UserRepositoryMock(SessionState.SignedOut)
+            RootViewModel(repository)
+            repository.states.value = signedIn
+
+            RootViewModel(repository)
+
+            assertEquals(0, repository.refreshCount)
+        }
     }
 
     /** A failed launch refresh needs no handling: the state keeps following the repository. */

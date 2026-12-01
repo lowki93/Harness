@@ -6,6 +6,7 @@ import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.User
 import com.harness.app.core.services.network.user.UserNetworkService
 import com.harness.app.core.services.storage.SessionStorage
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -24,6 +25,12 @@ internal interface UserRepository {
 
     /** Why the last refresh ended the session, once: the next call returns `null` (D58). */
     suspend fun consumeSignOutReason(): SignOutReason?
+
+    /**
+     * `true` for the first caller in this process only: the first session state it sees was restored at launch
+     * (D60). A later activity in the same process gets `false`, so it never checks the session again.
+     */
+    suspend fun claimLaunchCheck(): Boolean
 }
 
 internal class DefaultUserRepository(
@@ -36,6 +43,9 @@ internal class DefaultUserRepository(
 
     /** Kept in memory only: it is not a stored fact, just a message for the next Log in screen. */
     private var signOutReason: SignOutReason? = null
+
+    /** One repository per process (`AppDependencies`), so this outlives every activity. */
+    private val isLaunchClaimed = AtomicBoolean(false)
 
     override suspend fun sessionStates(): StateFlow<SessionState?> = storage.states()
 
@@ -63,6 +73,8 @@ internal class DefaultUserRepository(
             throw error
         }
     }
+
+    override suspend fun claimLaunchCheck(): Boolean = !isLaunchClaimed.getAndSet(true)
 
     override suspend fun consumeSignOutReason(): SignOutReason? = mutex.withLock {
         signOutReason.also { signOutReason = null }

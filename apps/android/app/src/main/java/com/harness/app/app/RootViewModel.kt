@@ -24,8 +24,9 @@ internal class RootViewModel(private val repository: UserRepository) : ViewModel
             var isFirst = true
             repository.sessionStates().filterNotNull().collect { state ->
                 mutableState.value = state
-                // Only a session restored at launch is checked (D16, D60): a log in or sign up was just answered by the API.
-                if (isFirst && state is SessionState.SignedIn) refreshRestoredSession()
+                // Only a session restored at launch is checked (D16, D60): a log in or sign up was just answered by the
+                // API, and a later activity in the same process restored nothing.
+                if (isFirst && repository.claimLaunchCheck() && state is SessionState.SignedIn) refreshRestoredSession()
                 isFirst = false
             }
         }

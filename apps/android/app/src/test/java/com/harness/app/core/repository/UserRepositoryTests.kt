@@ -20,7 +20,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
@@ -165,6 +167,22 @@ class UserRepositoryTests {
             val repository = DefaultUserRepository(UserNetworkServiceMock(), SessionStorageMock(storedSession))
 
             assertEquals(SessionState.SignedIn(User("ada@example.com")), repository.sessionStates().value)
+        }
+    }
+
+    class LaunchCheck {
+        private val repository = DefaultUserRepository(UserNetworkServiceMock(), SessionStorageMock(storedSession))
+
+        @Test
+        fun givenFreshProcess_whenClaimingTheLaunchCheck_thenTrue() = runTest {
+            assertTrue(repository.claimLaunchCheck())
+        }
+
+        @Test
+        fun givenLaunchCheckClaimed_whenClaimingAgain_thenFalse() = runTest {
+            repository.claimLaunchCheck()
+
+            assertFalse(repository.claimLaunchCheck())
         }
     }
 }
