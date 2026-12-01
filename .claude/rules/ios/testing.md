@@ -92,6 +92,8 @@ HarnessTests/
 
 Single source for build and test commands; other docs point here.
 
+Toolchain: Xcode 27.2, locally and in CI (the `xcode-27` runner selects `/Applications/Xcode_27.2.app`). Keep both on the same version: an older compiler can crash on code the newer one builds.
+
 Build:
 
 ```bash
