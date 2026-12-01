@@ -15,7 +15,10 @@ import kotlinx.coroutines.withContext
 
 /** Persists the current session across launches. */
 internal interface SessionStorage {
-    /** `null` when nothing (or only half a session) is stored; throws when the token cannot be read, without touching it. */
+    /**
+     * `null` when nothing, half a session or a token that can never be decrypted again is stored (the last two are
+     * removed); throws when the token cannot be read for now, without touching it.
+     */
     suspend fun load(): Session?
 
     suspend fun save(session: Session)
@@ -33,7 +36,7 @@ internal interface SessionStorage {
 
     /**
      * The session state, loaded on the first call (`null` before), then updated on every save and clear (D59).
-     * A token read error falls back to the stored email, so it never signs the user out (D44).
+     * A transient token read error falls back to the stored email, so it never signs the user out (D44).
      * Being a `StateFlow`, an unchanged state is never emitted twice.
      */
     suspend fun states(): StateFlow<SessionState?>
@@ -79,13 +82,8 @@ internal class KeystoreSessionStorage(
         state.asStateFlow()
     }
 
-    /** Same rule as [load]: a token without the email beside it is half a session and is never sent. */
-    override suspend fun token(): String? = mutex.withLock {
-        withContext(dispatcher) {
-            val sealed = store.string(TOKEN_KEY)
-            if (sealed == null || store.string(EMAIL_KEY) == null) null else cipher.decrypt(sealed)
-        }
-    }
+    /** Same rules as [load]: half a session or an unrecoverable token is no token, and is removed. */
+    override suspend fun token(): String? = mutex.withLock { loadLocked()?.token }
 
     private suspend fun loadLocked(): Session? {
         val (sealed, email) = withContext(dispatcher) { store.string(TOKEN_KEY) to store.string(EMAIL_KEY) }
@@ -94,8 +92,14 @@ internal class KeystoreSessionStorage(
             if (sealed != null || email != null) clearLocked()
             return null
         }
-        // A read error propagates untouched: only a missing item is signed out.
-        return Session(token = withContext(dispatcher) { cipher.decrypt(sealed) }, email = email)
+        // Any other read error propagates untouched: a transient failure never signs the user out.
+        return try {
+            Session(token = withContext(dispatcher) { cipher.decrypt(sealed) }, email = email)
+        } catch (error: UnrecoverableTokenException) {
+            // The key is gone or the data corrupt: like a missing item, it reads as signed out and is removed (D44).
+            clearLocked()
+            null
+        }
     }
 
     /** Encrypts first, so a failed save changes nothing: no write, no generation bump, no new state. */
@@ -120,7 +124,7 @@ internal class KeystoreSessionStorage(
         state.value = SessionState.SignedOut
     }
 
-    /** A read error never signs the user out (D44): fall back to the email kept beside the token. */
+    /** A transient read error never signs the user out (D44): fall back to the email kept beside the token. */
     private suspend fun currentStateLocked(): SessionState {
         val email = try {
             loadLocked()?.email

@@ -125,8 +125,11 @@ class KeystoreSessionStorageTests {
         }
     }
 
+    /** A transient error (the Keystore failing for now) never signs the user out (D44). */
     class ReadError {
-        private val subject = Subject(storedSession).apply { cipher.decryptError = GeneralSecurityException("key gone") }
+        private val subject = Subject(storedSession).apply {
+            cipher.decryptError = GeneralSecurityException("keystore busy")
+        }
 
         @Test
         fun givenUndecryptableToken_whenLoading_thenThrowsAndKeepsTokenAndEmail() = runTest {
@@ -147,6 +150,40 @@ class KeystoreSessionStorageTests {
         fun givenUndecryptableTokenAndStoredEmail_whenReadingStates_thenSignedInFromTheEmail() = runTest {
             assertEquals(signedIn, subject.storage.states().value)
             assertEquals(storedSession, subject.store.values)
+        }
+    }
+
+    /** A token that can never be read again (key lost or invalidated, corrupt data) is a missing session (D44). */
+    class UnrecoverableToken {
+        private val subject = Subject(storedSession).apply { cipher.decryptError = UnrecoverableTokenException() }
+
+        @Test
+        fun givenUnrecoverableToken_whenLoading_thenNullAndTheSessionIsRemoved() = runTest {
+            assertNull(subject.storage.load())
+            assertTrue(subject.store.values.isEmpty())
+        }
+
+        @Test
+        fun givenUnrecoverableToken_whenReadingStates_thenSignedOutAndTheSessionIsRemoved() = runTest {
+            assertEquals(SessionState.SignedOut, subject.storage.states().value)
+            assertTrue(subject.store.values.isEmpty())
+        }
+
+        @Test
+        fun givenUnrecoverableToken_whenReadingTheToken_thenNullAndTheSessionIsRemoved() = runTest {
+            assertNull(subject.storage.token())
+            assertTrue(subject.store.values.isEmpty())
+        }
+
+        @Test
+        fun givenSignedInSubscriber_whenTheTokenTurnsUnrecoverable_thenSeesSignedOut() = runTest {
+            val subject = Subject(storedSession)
+            val states = subject.storage.states()
+            subject.cipher.decryptError = UnrecoverableTokenException()
+
+            subject.storage.load()
+
+            assertEquals(SessionState.SignedOut, states.value)
         }
     }
 
