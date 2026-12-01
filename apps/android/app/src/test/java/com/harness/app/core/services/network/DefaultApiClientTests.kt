@@ -1,0 +1,363 @@
+package com.harness.app.core.services.network
+
+import com.harness.app.mock.services.network.HttpSessionMock
+import com.harness.app.mock.services.network.TokenProviderMock
+import java.io.IOException
+import java.net.SocketTimeoutException
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.experimental.runners.Enclosed
+import org.junit.runner.RunWith
+
+private const val BASE_URL = "http://10.0.2.2:3000"
+
+private class TestEndpoint(
+    override val path: String,
+    override val method: HttpMethod = HttpMethod.GET,
+    override val queryItems: List<Pair<String, String>> = emptyList(),
+    override val headers: Map<String, String> = emptyMap(),
+    override val body: ByteArray? = null,
+    override val requiresAuthentication: Boolean = false,
+) : Endpoint
+
+/** The token provider defaults to one without a session, so public-endpoint tests need not build it. */
+private fun apiClient(
+    configuration: ApiConfiguration,
+    session: HttpSession,
+    tokenProvider: TokenProvider = TokenProviderMock(),
+) = DefaultApiClient(configuration, session, tokenProvider)
+
+@RunWith(Enclosed::class)
+class DefaultApiClientTests {
+
+    class Success {
+        private val body = """{"status":"ok"}""".toByteArray()
+        private val session = HttpSessionMock(statusCode = 200, body = body)
+        private val client = apiClient(ApiConfiguration(BASE_URL), session)
+
+        @Test
+        fun givenSuccessResponse_whenSending_thenReturnsExactBody() = runTest {
+            val received = client.send(TestEndpoint("/health"))
+
+            assertArrayEquals(body, received)
+        }
+
+        @Test
+        fun givenAnyStatusIn2xx_whenSending_thenReturnsBody() = runTest {
+            val created = apiClient(ApiConfiguration(BASE_URL), HttpSessionMock(statusCode = 201, body = body))
+
+            assertArrayEquals(body, created.send(TestEndpoint("/items")))
+        }
+    }
+
+    class RequestBuilding {
+        private val session = HttpSessionMock(statusCode = 200)
+        private val client = apiClient(ApiConfiguration(BASE_URL), session)
+
+        @Test
+        fun givenPath_whenSending_thenUrlIsBaseUrlPlusPath() = runTest {
+            client.send(TestEndpoint("/health"))
+
+            assertEquals("http://10.0.2.2:3000/health", session.requests.single().url.toString())
+        }
+
+        @Test
+        fun givenQueryItems_whenSending_thenUrlContainsEncodedQuery() = runTest {
+            client.send(TestEndpoint("/search", queryItems = listOf("q" to "a b", "page" to "2")))
+
+            assertEquals("http://10.0.2.2:3000/search?q=a+b&page=2", session.requests.single().url.toString())
+        }
+
+        @Test
+        fun givenNoQueryItems_whenSending_thenUrlHasNoQuery() = runTest {
+            client.send(TestEndpoint("/health"))
+
+            assertEquals(null, session.requests.single().url.query)
+        }
+
+        @Test
+        fun givenDefaultMethod_whenSending_thenMethodIsGet() = runTest {
+            client.send(TestEndpoint("/health"))
+
+            assertEquals(HttpMethod.GET, session.requests.single().method)
+        }
+
+        @Test
+        fun givenPostEndpoint_whenSending_thenMethodIsPost() = runTest {
+            client.send(TestEndpoint("/items", method = HttpMethod.POST))
+
+            assertEquals(HttpMethod.POST, session.requests.single().method)
+        }
+
+        @Test
+        fun givenBodyAndHeaders_whenSending_thenRequestCarriesThemWithJsonContentType() = runTest {
+            val body = """{"email":"ada@example.com"}""".toByteArray()
+
+            client.send(TestEndpoint("/items", HttpMethod.POST, headers = mapOf("X-Trace" to "1"), body = body))
+
+            val request = session.requests.single()
+            assertArrayEquals(body, request.body)
+            assertEquals("1", request.headers["X-Trace"])
+            assertEquals("application/json", request.headers["Content-Type"])
+        }
+
+        @Test
+        fun givenNoBody_whenSending_thenNoBodyAndNoContentType() = runTest {
+            client.send(TestEndpoint("/health"))
+
+            val request = session.requests.single()
+            assertNull(request.body)
+            assertFalse(request.headers.containsKey("Content-Type"))
+        }
+    }
+
+    class Authentication {
+        private val session = HttpSessionMock(statusCode = 200)
+
+        @Test
+        fun givenAuthenticatedEndpointAndToken_whenSending_thenRequestCarriesBearer() = runTest {
+            val client = apiClient(ApiConfiguration(BASE_URL), session, TokenProviderMock("tok_abc123"))
+
+            client.send(TestEndpoint("/v1/users/me", requiresAuthentication = true))
+
+            assertEquals("Bearer tok_abc123", session.requests.single().headers["Authorization"])
+        }
+
+        @Test
+        fun givenPublicEndpointAndToken_whenSending_thenNoAuthorizationAndTokenNeverRead() = runTest {
+            val tokenProvider = TokenProviderMock("tok_abc123")
+            val client = apiClient(ApiConfiguration(BASE_URL), session, tokenProvider)
+
+            client.send(TestEndpoint("/v1/auth/log-in", requiresAuthentication = false))
+
+            assertFalse(session.requests.single().headers.containsKey("Authorization"))
+            assertEquals(0, tokenProvider.readCount)
+        }
+
+        @Test
+        fun givenPublicEndpointWithHandSetAuthorization_whenSending_thenTheHeaderIsDropped() = runTest {
+            val client = apiClient(ApiConfiguration(BASE_URL), session, TokenProviderMock("tok_abc123"))
+
+            client.send(TestEndpoint("/v1/auth/log-in", headers = mapOf("authorization" to "Bearer forged")))
+
+            assertTrue(session.requests.single().headers.keys.none { it.equals("Authorization", ignoreCase = true) })
+        }
+
+        @Test
+        fun givenAuthenticatedEndpointWithHandSetAuthorization_whenSending_thenTheProviderTokenWins() = runTest {
+            val client = apiClient(ApiConfiguration(BASE_URL), session, TokenProviderMock("tok_abc123"))
+
+            client.send(
+                TestEndpoint(
+                    "/v1/users/me",
+                    headers = mapOf("AUTHORIZATION" to "Bearer forged"),
+                    requiresAuthentication = true,
+                ),
+            )
+
+            val authorization = session.requests.single().headers.filterKeys { it.equals("Authorization", ignoreCase = true) }
+            assertEquals(mapOf("Authorization" to "Bearer tok_abc123"), authorization)
+        }
+
+        @Test
+        fun givenAuthenticatedEndpoint_whenSending_thenTheTokenIsReadOnce() = runTest {
+            val tokenProvider = TokenProviderMock("tok_abc123")
+            val client = apiClient(ApiConfiguration(BASE_URL), session, tokenProvider)
+
+            client.send(TestEndpoint("/v1/users/me", requiresAuthentication = true))
+
+            assertEquals(1, tokenProvider.readCount)
+        }
+
+        @Test
+        fun givenAuthenticatedEndpointAndNoToken_whenSending_thenSendsWithoutAuthorization() = runTest {
+            val client = apiClient(ApiConfiguration(BASE_URL), session, TokenProviderMock(token = null))
+
+            client.send(TestEndpoint("/v1/users/me", requiresAuthentication = true))
+
+            assertFalse(session.requests.single().headers.containsKey("Authorization"))
+        }
+
+        @Test
+        fun givenUnreadableToken_whenSending_thenThrowsTransportWithoutRequest() = runTest {
+            val cause = IllegalStateException("keystore unavailable")
+            val client = apiClient(ApiConfiguration(BASE_URL), session, TokenProviderMock(Result.failure(cause)))
+
+            val error = runCatching { client.send(TestEndpoint("/v1/users/me", requiresAuthentication = true)) }
+                .exceptionOrNull()
+
+            assertEquals(cause, (error as ApiError.Transport).cause)
+            assertEquals(0, session.requests.size)
+        }
+
+        @Test
+        fun givenCancelledTokenRead_whenSending_thenRethrowsCancellation() = runTest {
+            val tokenProvider = TokenProviderMock(Result.failure(CancellationException("cancelled")))
+            val client = apiClient(ApiConfiguration(BASE_URL), session, tokenProvider)
+
+            val error = runCatching { client.send(TestEndpoint("/v1/users/me", requiresAuthentication = true)) }
+                .exceptionOrNull()
+
+            assertTrue(error is CancellationException)
+        }
+    }
+
+    class HttpStatusFailure {
+        @Test
+        fun givenNon2xxResponse_whenSending_thenThrowsHttpStatusWithCode() = runTest {
+            val client = apiClient(ApiConfiguration(BASE_URL), HttpSessionMock(statusCode = 503))
+
+            val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
+
+            assertEquals(ApiError.HttpStatus(503), error)
+        }
+
+        @Test
+        fun givenRedirectStatus_whenSending_thenThrowsHttpStatus() = runTest {
+            val client = apiClient(ApiConfiguration(BASE_URL), HttpSessionMock(statusCode = 302))
+
+            val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
+
+            assertEquals(ApiError.HttpStatus(302), error)
+        }
+
+        @Test
+        fun givenErrorBodyWithCode_whenSending_thenHttpStatusCarriesTheCode() = runTest {
+            val body = """{"code":"session_expired"}""".toByteArray()
+            val client = apiClient(ApiConfiguration(BASE_URL), HttpSessionMock(statusCode = 401, body = body))
+
+            val error = runCatching { client.send(TestEndpoint("/v1/users/me")) }.exceptionOrNull()
+
+            assertEquals(ApiError.HttpStatus(401, "session_expired"), error)
+        }
+
+        @Test
+        fun givenErrorBodyWithExtraFields_whenSending_thenHttpStatusCarriesTheCode() = runTest {
+            val body = """{"code":"email_taken","message":"taken"}""".toByteArray()
+            val client = apiClient(ApiConfiguration(BASE_URL), HttpSessionMock(statusCode = 409, body = body))
+
+            val error = runCatching { client.send(TestEndpoint("/v1/auth/sign-up")) }.exceptionOrNull()
+
+            assertEquals(ApiError.HttpStatus(409, "email_taken"), error)
+        }
+
+        @Test
+        fun givenErrorBodyWithoutCode_whenSending_thenErrorCodeIsNull() = runTest {
+            val body = "<html>Bad gateway</html>".toByteArray()
+            val client = apiClient(ApiConfiguration(BASE_URL), HttpSessionMock(statusCode = 502, body = body))
+
+            val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
+
+            assertEquals(ApiError.HttpStatus(502, null), error)
+        }
+    }
+
+    class InvalidUrlFailure {
+        @Test
+        fun givenMalformedBaseUrl_whenSending_thenThrowsInvalidUrl() = runTest {
+            val session = HttpSessionMock(statusCode = 200)
+            val client = apiClient(ApiConfiguration("not a url"), session)
+
+            val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
+
+            assertEquals(ApiError.InvalidUrl, error)
+        }
+
+        @Test
+        fun givenMalformedBaseUrl_whenSending_thenSessionIsNeverCalled() = runTest {
+            val session = HttpSessionMock(statusCode = 200)
+            val client = apiClient(ApiConfiguration("not a url"), session)
+
+            runCatching { client.send(TestEndpoint("/health")) }
+
+            assertEquals(0, session.requests.size)
+        }
+
+        @Test
+        fun givenPortOutOfRange_whenSending_thenThrowsInvalidUrl() = runTest {
+            val session = HttpSessionMock(statusCode = 200)
+            val client = apiClient(ApiConfiguration("http://127.0.0.1:99999"), session)
+
+            val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
+
+            assertEquals(ApiError.InvalidUrl, error)
+            assertEquals(0, session.requests.size)
+        }
+
+        @Test
+        fun givenNonHttpScheme_whenSending_thenThrowsInvalidUrl() = runTest {
+            val session = HttpSessionMock(statusCode = 200)
+            val client = apiClient(ApiConfiguration("ftp://127.0.0.1"), session)
+
+            val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
+
+            assertEquals(ApiError.InvalidUrl, error)
+            assertEquals(0, session.requests.size)
+        }
+
+        @Test
+        fun givenSpaceInPath_whenSending_thenThrowsInvalidUrl() = runTest {
+            val session = HttpSessionMock(statusCode = 200)
+            val client = apiClient(ApiConfiguration(BASE_URL), session)
+
+            val error = runCatching { client.send(TestEndpoint("/ec ho")) }.exceptionOrNull()
+
+            assertEquals(ApiError.InvalidUrl, error)
+            assertEquals(0, session.requests.size)
+        }
+    }
+
+    class Cancellation {
+        @Test
+        fun givenCancellation_whenSending_thenRethrowsCancellationNotTransport() = runTest {
+            val client = apiClient(
+                ApiConfiguration(BASE_URL),
+                HttpSessionMock(Result.failure(CancellationException("cancelled"))),
+            )
+
+            val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
+
+            assertTrue(error is CancellationException)
+        }
+    }
+
+    class TransportFailure {
+        @Test
+        fun givenIoException_whenSending_thenThrowsTransportWithCause() = runTest {
+            val cause = IOException("connection reset")
+            val client = apiClient(ApiConfiguration(BASE_URL), HttpSessionMock(Result.failure(cause)))
+
+            val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
+
+            assertEquals(cause, (error as ApiError.Transport).cause)
+        }
+
+        @Test
+        fun givenSocketTimeout_whenSending_thenThrowsTransport() = runTest {
+            val client = apiClient(
+                ApiConfiguration(BASE_URL),
+                HttpSessionMock(Result.failure(SocketTimeoutException("timeout"))),
+            )
+
+            val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
+
+            assertEquals(true, error is ApiError.Transport)
+        }
+
+        @Test
+        fun givenNonIoException_whenSending_thenThrowsTransport() = runTest {
+            val cause = IllegalStateException("boom")
+            val client = apiClient(ApiConfiguration(BASE_URL), HttpSessionMock(Result.failure(cause)))
+
+            val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
+
+            assertEquals(cause, (error as ApiError.Transport).cause)
+        }
+    }
+}

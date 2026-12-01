@@ -55,55 +55,86 @@ internal fun UserRow(name: String, onClick: () -> Unit, modifier: Modifier = Mod
 
 - Declare every dependency and plugin in `gradle/libs.versions.toml` and reference it through the version catalog. No inline versions in build files.
 
-## 8) Networking
+## 8) Architecture
 
-Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository` → `ViewModel`. Nothing calls the API yet; the next feature adds its resource following these rules.
+The app follows the iOS guidelines in Kotlin idioms (ADR 0018, D61). Request layers follow ADR 0009: `Endpoint` → `NetworkService` → `Repository` → `ViewModel`. The `auth` and `user` resources are the reference implementation.
 
 ### Folder layout
 
 Under `app/src/main/java/com/harness/app/`:
 
-- `network/`: `Endpoint`, `HttpMethod`, `ApiConfiguration`, `HttpSession`, `UrlConnectionHttpSession`, `ApiClient`, `ApiError` (shared infrastructure).
-- `network/<resource>/`: `<Resource>Endpoint` sealed class or enum, `<Resource>NetworkService`, `<Resource>ApiModel` DTOs.
-- `repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
-- `model/`: domain models.
+- `app/`: `HarnessApplication` (owns the one `AppDependencies`), `MainActivity`, `AppDependencies` (composition root, `LocalAppDependencies`), `RootScreen` + `RootViewModel`, and the navigation helpers (`Navigator`, `Router`, `RoutingHost`, `ViewModelStoreScope`). One folder per flow: `auth/` (`AuthRoute`, `AuthFlow`), `main/` (`AppRoute`, `AppFlow`).
+- `core/model/`: domain models (`User`, `Session`, `SessionState`, `SignOutReason`, `AuthError`) and validated value types (`Email`, `Password`: private constructor plus a factory returning `null`, so an invalid value cannot exist).
+- `core/repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
+- `core/services/network/`: shared infrastructure (`Endpoint`, `HttpMethod`, `ApiConfiguration`, `HttpSession`, `UrlConnectionHttpSession`, `ApiClient`, `TokenProvider`, `ApiError`, `ErrorApiModel`, `AuthErrorMapping`). `core/services/network/<resource>/`: `<Resource>Endpoint`, `<Resource>NetworkService`, `<Resource>ApiModel` DTOs.
+- `core/services/storage/`: storage services (see Storage below).
+- `design/components/` (stateless composables such as `PasswordField`), `design/formatter/` (typed state to string resources, such as `AuthErrorFormatter`).
+- `screens/<name>/`: `<Name>Screen` and `<Name>ViewModel`, one package per screen (`login`, `signup`, `signedin`).
+- `res/values/strings.xml` (English source) and `res/values-fr/strings.xml` (French).
+
+### Navigation
+
+- No navigation-compose (D22). `RootScreen` switches on `RootViewModel.state` (`SessionState?`, `null` until loaded) between `AuthFlow` and `AppFlow`; signed-in and signed-out routes never share an enum (D59).
+- Routes are enums that carry no data (`AuthRoute { LogIn, SignUp }`, `AppRoute { Home }`). Data a screen needs comes from the state (the `User` of `SignedIn`) or a repository, never from a route.
+- Each flow owns a `Router<R>`: a state-driven back stack whose entries own a `ViewModelStore`, cleared on pop; `RoutingHost` shows the top entry and pops on system back. Each flow sits in a `ViewModelStoreScope`, cleared when the flow leaves (not on rotation), so a new sign-out starts from fresh view models. `ScopedViewModelStores` keeps one flow store at a time: asking for a key clears every other one.
+- View models that navigate receive a `Navigator<R>` (`push`, `pop`). They never navigate after log in, sign up or log out: the session state change swaps the root.
+- `RootViewModel` checks the session against `/v1/users/me` only when the first loaded state is signed in (a session restored at launch), and only once per process (`UserRepository.claimLaunchCheck()`), so a re-created activity does not check again.
+
+### Screens
+
+- A screen composable takes only its ViewModel (`LogInScreen(viewModel)`). The flow builds it with `viewModel { dependencies.make<Name>ViewModel(...) }`.
+- View models expose one immutable UI state `data class` through `StateFlow` (conventions 4), with typed error enums, never text. A UI state holding a typed password overrides `toString()` to redact it. `AuthErrorFormatter` returns a `StringMessage` (resource id + format args) resolved in Compose with `stringResource(message)`.
+- Below the screen, composables are stateless (conventions 5). UI-only state (password visibility, focus) is remembered in the screen and passed down.
+- Accessibility and UX: labelled fields, IME Next/Done, autofill `ContentType` (`Username`, `Password`, `NewPassword`), show/hide password, error lines in a polite live region, submit disabled with a progress indicator while sending, edge-to-edge insets.
+
+### Storage
+
+- Storage services serialise access with a `Mutex` (the Kotlin equivalent of the iOS actor) and run I/O on the injected dispatcher.
+- `KeystoreSessionStorage`: token AES-GCM encrypted by `TokenCipher` (`AesGcmTokenCipher` with a `KeystoreSecretKeyProvider` key) in `SharedPreferences` behind `KeyValueStore`, email beside it (D16, D21). Generation guard (`generation()`, `save(_, ifGenerationIs)`, `clear(ifGenerationIs)`); `states()` returns a `StateFlow<SessionState?>` loaded on first call.
+- Half a session reads as signed out and is removed; a token without its email is never handed out.
+- A token that can never be decrypted again (`UnrecoverableTokenException`: no key in the Keystore, a bad tag (a different key), bad Base64 or truncated data) is a missing session: removed, signed out. Any other decrypt error is transient, including `UnrecoverableKeyException`, which AndroidKeyStore uses to wrap every key-read failure: it propagates from `load()` without touching the store, and `states()` falls back to the stored email so it never signs the user out (D44).
+- Decryption uses `SecretKeyProvider.existingKey()` and never creates a key; only encryption creates one (`key()`).
+- A failed commit on clear is remembered: `load()` and `token()` return `null` and retry the removal until a write succeeds.
+- The session preferences (`session.xml`) are excluded from cloud backup and device transfer (`data_extraction_rules.xml`, `backup_rules.xml`).
+- It is also the `TokenProvider` of the API client: one owner of the token.
 
 ### Endpoint
 
-- One `sealed class` (or `enum`) per resource implementing `Endpoint`, one case per call.
-- `path`, `method` and `queryItems` are `when`-based; `method` and `queryItems` default to `GET` and an empty list.
+- One `sealed class` per resource implementing `Endpoint`, one case per call: `AuthEndpoint` holds `/v1/auth/*`, `UserEndpoint` holds `/v1/users/me`. Cases holding a password are plain classes (not data classes), so printing never shows it.
+- `path`, `method`, `body` and `requiresAuthentication` are `when`-based; `method`, `queryItems`, `headers`, `body` and `requiresAuthentication` default to `GET`, empty, empty, `null` and `true`.
+- `body` is already-encoded JSON; the client adds `Content-Type: application/json`. Never set `Authorization`: public cases return `requiresAuthentication = false` and the client adds the Bearer token to the others.
 
 ### ApiClient
 
 - `suspend fun send(endpoint: Endpoint): ByteArray` returns the raw body on 2xx.
-- No decoding in the client. Failures are a typed `sealed class ApiError : Exception`: `InvalidUrl`, `HttpStatus(code)`, `Transport(cause)` (any non-cancellation `Exception`, `IOException` and timeouts included). `CancellationException` is always rethrown, never wrapped in `Transport`.
-- `UrlConnectionHttpSession` is the only `HttpURLConnection` user: 10 s connect and read timeouts, reads `errorStream` on non-2xx, disconnects in `finally`, runs on the injected dispatcher.
+- For authenticated endpoints it asks its `TokenProvider` and sets `Authorization: Bearer <token>`; no token sends the request without it (the server answers 401); an unreadable token fails with `Transport` and sends nothing. A hand-set `Authorization` header is dropped.
+- Failures are a typed `sealed class ApiError : Exception`: `InvalidUrl`, `HttpStatus(code, errorCode)` (`errorCode` decoded from the `{code}` body, `null` without one), `Transport(cause)`. `CancellationException` is always rethrown.
+- `UrlConnectionHttpSession` is the only `HttpURLConnection` user: 10 s timeouts, headers and body, `useCaches = false`, `errorStream` on non-2xx, disconnects in `finally`, runs on the injected dispatcher.
 
 ### NetworkService
 
-- `interface <Resource>NetworkService` plus a `Default<Resource>NetworkService` class with constructor `(apiClient: ApiClient, decoder: ...)`. The decoding library is chosen with the first service (no serialization dependency yet).
-- One method per call: pick the endpoint, `send`, decode the `<X>ApiModel`, map to the domain model with a `toModel()` extension on the DTO.
-- Returns domain types only, never DTOs. Decoding errors propagate to the caller.
+- `interface <Resource>NetworkService` plus `Default<Resource>NetworkService(apiClient: ApiClient, json: Json)`. Decoding uses kotlinx-serialization (D22, D28).
+- One method per call: pick the endpoint, `send`, decode the `<X>ApiModel`, map with `toModel()`. Returns domain types only.
+- Throws the domain error only: `ApiError` maps to `AuthError` in one flat `when` with guards (`is ApiError.HttpStatus if errorCode == "email_taken" ->`), no nested `when`; decoding failures become `AuthError.Unexpected`. Repositories never see `ApiError` (D56).
 
 ### DTO and domain
 
-- `<X>ApiModel` is an immutable `data class` that mirrors the JSON exactly.
-- Domain models are immutable `data class`es and own their shape.
-- The mapping lives next to the DTO (`internal fun <X>ApiModel.toModel(): <X>`).
+- `<X>ApiModel` is an immutable `@Serializable data class` that mirrors the JSON exactly; the mapping lives next to it (`internal fun <X>ApiModel.toModel(): <X>`).
+- Domain models are immutable `data class`es (or value classes for validated values) and own their shape. Types holding a secret never print it.
 
 ### Repository
 
-- `interface <Domain>Repository` plus `Default<Domain>Repository`.
-- Aggregates one or more network and storage services behind one facade for view models, and owns business rules (dedupe, limits, caching).
-- View models talk only to repositories, never to services or the `ApiClient`, and expose `StateFlow` UI state (conventions 4).
+- `interface <Domain>Repository` plus `Default<Domain>Repository`; business rules only.
+- `AuthRepository`: `signUp(Email, Password)`, `logIn(Email, String)` save the session with the generation read before the request (a stale response is dropped) and return `Unit`; `logOut()` calls the API when a session exists, then always clears, in a `finally` under `NonCancellable` so a cancelled caller still clears.
+- `UserRepository`: `sessionStates()`, `refreshCurrentUser()` (401 `session_expired` clears and records `SignOutReason.SessionExpired` before the clear publishes, rolled back when nothing was cleared; other 401 clears silently; transport and read errors keep the session), `consumeSignOutReason()` (once).
+- Each view model receives only the repositories it needs; view models never talk to services or the `ApiClient`.
 
 ### Dependency injection
 
-- An interface for every layer; dependencies are constructor parameters typed by interface.
-- No DI framework. `AppDependencies` is the composition root with `make…()` factories returning interface types.
-- It injects the dispatcher (`Dispatchers.IO`, conventions 3) and builds the decoder injected into services.
-- No other layer reads `AppDependencies`.
-- The base URL comes from `BuildConfig.API_BASE_URL` per build type: debug `http://10.0.2.2:3000` (cleartext allowed to 10.0.2.2 only by the debug `network_security_config`); release is a placeholder until an API is deployed.
+- An interface for every layer; dependencies are constructor parameters typed by interface. No DI framework.
+- `AppDependencies(context)` is the composition root with `make…()` factories (view models, repositories, services, network). It shares one session storage, one `AuthRepository`, one `UserRepository` and one `HttpSession`, injects `Dispatchers.IO` (conventions 3) and builds the `Json` (`ignoreUnknownKeys`).
+- Only the App layer (`MainActivity`, flows) reads it, through `LocalAppDependencies`.
+- The base URL is `BuildConfig.API_BASE_URL`: the dev tunnel `https://equal-catering-tropics.ngrok-free.dev` for every build until a production API exists (D45).
 
 ## 9) Skills to load
 

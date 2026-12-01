@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_email">E-mail</string>
+    <string name="auth_password">Mot de passe</string>
+    <string name="auth_confirm_password">Confirmer le mot de passe</string>
+    <string name="auth_show_password">Afficher le mot de passe</string>
+    <string name="auth_hide_password">Masquer le mot de passe</string>
+    <string name="auth_log_in">Se connecter</string>
+    <string name="auth_sign_up">S\'inscrire</string>
+    <string name="auth_create_account">Créer un compte</string>
+    <string name="auth_signed_in_as">Connecté en tant que</string>
+    <string name="auth_log_out">Se déconnecter</string>
+
+    <string name="auth_error_missing_input">Saisissez votre e-mail et votre mot de passe</string>
+    <string name="auth_error_incorrect_credentials">E-mail ou mot de passe incorrect</string>
+    <string name="auth_error_invalid_email">Saisissez une adresse e-mail valide</string>
+    <string name="auth_error_invalid_password">Le mot de passe doit contenir de %1$d à %2$d caractères</string>
+    <string name="auth_error_passwords_differ">Les mots de passe ne correspondent pas</string>
+    <string name="auth_error_email_taken">Un compte existe déjà avec cet e-mail</string>
+    <string name="auth_error_too_many_attempts">Trop de tentatives, réessayez plus tard</string>
+    <string name="auth_error_session_expired">Votre session a expiré, veuillez vous reconnecter</string>
+    <string name="auth_error_unexpected">Une erreur s\'est produite, réessayez plus tard</string>
+</resources>

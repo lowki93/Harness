@@ -1,4 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- English is the source language (D53); values-fr holds the French copy. Messages match iOS and web. -->
 <resources>
-    <string name="app_name">Harness</string>
+    <string name="app_name" translatable="false">Harness</string>
+
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_confirm_password">Confirm password</string>
+    <string name="auth_show_password">Show password</string>
+    <string name="auth_hide_password">Hide password</string>
+    <string name="auth_log_in">Log in</string>
+    <string name="auth_sign_up">Sign up</string>
+    <string name="auth_create_account">Create an account</string>
+    <string name="auth_signed_in_as">Signed in as</string>
+    <string name="auth_log_out">Log out</string>
+
+    <string name="auth_error_missing_input">Enter your email and password</string>
+    <string name="auth_error_incorrect_credentials">Incorrect email or password</string>
+    <string name="auth_error_invalid_email">Enter a valid email address</string>
+    <string name="auth_error_invalid_password">Password must be %1$d to %2$d characters</string>
+    <string name="auth_error_passwords_differ">Passwords do not match</string>
+    <string name="auth_error_email_taken">An account already exists with this email</string>
+    <string name="auth_error_too_many_attempts">Too many attempts, try again later</string>
+    <string name="auth_error_session_expired">Your session has expired, please log in again</string>
+    <string name="auth_error_unexpected">Something went wrong, try again later</string>
 </resources>
