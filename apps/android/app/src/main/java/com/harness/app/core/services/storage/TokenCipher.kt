@@ -1,9 +1,7 @@
 package com.harness.app.core.services.storage
 
-import android.security.keystore.KeyPermanentlyInvalidatedException
 import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
-import java.security.UnrecoverableKeyException
 import java.util.Base64
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -45,8 +43,8 @@ internal class AesGcmTokenCipher(private val keyProvider: SecretKeyProvider) : T
     }
 
     /**
-     * Throws [UnrecoverableTokenException] when the token can never be read again (no key, invalidated key, corrupt
-     * data); any other error (the Keystore failing for now) propagates as is.
+     * Throws [UnrecoverableTokenException] when the token can never be read again (no key, corrupt data, or a
+     * wrong key); any other error (the Keystore failing for now) propagates as is.
      */
     override fun decrypt(ciphertext: String): String {
         val bytes = try {
@@ -55,17 +53,13 @@ internal class AesGcmTokenCipher(private val keyProvider: SecretKeyProvider) : T
             throw UnrecoverableTokenException(error)
         }
         if (bytes.size <= IV_LENGTH) throw UnrecoverableTokenException()
-        val key = try {
-            keyProvider.existingKey()
-        } catch (error: UnrecoverableKeyException) {
-            throw UnrecoverableTokenException(error)
-        } ?: throw UnrecoverableTokenException()
+        // AndroidKeyStore returns null only for a missing key; it wraps every other failure, transient ones
+        // included, in UnrecoverableKeyException, which must propagate so the session is kept (D44).
+        val key = keyProvider.existingKey() ?: throw UnrecoverableTokenException()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         try {
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_LENGTH_BITS, bytes, 0, IV_LENGTH))
             return String(cipher.doFinal(bytes, IV_LENGTH, bytes.size - IV_LENGTH), Charsets.UTF_8)
-        } catch (error: KeyPermanentlyInvalidatedException) {
-            throw UnrecoverableTokenException(error)
         } catch (error: AEADBadTagException) {
             // A wrong key (a new one after the old was lost) or tampered data: the tag never matches again.
             throw UnrecoverableTokenException(error)

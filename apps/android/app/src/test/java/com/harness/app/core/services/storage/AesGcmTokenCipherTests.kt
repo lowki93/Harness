@@ -2,7 +2,6 @@ package com.harness.app.core.services.storage
 
 import com.harness.app.mock.services.storage.SecretKeyProviderFake
 import com.harness.app.mock.services.storage.newAesKey
-import java.security.KeyStoreException
 import java.security.UnrecoverableKeyException
 import java.util.Base64
 import org.junit.Assert.assertEquals
@@ -96,15 +95,6 @@ class AesGcmTokenCipherTests {
             assertTrue("$error", error is UnrecoverableTokenException)
             assertEquals(0, keys.createdKeys)
         }
-
-        @Test
-        fun givenTheKeyCannotBeRecovered_whenDecrypting_thenThrowsUnrecoverable() {
-            keys.existingKeyError = UnrecoverableKeyException("key invalidated")
-
-            val error = runCatching { cipher.decrypt(sealed) }.exceptionOrNull()
-
-            assertTrue("$error", error is UnrecoverableTokenException)
-        }
     }
 
     class TransientError {
@@ -113,11 +103,12 @@ class AesGcmTokenCipherTests {
             val keys = SecretKeyProviderFake()
             val cipher = AesGcmTokenCipher(keys)
             val sealed = cipher.encrypt("tok_abc123")
-            keys.existingKeyError = KeyStoreException("keystore busy")
+            // The platform wraps every Keystore failure, transient ones included, in UnrecoverableKeyException.
+            keys.existingKeyError = UnrecoverableKeyException("keystore busy")
 
             val error = runCatching { cipher.decrypt(sealed) }.exceptionOrNull()
 
-            assertTrue("$error", error is KeyStoreException)
+            assertTrue("$error", error is UnrecoverableKeyException)
         }
     }
 }
