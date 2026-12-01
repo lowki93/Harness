@@ -1,0 +1,14 @@
+package com.harness.app.core.services.network
+
+import com.harness.app.core.model.AuthError
+
+/** The one mapping from request failures to domain errors, shared by the auth and user network services (D56). */
+internal fun ApiError.toAuthError(): AuthError = when (this) {
+    is ApiError.Transport -> AuthError.Transport
+    is ApiError.HttpStatus if errorCode == "invalid_input" -> AuthError.InvalidInput
+    is ApiError.HttpStatus if errorCode == "email_taken" -> AuthError.EmailTaken
+    is ApiError.HttpStatus if errorCode == "too_many_attempts" -> AuthError.TooManyAttempts
+    is ApiError.HttpStatus if errorCode == "unauthenticated" -> AuthError.InvalidCredentials
+    is ApiError.HttpStatus if errorCode == "session_expired" -> AuthError.SessionExpired
+    is ApiError.HttpStatus, ApiError.InvalidUrl -> AuthError.Unexpected
+}
