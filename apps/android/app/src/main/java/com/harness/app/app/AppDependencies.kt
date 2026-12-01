@@ -65,10 +65,10 @@ internal class AppDependencies(context: Context) {
 
     fun makeRootViewModel(): RootViewModel = RootViewModel(makeUserRepository())
 
-    fun makeLogInViewModel(router: Router<AuthRoute>): LogInViewModel =
-        LogInViewModel(makeAuthRepository(), makeUserRepository(), router)
+    fun makeLogInViewModel(navigator: Navigator<AuthRoute>): LogInViewModel =
+        LogInViewModel(makeAuthRepository(), makeUserRepository(), navigator)
 
-    fun makeSignUpViewModel(router: Router<AuthRoute>): SignUpViewModel = SignUpViewModel(makeAuthRepository(), router)
+    fun makeSignUpViewModel(navigator: Navigator<AuthRoute>): SignUpViewModel = SignUpViewModel(makeAuthRepository(), navigator)
 
     fun makeSignedInViewModel(user: User): SignedInViewModel = SignedInViewModel(user, makeAuthRepository())
 

@@ -2,7 +2,7 @@ package com.harness.app.screens.signup
 
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
-import com.harness.app.mock.app.RouterMock
+import com.harness.app.mock.app.NavigatorMock
 import com.harness.app.mock.coroutines.MainDispatcherRule
 import com.harness.app.mock.repository.AuthRepositoryMock
 import com.harness.app.mock.repository.AuthRepositoryMock.Call
@@ -30,7 +30,7 @@ class SignUpViewModelTests {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()
         private val repository = AuthRepositoryMock()
-        private val viewModel = SignUpViewModel(repository, RouterMock())
+        private val viewModel = SignUpViewModel(repository, NavigatorMock())
 
         @Test
         fun givenDifferentPasswords_whenSubmitting_thenShowsMismatchAndSendsNothing() = runTest {
@@ -99,7 +99,7 @@ class SignUpViewModelTests {
         @Test
         fun givenValidInput_whenSubmitting_thenSignsUpWithTheTrimmedLowerCasedEmail() = runTest {
             val repository = AuthRepositoryMock()
-            val viewModel = SignUpViewModel(repository, RouterMock())
+            val viewModel = SignUpViewModel(repository, NavigatorMock())
             viewModel.fill(" Ada@Example.com ", "secret123")
 
             viewModel.submit()
@@ -117,7 +117,7 @@ class SignUpViewModelTests {
                 AuthError.Unexpected to SignUpError.Unexpected,
             )
             for ((error, expected) in expectations) {
-                val viewModel = SignUpViewModel(AuthRepositoryMock(Result.failure(error)), RouterMock())
+                val viewModel = SignUpViewModel(AuthRepositoryMock(Result.failure(error)), NavigatorMock())
                 viewModel.fill("ada@example.com", "secret123")
 
                 viewModel.submit()
@@ -133,7 +133,7 @@ class SignUpViewModelTests {
         @Test
         fun givenRequestInFlight_thenIsSendingAndCannotSubmitAgain() = runTest {
             val repository = AuthRepositoryMock().apply { gate = CompletableDeferred() }
-            val viewModel = SignUpViewModel(repository, RouterMock())
+            val viewModel = SignUpViewModel(repository, NavigatorMock())
             viewModel.fill("ada@example.com", "secret123")
 
             viewModel.submit()
@@ -152,11 +152,11 @@ class SignUpViewModelTests {
 
         @Test
         fun whenShowingLogIn_thenPopsBackToLogIn() = runTest {
-            val router = RouterMock<AuthRoute>()
+            val navigator = NavigatorMock<AuthRoute>()
 
-            SignUpViewModel(AuthRepositoryMock(), router).showLogIn()
+            SignUpViewModel(AuthRepositoryMock(), navigator).showLogIn()
 
-            assertEquals(1, router.popCount)
+            assertEquals(1, navigator.popCount)
         }
     }
 

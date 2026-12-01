@@ -2,7 +2,7 @@ package com.harness.app.screens.signup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.harness.app.app.Router
+import com.harness.app.app.Navigator
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Email
@@ -37,7 +37,7 @@ internal data class SignUpUiState(
 
 internal class SignUpViewModel(
     private val repository: AuthRepository,
-    private val router: Router<AuthRoute>,
+    private val navigator: Navigator<AuthRoute>,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(SignUpUiState())
@@ -78,7 +78,7 @@ internal class SignUpViewModel(
         }
     }
 
-    fun showLogIn() = router.pop()
+    fun showLogIn() = navigator.pop()
 }
 
 private fun AuthError.toSignUpError(): SignUpError = when (this) {

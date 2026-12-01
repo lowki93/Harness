@@ -3,7 +3,7 @@ package com.harness.app.app.auth
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.harness.app.app.LocalAppDependencies
-import com.harness.app.app.RouterViewModel
+import com.harness.app.app.Router
 import com.harness.app.app.RoutingHost
 import com.harness.app.screens.login.LogInScreen
 import com.harness.app.screens.signup.SignUpScreen
@@ -12,7 +12,7 @@ import com.harness.app.screens.signup.SignUpScreen
 @Composable
 internal fun AuthFlow() {
     val dependencies = LocalAppDependencies.current
-    val router = viewModel { RouterViewModel(AuthRoute.LogIn) }
+    val router = viewModel { Router(AuthRoute.LogIn) }
     RoutingHost(router) { route ->
         when (route) {
             AuthRoute.LogIn -> LogInScreen(viewModel { dependencies.makeLogInViewModel(router) })

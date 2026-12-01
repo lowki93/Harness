@@ -3,7 +3,7 @@ package com.harness.app.app.main
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.harness.app.app.LocalAppDependencies
-import com.harness.app.app.RouterViewModel
+import com.harness.app.app.Router
 import com.harness.app.app.RoutingHost
 import com.harness.app.core.model.User
 import com.harness.app.screens.signedin.SignedInScreen
@@ -15,7 +15,7 @@ import com.harness.app.screens.signedin.SignedInScreen
 @Composable
 internal fun AppFlow(user: User) {
     val dependencies = LocalAppDependencies.current
-    val router = viewModel { RouterViewModel(AppRoute.Home) }
+    val router = viewModel { Router(AppRoute.Home) }
     RoutingHost(router) { route ->
         when (route) {
             AppRoute.Home -> SignedInScreen(viewModel { dependencies.makeSignedInViewModel(user) })

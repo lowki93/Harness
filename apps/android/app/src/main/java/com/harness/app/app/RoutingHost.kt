@@ -10,7 +10,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 
 /** Shows the top screen of [router] inside its entry's view-model scope; system back pops (AC2). */
 @Composable
-internal fun <R : Any> RoutingHost(router: RouterViewModel<R>, content: @Composable (R) -> Unit) {
+internal fun <R : Any> RoutingHost(router: Router<R>, content: @Composable (R) -> Unit) {
     val entries by router.entries.collectAsState()
     val top = entries.last()
     BackHandler(enabled = entries.size > 1) { router.pop() }

@@ -16,14 +16,14 @@ private enum class TestRoute { Root, Child }
 /** Reports when its store clears it. */
 private class ScreenViewModel(val closed: BooleanArray = BooleanArray(1)) : ViewModel(AutoCloseable { closed[0] = true })
 
-private fun RouterViewModel<TestRoute>.screenViewModel(entry: RouterViewModel.Entry<TestRoute>): ScreenViewModel =
+private fun Router<TestRoute>.screenViewModel(entry: Router.Entry<TestRoute>): ScreenViewModel =
     ViewModelProvider.create(owner(entry), viewModelFactory { initializer { ScreenViewModel() } })[ScreenViewModel::class]
 
 @RunWith(Enclosed::class)
-class RouterViewModelTests {
+class RouterTests {
 
     class BackStack {
-        private val router = RouterViewModel(TestRoute.Root)
+        private val router = Router(TestRoute.Root)
 
         @Test
         fun givenNewRouter_thenShowsOnlyTheRoot() {
@@ -55,7 +55,7 @@ class RouterViewModelTests {
     }
 
     class ViewModelStores {
-        private val router = RouterViewModel(TestRoute.Root)
+        private val router = Router(TestRoute.Root)
 
         @Test
         fun givenSameEntry_whenAskingTwice_thenReturnsTheSameViewModel() {

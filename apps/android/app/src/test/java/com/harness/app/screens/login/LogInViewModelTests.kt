@@ -3,7 +3,7 @@ package com.harness.app.screens.login
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.SignOutReason
-import com.harness.app.mock.app.RouterMock
+import com.harness.app.mock.app.NavigatorMock
 import com.harness.app.mock.coroutines.MainDispatcherRule
 import com.harness.app.mock.repository.AuthRepositoryMock
 import com.harness.app.mock.repository.AuthRepositoryMock.Call
@@ -36,7 +36,7 @@ class LogInViewModelTests {
             val viewModel = LogInViewModel(
                 AuthRepositoryMock(),
                 UserRepositoryMock(signOutReason = SignOutReason.SessionExpired),
-                RouterMock(),
+                NavigatorMock(),
             )
 
             assertEquals(LogInError.SessionExpired, viewModel.state.value.error)
@@ -44,7 +44,7 @@ class LogInViewModelTests {
 
         @Test
         fun givenNoReason_whenCreated_thenShowsNoMessage() = runTest {
-            val viewModel = LogInViewModel(AuthRepositoryMock(), UserRepositoryMock(), RouterMock())
+            val viewModel = LogInViewModel(AuthRepositoryMock(), UserRepositoryMock(), NavigatorMock())
 
             assertNull(viewModel.state.value.error)
         }
@@ -55,7 +55,7 @@ class LogInViewModelTests {
         val mainDispatcher = MainDispatcherRule()
         private val authRepository = AuthRepositoryMock()
         // Lazy: the view model starts work in init, which must run after the rule sets the main dispatcher.
-        private val viewModel by lazy { LogInViewModel(authRepository, UserRepositoryMock(), RouterMock()) }
+        private val viewModel by lazy { LogInViewModel(authRepository, UserRepositoryMock(), NavigatorMock()) }
 
         @Test
         fun givenCredentials_whenSubmitting_thenLogsInWithTheLowerCasedTrimmedEmail() = runTest {
@@ -136,7 +136,7 @@ class LogInViewModelTests {
                 AuthError.Unexpected to LogInError.Unexpected,
             )
             for ((error, expected) in expectations) {
-                val viewModel = LogInViewModel(AuthRepositoryMock(Result.failure(error)), UserRepositoryMock(), RouterMock())
+                val viewModel = LogInViewModel(AuthRepositoryMock(Result.failure(error)), UserRepositoryMock(), NavigatorMock())
                 viewModel.fill("ada@example.com", "secret123")
 
                 viewModel.submit()
@@ -155,7 +155,7 @@ class LogInViewModelTests {
         val mainDispatcher = MainDispatcherRule()
         private val authRepository = AuthRepositoryMock().apply { gate = CompletableDeferred() }
         // Lazy: the view model starts work in init, which must run after the rule sets the main dispatcher.
-        private val viewModel by lazy { LogInViewModel(authRepository, UserRepositoryMock(), RouterMock()) }
+        private val viewModel by lazy { LogInViewModel(authRepository, UserRepositoryMock(), NavigatorMock()) }
 
         @Test
         fun givenRequestInFlight_thenIsSendingAndCannotSubmit() = runTest {
@@ -186,23 +186,23 @@ class LogInViewModelTests {
 
         @Test
         fun whenShowingSignUp_thenPushesTheSignUpRoute() = runTest {
-            val router = RouterMock<AuthRoute>()
+            val navigator = NavigatorMock<AuthRoute>()
 
-            LogInViewModel(AuthRepositoryMock(), UserRepositoryMock(), router).showSignUp()
+            LogInViewModel(AuthRepositoryMock(), UserRepositoryMock(), navigator).showSignUp()
 
-            assertEquals(listOf(AuthRoute.SignUp), router.pushes)
+            assertEquals(listOf(AuthRoute.SignUp), navigator.pushes)
         }
 
         @Test
         fun givenSuccess_whenSubmitting_thenDoesNotNavigate() = runTest {
-            val router = RouterMock<AuthRoute>()
-            val viewModel = LogInViewModel(AuthRepositoryMock(), UserRepositoryMock(), router)
+            val navigator = NavigatorMock<AuthRoute>()
+            val viewModel = LogInViewModel(AuthRepositoryMock(), UserRepositoryMock(), navigator)
             viewModel.fill("ada@example.com", "secret123")
 
             viewModel.submit()
 
-            assertTrue(router.pushes.isEmpty())
-            assertEquals(0, router.popCount)
+            assertTrue(navigator.pushes.isEmpty())
+            assertEquals(0, navigator.popCount)
         }
     }
 

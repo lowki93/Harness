@@ -63,7 +63,7 @@ The app follows the iOS guidelines in Kotlin idioms (ADR 0018, D61). Request lay
 
 Under `app/src/main/java/com/harness/app/`:
 
-- `app/`: `HarnessApplication` (owns the one `AppDependencies`), `MainActivity`, `AppDependencies` (composition root, `LocalAppDependencies`), `RootScreen` + `RootViewModel`, and the navigation helpers (`Router`, `RouterViewModel`, `RoutingHost`, `ViewModelStoreScope`). One folder per flow: `auth/` (`AuthRoute`, `AuthFlow`), `main/` (`AppRoute`, `AppFlow`).
+- `app/`: `HarnessApplication` (owns the one `AppDependencies`), `MainActivity`, `AppDependencies` (composition root, `LocalAppDependencies`), `RootScreen` + `RootViewModel`, and the navigation helpers (`Navigator`, `Router`, `RoutingHost`, `ViewModelStoreScope`). One folder per flow: `auth/` (`AuthRoute`, `AuthFlow`), `main/` (`AppRoute`, `AppFlow`).
 - `core/model/`: domain models (`User`, `Session`, `SessionState`, `SignOutReason`, `AuthError`) and validated value types (`Email`, `Password`: private constructor plus a factory returning `null`, so an invalid value cannot exist).
 - `core/repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
 - `core/services/network/`: shared infrastructure (`Endpoint`, `HttpMethod`, `ApiConfiguration`, `HttpSession`, `UrlConnectionHttpSession`, `ApiClient`, `TokenProvider`, `ApiError`, `ErrorApiModel`, `AuthErrorMapping`). `core/services/network/<resource>/`: `<Resource>Endpoint`, `<Resource>NetworkService`, `<Resource>ApiModel` DTOs.
@@ -76,8 +76,8 @@ Under `app/src/main/java/com/harness/app/`:
 
 - No navigation-compose (D22). `RootScreen` switches on `RootViewModel.state` (`SessionState?`, `null` until loaded) between `AuthFlow` and `AppFlow`; signed-in and signed-out routes never share an enum (D59).
 - Routes are enums that carry no data (`AuthRoute { LogIn, SignUp }`, `AppRoute { Home }`). Data a screen needs comes from the state (the `User` of `SignedIn`) or a repository, never from a route.
-- Each flow owns a `RouterViewModel<R>`: a state-driven back stack whose entries own a `ViewModelStore`, cleared on pop; `RoutingHost` shows the top entry and pops on system back. Each flow sits in a `ViewModelStoreScope`, cleared when the flow leaves (not on rotation), so a new sign-out starts from fresh view models. `ScopedViewModelStores` keeps one flow store at a time: asking for a key clears every other one.
-- View models that navigate receive a `Router<R>` (`push`, `pop`). They never navigate after log in, sign up or log out: the session state change swaps the root.
+- Each flow owns a `Router<R>`: a state-driven back stack whose entries own a `ViewModelStore`, cleared on pop; `RoutingHost` shows the top entry and pops on system back. Each flow sits in a `ViewModelStoreScope`, cleared when the flow leaves (not on rotation), so a new sign-out starts from fresh view models. `ScopedViewModelStores` keeps one flow store at a time: asking for a key clears every other one.
+- View models that navigate receive a `Navigator<R>` (`push`, `pop`). They never navigate after log in, sign up or log out: the session state change swaps the root.
 - `RootViewModel` checks the session against `/v1/users/me` only when the first loaded state is signed in (a session restored at launch), and only once per process (`UserRepository.claimLaunchCheck()`), so a re-created activity does not check again.
 
 ### Screens
