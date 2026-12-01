@@ -187,6 +187,50 @@ class KeystoreSessionStorageTests {
         }
     }
 
+    /** A clear whose commit failed leaves the session on disk: this process never reads it again (AC11). */
+    class FailedClear {
+        private val subject = Subject(storedSession)
+
+        @Test
+        fun givenClearCommitFailed_whenLoading_thenNull() = runTest {
+            subject.store.failWrites = true
+            subject.storage.clear()
+
+            assertNull(subject.storage.load())
+        }
+
+        @Test
+        fun givenClearCommitFailed_whenReadingTheToken_thenNull() = runTest {
+            subject.store.failWrites = true
+            subject.storage.clear()
+
+            assertNull(subject.storage.token())
+        }
+
+        @Test
+        fun givenClearCommitFailed_whenTheStoreRecovers_thenTheNextReadRemovesTheSession() = runTest {
+            subject.store.failWrites = true
+            subject.storage.clear()
+            subject.store.failWrites = false
+
+            subject.storage.load()
+
+            assertTrue(subject.store.values.isEmpty())
+        }
+
+        @Test
+        fun givenClearCommitFailed_whenANewSessionIsSaved_thenItIsRead() = runTest {
+            subject.store.failWrites = true
+            subject.storage.clear()
+            subject.store.failWrites = false
+            val latest = Session(token = "tok_new", email = "bob@example.com")
+
+            subject.storage.save(latest)
+
+            assertEquals(latest, subject.storage.load())
+        }
+    }
+
     class TokenProvider {
         private val storage = Subject().storage
 

@@ -55,6 +55,9 @@ internal class KeystoreSessionStorage(
 
     private val mutex = Mutex()
     private var currentGeneration = 0
+
+    /** Set while a clear's commit has failed: the session left on disk is never read again by this process. */
+    private var isClearPending = false
     private val state = MutableStateFlow<SessionState?>(null)
 
     override suspend fun load(): Session? = mutex.withLock { loadLocked() }
@@ -86,6 +89,11 @@ internal class KeystoreSessionStorage(
     override suspend fun token(): String? = mutex.withLock { loadLocked()?.token }
 
     private suspend fun loadLocked(): Session? {
+        if (isClearPending) {
+            // Retry the removal; whatever the outcome, the session that was cleared stays signed out.
+            removeLocked()
+            return null
+        }
         val (sealed, email) = withContext(dispatcher) { store.string(TOKEN_KEY) to store.string(EMAIL_KEY) }
         if (sealed == null || email == null) {
             // Half a session (token or email alone) reads as signed out and is removed.
@@ -108,20 +116,31 @@ internal class KeystoreSessionStorage(
             val sealed = cipher.encrypt(session.token)
             store.write(mapOf(TOKEN_KEY to sealed, EMAIL_KEY to session.email))
         }
+        isClearPending = false
         currentGeneration++
         state.value = SessionState.SignedIn(User(session.email))
     }
 
     private suspend fun clearLocked() {
         currentGeneration++
+        removeLocked()
+        state.value = SessionState.SignedOut
+    }
+
+    /**
+     * Removes the token and email. A failed commit is remembered, so this process never reads that session again and
+     * retries on the next read. shortcut: a new process (the next launch) would still restore it.
+     */
+    private suspend fun removeLocked() {
+        isClearPending = true
         try {
             withContext(dispatcher) { store.write(mapOf(TOKEN_KEY to null, EMAIL_KEY to null)) }
+            isClearPending = false
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            // shortcut: a failed commit leaves the session on disk until the next clear; this launch is still signed out.
+            // Still pending: see above.
         }
-        state.value = SessionState.SignedOut
     }
 
     /** A transient read error never signs the user out (D44): fall back to the email kept beside the token. */
