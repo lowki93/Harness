@@ -89,15 +89,13 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1))) func givenKeychainReadErrorAndStoredEmail_whenObserve_thenStateIsSignedIn() async {
         let storage = SessionStorageMock(
             session: Session(token: "tok_abc123", email: "ada@example.com"),
-            loadError: SessionStorageMockError.unreadable
+            loadError: SessionStorageMockError.unreadable,
+            finishesStates: true
         )
         let repository = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage)
         let sut = RootViewModel(repository: repository)
 
-        let observing = Task { await sut.observe() }
-        await sut.waitForState()
-        observing.cancel()
-        await observing.value
+        await sut.observe()
 
         #expect(sut.state == .signedIn(ada))
     }
@@ -109,12 +107,5 @@ private extension RootViewModelTests {
         for state in states { await repository.emit(state) }
         await repository.finishStates()
         await sut.observe()
-    }
-}
-
-private extension RootViewModel {
-    /// Bounded by the caller's `.timeLimit`.
-    func waitForState() async {
-        while state == nil { await Task.yield() }
     }
 }

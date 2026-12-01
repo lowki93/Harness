@@ -36,7 +36,7 @@ struct LogInViewModelTests {
     }
 
     enum Submit {
-        @MainActor @Test static func givenCredentials_whenSubmit_thenLogsInAndShowsSignedInWithTheEmail() async {
+        @MainActor @Test static func givenCredentials_whenSubmit_thenLogsInWithoutNavigating() async {
             let repository = AuthRepositoryMock()
             let test = LogInViewModelTests()
             let sut = test.makeSUT(repository)
