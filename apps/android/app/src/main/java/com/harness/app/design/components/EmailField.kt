@@ -1,7 +1,10 @@
 package com.harness.app.design.components
 
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,6 +17,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.harness.app.R
+import com.harness.app.design.theme.Dimens
 
 /** Labelled email field offered to autofill as the account username (AC18, AC19); IME Next moves on. */
 @Composable
@@ -32,6 +36,8 @@ internal fun EmailField(
         singleLine = true,
         isError = isError,
         supportingText = supportingText,
+        shape = MaterialTheme.shapes.small,
+        colors = harnessTextFieldColors(),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Email,
             capitalization = KeyboardCapitalization.None,
@@ -39,6 +45,6 @@ internal fun EmailField(
             imeAction = ImeAction.Next,
         ),
         keyboardActions = KeyboardActions(onNext = { onNext() }),
-        modifier = modifier.semantics { contentType = ContentType.Username + ContentType.EmailAddress },
+        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = Dimens.FieldHeight).semantics { contentType = ContentType.Username + ContentType.EmailAddress },
     )
 }

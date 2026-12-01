@@ -19,7 +19,7 @@ import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
 import com.harness.app.design.components.EmailField
 import com.harness.app.design.components.FormColumn
-import com.harness.app.design.components.FormMessage
+import com.harness.app.design.components.ErrorBanner
 import com.harness.app.design.components.PasswordField
 import com.harness.app.design.components.SubmitButton
 import com.harness.app.design.formatter.AuthErrorFormatter
@@ -49,7 +49,7 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
             onImeAction = viewModel::submit,
             modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus),
         )
-        state.error?.let { FormMessage(stringResource(AuthErrorFormatter.message(it))) }
+        state.error?.let { ErrorBanner(stringResource(AuthErrorFormatter.message(it))) }
         SubmitButton(
             text = stringResource(R.string.auth_log_in),
             isSending = state.isSending,

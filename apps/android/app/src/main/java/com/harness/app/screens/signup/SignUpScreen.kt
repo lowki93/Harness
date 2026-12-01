@@ -19,7 +19,8 @@ import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
 import com.harness.app.design.components.EmailField
 import com.harness.app.design.components.FormColumn
-import com.harness.app.design.components.FormMessage
+import com.harness.app.design.components.ErrorBanner
+import com.harness.app.design.components.FieldError
 import com.harness.app.design.components.PasswordField
 import com.harness.app.design.components.SubmitButton
 import com.harness.app.design.formatter.AuthErrorFormatter
@@ -68,7 +69,7 @@ internal fun SignUpScreen(viewModel: SignUpViewModel) {
             supportingText = fieldError(state.confirmationError),
             modifier = Modifier.fillMaxWidth().focusRequester(confirmationFocus),
         )
-        state.message?.let { FormMessage(stringResource(AuthErrorFormatter.message(it))) }
+        state.message?.let { ErrorBanner(stringResource(AuthErrorFormatter.message(it))) }
         SubmitButton(
             text = stringResource(R.string.auth_sign_up),
             isSending = state.isSending,
@@ -84,4 +85,4 @@ internal fun SignUpScreen(viewModel: SignUpViewModel) {
 
 /** The field's error under it, announced by TalkBack; `null` hides the line. */
 private fun fieldError(error: SignUpError?): (@Composable () -> Unit)? =
-    error?.let { { FormMessage(stringResource(AuthErrorFormatter.message(it))) } }
+    error?.let { { FieldError(stringResource(AuthErrorFormatter.message(it))) } }

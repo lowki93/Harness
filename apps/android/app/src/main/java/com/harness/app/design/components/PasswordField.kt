@@ -1,9 +1,13 @@
 package com.harness.app.design.components
 
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.harness.app.R
+import com.harness.app.design.theme.Dimens
 
 /**
  * Masked password field with a show/hide toggle (AC20). Stateless: the caller owns [isRevealed].
@@ -44,6 +49,8 @@ internal fun PasswordField(
         singleLine = true,
         isError = isError,
         supportingText = supportingText,
+        shape = MaterialTheme.shapes.small,
+        colors = harnessTextFieldColors(),
         visualTransformation = if (isRevealed) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Password,
@@ -52,13 +59,13 @@ internal fun PasswordField(
         ),
         keyboardActions = KeyboardActions(onAny = { onImeAction() }),
         trailingIcon = {
-            IconButton(onClick = { onRevealChange(!isRevealed) }) {
+            IconButton(modifier = Modifier.size(Dimens.MinTarget), onClick = { onRevealChange(!isRevealed) }) {
                 Icon(
                     painter = painterResource(if (isRevealed) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
                     contentDescription = stringResource(if (isRevealed) R.string.auth_hide_password else R.string.auth_show_password),
                 )
             }
         },
-        modifier = modifier.semantics { this.contentType = contentType },
+        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = Dimens.FieldHeight).semantics { this.contentType = contentType },
     )
 }
