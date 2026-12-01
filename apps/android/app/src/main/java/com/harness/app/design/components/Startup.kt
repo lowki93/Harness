@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -20,6 +21,9 @@ internal fun Startup(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     ) {
         Monogram(size = MonogramSize.Startup)
-        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        CircularProgressIndicator(
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(Dimens.StartupSpinnerSize),
+        )
     }
 }

@@ -9,7 +9,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -42,10 +44,10 @@ internal fun PasswordField(
     isError: Boolean = false,
     supportingText: (@Composable () -> Unit)? = null,
 ) {
+    LabeledField(label = label, modifier = modifier.fillMaxWidth()) { labelled ->
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
         singleLine = true,
         isError = isError,
         supportingText = supportingText,
@@ -59,13 +61,19 @@ internal fun PasswordField(
         ),
         keyboardActions = KeyboardActions(onAny = { onImeAction() }),
         trailingIcon = {
-            IconButton(modifier = Modifier.size(Dimens.MinTarget), onClick = { onRevealChange(!isRevealed) }) {
+            val eyeInteraction = remember { MutableInteractionSource() }
+            IconButton(
+                interactionSource = eyeInteraction,
+                modifier = Modifier.size(Dimens.MinTarget).harnessFocusRing(eyeInteraction, CircleShape),
+                onClick = { onRevealChange(!isRevealed) },
+            ) {
                 Icon(
                     painter = painterResource(if (isRevealed) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
                     contentDescription = stringResource(if (isRevealed) R.string.auth_hide_password else R.string.auth_show_password),
                 )
             }
         },
-        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = Dimens.FieldHeight).semantics { this.contentType = contentType },
+        modifier = labelled.fillMaxWidth().defaultMinSize(minHeight = Dimens.FieldHeight).semantics { this.contentType = contentType },
     )
+    }
 }

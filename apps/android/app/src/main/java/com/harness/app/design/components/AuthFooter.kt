@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.defaultMinSize
@@ -21,6 +23,11 @@ internal fun AuthFooter(prompt: String, action: String, onClick: () -> Unit, mod
         modifier = modifier.fillMaxWidth(),
     ) {
         Text(text = prompt, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = onClick, modifier = Modifier.defaultMinSize(minHeight = Dimens.MinTarget)) { Text(action) }
+        val interaction = remember { MutableInteractionSource() }
+        TextButton(
+            onClick = onClick,
+            interactionSource = interaction,
+            modifier = Modifier.defaultMinSize(minHeight = Dimens.MinTarget).harnessFocusRing(interaction),
+        ) { Text(action) }
     }
 }

@@ -19,7 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.harness.app.design.theme.Dimens
 
 /** Named variants of the one button control (ADR-0019): Primary for the main action, Secondary for the rest. */
@@ -33,7 +34,7 @@ internal object HarnessButtonDefaults {
     const val DisabledAlpha = 0.38f
 
     val SpinnerSize: Dp = Dimens.SpinnerSize
-    val SpinnerStroke: Dp = 2.dp
+    val SpinnerStroke: Dp = Dimens.SpinnerStroke
 
     @Composable
     fun colors(variant: HarnessButtonVariant): ButtonColors {
@@ -72,29 +73,33 @@ internal fun HarnessButton(
     val isEnabled = enabled && !loading
     val colors = HarnessButtonDefaults.colors(variant)
     val shape = MaterialTheme.shapes.small
+    val interaction = remember { MutableInteractionSource() }
+    val ringed = sized.harnessFocusRing(interaction, shape)
     val content: @Composable () -> Unit = { ButtonContent(text, loading) }
     when (variant) {
         HarnessButtonVariant.Primary -> Button(
             onClick = onClick,
-            modifier = sized,
+            modifier = ringed,
             enabled = isEnabled,
             shape = shape,
             colors = colors,
+            interactionSource = interaction,
         ) { content() }
         HarnessButtonVariant.Secondary -> OutlinedButton(
             onClick = onClick,
-            modifier = sized,
+            modifier = ringed,
             enabled = isEnabled,
             shape = shape,
             colors = colors,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            border = BorderStroke(Dimens.BorderHairline, MaterialTheme.colorScheme.outline),
+            interactionSource = interaction,
         ) { content() }
     }
 }
 
 @Composable
 private fun ButtonContent(text: String, loading: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
         Text(text)
         if (loading) {
             CircularProgressIndicator(

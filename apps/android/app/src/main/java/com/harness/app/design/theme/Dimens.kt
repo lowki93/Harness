@@ -18,4 +18,9 @@ internal object Dimens {
     val ButtonHeight = 52.dp
     val MinTarget = 48.dp
     val SpinnerSize = 16.dp
+    val SpinnerStroke = 2.dp
+    val StartupSpinnerSize = 32.dp
+    val FocusRing = 2.dp
+    val BorderHairline = 1.dp
+    val IconSmall = 18.dp
 }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -29,10 +28,10 @@ internal fun EmailField(
     isError: Boolean = false,
     supportingText: (@Composable () -> Unit)? = null,
 ) {
+    LabeledField(label = stringResource(R.string.auth_email), modifier = modifier.fillMaxWidth()) { labelled ->
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(stringResource(R.string.auth_email)) },
         singleLine = true,
         isError = isError,
         supportingText = supportingText,
@@ -45,6 +44,7 @@ internal fun EmailField(
             imeAction = ImeAction.Next,
         ),
         keyboardActions = KeyboardActions(onNext = { onNext() }),
-        modifier = modifier.fillMaxWidth().defaultMinSize(minHeight = Dimens.FieldHeight).semantics { contentType = ContentType.Username + ContentType.EmailAddress },
+        modifier = labelled.fillMaxWidth().defaultMinSize(minHeight = Dimens.FieldHeight).semantics { contentType = ContentType.Username + ContentType.EmailAddress },
     )
+    }
 }

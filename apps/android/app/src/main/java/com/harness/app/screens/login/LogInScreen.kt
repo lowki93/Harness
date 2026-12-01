@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
 import com.harness.app.design.components.BrandHeader
+import com.harness.app.design.components.ScreenTitle
 import com.harness.app.design.components.AuthFooter
 import com.harness.app.design.components.EmailField
 import com.harness.app.design.components.FormColumn
@@ -32,7 +33,8 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
     val passwordFocus = remember { FocusRequester() }
 
     FormColumn {
-        BrandHeader(title = stringResource(R.string.auth_log_in))
+        BrandHeader()
+        ScreenTitle(stringResource(R.string.auth_log_in))
         EmailField(
             value = state.email,
             onValueChange = viewModel::onEmailChange,
