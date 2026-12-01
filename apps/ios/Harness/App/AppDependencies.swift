@@ -39,17 +39,12 @@ final class AppDependencies {
         LogInViewModel(authRepository: makeAuthRepository(), userRepository: makeUserRepository(), router: router)
     }
 
-    func makeSignUpViewModel(router: any RouterModel) -> SignUpViewModel {
-        SignUpViewModel(repository: makeAuthRepository(), router: router)
+    func makeSignUpViewModel() -> SignUpViewModel {
+        SignUpViewModel(repository: makeAuthRepository())
     }
 
-    func makeSignedInViewModel(verifiesSession: Bool, router: any RouterModel) -> SignedInViewModel {
-        SignedInViewModel(
-            verifiesSession: verifiesSession,
-            userRepository: makeUserRepository(),
-            authRepository: makeAuthRepository(),
-            router: router
-        )
+    func makeSignedInViewModel() -> SignedInViewModel {
+        SignedInViewModel(userRepository: makeUserRepository(), authRepository: makeAuthRepository())
     }
 
     // MARK: - Repositories

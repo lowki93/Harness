@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct LogInViewModelTests {
-    let router = RouterSpy(root: AppRoute.logIn)
+    let router = RouterSpy(root: AuthRoute.logIn)
 
     enum SignOutNotice {
         @MainActor @Test static func givenSessionExpiredReason_whenLoad_thenShowsTheExpiredMessage() async {
@@ -46,7 +46,7 @@ struct LogInViewModelTests {
             await sut.submit()
 
             #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: "secret123")])
-            #expect(test.updatedRoots == [.signedIn(verifySession: false)])
+            #expect(!test.didNavigate)
         }
 
         @MainActor @Test static func givenMixedCaseEmail_whenSubmit_thenLogsInWithTheLowerCasedEmail() async {
@@ -85,7 +85,7 @@ struct LogInViewModelTests {
 
             #expect(sut.error == .missingInput)
             #expect(await repository.calls.isEmpty)
-            #expect(test.updatedRoots.isEmpty)
+            #expect(!test.didNavigate)
         }
 
         @MainActor @Test(arguments: ["ada", "x@y.z", "ada..b@example.com", "é@example.com"])
@@ -100,7 +100,7 @@ struct LogInViewModelTests {
 
             #expect(sut.error == .incorrectCredentials)
             #expect(await repository.calls.isEmpty)
-            #expect(test.updatedRoots.isEmpty)
+            #expect(!test.didNavigate)
         }
 
         @MainActor @Test static func givenVeryLongPassword_whenSubmit_thenSendsItWithoutAnyClientRule() async {
@@ -136,7 +136,7 @@ struct LogInViewModelTests {
             #expect(sut.email == "ada@example.com")
             #expect(sut.password == "secret123")
             #expect(!sut.isSending)
-            #expect(test.updatedRoots.isEmpty)
+            #expect(!test.didNavigate)
         }
 
         @MainActor @Test static func givenAPreviousMessage_whenSubmitSucceeds_thenClearsIt() async {
@@ -193,12 +193,12 @@ struct LogInViewModelTests {
 
     enum Navigation {
         @MainActor @Test static func whenShowSignUp_thenPushesTheSignUpRoute() {
-            let router = RouterSpy(root: AppRoute.logIn)
+            let router = RouterSpy(root: AuthRoute.logIn)
             let sut = LogInViewModel(authRepository: AuthRepositoryMock(), userRepository: UserRepositoryMock(), router: router)
 
             sut.showSignUp()
 
-            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.signUp])
+            #expect(router.pushedRoutes.map { $0 as? AuthRoute } == [.signUp])
         }
     }
 }
@@ -208,7 +208,8 @@ private extension LogInViewModelTests {
         LogInViewModel(authRepository: repository, userRepository: users, router: router)
     }
 
-    var updatedRoots: [AppRoute?] {
-        router.updatedRoots.map { $0 as? AppRoute }
+    /// Log in never navigates by itself: the session state swaps the root (D59).
+    var didNavigate: Bool {
+        !router.updatedRoots.isEmpty || !router.pushedRoutes.isEmpty
     }
 }

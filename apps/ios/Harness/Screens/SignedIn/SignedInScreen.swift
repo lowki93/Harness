@@ -23,10 +23,6 @@ struct SignedInScreen: View {
             .disabled(viewModel.isLoggingOut)
         }
         .navigationTitle("Harness")
-        .navigationBarBackButtonHidden()
-        .task {
-            await viewModel.load()
-            await viewModel.verify()
-        }
+        .task { await viewModel.load() }
     }
 }

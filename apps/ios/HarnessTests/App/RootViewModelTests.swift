@@ -3,31 +3,80 @@ import Testing
 
 @MainActor
 struct RootViewModelTests {
-    @Test func givenNothingLoaded_whenCreated_thenHasNoInitialRoute() {
+    let ada = User(email: "ada@example.com")
+
+    @Test func givenNothingObserved_whenCreated_thenHasNoState() {
         let sut = RootViewModel(repository: UserRepositoryMock())
 
-        #expect(sut.initialRoute == nil)
+        #expect(sut.state == nil)
     }
 
-    @Test func givenNoStoredUser_whenLoad_thenOpensOnLogInWithoutNotice() async {
-        let sut = RootViewModel(repository: UserRepositoryMock(currentUser: nil))
-
-        await sut.load()
-
-        #expect(sut.initialRoute == .logIn)
-    }
-
-    @Test func givenStoredUser_whenLoad_thenOpensOnSignedInAndVerifiesTheSession() async {
-        let repository = UserRepositoryMock(currentUser: User(email: "ada@example.com"))
+    @Test func givenSignedOut_whenObserve_thenStateIsSignedOutAndNothingIsRefreshed() async {
+        let repository = UserRepositoryMock()
         let sut = RootViewModel(repository: repository)
 
-        await sut.load()
+        await observe(sut, repository, emitting: [.signedOut])
 
-        #expect(sut.initialRoute == .signedIn(verifySession: true))
-        #expect(await repository.calls == [.currentUser])
+        #expect(sut.state == .signedOut)
+        #expect(await repository.calls == [.sessionStates])
     }
 
-    @Test func givenKeychainReadErrorAndStoredEmail_whenLoad_thenOpensOnSignedIn() async {
+    @Test func givenSignedOutThenSaved_whenObserve_thenStateFollowsToSignedIn() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository)
+
+        await observe(sut, repository, emitting: [.signedOut, .signedIn(ada)])
+
+        #expect(sut.state == .signedIn(ada))
+    }
+
+    @Test func givenSignedInThenCleared_whenObserve_thenStateFollowsToSignedOut() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository)
+
+        await observe(sut, repository, emitting: [.signedIn(ada), .signedOut])
+
+        #expect(sut.state == .signedOut)
+    }
+
+    @Test func givenSignedIn_whenObserve_thenRefreshesTheSessionOnce() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository)
+
+        await observe(sut, repository, emitting: [.signedIn(ada)])
+
+        #expect(await repository.calls == [.sessionStates, .refreshCurrentUser])
+    }
+
+    @Test func givenSeveralStatesWhileSignedIn_whenObserve_thenRefreshesOnlyOnce() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository)
+
+        await observe(sut, repository, emitting: [.signedIn(ada), .signedIn(User(email: "bob@example.com"))])
+
+        #expect(await repository.calls.filter { $0 == .refreshCurrentUser }.count == 1)
+    }
+
+    @Test func givenLoggedOutAndInAgain_whenObserve_thenRefreshesOncePerSignIn() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository)
+
+        await observe(sut, repository, emitting: [.signedIn(ada), .signedOut, .signedIn(ada)])
+
+        #expect(await repository.calls.filter { $0 == .refreshCurrentUser }.count == 2)
+    }
+
+    @Test(arguments: [AuthError.transport, .unexpected, .tooManyAttempts])
+    func givenTheServerCannotAnswer_whenObserve_thenStaysSignedIn(error: AuthError) async {
+        let repository = UserRepositoryMock(refreshResult: .failure(error))
+        let sut = RootViewModel(repository: repository)
+
+        await observe(sut, repository, emitting: [.signedIn(ada)])
+
+        #expect(sut.state == .signedIn(ada))
+    }
+
+    @Test func givenKeychainReadErrorAndStoredEmail_whenObserve_thenStateIsSignedIn() async {
         let storage = SessionStorageMock(
             session: Session(token: "tok_abc123", email: "ada@example.com"),
             loadError: SessionStorageMockError.unreadable
@@ -35,8 +84,26 @@ struct RootViewModelTests {
         let repository = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage)
         let sut = RootViewModel(repository: repository)
 
-        await sut.load()
+        let observing = Task { await sut.observe() }
+        await sut.waitForState()
+        observing.cancel()
 
-        #expect(sut.initialRoute == .signedIn(verifySession: true))
+        #expect(sut.state == .signedIn(ada))
+    }
+}
+
+private extension RootViewModelTests {
+    /// Emits the states, ends the stream, then waits for the observation and the refresh it started.
+    func observe(_ sut: RootViewModel, _ repository: UserRepositoryMock, emitting states: [SessionState]) async {
+        for state in states { await repository.emit(state) }
+        await repository.finishStates()
+        await sut.observe()
+        for task in sut.refreshTasks { await task.value }
+    }
+}
+
+private extension RootViewModel {
+    func waitForState() async {
+        while state == nil { await Task.yield() }
     }
 }

@@ -61,14 +61,14 @@ final class LogInViewModel {
         isSending = true
         defer { isSending = false }
         do {
+            // The saved session changes the session state, which swaps the root (D59).
             try await authRepository.logIn(email: email, password: password)
-            router.update(root: AppRoute.signedIn(verifySession: false))
         } catch {
             self.error = LogInError(error)
         }
     }
 
     func showSignUp() {
-        router.push(AppRoute.signUp)
+        router.push(AuthRoute.signUp)
     }
 }

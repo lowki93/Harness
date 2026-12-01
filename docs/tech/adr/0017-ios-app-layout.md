@@ -9,7 +9,7 @@ The first iOS layout (`Network/`, `Repository/`, `Feature/Auth/`, a repository i
 
 ## Decision
 
-**Layout (D46).** Under `apps/ios/Harness/`: `App/` (`HarnessApp`, `AppDependencies`, `AppRoute`, `AppRoute+Destination`, `RootScreen`, `RootViewModel`), `Core/` (`Extensions/`, `Model/`, `Repository/`, `Services/ModelConvertible/`, `Services/Network/` with one subfolder per resource, `Services/Storage/`), `Design/` (`Components/`, `Formatter/`, `Style/`), `Screens/<Name>/` (`<Name>Screen`, `<Name>ViewModel`) and `Resources/`. `HarnessTests/` mirrors it, with `Fixtures/` and `Mocks/<layer>/`.
+**Layout (D46).** Under `apps/ios/Harness/`: `App/` (`HarnessApp`, `AppDependencies`, `RootScreen`, `RootViewModel`, and one folder per flow: `Auth/` and `Main/` with `<Name>Route`, `<Name>Route+Destination`, `<Name>FlowScreen`), `Core/` (`Extensions/`, `Model/`, `Repository/`, `Services/ModelConvertible/`, `Services/Network/` with one subfolder per resource, `Services/Storage/`), `Design/` (`Components/`, `Formatter/`, `Style/`), `Screens/<Name>/` (`<Name>Screen`, `<Name>ViewModel`) and `Resources/`. `HarnessTests/` mirrors it, with `Fixtures/` and `Mocks/<layer>/`.
 
 **Screens (D47).** A screen's init takes only its view model. `AppDependencies` is exposed as a global `@MainActor let appDependencies`; route destinations build view models through `make<Name>ViewModel(...)`. Nothing else reads it. The router is read from the environment by the destination and passed to the factory.
 
@@ -38,3 +38,4 @@ One reference architecture across the owner's projects. A screen with a single d
 | 2026-12-01 | `/v1/users/me` moves to `Core/Services/Network/User/` (`UserEndpoint`, `UserNetworkService`, `UserAPIModel`); `AuthEndpoint` keeps `/v1/auth/*`; error mapping uses one flat switch and private helpers sit in a `private extension` (D54) |
 | 2026-12-01 | The auth and user network services map `APIError` to `AuthError` (typed throws; shared mapping in `Core/Services/Network/Auth/AuthError+APIError.swift`); the repository no longer references `APIError` (D56) |
 | 2026-12-01 | `AuthRepository` (actions return nothing, save the session, log out) is split from `UserRepository` (`currentUser()`, `refreshCurrentUser()`); the late-verification generation guard moves into the session storage actor; `AppRoute.signedIn` carries no email and the expired-session notice comes from `UserRepository.consumeSignOutReason()` instead of a route value (D57, D58) |
+| 2026-12-01 | `RootScreen` switches between `AuthFlow` (`AuthRoute`) and `AppFlow` (`AppRoute`) on a `SessionState` that the session storage publishes as an `AsyncStream` and `UserRepository.sessionStates()` exposes; view models no longer navigate after log in, sign up or log out (D59) |

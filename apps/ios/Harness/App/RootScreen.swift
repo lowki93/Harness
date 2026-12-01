@@ -1,18 +1,20 @@
-import SwiftRouting
 import SwiftUI
 
-/// Root of the navigation hierarchy: one `RoutingView` opened on the screen the stored session calls for.
+/// Root of the app: switches between the two navigation flows on the session state (D59).
 struct RootScreen: View {
     @State var viewModel: RootViewModel
 
     var body: some View {
         Group {
-            if let route = viewModel.initialRoute {
-                RoutingView(destination: AppRoute.self, root: route)
-            } else {
+            switch viewModel.state {
+            case nil:
                 ProgressView()
+            case .signedOut:
+                AuthFlowScreen()
+            case .signedIn:
+                AppFlowScreen()
             }
         }
-        .task { await viewModel.load() }
+        .task { await viewModel.observe() }
     }
 }

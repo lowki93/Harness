@@ -15,6 +15,7 @@ actor SessionStorageMock: SessionStorage {
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var hasHeld = false
     private var heldContinuation: CheckedContinuation<Void, Never>?
+    private var subscribers: [UUID: AsyncStream<SessionState>.Continuation] = [:]
 
     init(
         session: Session? = nil,
@@ -50,12 +51,21 @@ actor SessionStorageMock: SessionStorage {
         currentGeneration += 1
         if let saveError { throw saveError }
         self.session = session
+        publish(.signedIn(User(email: session.email)))
     }
 
     func clear() async {
         currentGeneration += 1
         clearCount += 1
         session = nil
+        publish(.signedOut)
+    }
+
+    func states() async -> AsyncStream<SessionState> {
+        let (stream, continuation) = AsyncStream.makeStream(of: SessionState.self)
+        continuation.yield(session.map { .signedIn(User(email: $0.email)) } ?? .signedOut)
+        subscribers[UUID()] = continuation
+        return stream
     }
 
     func generation() async -> Int {
@@ -72,6 +82,12 @@ actor SessionStorageMock: SessionStorage {
     func release() {
         heldContinuation?.resume()
         heldContinuation = nil
+    }
+}
+
+private extension SessionStorageMock {
+    func publish(_ state: SessionState) {
+        for continuation in subscribers.values { continuation.yield(state) }
     }
 }
 

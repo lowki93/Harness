@@ -1,12 +1,8 @@
-import SwiftRouting
-import SwiftRoutingTestSupport
 import Testing
 @testable import Harness
 
 @MainActor
 struct SignUpViewModelTests {
-    let router = RouterSpy(root: AppRoute.logIn)
-
     enum Validation {
         @MainActor @Test static func givenDifferentPasswords_whenSubmit_thenShowsMismatchAndSendsNothing() async {
             let repository = AuthRepositoryMock()
@@ -17,7 +13,6 @@ struct SignUpViewModelTests {
 
             #expect(sut.confirmationError == .passwordsDiffer)
             #expect(await repository.calls.isEmpty)
-            #expect(test.updatedRoots.isEmpty)
         }
 
         @MainActor @Test(arguments: ["", "ada", "ada@", "@example.com", "ada@example", "a da@example.com"])
@@ -92,7 +87,7 @@ struct SignUpViewModelTests {
     }
 
     enum Submit {
-        @MainActor @Test static func givenValidInput_whenSubmit_thenSignsUpAndShowsSignedInWithTheEmail() async {
+        @MainActor @Test static func givenValidInput_whenSubmit_thenSignsUpWithTheTrimmedEmail() async {
             let repository = AuthRepositoryMock()
             let test = SignUpViewModelTests()
             let sut = test.makeSUT(repository, email: " ada@example.com ")
@@ -100,7 +95,6 @@ struct SignUpViewModelTests {
             await sut.submit()
 
             #expect(await repository.calls == [.signUp(email: .fixture("ada@example.com"), password: .fixture("secret123"))])
-            #expect(test.updatedRoots == [.signedIn(verifySession: false)])
         }
 
         @MainActor @Test(arguments: [
@@ -123,25 +117,6 @@ struct SignUpViewModelTests {
             #expect(sut.password == "secret123")
             #expect(sut.confirmation == "secret123")
             #expect(!sut.isSending)
-            #expect(test.updatedRoots.isEmpty)
-        }
-    }
-
-    enum Navigation {
-        /// A real `Router` keeps pushed screens on `update(root:)`, so the spy cannot show a leftover Sign up.
-        @MainActor @Test static func givenSignUpPushedOnLogIn_whenSignUpSucceeds_thenStackIsEmptyAndRootIsSignedIn() async {
-            let router = Router(configuration: .default)
-            router.update(root: AppRoute.logIn)
-            router.push(AppRoute.signUp)
-            let sut = SignUpViewModel(repository: AuthRepositoryMock(), router: router)
-            sut.email = "ada@example.com"
-            sut.password = "secret123"
-            sut.confirmation = "secret123"
-
-            await sut.submit()
-
-            #expect(router.pathCount == 0)
-            #expect(router.root.wrapped as? AppRoute == .signedIn(verifySession: false))
         }
     }
 
@@ -167,14 +142,10 @@ struct SignUpViewModelTests {
 
 private extension SignUpViewModelTests {
     func makeSUT(_ repository: AuthRepositoryMock, email: String = "ada@example.com", password: String = "secret123", confirmation: String = "secret123") -> SignUpViewModel {
-        let sut = SignUpViewModel(repository: repository, router: router)
+        let sut = SignUpViewModel(repository: repository)
         sut.email = email
         sut.password = password
         sut.confirmation = confirmation
         return sut
-    }
-
-    var updatedRoots: [AppRoute?] {
-        router.updatedRoots.map { $0 as? AppRoute }
     }
 }

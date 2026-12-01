@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import SwiftRouting
 
 /// What the sign-up screen reports, per field or for the whole form; the text comes from `AuthErrorFormatter` (D52).
 enum SignUpError: Equatable {
@@ -30,11 +29,9 @@ final class SignUpViewModel {
     var canSubmit: Bool { !isSending }
 
     @ObservationIgnored private let repository: any AuthRepository
-    @ObservationIgnored private let router: any RouterModel
 
-    init(repository: any AuthRepository, router: any RouterModel) {
+    init(repository: any AuthRepository) {
         self.repository = repository
-        self.router = router
     }
 
     func submit() async {
@@ -50,10 +47,8 @@ final class SignUpViewModel {
         isSending = true
         defer { isSending = false }
         do {
+            // The saved session changes the session state, which swaps the root (D59).
             try await repository.signUp(email: validEmail, password: validPassword)
-            // Sign up is pushed on Log in and `update(root:)` keeps pushed screens, so pop first.
-            router.popToRoot()
-            router.update(root: AppRoute.signedIn(verifySession: false))
         } catch {
             message = SignUpError(error)
         }

@@ -132,6 +132,54 @@ struct KeychainSessionStorageTests {
         #expect(try await sut.load() == latest)
     }
 
+    @Test(.timeLimit(.minutes(1))) func givenNothingStored_whenStates_thenYieldsSignedOutFirst() async {
+        var states = await sut.states().makeAsyncIterator()
+
+        #expect(await states.next() == .signedOut)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenSavedSession_whenStates_thenYieldsSignedInFirst() async throws {
+        try await sut.save(session)
+        var states = await sut.states().makeAsyncIterator()
+
+        #expect(await states.next() == .signedIn(User(email: "ada@example.com")))
+        await sut.clear()
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenKeychainReadErrorAndStoredEmail_whenStates_thenYieldsSignedInFromTheEmail() async throws {
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.set("ada@example.com", forKey: "session.email")
+        let keychain = TokenKeychainFake(token: "tok_abc123", readError: SessionStorageMockError.unreadable)
+        let sut = KeychainSessionStorage(keychain: keychain, suiteName: suiteName)
+        var states = await sut.states().makeAsyncIterator()
+
+        #expect(await states.next() == .signedIn(User(email: "ada@example.com")))
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenSubscriber_whenSaveThenClear_thenYieldsSignedInThenSignedOut() async throws {
+        var states = await sut.states().makeAsyncIterator()
+        #expect(await states.next() == .signedOut)
+
+        try await sut.save(session)
+        #expect(await states.next() == .signedIn(User(email: "ada@example.com")))
+
+        await sut.clear()
+        #expect(await states.next() == .signedOut)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenTwoSubscribers_whenSave_thenBothReceiveIt() async throws {
+        var first = await sut.states().makeAsyncIterator()
+        var second = await sut.states().makeAsyncIterator()
+        _ = await first.next()
+        _ = await second.next()
+
+        try await sut.save(session)
+
+        #expect(await first.next() == .signedIn(User(email: "ada@example.com")))
+        #expect(await second.next() == .signedIn(User(email: "ada@example.com")))
+        await sut.clear()
+    }
+
     @Test func givenSavedSession_whenInspectKeychainItem_thenAfterFirstUnlockThisDeviceOnly() async throws {
         try await sut.save(session)
         let query: [String: Any] = [

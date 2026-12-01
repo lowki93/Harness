@@ -12,6 +12,8 @@ protocol SessionStorage: Sendable {
     func generation() async -> Int
     /// Clears only when no save or clear happened since `generation` was read; returns whether it cleared.
     func clear(ifGenerationIs generation: Int) async -> Bool
+    /// The current state first, then every change (save, clear); each call is its own subscription (D59).
+    func states() async -> AsyncStream<SessionState>
 }
 
 /// Token in the Keychain, email beside it in `UserDefaults` (D16, D44).
@@ -23,6 +25,9 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
     private let keychain: any TokenKeychain
     private let defaults: UserDefaults
     private var currentGeneration = 0
+    private var subscribers: [UUID: AsyncStream<SessionState>.Continuation] = [:]
+    /// What subscribers last saw, so a clear that changes nothing (half a session found on load) is not published.
+    private var lastPublished: SessionState?
 
     /// Always owns a named suite, so the email never lands in `UserDefaults.standard`.
     init(keychain: any TokenKeychain, suiteName: String) {
@@ -46,6 +51,10 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
         return Session(token: token, email: email)
     }
 
+    deinit {
+        for continuation in subscribers.values { continuation.finish() }
+    }
+
     func token() async throws -> String? {
         try keychain.token()
     }
@@ -58,12 +67,14 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
         currentGeneration += 1
         try keychain.setToken(session.token)
         defaults.set(session.email, forKey: Self.emailKey)
+        publish(.signedIn(User(email: session.email)))
     }
 
     func clear() async {
         currentGeneration += 1
         try? keychain.removeToken()
         defaults.removeObject(forKey: Self.emailKey)
+        publish(.signedOut)
     }
 
     func generation() async -> Int {
@@ -74,5 +85,45 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
         guard currentGeneration == generation else { return false }
         await clear()
         return true
+    }
+}
+
+extension KeychainSessionStorage {
+    func states() async -> AsyncStream<SessionState> {
+        // Read before subscribing, with no suspension in between, so no change is missed or repeated.
+        let initial = await currentState()
+        lastPublished = initial
+        let id = UUID()
+        let (stream, continuation) = AsyncStream.makeStream(of: SessionState.self)
+        continuation.yield(initial)
+        subscribers[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            guard let self else { return }
+            Task { await self.unsubscribe(id) }
+        }
+        return stream
+    }
+}
+
+private extension KeychainSessionStorage {
+    /// A read error never signs the user out (D44): fall back to the email kept beside the token.
+    func currentState() async -> SessionState {
+        let email: String?
+        do {
+            email = try await load()?.email
+        } catch {
+            email = await storedEmail()
+        }
+        return email.map { .signedIn(User(email: $0)) } ?? .signedOut
+    }
+
+    func publish(_ state: SessionState) {
+        guard state != lastPublished else { return }
+        lastPublished = state
+        for continuation in subscribers.values { continuation.yield(state) }
+    }
+
+    func unsubscribe(_ id: UUID) {
+        subscribers[id] = nil
     }
 }

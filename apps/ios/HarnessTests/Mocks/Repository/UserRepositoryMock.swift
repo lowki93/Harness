@@ -8,6 +8,7 @@ actor UserRepositoryMock: UserRepository {
         case currentUser
         case refreshCurrentUser
         case consumeSignOutReason
+        case sessionStates
     }
 
     private(set) var calls: [Call] = []
@@ -17,6 +18,8 @@ actor UserRepositoryMock: UserRepository {
     nonisolated let heldCallStarted: AsyncStream<Void>
 
     private let startedContinuation: AsyncStream<Void>.Continuation
+    private let states: AsyncStream<SessionState>
+    private let statesContinuation: AsyncStream<SessionState>.Continuation
     private let currentUserValue: User?
     private let refreshResult: Result<User, AuthError>
     private let signOutReason: SignOutReason?
@@ -30,6 +33,7 @@ actor UserRepositoryMock: UserRepository {
         holdsRefresh: Bool = false
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
+        (states, statesContinuation) = AsyncStream.makeStream()
         self.currentUserValue = currentUser
         self.refreshResult = refreshResult
         self.signOutReason = signOutReason
@@ -48,6 +52,21 @@ actor UserRepositoryMock: UserRepository {
             refreshWasCancelled = Task.isCancelled
         }
         return try refreshResult.get()
+    }
+
+    func sessionStates() async -> AsyncStream<SessionState> {
+        calls.append(.sessionStates)
+        return states
+    }
+
+    /// Publishes a state to the one subscriber.
+    func emit(_ state: SessionState) {
+        statesContinuation.yield(state)
+    }
+
+    /// Ends the published stream, so a subscriber's loop returns.
+    func finishStates() {
+        statesContinuation.finish()
     }
 
     func consumeSignOutReason() async -> SignOutReason? {

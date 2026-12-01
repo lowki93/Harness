@@ -37,10 +37,12 @@ Swift and SwiftUI coding rules for the iOS app in `apps/ios/` (iOS 18, Swift 6).
 All app navigation uses the SwiftRouting library (https://github.com/lowki93/swift-routing).
 
 - Routes are `Route` enums.
-- `RoutingView` sits at the root of the navigation hierarchy.
+- Two flows, each with its own `RoutingView` and route enum: `AuthFlow` (`AuthRoute { logIn, signUp }`, `App/Auth/`) and `AppFlow` (`AppRoute { home }`, `App/Main/`). Signed-in and signed-out routes never share an enum (D59).
+- `RootScreen` switches between the flows on `RootViewModel.state` (`SessionState`, `nil` until the first value), which follows `UserRepository.sessionStates()`. View models never navigate after log in, sign up or log out: the state change swaps the root.
+- Inside a flow, `RoutingView` sits at the root of its hierarchy.
 - `Router` performs push and present.
 - No raw `NavigationStack` or `NavigationLink(destination:)` for app navigation.
-- The SPM package is a dependency of the app target; routes and destinations live in `App/` (`AppRoute`, `AppRoute+Destination`).
+- The SPM package is a dependency of the app target; routes and destinations live in `App/<Flow>/` (`<Name>Route`, `<Name>Route+Destination`, `<Name>FlowScreen`).
 - Check the `swift-routing` skill for the exact API (routes, `TabRouter`, deeplinks, `@Routable` macros) before writing navigation code. Do not guess signatures.
 
 ## 6) Networking

@@ -9,6 +9,8 @@ protocol UserRepository: Sendable {
     func refreshCurrentUser() async throws(AuthError) -> User
     /// Why the last refresh ended the session, once: the next call returns `nil` (D58).
     func consumeSignOutReason() async -> SignOutReason?
+    /// The session state first, then every change: signed in on save, signed out on clear (D59).
+    func sessionStates() async -> AsyncStream<SessionState>
 }
 
 actor DefaultUserRepository: UserRepository {
@@ -57,6 +59,10 @@ actor DefaultUserRepository: UserRepository {
             }
             throw error
         }
+    }
+
+    func sessionStates() async -> AsyncStream<SessionState> {
+        await storage.states()
     }
 
     func consumeSignOutReason() async -> SignOutReason? {
