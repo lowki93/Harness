@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
+import { Button } from "../components/Button"
 import { logOut } from "../services/requests/auth"
 import { useSession } from "../services/session"
 
@@ -8,12 +9,15 @@ export const SignedInPage = () => {
   const mutation = useMutation({ mutationFn: logOut, onSettled: () => signOut() })
 
   return (
-    <section>
-      <h2>Signed in</h2>
-      <p>{email}</p>
-      <button type="button" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+    <section className="page">
+      <h1 className="page-title">Welcome back</h1>
+      <div className="account-card">
+        <p className="account-label">Signed in as</p>
+        <p className="mono">{email}</p>
+      </div>
+      <Button variant="secondary" loading={mutation.isPending} onClick={() => mutation.mutate()}>
         Log out
-      </button>
+      </Button>
     </section>
   )
 }

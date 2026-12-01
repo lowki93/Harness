@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
 
@@ -106,6 +106,45 @@ describe("SignUpPage", () => {
     expect(signUpCalls(fetch)).toHaveLength(0)
   })
 
+  test("shows the 8 to 128 characters hint under the password", () => {
+    stubApi()
+    renderAt("/signup")
+
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("8 to 128 characters")
+  })
+
+  test("marks the invalid password and confirmation fields", async () => {
+    stubApi()
+    renderAt("/signup")
+
+    fillAndSubmit("ada@example.com", "short", "other")
+    await flush()
+
+    expect(screen.getByLabelText("Password")).toBeInvalid()
+    expect(screen.getByLabelText("Confirm password")).toBeInvalid()
+    expect(screen.getByLabelText("Email")).toBeValid()
+  })
+
+  test("shows the sign-up rule in the banner when the server answers invalid_input", async () => {
+    stubApi({ [signUpPath]: () => Response.json({ code: "invalid_input" }, { status: 400 }) })
+    renderAt("/signup")
+
+    fillAndSubmit("ada@example.com", "correct horse", "correct horse")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Enter a valid email address and a password of 8 to 128 characters",
+    )
+  })
+
+  test("shows the footer link back to Log in", () => {
+    stubApi()
+    renderAt("/signup")
+
+    expect(screen.getByText("Already have an account?")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute("href", "/login")
+    expect(screen.getByRole("heading", { level: 1, name: "Sign up" })).toBeInTheDocument()
+  })
+
   test("shows the taken-email message on a 409", async () => {
     stubApi({ [signUpPath]: () => Response.json({ code: "email_taken" }, { status: 409 }) })
     renderAt("/signup")
@@ -141,7 +180,9 @@ describe("SignUpPage", () => {
 
     fillAndSubmit("ada@example.com", "correct horse", "correct horse")
 
-    expect(await screen.findByRole("button", { name: "Signing up…" })).toBeDisabled()
+    const button = await screen.findByRole("button", { name: "Sign up" })
+    await waitFor(() => expect(button).toBeDisabled())
+    expect(button).toHaveAttribute("aria-busy", "true")
   })
 
   test("labels the fields for autofill", () => {

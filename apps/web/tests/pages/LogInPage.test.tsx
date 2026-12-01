@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
 
@@ -106,11 +106,25 @@ describe("LogInPage", () => {
     expect(window.location.pathname).toBe("/login")
   })
 
-  test("asks for the email and password on a 400 without revealing the sign-up password rule", async () => {
-    stubApi({ [logInPath]: () => Response.json({ code: "invalid_input" }, { status: 400 }) })
+  test("shows Enter your email and password locally and sends no request when a field is empty", async () => {
+    const fetch = stubApi()
     renderAt("/login")
 
     fillAndSubmit("", "")
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter your email and password")
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } })
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter your email and password")
+    await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+    expect(fetch.mock.calls.filter(([call]) => new URL(call.url).pathname === logInPath)).toHaveLength(0)
+  })
+
+  test("shows Enter your email and password when the server answers invalid_input, without the sign-up rule", async () => {
+    stubApi({ [logInPath]: () => Response.json({ code: "invalid_input" }, { status: 400 }) })
+    renderAt("/login")
+
+    fillAndSubmit("ada@example.com", "x")
 
     const alert = await screen.findByRole("alert")
     expect(alert).toHaveTextContent("Enter your email and password")
@@ -154,14 +168,25 @@ describe("LogInPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
   })
 
-  test("disables the submit button and shows progress while sending", async () => {
+  test("keeps the Log in label, busy and disabled while sending", async () => {
     stubApi({ [logInPath]: () => new Promise<Response>(() => {}) })
     renderAt("/login")
 
     fillAndSubmit("ada@example.com", "correct horse")
 
-    const button = await screen.findByRole("button", { name: "Logging in…" })
-    expect(button).toBeDisabled()
+    const button = await screen.findByRole("button", { name: "Log in" })
+    await waitFor(() => expect(button).toBeDisabled())
+    expect(button).toHaveAttribute("aria-busy", "true")
+  })
+
+  test("shows the footer prompt and a brand header with a Log in heading", () => {
+    stubApi()
+    renderAt("/login")
+
+    expect(screen.getByText("No account yet?")).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: "Log in" })).toBeInTheDocument()
+    expect(screen.getByText("Harness")).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Harness" })).not.toBeInTheDocument()
   })
 
   test("labels the fields for autofill and submits through a form", () => {

@@ -55,6 +55,28 @@ describe("SignedInPage", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
   })
 
+  test("shows Signed in as with the email in a card and Log out as a secondary button", () => {
+    stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
+
+    renderAt("/")
+
+    expect(screen.getByText("Signed in as")).toBeInTheDocument()
+    expect(screen.getByText("ada@example.com")).toHaveClass("mono")
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Log out" })).toHaveAttribute("data-variant", "secondary")
+  })
+
+  test("keeps the Log out label, busy and disabled while the request is pending", async () => {
+    stubApi({ [mePath]: () => new Promise<Response>(() => {}), [logOutPath]: () => new Promise<Response>(() => {}) })
+    renderAt("/")
+
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }))
+
+    const button = await screen.findByRole("button", { name: "Log out" })
+    await waitFor(() => expect(button).toBeDisabled())
+    expect(button).toHaveAttribute("aria-busy", "true")
+  })
+
   test("stays signed in when the session check succeeds", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json({ email: "ada@example.com" }) })
 

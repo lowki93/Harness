@@ -1,6 +1,9 @@
 import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
+import { Button } from "../components/Button"
+import { ErrorBanner } from "../components/ErrorBanner"
 import { PasswordField } from "../components/PasswordField"
+import { TextField } from "../components/TextField"
 import { signUpErrorMessage } from "../services/messages"
 import { signUp } from "../services/requests/auth"
 import { followLink } from "../services/router"
@@ -38,32 +41,17 @@ export const SignUpPage = () => {
   }
 
   return (
-    <section>
-      <h2>Sign up</h2>
-      <form onSubmit={submit} noValidate>
-        <div>
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            aria-invalid={errors.email !== undefined}
-            aria-describedby={errors.email ? "email-error" : undefined}
-          />
-          {errors.email ? (
-            <p id="email-error" role="alert">
-              {errors.email}
-            </p>
-          ) : null}
-        </div>
+    <section className="page">
+      <h1 className="page-title">Sign up</h1>
+      <form className="page-form" onSubmit={submit} noValidate>
+        <TextField id="email" label="Email" type="email" autoComplete="email" value={email} onChange={setEmail} error={errors.email} />
         <PasswordField
           id="password"
           label="Password"
           autoComplete="new-password"
           value={password}
           onChange={setPassword}
+          hint="8 to 128 characters"
           error={errors.password}
         />
         <PasswordField
@@ -74,12 +62,12 @@ export const SignUpPage = () => {
           onChange={setConfirmation}
           error={errors.confirmation}
         />
-        {mutation.isError ? <p role="alert">{signUpErrorMessage(mutation.error)}</p> : null}
-        <button type="submit" disabled={mutation.isPending} aria-busy={mutation.isPending}>
-          {mutation.isPending ? "Signing up…" : "Sign up"}
-        </button>
+        {mutation.isError ? <ErrorBanner>{signUpErrorMessage(mutation.error)}</ErrorBanner> : null}
+        <Button type="submit" loading={mutation.isPending}>
+          Sign up
+        </Button>
       </form>
-      <p>
+      <p className="page-footer">
         Already have an account?{" "}
         <a href="/login" onClick={followLink("/login")}>
           Log in

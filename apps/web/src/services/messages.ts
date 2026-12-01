@@ -2,6 +2,8 @@ import { HttpError } from "./requests/errors"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
 
+export const emptyLogInMessage = "Enter your email and password"
+
 const genericMessage = "Something went wrong, try again later"
 
 const messageFor = (error: unknown, invalidInputMessage: string) => {
@@ -25,7 +27,7 @@ const messageFor = (error: unknown, invalidInputMessage: string) => {
 }
 
 // Maps a failed log-in call to its English copy by error code; it never reveals the sign-up password rule (D10, D32).
-export const logInErrorMessage = (error: unknown) => messageFor(error, "Enter your email and password")
+export const logInErrorMessage = (error: unknown) => messageFor(error, emptyLogInMessage)
 
 // Maps a failed sign-up call to its English copy by error code (D13, D24, D28).
 export const signUpErrorMessage = (error: unknown) =>
