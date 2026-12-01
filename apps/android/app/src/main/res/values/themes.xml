@@ -3,6 +3,8 @@
     <!-- DeviceDefault follows the system light/dark appearance; the window background is set per mode so the first frame matches HarnessTheme. -->
     <style name="Theme.Harness" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

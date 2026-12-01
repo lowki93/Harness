@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What the sign-up screen reports, per field or for the whole form; the text comes from `AuthErrorFormatter` (D52). */
-internal enum class SignUpError { InvalidEmail, InvalidPassword, PasswordsDiffer, EmailTaken, TooManyAttempts, Unexpected }
+internal enum class SignUpError { InvalidEmail, InvalidPassword, InvalidInput, PasswordsDiffer, EmailTaken, TooManyAttempts, Unexpected }
 
 internal data class SignUpUiState(
     val email: String = "",
@@ -82,6 +82,7 @@ internal class SignUpViewModel(
 }
 
 private fun AuthError.toSignUpError(): SignUpError = when (this) {
+    AuthError.InvalidInput -> SignUpError.InvalidInput
     AuthError.EmailTaken -> SignUpError.EmailTaken
     AuthError.TooManyAttempts -> SignUpError.TooManyAttempts
     else -> SignUpError.Unexpected

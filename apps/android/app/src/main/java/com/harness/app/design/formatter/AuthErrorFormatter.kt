@@ -22,6 +22,7 @@ internal object AuthErrorFormatter {
             R.string.auth_error_invalid_password,
             listOf(Password.MINIMUM_LENGTH, Password.MAXIMUM_LENGTH),
         )
+        SignUpError.InvalidInput -> StringMessage(R.string.auth_error_sign_up_invalid_input)
         SignUpError.PasswordsDiffer -> StringMessage(R.string.auth_error_passwords_differ)
         SignUpError.EmailTaken -> StringMessage(R.string.auth_error_email_taken)
         SignUpError.TooManyAttempts -> StringMessage(R.string.auth_error_too_many_attempts)

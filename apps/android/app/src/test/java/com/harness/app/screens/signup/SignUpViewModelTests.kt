@@ -113,7 +113,7 @@ class SignUpViewModelTests {
                 AuthError.EmailTaken to SignUpError.EmailTaken,
                 AuthError.TooManyAttempts to SignUpError.TooManyAttempts,
                 AuthError.Transport to SignUpError.Unexpected,
-                AuthError.InvalidInput to SignUpError.Unexpected,
+                AuthError.InvalidInput to SignUpError.InvalidInput,
                 AuthError.Unexpected to SignUpError.Unexpected,
             )
             for ((error, expected) in expectations) {

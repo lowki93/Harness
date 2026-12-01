@@ -7,7 +7,9 @@
     <string name="auth_hide_password">Masquer le mot de passe</string>
     <string name="auth_log_in">Se connecter</string>
     <string name="auth_sign_up">S\'inscrire</string>
-    <string name="auth_create_account">Créer un compte</string>
+    <string name="auth_no_account_yet">Pas encore de compte ? </string>
+    <string name="auth_have_account">Vous avez déjà un compte ? </string>
+    <string name="auth_password_hint">De 8 à 128 caractères</string>
     <string name="auth_signed_in_as">Connecté en tant que</string>
     <string name="auth_log_out">Se déconnecter</string>
 
@@ -15,6 +17,7 @@
     <string name="auth_error_incorrect_credentials">E-mail ou mot de passe incorrect</string>
     <string name="auth_error_invalid_email">Saisissez une adresse e-mail valide</string>
     <string name="auth_error_invalid_password">Le mot de passe doit contenir de %1$d à %2$d caractères</string>
+    <string name="auth_error_sign_up_invalid_input">Saisissez une adresse e-mail valide et un mot de passe de 8 à 128 caractères</string>
     <string name="auth_error_passwords_differ">Les mots de passe ne correspondent pas</string>
     <string name="auth_error_email_taken">Un compte existe déjà avec cet e-mail</string>
     <string name="auth_error_too_many_attempts">Trop de tentatives, réessayez plus tard</string>

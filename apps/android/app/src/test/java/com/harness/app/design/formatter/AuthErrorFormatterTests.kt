@@ -34,6 +34,7 @@ class AuthErrorFormatterTests {
                 SignUpError.InvalidEmail to StringMessage(R.string.auth_error_invalid_email),
                 SignUpError.InvalidPassword to StringMessage(R.string.auth_error_invalid_password, listOf(8, 128)),
                 SignUpError.PasswordsDiffer to StringMessage(R.string.auth_error_passwords_differ),
+                SignUpError.InvalidInput to StringMessage(R.string.auth_error_sign_up_invalid_input),
                 SignUpError.EmailTaken to StringMessage(R.string.auth_error_email_taken),
                 SignUpError.TooManyAttempts to StringMessage(R.string.auth_error_too_many_attempts),
                 SignUpError.Unexpected to StringMessage(R.string.auth_error_unexpected),
