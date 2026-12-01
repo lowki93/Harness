@@ -2,16 +2,22 @@ import Foundation
 @testable import Harness
 
 /// In-memory session storage that records how often it was cleared.
-/// `holdsFirstLoad` suspends the first `load()` after it read the session, until `release()`, so a late load can be simulated.
+/// A held call suspends until `release()`: `.firstLoad` after the first `load()` read the session, so a late load can be simulated;
+/// `.clear` after a clear published signed out, so a subscriber can act before the clear returns.
 actor SessionStorageMock: SessionStorage {
+    enum Held {
+        case firstLoad
+        case clear
+    }
+
     private(set) var session: Session?
     private(set) var clearCount = 0
     private var currentGeneration = 0
-    /// Yields once when the held load starts waiting.
-    nonisolated let heldLoadStarted: AsyncStream<Void>
+    /// Yields once each time a held call starts waiting.
+    nonisolated let heldCallStarted: AsyncStream<Void>
     private let saveError: (any Error)?
     private let loadError: (any Error)?
-    private let holdsFirstLoad: Bool
+    private let held: Held?
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var hasHeld = false
     private var heldContinuation: CheckedContinuation<Void, Never>?
@@ -21,24 +27,21 @@ actor SessionStorageMock: SessionStorage {
         session: Session? = nil,
         saveError: (any Error)? = nil,
         loadError: (any Error)? = nil,
-        holdsFirstLoad: Bool = false
+        holds held: Held? = nil
     ) {
-        (heldLoadStarted, startedContinuation) = AsyncStream.makeStream()
+        (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.session = session
         self.saveError = saveError
         self.loadError = loadError
-        self.holdsFirstLoad = holdsFirstLoad
+        self.held = held
     }
 
     func load() async throws -> Session? {
         if let loadError { throw loadError }
         let snapshot = session
-        if holdsFirstLoad, !hasHeld {
+        if held == .firstLoad, !hasHeld {
             hasHeld = true
-            await withCheckedContinuation { continuation in
-                heldContinuation = continuation
-                startedContinuation.yield()
-            }
+            await hold()
         }
         return snapshot
     }
@@ -59,6 +62,7 @@ actor SessionStorageMock: SessionStorage {
         clearCount += 1
         session = nil
         publish(.signedOut)
+        if held == .clear { await hold() }
     }
 
     func states() async -> AsyncStream<SessionState> {
@@ -86,6 +90,13 @@ actor SessionStorageMock: SessionStorage {
 }
 
 private extension SessionStorageMock {
+    func hold() async {
+        await withCheckedContinuation { continuation in
+            heldContinuation = continuation
+            startedContinuation.yield()
+        }
+    }
+
     func publish(_ state: SessionState) {
         for continuation in subscribers.values { continuation.yield(state) }
     }

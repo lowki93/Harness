@@ -122,6 +122,22 @@ struct UserRepositoryTests {
             #expect(await sut.consumeSignOutReason() == nil)
         }
 
+        /// Log in reads the reason as soon as signed out is published, so it is recorded before the clear (D58).
+        @Test static func givenSessionExpired_whenConsumedWhileTheClearPublishes_thenReturnsExpired() async {
+            let service = UserNetworkServiceMock(meResult: .failure(.sessionExpired))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored, holds: .clear)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            let refresh = Task { try await sut.refreshCurrentUser() }
+            var started = storage.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            let reason = await sut.consumeSignOutReason()
+            await storage.release()
+            _ = await refresh.result
+
+            #expect(reason == .sessionExpired)
+        }
+
         @Test static func givenNothingRefreshed_whenConsume_thenNil() async {
             let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: SessionStorageMock())
 
@@ -154,12 +170,12 @@ struct UserRepositoryTests {
         @Test static func givenLogOutAndLogInDuringStorageLoad_whenLateExpiredArrives_thenNewerSessionIsKept() async throws {
             let bob = Session(token: "tok_bob", email: "bob@example.com")
             let service = UserNetworkServiceMock(meResult: .failure(.sessionExpired))
-            let storage = SessionStorageMock(session: UserRepositoryTests.stored, holdsFirstLoad: true)
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored, holds: .firstLoad)
             let auth = DefaultAuthRepository(networkService: AuthNetworkServiceMock(sessionResult: .success(bob)), storage: storage)
             let sut = DefaultUserRepository(networkService: service, storage: storage)
 
             let refresh = Task { try await sut.refreshCurrentUser() }
-            var started = storage.heldLoadStarted.makeAsyncIterator()
+            var started = storage.heldCallStarted.makeAsyncIterator()
             await started.next()
             await auth.logOut()
             try await auth.logIn(email: .fixture("bob@example.com"), password: "secret123")

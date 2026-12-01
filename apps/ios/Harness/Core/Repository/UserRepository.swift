@@ -52,10 +52,14 @@ actor DefaultUserRepository: UserRepository {
         do {
             return try await networkService.me()
         } catch {
-            if error == .sessionExpired || error == .signedOut {
-                let didClear = await storage.clear(ifGenerationIs: startedAt)
-                // Only a refresh that really ended the session explains the sign-out; a silent one records nothing.
-                if didClear, error == .sessionExpired { signOutReason = .sessionExpired }
+            switch error {
+            case .sessionExpired:
+                await endSession(ifGenerationIs: startedAt, reason: .sessionExpired)
+            case .signedOut:
+                // A silent sign-out records nothing.
+                await endSession(ifGenerationIs: startedAt, reason: nil)
+            default:
+                break
             }
             throw error
         }
@@ -68,5 +72,17 @@ actor DefaultUserRepository: UserRepository {
     func consumeSignOutReason() async -> SignOutReason? {
         defer { signOutReason = nil }
         return signOutReason
+    }
+}
+
+private extension DefaultUserRepository {
+    /// The reason is recorded before the clear publishes signed out, so Log in finds it whenever it asks (D58),
+    /// and is rolled back when the session changed meanwhile: only a refresh that really ended the session explains it.
+    func endSession(ifGenerationIs generation: Int, reason: SignOutReason?) async {
+        let previous = signOutReason
+        if let reason { signOutReason = reason }
+        if await !storage.clear(ifGenerationIs: generation) {
+            signOutReason = previous
+        }
     }
 }
