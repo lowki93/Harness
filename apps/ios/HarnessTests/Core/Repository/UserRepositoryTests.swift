@@ -5,37 +5,6 @@ import Testing
 struct UserRepositoryTests {
     private static let stored = Session(token: "tok_abc123", email: "ada@example.com")
 
-    enum CurrentUser {
-        @Test static func givenStoredSession_whenCurrentUser_thenReturnsEmail() async {
-            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
-            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage)
-
-            #expect(await sut.currentUser() == User(email: "ada@example.com"))
-        }
-
-        @Test static func givenNoSession_whenCurrentUser_thenNil() async {
-            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: SessionStorageMock())
-
-            #expect(await sut.currentUser() == nil)
-        }
-
-        @Test static func givenStorageReadErrorAndStoredEmail_whenCurrentUser_thenReturnsUserAndKeepsSession() async {
-            let storage = SessionStorageMock(session: UserRepositoryTests.stored, loadError: SessionStorageMockError.unreadable)
-            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage)
-
-            #expect(await sut.currentUser() == User(email: "ada@example.com"))
-            #expect(await storage.clearCount == 0)
-        }
-
-        @Test static func givenStorageReadErrorAndNoStoredEmail_whenCurrentUser_thenNil() async {
-            let storage = SessionStorageMock(loadError: SessionStorageMockError.unreadable)
-            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage)
-
-            #expect(await sut.currentUser() == nil)
-            #expect(await storage.clearCount == 0)
-        }
-    }
-
     enum Refresh {
         @Test static func givenValidSession_whenRefresh_thenReturnsUserAndKeepsSession() async throws {
             let service = UserNetworkServiceMock()

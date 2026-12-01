@@ -199,6 +199,15 @@ struct KeychainSessionStorageTests {
         #expect(await states.next() == .signedIn(User(email: "ada@example.com")))
     }
 
+    @Test(.timeLimit(.minutes(1))) func givenKeychainReadErrorAndNoStoredEmail_whenStates_thenYieldsSignedOutAndKeepsTheToken() async {
+        let keychain = TokenKeychainFake(token: "tok_abc123", readError: SessionStorageMockError.unreadable)
+        let sut = KeychainSessionStorage(keychain: keychain, suiteName: suiteName)
+        var states = await sut.states().makeAsyncIterator()
+
+        #expect(await states.next() == .signedOut)
+        #expect(keychain.removeCount == 0)
+    }
+
     @Test(.timeLimit(.minutes(1))) func givenSubscriber_whenSaveThenClear_thenYieldsSignedInThenSignedOut() async throws {
         var states = await sut.states().makeAsyncIterator()
         #expect(await states.next() == .signedOut)

@@ -52,10 +52,6 @@ actor SessionStorageMock: SessionStorage {
         return snapshot
     }
 
-    func storedEmail() async -> String? {
-        session?.email
-    }
-
     func save(_ session: Session) async throws {
         currentGeneration += 1
         if let saveError { throw saveError }

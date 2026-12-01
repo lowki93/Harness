@@ -4,8 +4,6 @@ import Foundation
 protocol SessionStorage: Sendable {
     /// `nil` when nothing (or only half a session) is stored; throws when the store cannot be read, without touching it.
     func load() async throws -> Session?
-    /// The email kept beside the token, readable even when the Keychain is not; `nil` when none.
-    func storedEmail() async -> String?
     func save(_ session: Session) async throws
     /// Saves only when no save or clear happened since `generation` was read; returns whether it saved.
     func save(_ session: Session, ifGenerationIs generation: Int) async throws -> Bool
@@ -15,6 +13,7 @@ protocol SessionStorage: Sendable {
     /// Clears only when no save or clear happened since `generation` was read; returns whether it cleared.
     func clear(ifGenerationIs generation: Int) async -> Bool
     /// The current state first, then every change (save, clear); each call is its own subscription (D59).
+    /// A Keychain read error falls back to the stored email, so it never signs the user out (D44).
     func states() async -> AsyncStream<SessionState>
 }
 
@@ -64,6 +63,7 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
         return token
     }
 
+    /// The email kept beside the token, readable even when the Keychain is not; `nil` when none.
     func storedEmail() async -> String? {
         defaults.string(forKey: Self.emailKey)
     }

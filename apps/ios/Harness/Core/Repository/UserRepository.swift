@@ -1,9 +1,7 @@
 import Foundation
 
-/// The signed-in user, from local storage or checked against the API (D57).
+/// The signed-in user, checked against the API, and the session state that carries it (D57, D59).
 protocol UserRepository: Sendable {
-    /// The user from local storage, without any request (works offline).
-    func currentUser() async -> User?
     /// Checks the stored session against the API and returns the user.
     /// An expired or rejected session is cleared; a transport error keeps it.
     func refreshCurrentUser() async throws(AuthError) -> User
@@ -22,18 +20,6 @@ actor DefaultUserRepository: UserRepository {
     init(networkService: any UserNetworkService, storage: any SessionStorage) {
         self.networkService = networkService
         self.storage = storage
-    }
-
-    func currentUser() async -> User? {
-        // A read error never signs the user out (D44): fall back to the email kept beside the token.
-        // refreshCurrentUser() then reports the unreadable store as a transport error and the session stays.
-        let email: String?
-        do {
-            email = try await storage.load()?.email
-        } catch {
-            email = await storage.storedEmail()
-        }
-        return email.map { User(email: $0) }
     }
 
     func refreshCurrentUser() async throws(AuthError) -> User {
