@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Web log in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5DCAA5}a:hover{color:#9FE1CB}
+input::placeholder{color:inherit}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 64px 24px 24px; display: flex; flex-direction: column; align-items: center; gap: 28px; background: {{t.bg}}; color: {{t.text}}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<div style="display: flex; gap: 12px; align-items: center">
+<div style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 9px; border: 1.5px solid {{t.accent}}; display: flex; align-items: center; justify-content: center">
+<span style="font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace; font-size: 17px; font-weight: 600; color: {{t.accent}}">H_</span>
+</div>
+<span style="font-size: 17px; font-weight: 600">Harness</span>
+</div>
+<main style="width: 100%; max-width: 400px; box-sizing: border-box; padding: 32px; border-radius: 12px; background: {{t.surface}}; border: 1px solid {{t.border}}; display: flex; flex-direction: column; gap: 24px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em">Log in</h1>
+<form style="display: flex; flex-direction: column; gap: 16px; margin: 0">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="email" style="font-size: 13px; color: {{t.text2}}">Email</label>
+<input id="email" type="email" placeholder="name@example.com" style="height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: 1px solid {{t.fieldBorder}}; background: {{t.field}}; color: {{t.muted}}; font-size: 16px; font-family: inherit" />
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="password" style="font-size: 13px; color: {{t.text2}}">Password</label>
+<div style="height: 48px; box-sizing: border-box; padding: 0 2px 0 14px; border-radius: 8px; border: 2px solid {{t.accent}}; outline: 2px solid {{t.focusHalo}}; background: {{t.field}}; display: flex; align-items: center">
+<input id="password" type="text" placeholder="" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit" />
+<button type="button" aria-label="Show password" style="width: 44px; height: 44px; border: 0; background: transparent; color: {{t.text2}}; display: flex; align-items: center; justify-content: center; padding: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+</button>
+</div>
+<span style="font-size: 12px; color: {{t.text2}}; font-family: ui-monospace, 'SF Mono', Menlo, monospace">focus state shown</span>
+</div>
+<button type="submit" style="height: 52px; margin-top: 8px; border-radius: 8px; border: 0; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 16px; font-weight: 600; font-family: inherit">Log in</button>
+</form>
+<p style="margin: 0; text-align: center; font-size: 15px; color: {{t.text2}}">No account yet? <a href="#" style="color: {{t.accent}}; font-weight: 600; text-decoration: none">Sign up</a></p>
+</main>
+<footer role="status" style="margin-top: auto; display: flex; gap: 8px; align-items: center; font-size: 12px; color: {{t.text2}}; font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace">
+<span style="width: 8px; height: 8px; border-radius: 4px; background: {{t.accent}}"></span>
+<span>API: ok</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const T = {
+dark: { bg: '#0E1211', surface: '#161C1A', border: '#26302D', field: '#1B2220', fieldBorder: '#5E716B', text: '#E6F2EE', text2: '#9DB3AC', muted: '#7E948E', accent: '#5DCAA5', onAccent: '#04342C', focusHalo: 'rgba(93,202,165,0.25)' },
+light: { bg: '#F5F8F7', surface: '#FFFFFF', border: '#D5DEDB', field: '#FFFFFF', fieldBorder: '#7A8C87', text: '#0F1A17', text2: '#4A5E58', muted: '#5F716C', accent: '#0F6E56', onAccent: '#FFFFFF', focusHalo: 'rgba(15,110,86,0.2)' }
+};
+return { t: T[this.props.mode ?? 'dark'] ?? T.dark };
+}
+}
+</script>
+</body>
+</html>
