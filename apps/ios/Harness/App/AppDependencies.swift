@@ -43,8 +43,8 @@ final class AppDependencies {
         SignUpViewModel(repository: makeAuthRepository())
     }
 
-    func makeSignedInViewModel() -> SignedInViewModel {
-        SignedInViewModel(userRepository: makeUserRepository(), authRepository: makeAuthRepository())
+    func makeSignedInViewModel(user: User) -> SignedInViewModel {
+        SignedInViewModel(user: user, authRepository: makeAuthRepository())
     }
 
     // MARK: - Repositories

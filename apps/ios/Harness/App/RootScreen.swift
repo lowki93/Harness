@@ -11,8 +11,8 @@ struct RootScreen: View {
                 ProgressView()
             case .signedOut:
                 AuthFlowScreen()
-            case .signedIn:
-                AppFlowScreen()
+            case .signedIn(let user):
+                AppFlowScreen(user: user)
             }
         }
         .task { await viewModel.observe() }

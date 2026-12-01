@@ -3,21 +3,15 @@ import Observation
 @MainActor
 @Observable
 final class SignedInViewModel {
-    /// `nil` until the stored user is read.
-    private(set) var email: String?
+    /// From the signed-in state that shows this screen, so it is there on the first frame.
+    let email: String
     private(set) var isLoggingOut = false
 
-    @ObservationIgnored private let userRepository: any UserRepository
     @ObservationIgnored private let authRepository: any AuthRepository
 
-    init(userRepository: any UserRepository, authRepository: any AuthRepository) {
-        self.userRepository = userRepository
+    init(user: User, authRepository: any AuthRepository) {
+        self.email = user.email
         self.authRepository = authRepository
-    }
-
-    /// Shows the user kept on the device, without any request.
-    func load() async {
-        email = await userRepository.currentUser()?.email
     }
 
     /// The repository always clears the local session, even when the API call fails;

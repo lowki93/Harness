@@ -3,19 +3,12 @@ import Testing
 
 @MainActor
 struct SignedInViewModelTests {
-    enum Load {
-        @MainActor @Test static func givenStoredUser_whenLoad_thenShowsItsEmail() async {
-            let sut = makeSUT(UserRepositoryMock(currentUser: User(email: "ada@example.com")))
-
-            await sut.load()
+    enum Email {
+        /// The user comes from the signed-in state, so the email shows on the first frame (no storage read).
+        @MainActor @Test static func givenSignedInUser_whenCreated_thenShowsItsEmail() {
+            let sut = makeSUT(user: User(email: "ada@example.com"))
 
             #expect(sut.email == "ada@example.com")
-        }
-
-        @MainActor @Test static func givenNothingLoaded_whenCreated_thenHasNoEmail() {
-            let sut = makeSUT()
-
-            #expect(sut.email == nil)
         }
     }
 
@@ -52,6 +45,6 @@ struct SignedInViewModelTests {
     }
 }
 
-@MainActor private func makeSUT(_ users: UserRepositoryMock = UserRepositoryMock(), auth: AuthRepositoryMock = AuthRepositoryMock()) -> SignedInViewModel {
-    SignedInViewModel(userRepository: users, authRepository: auth)
+@MainActor private func makeSUT(user: User = User(email: "ada@example.com"), auth: AuthRepositoryMock = AuthRepositoryMock()) -> SignedInViewModel {
+    SignedInViewModel(user: user, authRepository: auth)
 }

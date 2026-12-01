@@ -7,7 +7,7 @@ struct SignedInScreen: View {
         VStack(spacing: 24) {
             Text("Signed in as")
                 .foregroundStyle(.secondary)
-            Text(viewModel.email ?? "")
+            Text(viewModel.email)
                 .font(.title2.bold())
             Button {
                 Task { await viewModel.logOut() }
@@ -23,6 +23,5 @@ struct SignedInScreen: View {
             .disabled(viewModel.isLoggingOut)
         }
         .navigationTitle("Harness")
-        .task { await viewModel.load() }
     }
 }
