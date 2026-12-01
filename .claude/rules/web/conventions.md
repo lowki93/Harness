@@ -16,7 +16,7 @@ Code conventions for the React web app in `apps/web`. They describe what the cur
 
 - `src/` root keeps only `main.tsx` and `App.tsx`.
 - `src/services/`: everything that is not UI: `api.ts` (the single `apiClient`), `requests/` (one module per resource, plus `errors.ts`), `router.ts`, `session.tsx` (session provider), `session-storage.ts`, `messages.ts` (error code → copy).
-- `src/pages/`: one component per route. `src/components/`: shared UI pieces.
+- `src/pages/`: one component per route. `src/components/`: shared UI pieces. `src/styles/`: design tokens (`tokens.css`) and component styles (`components.css`), see `design-system.md`.
 - Tests mirror `src/` under `tests/` (example: `src/services/requests/auth.ts` → `tests/services/requests/auth.test.ts`).
 
 ## 2) Components and exports
