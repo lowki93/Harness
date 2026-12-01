@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalCoroutinesApi::class)
+
 package com.harness.app.core.services.storage
 
 import com.harness.app.core.model.Session
@@ -6,6 +8,7 @@ import com.harness.app.core.model.User
 import com.harness.app.mock.services.storage.KeyValueStoreFake
 import com.harness.app.mock.services.storage.TokenCipherFake
 import java.security.GeneralSecurityException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher

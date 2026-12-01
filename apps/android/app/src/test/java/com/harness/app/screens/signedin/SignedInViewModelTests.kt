@@ -11,35 +11,47 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.experimental.runners.Enclosed
+import org.junit.runner.RunWith
 
+@RunWith(Enclosed::class)
 class SignedInViewModelTests {
-    @get:Rule
-    val mainDispatcher = MainDispatcherRule()
-    private val repository = AuthRepositoryMock()
-    private val viewModel = SignedInViewModel(User("ada@example.com"), repository)
 
-    @Test
-    fun givenSignedInUser_whenCreated_thenShowsItsEmailAndIsNotLoggingOut() {
-        assertEquals("ada@example.com", viewModel.state.value.email)
-        assertFalse(viewModel.state.value.isLoggingOut)
+    class InitialState {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock())
+
+        @Test
+        fun givenSignedInUser_whenCreated_thenShowsItsEmailAndIsNotLoggingOut() {
+            assertEquals("ada@example.com", viewModel.state.value.email)
+            assertFalse(viewModel.state.value.isLoggingOut)
+        }
     }
 
-    @Test
-    fun whenLoggingOut_thenOnlyCallsTheRepository() = runTest {
-        viewModel.logOut()
+    class LogOut {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val repository = AuthRepositoryMock()
+        private val viewModel = SignedInViewModel(User("ada@example.com"), repository)
 
-        assertEquals(listOf<Call>(Call.LogOut), repository.calls)
-    }
+        @Test
+        fun givenSignedInUser_whenLoggingOut_thenOnlyCallsTheRepository() = runTest {
+            viewModel.logOut()
 
-    @Test
-    fun givenLogOutInFlight_thenIsLoggingOutAndASecondTapDoesNothing() = runTest {
-        repository.gate = CompletableDeferred()
+            assertEquals(listOf<Call>(Call.LogOut), repository.calls)
+        }
 
-        viewModel.logOut()
-        viewModel.logOut()
+        @Test
+        fun givenLogOutInFlight_whenTappingAgain_thenIsLoggingOutAndDoesNothingMore() = runTest {
+            repository.gate = CompletableDeferred()
 
-        assertTrue(viewModel.state.value.isLoggingOut)
-        assertEquals(1, repository.calls.size)
-        repository.gate!!.complete(Unit)
+            viewModel.logOut()
+            viewModel.logOut()
+
+            assertTrue(viewModel.state.value.isLoggingOut)
+            assertEquals(1, repository.calls.size)
+            repository.gate!!.complete(Unit)
+        }
     }
 }
