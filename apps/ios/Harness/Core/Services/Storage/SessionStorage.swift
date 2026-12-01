@@ -110,11 +110,12 @@ extension KeychainSessionStorage {
         let (stream, continuation) = AsyncStream.makeStream(of: SessionState.self)
         continuation.yield(initial)
         subscribers[id] = continuation
-        continuation.onTermination = { [weak self] _ in
-            guard let self else { return }
-            Task { await self.unsubscribe(id) }
-        }
         return stream
+    }
+
+    /// Live subscriptions; one whose stream ended is removed on the next publish.
+    var subscriberCount: Int {
+        subscribers.count
     }
 }
 
@@ -130,13 +131,12 @@ private extension KeychainSessionStorage {
         return email.map { .signedIn(User(email: $0)) } ?? .signedOut
     }
 
+    /// Skips a state subscribers already have, and drops a subscription whose stream ended (cancelled or released).
     func publish(_ state: SessionState) {
         guard state != lastPublished else { return }
         lastPublished = state
-        for continuation in subscribers.values { continuation.yield(state) }
-    }
-
-    func unsubscribe(_ id: UUID) {
-        subscribers[id] = nil
+        for (id, continuation) in subscribers {
+            if case .terminated = continuation.yield(state) { subscribers[id] = nil }
+        }
     }
 }

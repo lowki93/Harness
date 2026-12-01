@@ -223,6 +223,29 @@ struct KeychainSessionStorageTests {
         await sut.clear()
     }
 
+    @Test(.timeLimit(.minutes(1))) func givenSignedOut_whenClear_thenPublishesNothing() async throws {
+        var states = await sut.states().makeAsyncIterator()
+        #expect(await states.next() == .signedOut)
+
+        await sut.clear()
+        try await sut.save(session)
+
+        #expect(await states.next() == .signedIn(User(email: "ada@example.com")))
+        await sut.clear()
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenEndedSubscriber_whenSave_thenItIsRemovedAndOthersStillReceive() async throws {
+        do { _ = await sut.states() }
+        var other = await sut.states().makeAsyncIterator()
+        _ = await other.next()
+
+        try await sut.save(session)
+
+        #expect(await other.next() == .signedIn(User(email: "ada@example.com")))
+        #expect(await sut.subscriberCount == 1)
+        await sut.clear()
+    }
+
     @Test func givenSavedSession_whenInspectKeychainItem_thenAfterFirstUnlockThisDeviceOnly() async throws {
         try await sut.save(session)
         let query: [String: Any] = [

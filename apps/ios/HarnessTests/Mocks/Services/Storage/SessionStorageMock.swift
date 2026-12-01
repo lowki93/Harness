@@ -4,6 +4,8 @@ import Foundation
 /// In-memory session storage that records how often it was cleared.
 /// A held call suspends until `release()`: `.firstLoad` after the first `load()` read the session, so a late load can be simulated;
 /// `.clear` after a clear published signed out, so a subscriber can act before the clear returns.
+/// Like the real storage, a state subscribers already have is not published again and an ended subscription is dropped.
+/// With `finishesStates`, each stream ends after its first value, so an observer returns without being cancelled.
 actor SessionStorageMock: SessionStorage {
     enum Held {
         case firstLoad
@@ -22,18 +24,22 @@ actor SessionStorageMock: SessionStorage {
     private var hasHeld = false
     private var heldContinuation: CheckedContinuation<Void, Never>?
     private var subscribers: [UUID: AsyncStream<SessionState>.Continuation] = [:]
+    private var lastPublished: SessionState?
+    private let finishesStates: Bool
 
     init(
         session: Session? = nil,
         saveError: (any Error)? = nil,
         loadError: (any Error)? = nil,
-        holds held: Held? = nil
+        holds held: Held? = nil,
+        finishesStates: Bool = false
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.session = session
         self.saveError = saveError
         self.loadError = loadError
         self.held = held
+        self.finishesStates = finishesStates
     }
 
     func load() async throws -> Session? {
@@ -66,9 +72,15 @@ actor SessionStorageMock: SessionStorage {
     }
 
     func states() async -> AsyncStream<SessionState> {
+        let initial: SessionState = session.map { .signedIn(User(email: $0.email)) } ?? .signedOut
+        lastPublished = initial
         let (stream, continuation) = AsyncStream.makeStream(of: SessionState.self)
-        continuation.yield(session.map { .signedIn(User(email: $0.email)) } ?? .signedOut)
-        subscribers[UUID()] = continuation
+        continuation.yield(initial)
+        if finishesStates {
+            continuation.finish()
+        } else {
+            subscribers[UUID()] = continuation
+        }
         return stream
     }
 
@@ -104,7 +116,11 @@ private extension SessionStorageMock {
     }
 
     func publish(_ state: SessionState) {
-        for continuation in subscribers.values { continuation.yield(state) }
+        guard state != lastPublished else { return }
+        lastPublished = state
+        for (id, continuation) in subscribers {
+            if case .terminated = continuation.yield(state) { subscribers[id] = nil }
+        }
     }
 }
 
