@@ -4,6 +4,8 @@ import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.User
 import com.harness.app.core.services.storage.SessionStorage
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -37,6 +39,8 @@ internal class SessionStorageMock(initial: Session? = null) : SessionStorage {
     }
 
     override suspend fun clear() {
+        // Like the real storage (a mutex and a dispatcher switch), a cancelled caller never gets here.
+        currentCoroutineContext().ensureActive()
         clearCount++
         session = null
         currentGeneration++

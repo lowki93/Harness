@@ -7,6 +7,8 @@ import com.harness.app.core.model.Session
 import com.harness.app.core.services.network.auth.AuthNetworkService
 import com.harness.app.core.services.storage.SessionStorage
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * The auth actions: sign up and log in save the session and return nothing, log out ends it (D57).
@@ -16,7 +18,7 @@ internal interface AuthRepository {
     suspend fun signUp(email: Email, password: Password)
     suspend fun logIn(email: Email, password: String)
 
-    /** Always clears the local session, even when the API call fails (AC11). */
+    /** Always clears the local session, even when the API call fails or the caller is cancelled (AC11). */
     suspend fun logOut()
 }
 
@@ -31,15 +33,19 @@ internal class DefaultAuthRepository(
 
     override suspend fun logOut() {
         // The client adds the token, so the API is called before the local session goes (D48).
-        // Whatever the outcome, even an unreadable store, the local session is cleared.
-        if (storage.loadOrNull() != null) {
-            try {
-                networkService.logOut()
-            } catch (error: AuthError) {
-                // AC11: the local session goes anyway.
+        // Whatever the outcome, even an unreadable store or a cancelled call, the local session is cleared.
+        try {
+            if (storage.loadOrNull() != null) {
+                try {
+                    networkService.logOut()
+                } catch (error: AuthError) {
+                    // AC11: the local session goes anyway.
+                }
             }
+        } finally {
+            // The screen that asked can go away mid-call (its scope is cancelled): the clear must still run.
+            withContext(NonCancellable) { storage.clear() }
         }
-        storage.clear()
     }
 
     /**

@@ -10,6 +10,8 @@ import com.harness.app.mock.services.storage.SessionStorageMock
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -176,6 +178,18 @@ class AuthRepositoryTests {
 
             network.gate!!.complete(Unit)
             logOut.await()
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenLogOutInFlight_whenCancelled_thenStillClearsTheSession() = runTest {
+            val network = AuthNetworkServiceMock().apply { gate = CompletableDeferred() }
+            val logOut = launch { DefaultAuthRepository(network, storage).logOut() }
+            runCurrent()
+
+            logOut.cancelAndJoin()
+
+            assertEquals(1, storage.clearCount)
             assertNull(storage.session)
         }
     }
