@@ -75,6 +75,9 @@ final class AppDependencies {
         // The token travels as a Bearer header; no cookie must be stored or sent (D17).
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
+        // Responses carry user data (`/v1/users/me`): no on-disk cache that would outlive log out.
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: configuration)
     }
 

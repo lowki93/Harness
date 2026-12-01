@@ -22,6 +22,13 @@ struct AppDependenciesTests {
         #expect(!configuration.httpShouldSetCookies)
     }
 
+    /// `/v1/users/me` carries the email: nothing is written to an on-disk cache that would outlive log out.
+    @Test func whenMakeURLSession_thenNoResponseIsCached() {
+        let configuration = sut.makeURLSession().configuration
+        #expect(configuration.urlCache == nil)
+        #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
+    }
+
     @Test func givenAnyBuild_whenMakeAPIConfiguration_thenBaseURLIsTheDevTunnel() {
         #expect(sut.makeAPIConfiguration().baseURL == URL(string: "https://equal-catering-tropics.ngrok-free.dev"))
     }
