@@ -73,7 +73,7 @@ describe("SignedInPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Log out" }))
 
     const button = await screen.findByRole("button", { name: "Log out" })
-    await waitFor(() => expect(button).toBeDisabled())
+    await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"))
     expect(button).toHaveAttribute("aria-busy", "true")
   })
 

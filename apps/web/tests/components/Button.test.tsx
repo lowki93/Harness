@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react"
-import { describe, expect, test } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, test, vi } from "vitest"
 import { Button } from "../../src/components/Button"
 
 describe("Button", () => {
@@ -19,9 +19,21 @@ describe("Button", () => {
     render(<Button loading>Log in</Button>)
 
     const button = screen.getByRole("button", { name: "Log in" })
-    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute("aria-disabled", "true")
     expect(button).toHaveAttribute("aria-busy", "true")
     expect(button.querySelector("[data-spinner]")).toBeInTheDocument()
+  })
+
+  test("stays focusable and ignores clicks while loading", () => {
+    const onClick = vi.fn()
+    render(<Button loading onClick={onClick}>Log in</Button>)
+
+    const button = screen.getByRole("button", { name: "Log in" })
+    button.focus()
+    fireEvent.click(button)
+
+    expect(button).toHaveFocus()
+    expect(onClick).not.toHaveBeenCalled()
   })
 
   test("is enabled without a spinner when not loading", () => {

@@ -60,11 +60,11 @@ button[data-variant="secondary"] {
   border-color: var(--color-border-field);
 }
 
-button[data-variant]:active:not(:disabled) {
+button[data-variant]:active:not([aria-disabled="true"]) {
   opacity: 0.85;
 }
 
-button[data-variant]:disabled {
+button[data-variant][aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -95,7 +95,7 @@ button[data-variant][aria-busy="true"] {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .field-label {
@@ -107,7 +107,7 @@ button[data-variant][aria-busy="true"] {
   display: flex;
   align-items: center;
   height: var(--size-field);
-  padding: 0 var(--space-1) 0 14px;
+  padding: 0 var(--space-1) 0 var(--space-3);
   border-radius: var(--radius-control);
   border: 1px solid var(--color-border-field);
   background: var(--color-field);
@@ -177,12 +177,12 @@ button[data-variant][aria-busy="true"] {
   gap: var(--space-3);
   align-items: flex-start;
   margin: 0;
-  padding: var(--space-3) 14px;
+  padding: var(--space-3);
   border-radius: var(--radius-control);
   border: 1px solid var(--color-danger-border);
   background: var(--color-danger-bg);
   color: var(--color-danger);
-  font-size: 14px;
+  font-size: var(--text-label);
   line-height: 1.4;
 }
 
@@ -302,6 +302,24 @@ button[data-variant][aria-busy="true"] {
   margin: 0;
   text-align: center;
   color: var(--color-text-secondary);
+}
+
+.page-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-target);
+  padding: 0 var(--space-1);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .account-card {

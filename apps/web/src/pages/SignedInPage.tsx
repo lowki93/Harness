@@ -10,7 +10,7 @@ export const SignedInPage = () => {
 
   return (
     <section className="page">
-      <h1 className="page-title">Welcome back</h1>
+      <h1 className="sr-only">Signed in</h1>
       <div className="account-card">
         <p className="account-label">Signed in as</p>
         <p className="mono">{email}</p>

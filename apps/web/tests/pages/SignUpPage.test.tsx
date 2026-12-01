@@ -181,7 +181,7 @@ describe("SignUpPage", () => {
     fillAndSubmit("ada@example.com", "correct horse", "correct horse")
 
     const button = await screen.findByRole("button", { name: "Sign up" })
-    await waitFor(() => expect(button).toBeDisabled())
+    await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"))
     expect(button).toHaveAttribute("aria-busy", "true")
   })
 
