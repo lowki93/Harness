@@ -1,28 +1,102 @@
 package com.harness.app.app
 
+import android.content.Context
+import androidx.compose.runtime.staticCompositionLocalOf
 import com.harness.app.BuildConfig
+import com.harness.app.app.auth.AuthRoute
+import com.harness.app.core.model.User
+import com.harness.app.core.repository.AuthRepository
+import com.harness.app.core.repository.DefaultAuthRepository
+import com.harness.app.core.repository.DefaultUserRepository
+import com.harness.app.core.repository.UserRepository
 import com.harness.app.core.services.network.ApiClient
 import com.harness.app.core.services.network.ApiConfiguration
 import com.harness.app.core.services.network.DefaultApiClient
 import com.harness.app.core.services.network.HttpSession
-import com.harness.app.core.services.network.TokenProvider
 import com.harness.app.core.services.network.UrlConnectionHttpSession
+import com.harness.app.core.services.network.auth.AuthNetworkService
+import com.harness.app.core.services.network.auth.DefaultAuthNetworkService
+import com.harness.app.core.services.network.user.DefaultUserNetworkService
+import com.harness.app.core.services.network.user.UserNetworkService
+import com.harness.app.core.services.storage.AesGcmTokenCipher
+import com.harness.app.core.services.storage.KeystoreSecretKeyProvider
+import com.harness.app.core.services.storage.KeystoreSessionStorage
+import com.harness.app.core.services.storage.SharedPreferencesKeyValueStore
+import com.harness.app.screens.login.LogInViewModel
+import com.harness.app.screens.signedin.SignedInViewModel
+import com.harness.app.screens.signup.SignUpViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.Json
 
 /**
- * Composition root: the only place where concrete implementations are created and wired.
- * View models, repositories and services receive their dependencies through their constructor and never read it.
- * Every `make…()` returns a new instance, without any DI framework.
+ * Composition root: the only place where concrete implementations are created and wired, without any DI framework.
+ * One instance per process, owned by [HarnessApplication]; only the App layer (activity, flows) reads it, through
+ * [LocalAppDependencies]. View models, repositories and services receive their dependencies through their constructor.
+ * Every `make…()` returns a new instance, except the shared state below.
  */
-internal class AppDependencies {
+internal class AppDependencies(context: Context) {
 
-    fun makeIoDispatcher(): CoroutineDispatcher = Dispatchers.IO
+    private val applicationContext = context.applicationContext
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+    /**
+     * One storage for the app: the single owner of the token and the token provider of the API client (D48),
+     * whose generation guard sees every save and clear (D16, D57).
+     */
+    private val sessionStorage by lazy {
+        KeystoreSessionStorage(
+            store = SharedPreferencesKeyValueStore(
+                applicationContext.getSharedPreferences(SESSION_PREFERENCES, Context.MODE_PRIVATE),
+            ),
+            cipher = AesGcmTokenCipher(KeystoreSecretKeyProvider(SESSION_KEY_ALIAS)),
+            dispatcher = ioDispatcher,
+        )
+    }
+
+    /** Shared, so connections are reused. */
+    private val httpSession: HttpSession by lazy { UrlConnectionHttpSession(ioDispatcher) }
+
+    /** One of each repository: the user repository holds the in-memory sign-out reason (D58). */
+    private val authRepository by lazy { DefaultAuthRepository(makeAuthNetworkService(), sessionStorage) }
+    private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), sessionStorage) }
+
+    // ViewModels
+
+    fun makeRootViewModel(): RootViewModel = RootViewModel(makeUserRepository())
+
+    fun makeLogInViewModel(router: Router<AuthRoute>): LogInViewModel =
+        LogInViewModel(makeAuthRepository(), makeUserRepository(), router)
+
+    fun makeSignUpViewModel(router: Router<AuthRoute>): SignUpViewModel = SignUpViewModel(makeAuthRepository(), router)
+
+    fun makeSignedInViewModel(user: User): SignedInViewModel = SignedInViewModel(user, makeAuthRepository())
+
+    // Repositories
+
+    fun makeAuthRepository(): AuthRepository = authRepository
+
+    fun makeUserRepository(): UserRepository = userRepository
+
+    // Services
+
+    fun makeAuthNetworkService(): AuthNetworkService = DefaultAuthNetworkService(makeApiClient(), makeJson())
+
+    fun makeUserNetworkService(): UserNetworkService = DefaultUserNetworkService(makeApiClient(), makeJson())
+
+    // Network
 
     fun makeApiConfiguration(): ApiConfiguration = ApiConfiguration(BuildConfig.API_BASE_URL)
 
-    fun makeHttpSession(): HttpSession = UrlConnectionHttpSession(makeIoDispatcher())
+    fun makeApiClient(): ApiClient = DefaultApiClient(makeApiConfiguration(), httpSession, sessionStorage)
 
-    fun makeApiClient(tokenProvider: TokenProvider): ApiClient =
-        DefaultApiClient(makeApiConfiguration(), makeHttpSession(), tokenProvider)
+    fun makeJson(): Json = Json { ignoreUnknownKeys = true }
 }
+
+/** Provided by [MainActivity] for the App layer only (flows building view models). */
+internal val LocalAppDependencies = staticCompositionLocalOf<AppDependencies> {
+    error("AppDependencies is provided by MainActivity")
+}
+
+private const val SESSION_PREFERENCES = "session"
+private const val SESSION_KEY_ALIAS = "com.harness.session"
