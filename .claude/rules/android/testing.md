@@ -56,8 +56,10 @@ class RouterTests {
 
 ## 6) Mocks
 
-- Reusable mocks and test models live in `apps/android/app/src/test/java/com/harness/app/mock/<layer>/` (`network/` today).
+- Reusable mocks and test models live in `apps/android/app/src/test/java/com/harness/app/mock/<layer>/`, mirroring production: `mock/services/network/`, `mock/services/storage/`, `mock/repository/`, `mock/app/` (`RouterMock`), `mock/coroutines/` (`MainDispatcherRule`), `mock/fixtures/` (`fixture(name)`).
 - A mock is a hand-written class implementing the interface, built from a `Result` and recording calls in a list exposed read-only (`HttpSessionMock` records `requests`). No mocking library.
+- To act while a call is in flight, a mock exposes a `gate: CompletableDeferred<Unit>?` it awaits before answering.
+- Android-only seams get fakes: `KeyValueStoreFake` (in-memory preferences), `TokenCipherFake` (reversible cipher, injectable errors).
 - Keep mocks minimal and reuse existing ones before adding new ones.
 
 ### One test class per layer
@@ -66,8 +68,10 @@ class RouterTests {
 - `<Resource>EndpointTests`: path, method, query per case.
 - `<Resource>NetworkServiceTests` with `ApiClientMock` and JSON fixtures.
 - `<X>ApiModelTests`: DTO to domain mapping.
-- `<Domain>RepositoryTests` with network service mocks.
-- ViewModel tests with repository mocks.
+- `<Domain>RepositoryTests` with network service mocks and `SessionStorageMock`.
+- `KeystoreSessionStorageTests` with the storage fakes; `AesGcmTokenCipherTests` with a software AES key.
+- ViewModel tests with repository mocks and `RouterMock`, under `MainDispatcherRule`. Build a view model that launches work in `init` lazily, after the rule has set the main dispatcher.
+- `AuthErrorFormatterTests`: error state to `StringMessage` (resource id and arguments).
 
 ### Fixtures
 
@@ -76,7 +80,7 @@ class RouterTests {
 ## 7) Determinism
 
 - No randomness, no real time, no sleeping.
-- Test coroutines with `runTest` and injected dispatchers (conventions 3).
+- Test coroutines with `runTest` and injected dispatchers (conventions 3); `MainDispatcherRule` injects the `viewModelScope` dispatcher and `runTest` shares its scheduler.
 - Prefer state verification over logs.
 
 ## 8) Commands

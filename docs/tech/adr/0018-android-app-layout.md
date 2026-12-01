@@ -1,0 +1,38 @@
+# 0018 - Android app layout after the iOS guidelines
+
+**Status:** Accepted
+**Date:** 2026-12-01
+
+## Context
+
+The owner asked Android to follow the same guidelines as iOS (D61): the iOS app was laid out after the VoodooTest project ([0017](0017-ios-app-layout.md), D46-D60). Android keeps its own constraints: no navigation-compose and Keystore AES-GCM token storage ([0015](0015-mobile-token-storage-and-android-dependencies.md), D16, D22).
+
+## Decision
+
+**Layout.** Under `app/src/main/java/com/harness/app/`: `app/` (`HarnessApplication`, `MainActivity`, `AppDependencies`, `RootScreen` + `RootViewModel`, the navigation helpers `Router`/`RouterViewModel`/`RoutingHost`/`ViewModelStoreScope`, and one folder per flow: `auth/` with `AuthRoute` + `AuthFlow`, `main/` with `AppRoute` + `AppFlow`), `core/model/`, `core/repository/`, `core/services/network/` (shared infrastructure, then `auth/` and `user/` with `<Resource>Endpoint`, `<Resource>NetworkService`, `<Resource>ApiModel`), `core/services/storage/`, `design/components/`, `design/formatter/`, `screens/<name>/` (`<Name>Screen` + `<Name>ViewModel`). Tests mirror it; mocks live in `test/.../mock/<layer>/`.
+
+**Screens.** A screen composable takes only its ViewModel. Flows build view models with `viewModel { appDependencies.make<Name>ViewModel(...) }` (lifecycle-viewmodel-compose). `AppDependencies` is owned by `HarnessApplication` (it needs a `Context` and must outlive activities) and reaches the App layer through `LocalAppDependencies`; nothing below the App layer reads it.
+
+**Navigation.** `RootScreen` switches on `SessionState` between `AuthFlow` and `AppFlow`. Each flow has a state-driven back stack (`RouterViewModel`) whose entries own their `ViewModelStore`, cleared on pop; each flow sits in a `ViewModelStoreScope`, cleared when the flow leaves the screen (not on rotation). Routes carry no data; view models never navigate after log in, sign up or log out. View models that navigate receive a `Router<R>`.
+
+**Storage.** `KeystoreSessionStorage` serialises every access with a `Mutex` (the actor equivalent), keeps the generation guard, publishes a `StateFlow<SessionState?>` and is the API client's `TokenProvider`. The cipher (`TokenCipher`, AES-GCM with a Keystore key) and the preferences (`KeyValueStore`) sit behind interfaces so JVM tests use fakes.
+
+**Request layer.** `Endpoint.requiresAuthentication` (default `true`); `DefaultApiClient` sets the Bearer header and ignores a hand-set `Authorization`; `ApiError.HttpStatus(code, errorCode)`; no HTTP cache. Network services map `ApiError` to `AuthError` in one flat `when`; repositories never see `ApiError`.
+
+**Copy.** View models expose typed error states; `AuthErrorFormatter` maps them to string resources (`res/values` English source, `res/values-fr` French).
+
+## Rationale
+
+One architecture across the owner's apps, in Kotlin idioms: a `Mutex` instead of an actor, `StateFlow` instead of `AsyncStream`, `ViewModelStore`s instead of SwiftUI-owned state. Scoping view models to flows and back-stack entries gives each sign-out a fresh Log in (no stale input, the expired message read again) without navigation-compose.
+
+## Consequences
+
+- The navigation helpers are hand-written (about 100 lines); revisit navigation-compose if flows grow.
+- `KeystoreSecretKeyProvider` and `SharedPreferencesKeyValueStore` are Android-only and not covered by JVM tests; the AES-GCM framing is tested with a software key.
+- A failed `SharedPreferences` commit on clear leaves the session on disk until the next clear (`shortcut` comment in code); the current launch is still signed out.
+
+## History
+
+| Date | Change |
+|---|---|
+| 2026-12-01 | Created |
