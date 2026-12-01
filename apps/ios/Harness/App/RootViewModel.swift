@@ -6,8 +6,6 @@ import Observation
 final class RootViewModel {
     /// `nil` until the first value.
     private(set) var state: SessionState?
-    /// One per transition into signed in, kept so tests can wait for them.
-    @ObservationIgnored private(set) var refreshTasks: [Task<Void, Never>] = []
 
     @ObservationIgnored private let repository: any UserRepository
 
@@ -15,23 +13,25 @@ final class RootViewModel {
         self.repository = repository
     }
 
-    /// Returns when the stream ends or the calling task is cancelled.
+    /// Returns when the stream ends or the calling task is cancelled, once the launch check has finished too.
     func observe() async {
-        for await next in await repository.sessionStates() {
-            let wasSignedIn = if case .signedIn = state { true } else { false }
+        var states = await repository.sessionStates().makeAsyncIterator()
+        guard let first = await states.next() else { return }
+        state = first
+        // Only a session restored at launch is checked (D16): a log in or sign up has just been answered by the API.
+        async let launchCheck: Void = refreshIfRestored(first)
+        while let next = await states.next() {
             state = next
-            if case .signedIn = next, !wasSignedIn {
-                refreshInBackground()
-            }
         }
+        await launchCheck
     }
 }
 
 private extension RootViewModel {
-    /// Launch check (D16): an expired or rejected session is cleared by the repository, which publishes signed out;
+    /// An expired or rejected session is cleared by the repository, which publishes signed out;
     /// a transport error keeps the user signed in. The result needs no handling here.
-    func refreshInBackground() {
-        let repository = repository
-        refreshTasks.append(Task { _ = try? await repository.refreshCurrentUser() })
+    func refreshIfRestored(_ first: SessionState) async {
+        guard case .signedIn = first else { return }
+        _ = try? await repository.refreshCurrentUser()
     }
 }

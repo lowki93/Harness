@@ -57,13 +57,23 @@ struct RootViewModelTests {
         #expect(await repository.calls.filter { $0 == .refreshCurrentUser }.count == 1)
     }
 
-    @Test func givenLoggedOutAndInAgain_whenObserve_thenRefreshesOncePerSignIn() async {
+    @Test func givenRestoredSessionLoggedOutAndInAgain_whenObserve_thenRefreshesOnlyAtLaunch() async {
         let repository = UserRepositoryMock()
         let sut = RootViewModel(repository: repository)
 
         await observe(sut, repository, emitting: [.signedIn(ada), .signedOut, .signedIn(ada)])
 
-        #expect(await repository.calls.filter { $0 == .refreshCurrentUser }.count == 2)
+        #expect(await repository.calls.filter { $0 == .refreshCurrentUser }.count == 1)
+    }
+
+    /// The API has just answered the log in or sign up (D16): no check follows it.
+    @Test func givenSignedOutThenLoggedIn_whenObserve_thenNothingIsRefreshed() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository)
+
+        await observe(sut, repository, emitting: [.signedOut, .signedIn(ada)])
+
+        #expect(await repository.calls == [.sessionStates])
     }
 
     @Test(arguments: [AuthError.transport, .unexpected, .tooManyAttempts])
@@ -76,7 +86,7 @@ struct RootViewModelTests {
         #expect(sut.state == .signedIn(ada))
     }
 
-    @Test func givenKeychainReadErrorAndStoredEmail_whenObserve_thenStateIsSignedIn() async {
+    @Test(.timeLimit(.minutes(1))) func givenKeychainReadErrorAndStoredEmail_whenObserve_thenStateIsSignedIn() async {
         let storage = SessionStorageMock(
             session: Session(token: "tok_abc123", email: "ada@example.com"),
             loadError: SessionStorageMockError.unreadable
@@ -87,22 +97,23 @@ struct RootViewModelTests {
         let observing = Task { await sut.observe() }
         await sut.waitForState()
         observing.cancel()
+        await observing.value
 
         #expect(sut.state == .signedIn(ada))
     }
 }
 
 private extension RootViewModelTests {
-    /// Emits the states, ends the stream, then waits for the observation and the refresh it started.
+    /// Emits the states, ends the stream, then waits for the observation, which returns once its launch check is done.
     func observe(_ sut: RootViewModel, _ repository: UserRepositoryMock, emitting states: [SessionState]) async {
         for state in states { await repository.emit(state) }
         await repository.finishStates()
         await sut.observe()
-        for task in sut.refreshTasks { await task.value }
     }
 }
 
 private extension RootViewModel {
+    /// Bounded by the caller's `.timeLimit`.
     func waitForState() async {
         while state == nil { await Task.yield() }
     }
