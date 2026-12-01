@@ -57,8 +57,11 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
         for continuation in subscribers.values { continuation.finish() }
     }
 
+    /// Same rule as `load()`: a token without the email beside it is half a session and is never sent (a removal that failed on clear).
     func token() async throws -> String? {
-        try keychain.token()
+        let token = try keychain.token()
+        guard defaults.string(forKey: Self.emailKey) != nil else { return nil }
+        return token
     }
 
     func storedEmail() async -> String? {
@@ -74,6 +77,8 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
 
     func clear() async {
         currentGeneration += 1
+        // A token that cannot be removed stays unusable: without the email, `token()` and `load()` treat it as half a session,
+        // and the next `load()` retries the removal.
         try? keychain.removeToken()
         defaults.removeObject(forKey: Self.emailKey)
         publish(.signedOut)

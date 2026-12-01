@@ -42,6 +42,29 @@ struct KeychainSessionStorageTests {
         await #expect(throws: SessionStorageMockError.unreadable) { _ = try await sut.token() }
     }
 
+    /// The token left behind reads as half a session: it is never handed to the API client (access 26.2).
+    @Test func givenKeychainRemovalFails_whenClear_thenTokenIsNil() async throws {
+        let keychain = TokenKeychainFake(removeError: SessionStorageMockError.unreadable)
+        let sut = KeychainSessionStorage(keychain: keychain, suiteName: suiteName)
+        try await sut.save(session)
+
+        await sut.clear()
+
+        #expect(try keychain.token() == "tok_abc123")
+        #expect(try await sut.token() == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenKeychainRemovalFails_whenClear_thenStatesAreSignedOut() async throws {
+        let keychain = TokenKeychainFake(removeError: SessionStorageMockError.unreadable)
+        let sut = KeychainSessionStorage(keychain: keychain, suiteName: suiteName)
+        try await sut.save(session)
+
+        await sut.clear()
+
+        var states = await sut.states().makeAsyncIterator()
+        #expect(await states.next() == .signedOut)
+    }
+
     @Test func givenNothingStored_whenStoredEmail_thenNil() async {
         #expect(await sut.storedEmail() == nil)
     }
