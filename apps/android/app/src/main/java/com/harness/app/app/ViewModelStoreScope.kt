@@ -37,7 +37,14 @@ internal fun ViewModelStoreScope(key: String, content: @Composable () -> Unit) {
 internal class ScopedViewModelStores : ViewModel() {
     private val stores = mutableMapOf<String, ViewModelStore>()
 
-    fun store(key: String): ViewModelStore = stores.getOrPut(key) { ViewModelStore() }
+    /**
+     * The root shows one flow at a time, so asking for [key] clears every other store: a flow disposed during a
+     * configuration change (kept for a rotation) but never shown again cannot come back with its old view models.
+     */
+    fun store(key: String): ViewModelStore {
+        stores.keys.filter { it != key }.forEach(::clear)
+        return stores.getOrPut(key) { ViewModelStore() }
+    }
 
     fun clear(key: String) {
         stores.remove(key)?.clear()
