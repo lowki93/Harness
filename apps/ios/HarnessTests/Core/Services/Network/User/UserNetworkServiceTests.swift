@@ -13,20 +13,36 @@ struct UserNetworkServiceTests {
         #expect(await client.endpoints as? [UserEndpoint] == [.me])
     }
 
-    @Test func givenMalformedBody_whenMe_thenDecodingErrorPropagates() async {
+    @Test func givenMalformedBody_whenMe_thenThrowsUnexpected() async {
         let client = APIClientMock(result: .success(Data("{}".utf8)))
         let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
 
-        await #expect(throws: DecodingError.self) {
+        await #expect(throws: AuthError.unexpected) {
             _ = try await sut.me()
         }
     }
 
-    @Test func givenAPIError_whenMe_thenPropagatesIt() async {
-        let client = APIClientMock(result: .failure(.httpStatus(401, code: "session_expired")))
+    @Test(arguments: [
+        (401, "session_expired", AuthError.sessionExpired),
+        (401, "unauthenticated", AuthError.signedOut),
+        (401, nil, AuthError.signedOut),
+        (429, "too_many_attempts", AuthError.tooManyAttempts),
+        (500, nil, AuthError.unexpected),
+    ] as [(Int, String?, AuthError)])
+    func givenHTTPFailure_whenMe_thenMapsToAuthError(status: Int, code: String?, expected: AuthError) async {
+        let client = APIClientMock(result: .failure(.httpStatus(status, code: code)))
         let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
 
-        await #expect(throws: APIError.httpStatus(401, code: "session_expired")) {
+        await #expect(throws: expected) {
+            _ = try await sut.me()
+        }
+    }
+
+    @Test func givenTransportFailure_whenMe_thenThrowsTransport() async {
+        let client = APIClientMock(result: .failure(.transport(URLError(.notConnectedToInternet))))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.transport) {
             _ = try await sut.me()
         }
     }

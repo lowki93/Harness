@@ -11,18 +11,18 @@ actor UserNetworkServiceMock: UserNetworkService {
     private(set) var calls: [Call] = []
     /// Yields once each time a held call starts waiting.
     nonisolated let heldCallStarted: AsyncStream<Void>
-    private let meResult: Result<User, any Error>
+    private let meResult: Result<User, AuthError>
     private let holds: Bool
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
 
-    init(meResult: Result<User, any Error> = .success(User(email: "ada@example.com")), holds: Bool = false) {
+    init(meResult: Result<User, AuthError> = .success(User(email: "ada@example.com")), holds: Bool = false) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.meResult = meResult
         self.holds = holds
     }
 
-    func me() async throws -> User {
+    func me() async throws(AuthError) -> User {
         calls.append(.me)
         if holds { await hold() }
         return try meResult.get()

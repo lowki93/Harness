@@ -89,7 +89,7 @@ The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders
 
 - `protocol <Resource>NetworkService: Sendable` plus a `Default<Resource>NetworkService` struct with `init(apiClient:decoder:)`.
 - One method per call: pick the endpoint, `send`, decode the `<X>APIModel`, map to the domain model through `ModelConvertible` (`toModel()` for one value, `toDomainModel(.allElements)` or `.dropFailingElements` for arrays).
-- Returns domain types only, never DTOs. Decoding errors propagate to the caller.
+- Returns domain types only, never DTOs. Methods use typed throws of the domain error (`throws(AuthError)`): the service maps `APIError` (flat switch in a private or shared extension) and turns decoding failures into the domain's `unexpected` case, so the repository never sees `APIError` (D56).
 
 ### DTO and domain
 
@@ -100,6 +100,7 @@ The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders
 ### Repository
 
 - `protocol <Domain>Repository: Sendable` plus `Default<Domain>Repository`.
+- Never references `APIError`: it receives domain errors from the services and keeps only business logic (session clearing, generation guard).
 - Aggregates one or more network and storage services behind one facade for view models, and owns business rules (dedupe, limits, caching).
 - Make it an `actor` when it holds mutable state.
 - A log-out calls the API first (the client adds the token), then clears local storage whatever the outcome.

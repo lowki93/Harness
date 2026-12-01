@@ -41,12 +41,12 @@ actor DefaultAuthRepository: AuthRepository {
     }
 
     func signUp(email: Email, password: Password) async throws(AuthError) -> User {
-        let session = try await open { try await networkService.signUp(email: email, password: password) }
+        let session = try await open { () async throws(AuthError) in try await networkService.signUp(email: email, password: password) }
         return User(email: session.email)
     }
 
     func logIn(email: Email, password: String) async throws(AuthError) -> User {
-        let session = try await open { try await networkService.logIn(email: email, password: password) }
+        let session = try await open { () async throws(AuthError) in try await networkService.logIn(email: email, password: password) }
         return User(email: session.email)
     }
 
@@ -86,33 +86,18 @@ actor DefaultAuthRepository: AuthRepository {
         }
         do {
             return try await userService.me()
-        } catch let error as APIError {
-            switch error {
-            case .httpStatus(401, "session_expired"):
-                await clearSession(ifStartedAt: startedAt)
-                throw .sessionExpired
-            case .httpStatus(401, _):
-                await clearSession(ifStartedAt: startedAt)
-                throw .signedOut
-            default:
-                throw Self.map(error)
-            }
         } catch {
-            throw .unexpected
+            if error == .sessionExpired || error == .signedOut {
+                await clearSession(ifStartedAt: startedAt)
+            }
+            throw error
         }
     }
 }
 
 private extension DefaultAuthRepository {
-    func open(_ request: () async throws -> Session) async throws(AuthError) -> Session {
-        let session: Session
-        do {
-            session = try await request()
-        } catch let error as APIError {
-            throw Self.map(error)
-        } catch {
-            throw .unexpected
-        }
+    func open(_ request: () async throws(AuthError) -> Session) async throws(AuthError) -> Session {
+        let session = try await request()
         do {
             generation += 1
             try await storage.save(session)
@@ -131,18 +116,6 @@ private extension DefaultAuthRepository {
     func clearSession(ifStartedAt startedAt: Int) async {
         if generation == startedAt {
             await clearSession()
-        }
-    }
-
-    static func map(_ error: APIError) -> AuthError {
-        switch error {
-        case .transport: .transport
-        case .httpStatus(_, "invalid_input"): .invalidInput
-        case .httpStatus(_, "email_taken"): .emailTaken
-        case .httpStatus(_, "too_many_attempts"): .tooManyAttempts
-        case .httpStatus(_, "unauthenticated"): .invalidCredentials
-        case .httpStatus(_, "session_expired"): .sessionExpired
-        case .httpStatus, .invalidURL, .invalidResponse: .unexpected
         }
     }
 }
