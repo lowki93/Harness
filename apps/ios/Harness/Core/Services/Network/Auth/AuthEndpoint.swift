@@ -1,6 +1,6 @@
 import Foundation
 
-/// The `/v1` identity routes. `signUp` and `logIn` are public; the client adds the Bearer token to the others (D48).
+/// The `/v1/auth` routes. `signUp` and `logIn` are public; the client adds the Bearer token to `logOut` (D48).
 enum AuthEndpoint: Endpoint, Equatable {
     case signUp(email: Email, password: Password)
     case logIn(email: Email, password: String)
@@ -15,7 +15,9 @@ enum AuthEndpoint: Endpoint, Equatable {
     }
 
     var method: HTTPMethod {
-        .post
+        switch self {
+        case .signUp, .logIn, .logOut: .post
+        }
     }
 
     var requiresAuthentication: Bool {

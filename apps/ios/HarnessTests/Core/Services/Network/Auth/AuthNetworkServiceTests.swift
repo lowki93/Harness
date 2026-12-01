@@ -10,7 +10,7 @@ struct AuthNetworkServiceTests {
         let session = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
 
         #expect(session == Session(token: "tok_abc123", email: "ada@example.com"))
-        #expect(await client.endpoints == [.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))])
+        #expect(await client.endpoints as? [AuthEndpoint] == [.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))])
     }
 
     @Test func givenSessionFixture_whenLogIn_thenReturnsSessionAndSendsEndpoint() async throws {
@@ -20,7 +20,7 @@ struct AuthNetworkServiceTests {
         let session = try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
 
         #expect(session.token == "tok_abc123")
-        #expect(await client.endpoints == [.logIn(email: .fixture("a@b.co"), password: "secret123")])
+        #expect(await client.endpoints as? [AuthEndpoint] == [.logIn(email: .fixture("a@b.co"), password: "secret123")])
     }
 
     @Test func givenNoContent_whenLogOut_thenSendsLogOutEndpoint() async throws {
@@ -29,7 +29,7 @@ struct AuthNetworkServiceTests {
 
         try await sut.logOut()
 
-        #expect(await client.endpoints == [.logOut])
+        #expect(await client.endpoints as? [AuthEndpoint] == [.logOut])
     }
 
     @Test func givenAPIError_whenLogIn_thenPropagatesIt() async {

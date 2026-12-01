@@ -17,7 +17,7 @@ Swift and SwiftUI coding rules for the iOS app in `apps/ios/` (iOS 18, Swift 6).
 
 - `private` by default; widen to `internal` only when another file needs it.
 - No `public` in the app target unless a module boundary requires it.
-- Every private helper function of a type lives in a `private extension` of that type, below the type, never among its stored properties and public members (D54).
+- Every private helper (function or computed property) of a type lives in a `private extension` of that type, below the type, never among its stored properties and public members (D54).
 - No nested `switch`: match on value patterns in one flat switch, e.g. `case .httpStatus(_, "invalid_input"): .invalidInput` (D54).
 
 ## 3) Concurrency

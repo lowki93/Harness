@@ -5,10 +5,6 @@ import Testing
 struct AuthRepositoryTests {
     private static let stored = Session(token: "tok_abc123", email: "ada@example.com")
 
-    private static func apiFailure(_ status: Int, _ code: String?) -> Result<Session, any Error> {
-        .failure(APIError.httpStatus(status, code: code))
-    }
-
     enum SignUp {
         @Test static func givenSuccess_whenSignUp_thenStoresSessionAndReturnsUser() async throws {
             let service = AuthNetworkServiceMock()
@@ -26,6 +22,8 @@ struct AuthRepositoryTests {
             (400, "invalid_input", AuthError.invalidInput),
             (409, "email_taken", AuthError.emailTaken),
             (429, "too_many_attempts", AuthError.tooManyAttempts),
+            (401, "session_expired", AuthError.sessionExpired),
+            (400, "teapot", AuthError.unexpected),
             (500, nil, AuthError.unexpected),
         ] as [(Int, String?, AuthError)])
         static func givenAPIFailure_whenSignUp_thenMapsToDomainErrorAndStoresNothing(status: Int, code: String?, expected: AuthError) async {
@@ -44,6 +42,15 @@ struct AuthRepositoryTests {
             let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: SessionStorageMock())
 
             await #expect(throws: AuthError.transport) {
+                _ = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+            }
+        }
+
+        @Test static func givenInvalidResponse_whenSignUp_thenThrowsUnexpected() async {
+            let service = AuthNetworkServiceMock(sessionResult: .failure(APIError.invalidResponse))
+            let sut = DefaultAuthRepository(networkService: service, userService: UserNetworkServiceMock(), storage: SessionStorageMock())
+
+            await #expect(throws: AuthError.unexpected) {
                 _ = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
             }
         }
@@ -315,5 +322,11 @@ struct AuthRepositoryTests {
 
             #expect(await storage.session == nil)
         }
+    }
+}
+
+private extension AuthRepositoryTests {
+    static func apiFailure(_ status: Int, _ code: String?) -> Result<Session, any Error> {
+        .failure(APIError.httpStatus(status, code: code))
     }
 }

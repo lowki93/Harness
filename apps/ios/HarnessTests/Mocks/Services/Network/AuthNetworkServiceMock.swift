@@ -55,8 +55,10 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         heldContinuation?.resume()
         heldContinuation = nil
     }
+}
 
-    private func hold() async {
+private extension AuthNetworkServiceMock {
+    func hold() async {
         await withCheckedContinuation { continuation in
             heldContinuation = continuation
             startedContinuation.yield()

@@ -10,7 +10,7 @@ struct UserNetworkServiceTests {
         let user = try await sut.me()
 
         #expect(user == User(email: "ada@example.com"))
-        #expect(await client.userEndpoints == [.me])
+        #expect(await client.endpoints as? [UserEndpoint] == [.me])
     }
 
     @Test func givenMalformedBody_whenMe_thenDecodingErrorPropagates() async {

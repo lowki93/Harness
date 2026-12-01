@@ -6,14 +6,6 @@ import Testing
 struct LogInViewModelTests {
     let router = RouterSpy(root: AppRoute.logIn(notice: nil))
 
-    private func makeSUT(_ repository: AuthRepositoryMock, notice: LogInError? = nil) -> LogInViewModel {
-        LogInViewModel(repository: repository, router: router, notice: notice)
-    }
-
-    private var updatedRoots: [AppRoute?] {
-        router.updatedRoots.map { $0 as? AppRoute }
-    }
-
     enum Notice {
         @MainActor @Test static func givenExpiredNotice_whenCreated_thenShowsItAsTheMessage() {
             let router = RouterSpy(root: AppRoute.logIn(notice: nil))
@@ -194,5 +186,15 @@ struct LogInViewModelTests {
 
             #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.signUp])
         }
+    }
+}
+
+private extension LogInViewModelTests {
+    func makeSUT(_ repository: AuthRepositoryMock, notice: LogInError? = nil) -> LogInViewModel {
+        LogInViewModel(repository: repository, router: router, notice: notice)
+    }
+
+    var updatedRoots: [AppRoute?] {
+        router.updatedRoots.map { $0 as? AppRoute }
     }
 }

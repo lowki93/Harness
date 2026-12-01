@@ -19,12 +19,6 @@ struct KeychainAccessTokenStore: TokenKeychain {
         self.service = service
     }
 
-    private var keychain: Keychain {
-        Keychain(service: service)
-            .accessibility(.afterFirstUnlockThisDeviceOnly)
-            .synchronizable(false)
-    }
-
     func token() throws -> String? {
         try keychain.get(Self.account)
     }
@@ -35,5 +29,13 @@ struct KeychainAccessTokenStore: TokenKeychain {
 
     func removeToken() throws {
         try keychain.remove(Self.account)
+    }
+}
+
+private extension KeychainAccessTokenStore {
+    var keychain: Keychain {
+        Keychain(service: service)
+            .accessibility(.afterFirstUnlockThisDeviceOnly)
+            .synchronizable(false)
     }
 }

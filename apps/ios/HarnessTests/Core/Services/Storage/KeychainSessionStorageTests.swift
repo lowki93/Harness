@@ -15,18 +15,6 @@ struct KeychainSessionStorageTests {
         sut = KeychainSessionStorage(service: service, suiteName: suiteName)
     }
 
-    private var storedEmail: String? {
-        UserDefaults(suiteName: suiteName)?.string(forKey: "session.email")
-    }
-
-    private var keychainHasItem: Bool {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-        ]
-        return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
-    }
-
     @Test func givenNothingStored_whenLoad_thenNil() async throws {
         #expect(try await sut.load() == nil)
     }
@@ -122,5 +110,19 @@ struct KeychainSessionStorageTests {
         #expect(status == errSecSuccess)
         let attributes = result as? [String: Any]
         #expect(attributes?[kSecAttrAccessible as String] as? String == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+    }
+}
+
+private extension KeychainSessionStorageTests {
+    var storedEmail: String? {
+        UserDefaults(suiteName: suiteName)?.string(forKey: "session.email")
+    }
+
+    var keychainHasItem: Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+        ]
+        return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
     }
 }

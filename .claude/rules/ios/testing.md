@@ -39,7 +39,7 @@ HarnessTests/
   App/                      AppDependenciesTests, RootViewModelTests
   Core/Model/               EmailTests, PasswordTests
   Core/Repository/
-  Core/Services/Network/    DefaultAPIClientTests, Auth/ (endpoint, network service, API model)
+  Core/Services/Network/    DefaultAPIClientTests, Auth/ and User/ (endpoint, network service, API model)
   Core/Services/Storage/
   Design/Formatter/
   Screens/<Name>/           <Name>ViewModelTests

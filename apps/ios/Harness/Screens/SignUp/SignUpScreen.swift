@@ -59,14 +59,14 @@ struct SignUpScreen: View {
             }
         }
     }
-
-    /// The first error on screen, read out to VoiceOver when it appears.
-    private var announcement: SignUpError? {
-        viewModel.emailError ?? viewModel.passwordError ?? viewModel.confirmationError ?? viewModel.message
-    }
 }
 
 private extension SignUpScreen {
+    /// The first error on screen, read out to VoiceOver when it appears.
+    var announcement: SignUpError? {
+        viewModel.emailError ?? viewModel.passwordError ?? viewModel.confirmationError ?? viewModel.message
+    }
+
     @ViewBuilder
     func errorText(_ error: SignUpError?) -> some View {
         if let error {

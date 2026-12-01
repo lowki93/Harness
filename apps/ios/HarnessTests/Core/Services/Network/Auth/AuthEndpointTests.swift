@@ -3,10 +3,6 @@ import Testing
 @testable import Harness
 
 struct AuthEndpointTests {
-    private static func json(_ endpoint: AuthEndpoint) throws -> [String: String] {
-        let body = try #require(endpoint.body)
-        return try JSONDecoder().decode([String: String].self, from: body)
-    }
 
     @Test func givenSignUp_thenPostsCredentialsToV1() throws {
         let sut = AuthEndpoint.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
@@ -36,5 +32,12 @@ struct AuthEndpointTests {
         #expect(sut.body == nil)
         #expect(sut.headers.isEmpty)
         #expect(sut.requiresAuthentication)
+    }
+}
+
+private extension AuthEndpointTests {
+    static func json(_ endpoint: AuthEndpoint) throws -> [String: String] {
+        let body = try #require(endpoint.body)
+        return try JSONDecoder().decode([String: String].self, from: body)
     }
 }

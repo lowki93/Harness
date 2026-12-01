@@ -33,8 +33,10 @@ actor UserNetworkServiceMock: UserNetworkService {
         heldContinuation?.resume()
         heldContinuation = nil
     }
+}
 
-    private func hold() async {
+private extension UserNetworkServiceMock {
+    func hold() async {
         await withCheckedContinuation { continuation in
             heldContinuation = continuation
             startedContinuation.yield()

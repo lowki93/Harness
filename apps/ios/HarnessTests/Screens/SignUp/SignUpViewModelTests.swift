@@ -7,18 +7,6 @@ import Testing
 struct SignUpViewModelTests {
     let router = RouterSpy(root: AppRoute.logIn(notice: nil))
 
-    private func makeSUT(_ repository: AuthRepositoryMock, email: String = "ada@example.com", password: String = "secret123", confirmation: String = "secret123") -> SignUpViewModel {
-        let sut = SignUpViewModel(repository: repository, router: router)
-        sut.email = email
-        sut.password = password
-        sut.confirmation = confirmation
-        return sut
-    }
-
-    private var updatedRoots: [AppRoute?] {
-        router.updatedRoots.map { $0 as? AppRoute }
-    }
-
     enum Validation {
         @MainActor @Test static func givenDifferentPasswords_whenSubmit_thenShowsMismatchAndSendsNothing() async {
             let repository = AuthRepositoryMock()
@@ -174,5 +162,19 @@ struct SignUpViewModelTests {
             await task.value
             #expect(!sut.isSending)
         }
+    }
+}
+
+private extension SignUpViewModelTests {
+    func makeSUT(_ repository: AuthRepositoryMock, email: String = "ada@example.com", password: String = "secret123", confirmation: String = "secret123") -> SignUpViewModel {
+        let sut = SignUpViewModel(repository: repository, router: router)
+        sut.email = email
+        sut.password = password
+        sut.confirmation = confirmation
+        return sut
+    }
+
+    var updatedRoots: [AppRoute?] {
+        router.updatedRoots.map { $0 as? AppRoute }
     }
 }

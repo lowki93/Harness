@@ -12,14 +12,6 @@ struct DefaultAPIClientTests {
         var requiresAuthentication = true
     }
 
-    private static func makeSUT(session: some HTTPSession, tokenProvider: some TokenProvider = TokenProviderMock()) -> DefaultAPIClient {
-        DefaultAPIClient(
-            configuration: APIConfiguration(baseURL: URL(string: "http://localhost:3000")!),
-            session: session,
-            tokenProvider: tokenProvider
-        )
-    }
-
     enum Success {
         @Test static func givenSuccessResponse_whenSend_thenReturnsExactBody() async throws {
             let body = Data(#"{"status":"ok"}"#.utf8)
@@ -226,5 +218,15 @@ struct DefaultAPIClientTests {
                 _ = try await sut.send(TestEndpoint())
             }
         }
+    }
+}
+
+private extension DefaultAPIClientTests {
+    static func makeSUT(session: some HTTPSession, tokenProvider: some TokenProvider = TokenProviderMock()) -> DefaultAPIClient {
+        DefaultAPIClient(
+            configuration: APIConfiguration(baseURL: URL(string: "http://localhost:3000")!),
+            session: session,
+            tokenProvider: tokenProvider
+        )
     }
 }

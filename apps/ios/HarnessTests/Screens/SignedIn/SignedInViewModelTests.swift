@@ -6,14 +6,6 @@ import Testing
 struct SignedInViewModelTests {
     let router = RouterSpy(root: AppRoute.signedIn(email: "ada@example.com", verifySession: true))
 
-    private func makeSUT(_ repository: AuthRepositoryMock, verifySession: Bool = true) -> SignedInViewModel {
-        SignedInViewModel(email: "ada@example.com", verifiesSession: verifySession, repository: repository, router: router)
-    }
-
-    private var updatedRoots: [AppRoute?] {
-        router.updatedRoots.map { $0 as? AppRoute }
-    }
-
     enum LogOut {
         @MainActor @Test static func whenLogOut_thenCallsTheRepositoryAndReturnsToLogIn() async {
             let repository = AuthRepositoryMock()
@@ -147,5 +139,15 @@ struct SignedInViewModelTests {
 
             #expect(test.updatedRoots.isEmpty)
         }
+    }
+}
+
+private extension SignedInViewModelTests {
+    func makeSUT(_ repository: AuthRepositoryMock, verifySession: Bool = true) -> SignedInViewModel {
+        SignedInViewModel(email: "ada@example.com", verifiesSession: verifySession, repository: repository, router: router)
+    }
+
+    var updatedRoots: [AppRoute?] {
+        router.updatedRoots.map { $0 as? AppRoute }
     }
 }

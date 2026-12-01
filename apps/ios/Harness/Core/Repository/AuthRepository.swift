@@ -87,13 +87,16 @@ actor DefaultAuthRepository: AuthRepository {
         do {
             return try await userService.me()
         } catch let error as APIError {
-            if case .httpStatus(401, let code) = error {
-                if generation == startedAt {
-                    await clearSession()
-                }
-                throw code == "session_expired" ? .sessionExpired : .signedOut
+            switch error {
+            case .httpStatus(401, "session_expired"):
+                await clearSession(ifStartedAt: startedAt)
+                throw .sessionExpired
+            case .httpStatus(401, _):
+                await clearSession(ifStartedAt: startedAt)
+                throw .signedOut
+            default:
+                throw Self.map(error)
             }
-            throw Self.map(error)
         } catch {
             throw .unexpected
         }
@@ -122,6 +125,13 @@ private extension DefaultAuthRepository {
     func clearSession() async {
         generation += 1
         await storage.clear()
+    }
+
+    /// Clears only when the session was not replaced since `startedAt` (D16).
+    func clearSession(ifStartedAt startedAt: Int) async {
+        if generation == startedAt {
+            await clearSession()
+        }
     }
 
     static func map(_ error: APIError) -> AuthError {

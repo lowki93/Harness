@@ -80,8 +80,10 @@ actor AuthRepositoryMock: AuthRepository {
         heldContinuation?.resume()
         heldContinuation = nil
     }
+}
 
-    private func hold() async {
+private extension AuthRepositoryMock {
+    func hold() async {
         await withCheckedContinuation { continuation in
             heldContinuation = continuation
             startedContinuation.yield()
