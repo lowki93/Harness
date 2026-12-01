@@ -1,15 +1,16 @@
 import SwiftUI
 
-/// Masked password field with a show/hide toggle.
+/// Masked password field with a show/hide toggle, in the design system field look.
 struct PasswordField: View {
     let title: LocalizedStringKey
     @Binding var text: String
     let contentType: UITextContentType
     var submitLabel: SubmitLabel = .done
+    var isInvalid = false
     @State private var isRevealed = false
 
     var body: some View {
-        HStack {
+        HStack(spacing: Spacing.xs) {
             Group {
                 if isRevealed {
                     TextField(title, text: $text)
@@ -17,6 +18,7 @@ struct PasswordField: View {
                     SecureField(title, text: $text)
                 }
             }
+            .textFieldStyle(.plain)
             .textContentType(contentType)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -27,6 +29,9 @@ struct PasswordField: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
+            .foregroundStyle(Color(.textSecondary))
+            .frame(minWidth: ControlSize.minimumTarget, minHeight: ControlSize.minimumTarget)
         }
+        .fieldChrome(isInvalid: isInvalid)
     }
 }
