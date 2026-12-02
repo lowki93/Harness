@@ -44,8 +44,8 @@ a:hover {
   justify-content: center;
   width: var(--size-monogram);
   height: var(--size-monogram);
-  border-radius: var(--radius-control);
-  border: 1.5px solid var(--color-accent);
+  border-radius: var(--radius-monogram);
+  border: var(--stroke-monogram) solid var(--color-accent);
   color: var(--color-accent);
   font-family: var(--font-mono);
   font-size: var(--text-headline);
