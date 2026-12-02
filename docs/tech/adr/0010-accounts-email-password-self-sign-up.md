@@ -32,3 +32,4 @@ Email plus password is standard, unique and reusable for a later password reset.
 |---|---|
 | 2026-11-28 | Created |
 | 2026-11-29 | Domain term Account replaced by User (D38); the "An account already exists with this email" message is unchanged |
+| 2026-12-03 | Email sending infrastructure now exists ([ADR-0021](0021-email-sending-via-smtp-and-mailpit.md)) but sign-up is still not verified; the revisit trigger stays |
