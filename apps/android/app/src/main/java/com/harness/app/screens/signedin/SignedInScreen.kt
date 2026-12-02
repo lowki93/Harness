@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.harness.app.R
 import com.harness.app.design.components.brand.BrandHeader
-import com.harness.app.design.components.content.HarnessButton
+import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.style.button.HarnessButtonVariant
 import com.harness.app.design.components.content.InfoCard
 import com.harness.app.design.tokens.Spacing

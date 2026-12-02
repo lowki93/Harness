@@ -11,7 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.defaultMinSize
-import com.harness.app.design.style.button.harnessFocusRing
+import com.harness.app.design.style.focus.harnessFocusRing
 import com.harness.app.design.tokens.ControlSize
 
 /** Footer line "[prompt] [action]" where the action is a 48 dp text button, e.g. "No account yet? Sign up". */

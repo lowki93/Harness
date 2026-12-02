@@ -12,6 +12,11 @@ import org.junit.runner.RunWith
 @RunWith(Enclosed::class)
 class AuthErrorFormatterTests {
 
+    private companion object {
+        /** Every `AuthError` case: a new one must be added to both context maps. */
+        const val ALL_AUTH_ERRORS = 8
+    }
+
     class LogIn {
         @Test
         fun givenEachAuthError_whenFormattingForLogIn_thenUsesItsString() {
@@ -20,9 +25,12 @@ class AuthErrorFormatterTests {
                 AuthError.InvalidCredentials to R.string.auth_error_incorrect_credentials,
                 AuthError.TooManyAttempts to R.string.auth_error_too_many_attempts,
                 AuthError.SessionExpired to R.string.auth_error_session_expired,
+                AuthError.SignedOut to R.string.auth_error_unexpected,
+                AuthError.EmailTaken to R.string.auth_error_unexpected,
                 AuthError.Transport to R.string.auth_error_unexpected,
                 AuthError.Unexpected to R.string.auth_error_unexpected,
             )
+            assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
                 assertEquals("$error", StringMessage(id), AuthErrorFormatter.message(error, Context.LogIn))
             }
@@ -44,9 +52,13 @@ class AuthErrorFormatterTests {
                 AuthError.InvalidInput to R.string.auth_error_sign_up_invalid_input,
                 AuthError.EmailTaken to R.string.auth_error_email_taken,
                 AuthError.TooManyAttempts to R.string.auth_error_too_many_attempts,
+                AuthError.InvalidCredentials to R.string.auth_error_unexpected,
+                AuthError.SessionExpired to R.string.auth_error_unexpected,
+                AuthError.SignedOut to R.string.auth_error_unexpected,
                 AuthError.Transport to R.string.auth_error_unexpected,
                 AuthError.Unexpected to R.string.auth_error_unexpected,
             )
+            assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
                 assertEquals("$error", StringMessage(id), AuthErrorFormatter.message(error, Context.SignUp))
             }

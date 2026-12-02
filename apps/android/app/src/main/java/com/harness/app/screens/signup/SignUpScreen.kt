@@ -22,7 +22,7 @@ import com.harness.app.design.components.brand.BrandHeader
 import com.harness.app.design.components.content.ScreenTitle
 import com.harness.app.design.components.field.EmailField
 import com.harness.app.design.components.feedback.FieldHint
-import com.harness.app.design.components.content.HarnessButton
+import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.components.content.FormColumn
 import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.components.feedback.FieldError

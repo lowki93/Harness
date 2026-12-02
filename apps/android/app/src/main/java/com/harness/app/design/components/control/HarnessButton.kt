@@ -1,4 +1,4 @@
-package com.harness.app.design.components.content
+package com.harness.app.design.components.control
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.harness.app.design.style.button.HarnessButtonDefaults
 import com.harness.app.design.style.button.HarnessButtonVariant
-import com.harness.app.design.style.button.harnessFocusRing
+import com.harness.app.design.style.focus.harnessFocusRing
 import com.harness.app.design.tokens.Spacing
 import com.harness.app.design.tokens.Stroke
 

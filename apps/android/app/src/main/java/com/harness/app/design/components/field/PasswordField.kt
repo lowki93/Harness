@@ -23,7 +23,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.harness.app.R
-import com.harness.app.design.style.button.harnessFocusRing
+import com.harness.app.design.style.focus.harnessFocusRing
 import com.harness.app.design.style.textfield.harnessTextFieldColors
 import com.harness.app.design.tokens.ControlSize
 

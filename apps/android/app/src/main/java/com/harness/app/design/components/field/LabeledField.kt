@@ -2,7 +2,9 @@ package com.harness.app.design.components.field
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,14 +20,14 @@ import com.harness.app.design.tokens.Spacing
  */
 @Composable
 internal fun LabeledField(label: String, modifier: Modifier = Modifier, field: @Composable (Modifier) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xs), modifier = modifier) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xs), modifier = modifier.width(IntrinsicSize.Max)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.clearAndSetSemantics { },
         )
-        // The field stretches over the label column, whose width the caller sets.
+        // The column is as wide as its widest child unless the caller sizes it; the field fills that width.
         field(Modifier.fillMaxWidth().semantics { contentDescription = label })
     }
 }

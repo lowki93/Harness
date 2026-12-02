@@ -19,13 +19,15 @@ internal object AuthErrorFormatter {
                 AuthError.InvalidCredentials -> R.string.auth_error_incorrect_credentials
                 AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
                 AuthError.SessionExpired -> R.string.auth_error_session_expired
-                else -> R.string.auth_error_unexpected
+                AuthError.EmailTaken, AuthError.SignedOut, AuthError.Transport, AuthError.Unexpected ->
+                    R.string.auth_error_unexpected
             }
             Context.SignUp -> when (error) {
                 AuthError.InvalidInput -> R.string.auth_error_sign_up_invalid_input
                 AuthError.EmailTaken -> R.string.auth_error_email_taken
                 AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
-                else -> R.string.auth_error_unexpected
+                AuthError.InvalidCredentials, AuthError.SessionExpired, AuthError.SignedOut,
+                AuthError.Transport, AuthError.Unexpected -> R.string.auth_error_unexpected
             }
         },
     )

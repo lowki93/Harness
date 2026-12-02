@@ -23,7 +23,7 @@ import com.harness.app.design.components.field.EmailField
 import com.harness.app.design.components.content.FormColumn
 import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.components.field.PasswordField
-import com.harness.app.design.components.content.HarnessButton
+import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.formatter.AuthErrorFormatter
 import com.harness.app.design.formatter.StringMessage
 import com.harness.app.design.formatter.stringResource

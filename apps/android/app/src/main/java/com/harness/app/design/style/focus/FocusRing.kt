@@ -1,4 +1,4 @@
-package com.harness.app.design.style.button
+package com.harness.app.design.style.focus
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.InteractionSource

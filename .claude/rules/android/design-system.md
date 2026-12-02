@@ -16,14 +16,14 @@ How Android screens use the shared design system. Source of truth for tokens, co
 
 ## 2) Named variants
 
-- One control, named variants: `HarnessButton(variant = Primary | Secondary, loading)` wraps M3 `Button` / `OutlinedButton`. Add a variant to `HarnessButtonVariant` and `HarnessButtonDefaults` (`design/style/button`), never a parallel button.
+- One control, named variants: `HarnessButton(variant = Primary | Secondary, loading)` wraps M3 `Button` / `OutlinedButton`. Add a variant to `HarnessButtonVariant` and `HarnessButtonDefaults` (`design/style/button`; the button itself is in `design/components/control`), never a parallel button.
 - Loading keeps the label, shows the 16 dp spinner and disables the button.
 
 ## 3) Compose components
 
-- Components live in `design/components/{brand,field,feedback,content}`, are stateless, `internal`, with `Modifier` as the first optional parameter (conventions 5).
-- Components never size themselves: no `fillMaxWidth` / `fillMaxSize` inside `design/components`; the caller passes the size in `modifier` (the one exception is `LabeledField` stretching its field over its own column). Card and banner fills are `Modifier` extensions in `design/style/card` applied after the caller's size.
-- Styles (button defaults, focus ring, text field colours, card modifiers) live in `design/style/{button,textfield,card}`.
+- Components live in `design/components/{brand,field,feedback,content,control}`, are stateless, `internal`, with `Modifier` as the first optional parameter (conventions 5).
+- Components never size themselves: no `fillMaxWidth` / `fillMaxSize` inside `design/components`; the caller passes the size in `modifier`. Card and banner fills are `Modifier` extensions in `design/style/card` applied after the caller's size.
+- Styles (button defaults, focus ring, text field colours, card modifiers) live in `design/style/{button,focus,textfield,card}`.
 - Sizes: targets 48 dp minimum, fields 48 dp+, primary button 52 dp, controls radius 8 dp, cards 12 dp.
 - Keep accessibility on the component: field labels, `ContentType` autofill, IME actions, error text in a polite live region (`ErrorBanner`, `FieldError`).
 - Screens compose components and never hard-code a colour or size.
