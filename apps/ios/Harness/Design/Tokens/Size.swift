@@ -1,12 +1,27 @@
 import SwiftUI
 
-/// Every fixed size of the design system: control heights, tap target, monogram tile and glyph.
-enum Size {
-    static let field: CGFloat = 48
-    static let button: CGFloat = 52
-    static let minimumTarget: CGFloat = 44
-    static let monogramSmall: CGFloat = 40
-    static let monogramLarge: CGFloat = 88
-    static let monogramSmallGlyph: CGFloat = 17
-    static let monogramLargeGlyph: CGFloat = 38
+/// Size scale of the design system, used in dot syntax: `.frame(minHeight: .xxl)`.
+/// Names carry no meaning; the call site picks the value.
+struct Size: Sendable {
+    let value: CGFloat
+
+    static let xxxs = Size(value: 8)
+    static let xxs = Size(value: 16)
+    static let xs = Size(value: 20)
+    static let sm = Size(value: 32)
+    static let md = Size(value: 40)
+    static let lg = Size(value: 44)
+    static let xl = Size(value: 48)
+    static let xxl = Size(value: 52)
+    static let xxxl = Size(value: 88)
+}
+
+extension View {
+    nonisolated func frame(width: Size? = nil, height: Size? = nil, alignment: Alignment = .center) -> some View {
+        frame(width: width?.value, height: height?.value, alignment: alignment)
+    }
+
+    nonisolated func frame(minWidth: Size? = nil, minHeight: Size? = nil, alignment: Alignment = .center) -> some View {
+        frame(minWidth: minWidth?.value, minHeight: minHeight?.value, alignment: alignment)
+    }
 }

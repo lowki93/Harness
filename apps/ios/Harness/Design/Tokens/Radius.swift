@@ -1,9 +1,16 @@
 import SwiftUI
 
-/// Corner radii of the design system.
-enum Radius {
-    static let control: CGFloat = 8
-    static let card: CGFloat = 12
-    static let monogramSmall: CGFloat = 9
-    static let monogramLarge: CGFloat = 20
+/// Corner radius scale of the design system, used in dot syntax: `RoundedRectangle(cornerRadius: .md)`.
+struct Radius: Sendable {
+    let value: CGFloat
+
+    static let sm = Radius(value: 8)
+    static let md = Radius(value: 12)
+    static let lg = Radius(value: 20)
+}
+
+extension RoundedRectangle {
+    nonisolated init(cornerRadius: Radius) {
+        self.init(cornerRadius: cornerRadius.value)
+    }
 }

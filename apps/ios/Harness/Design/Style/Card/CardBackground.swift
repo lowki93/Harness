@@ -6,15 +6,15 @@ extension View {
     func cardBackground(
         fill: Color = .surface,
         border: Color = .border,
-        radius: CGFloat = Radius.card
+        radius: Radius = .md
     ) -> some View {
         padding(.md)
             .background(fill, in: RoundedRectangle(cornerRadius: radius))
-            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: Stroke.hairline))
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(border, lineWidth: .xs))
     }
 
     /// Danger card chrome for a form-level error.
     func bannerBackground() -> some View {
-        cardBackground(fill: .dangerBackground, border: .dangerBorder, radius: Radius.control)
+        cardBackground(fill: .dangerBackground, border: .dangerBorder, radius: .sm)
     }
 }

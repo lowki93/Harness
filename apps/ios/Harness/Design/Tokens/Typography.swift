@@ -10,8 +10,7 @@ extension Font {
     static let label = Font.system(.footnote, design: .default, weight: .regular)
     static let mono = Font.system(.subheadline, design: .monospaced, weight: .regular)
 
-    /// Monogram glyphs: monospaced semibold at the given size. Fixed, since the tile around it is fixed.
-    static func monogram(size: CGFloat) -> Font {
-        .system(size: size, weight: .semibold, design: .monospaced)
-    }
+    /// Monogram glyphs: monospaced semibold, fixed size since the tile around it is fixed.
+    static let glyphSmall = Font.system(size: 17, weight: .semibold, design: .monospaced)
+    static let glyphLarge = Font.system(size: 38, weight: .semibold, design: .monospaced)
 }

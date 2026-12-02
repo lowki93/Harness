@@ -9,19 +9,19 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.bodyText.weight(.semibold))
             .foregroundStyle(.onAccent)
-            .frame(minHeight: Size.button)
+            .frame(minHeight: .xxl)
             .tint(.onAccent)
-            .background(.accent, in: RoundedRectangle(cornerRadius: Radius.control))
-            .focusRing(isFocused, cornerRadius: Radius.control)
+            .background(.accent, in: RoundedRectangle(cornerRadius: .sm))
+            .focusRing(isFocused, cornerRadius: .sm)
             .opacity(opacity(isPressed: configuration.isPressed))
-            .contentShape(RoundedRectangle(cornerRadius: Radius.control))
+            .contentShape(RoundedRectangle(cornerRadius: .sm))
     }
 }
 
 private extension PrimaryButtonStyle {
-    func opacity(isPressed: Bool) -> Double {
-        guard isEnabled else { return Opacity.disabledButton }
-        return isPressed ? Opacity.pressedButton : 1
+    func opacity(isPressed: Bool) -> Opacity {
+        guard isEnabled else { return .sm }
+        return isPressed ? .lg : 1
     }
 }
 

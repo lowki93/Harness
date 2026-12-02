@@ -6,8 +6,8 @@ struct LinkButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .focusRing(isFocused, cornerRadius: Radius.control)
-            .opacity(configuration.isPressed ? Opacity.pressedButton : 1)
+            .focusRing(isFocused, cornerRadius: .sm)
+            .opacity(configuration.isPressed ? .lg : 1)
     }
 }
 

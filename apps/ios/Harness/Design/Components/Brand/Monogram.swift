@@ -11,7 +11,7 @@ struct Monogram: View {
 
     var body: some View {
         Text(verbatim: "H_")
-            .font(.monogram(size: fontSize))
+            .font(font)
             .foregroundStyle(.accent)
             .frame(width: side, height: side)
             .overlay(
@@ -23,8 +23,8 @@ struct Monogram: View {
 }
 
 private extension Monogram {
-    var side: CGFloat { scale == .small ? Size.monogramSmall : Size.monogramLarge }
-    var fontSize: CGFloat { scale == .small ? Size.monogramSmallGlyph : Size.monogramLargeGlyph }
-    var cornerRadius: CGFloat { scale == .small ? Radius.monogramSmall : Radius.monogramLarge }
-    var lineWidth: CGFloat { scale == .small ? Stroke.monogramSmall : Stroke.monogramLarge }
+    var side: Size { scale == .small ? .md : .xxxl }
+    var font: Font { scale == .small ? .glyphSmall : .glyphLarge }
+    var cornerRadius: Radius { scale == .small ? .sm : .lg }
+    var lineWidth: Stroke { scale == .small ? .sm : .md }
 }

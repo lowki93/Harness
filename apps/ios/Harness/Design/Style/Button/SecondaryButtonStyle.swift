@@ -9,9 +9,9 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.bodyText.weight(.semibold))
             .foregroundStyle(.textPrimary)
-            .frame(minHeight: Size.button)
-            .overlay(shape.strokeBorder(.borderField, lineWidth: Stroke.hairline))
-            .focusRing(isFocused, cornerRadius: Radius.control)
+            .frame(minHeight: .xxl)
+            .overlay(shape.strokeBorder(.borderField, lineWidth: .xs))
+            .focusRing(isFocused, cornerRadius: .sm)
             .opacity(opacity(isPressed: configuration.isPressed))
             .contentShape(shape)
     }
@@ -19,12 +19,12 @@ struct SecondaryButtonStyle: ButtonStyle {
 
 private extension SecondaryButtonStyle {
     var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Radius.control)
+        RoundedRectangle(cornerRadius: .sm)
     }
 
-    func opacity(isPressed: Bool) -> Double {
-        guard isEnabled else { return Opacity.disabledButton }
-        return isPressed ? Opacity.pressedButton : 1
+    func opacity(isPressed: Bool) -> Opacity {
+        guard isEnabled else { return .sm }
+        return isPressed ? .lg : 1
     }
 }
 

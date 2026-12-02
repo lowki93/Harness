@@ -35,10 +35,10 @@ private struct FieldChrome: ViewModifier {
             .font(.bodyText)
             .foregroundStyle(.textPrimary)
             .padding(.horizontal, .md)
-            .frame(minHeight: Size.field)
+            .frame(minHeight: .xl)
             .background(.field, in: shape)
-            .overlay(shape.strokeBorder(borderColor, lineWidth: isFocused ? Stroke.focusRing : Stroke.hairline))
-            .opacity(isEnabled ? 1 : Opacity.disabledField)
+            .overlay(shape.strokeBorder(borderColor, lineWidth: isFocused ? .md : .xs))
+            .opacity(isEnabled ? 1 : .md)
     }
 }
 
@@ -49,6 +49,6 @@ private extension FieldChrome {
     }
 
     var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Radius.control)
+        RoundedRectangle(cornerRadius: .sm)
     }
 }
