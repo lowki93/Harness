@@ -1,8 +1,7 @@
 package com.harness.app.screens.signup
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,11 +16,17 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
-import com.harness.app.design.components.EmailField
-import com.harness.app.design.components.FormColumn
-import com.harness.app.design.components.FormMessage
-import com.harness.app.design.components.PasswordField
-import com.harness.app.design.components.SubmitButton
+import com.harness.app.core.model.CredentialsError
+import com.harness.app.design.components.content.AuthFooter
+import com.harness.app.design.components.brand.BrandHeader
+import com.harness.app.design.components.content.ScreenTitle
+import com.harness.app.design.components.field.EmailField
+import com.harness.app.design.components.feedback.FieldHint
+import com.harness.app.design.components.control.HarnessButton
+import com.harness.app.design.components.content.FormColumn
+import com.harness.app.design.components.feedback.ErrorBanner
+import com.harness.app.design.components.feedback.FieldError
+import com.harness.app.design.components.field.PasswordField
 import com.harness.app.design.formatter.AuthErrorFormatter
 import com.harness.app.design.formatter.stringResource
 
@@ -33,7 +38,9 @@ internal fun SignUpScreen(viewModel: SignUpViewModel) {
     val passwordFocus = remember { FocusRequester() }
     val confirmationFocus = remember { FocusRequester() }
 
-    FormColumn(title = stringResource(R.string.auth_sign_up)) {
+    FormColumn(modifier = Modifier.fillMaxSize()) {
+        BrandHeader()
+        ScreenTitle(stringResource(R.string.auth_sign_up))
         EmailField(
             value = state.email,
             onValueChange = viewModel::onEmailChange,
@@ -52,7 +59,7 @@ internal fun SignUpScreen(viewModel: SignUpViewModel) {
             imeAction = ImeAction.Next,
             onImeAction = { confirmationFocus.requestFocus() },
             isError = state.passwordError != null,
-            supportingText = fieldError(state.passwordError),
+            supportingText = fieldError(state.passwordError) ?: { FieldHint(stringResource(R.string.auth_password_hint)) },
             modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus),
         )
         PasswordField(
@@ -68,20 +75,28 @@ internal fun SignUpScreen(viewModel: SignUpViewModel) {
             supportingText = fieldError(state.confirmationError),
             modifier = Modifier.fillMaxWidth().focusRequester(confirmationFocus),
         )
-        state.message?.let { FormMessage(stringResource(AuthErrorFormatter.message(it))) }
-        SubmitButton(
+        state.error?.let {
+            ErrorBanner(
+                stringResource(AuthErrorFormatter.message(it, AuthErrorFormatter.Context.SignUp)),
+                Modifier.fillMaxWidth(),
+            )
+        }
+        HarnessButton(
             text = stringResource(R.string.auth_sign_up),
-            isSending = state.isSending,
+            loading = state.isSending,
             enabled = state.canSubmit,
             onClick = viewModel::submit,
             modifier = Modifier.fillMaxWidth(),
         )
-        TextButton(onClick = viewModel::showLogIn, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.auth_log_in))
-        }
+        AuthFooter(
+            prompt = stringResource(R.string.auth_have_account),
+            action = stringResource(R.string.auth_log_in),
+            onClick = viewModel::showLogIn,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
 /** The field's error under it, announced by TalkBack; `null` hides the line. */
-private fun fieldError(error: SignUpError?): (@Composable () -> Unit)? =
-    error?.let { { FormMessage(stringResource(AuthErrorFormatter.message(it))) } }
+private fun fieldError(error: CredentialsError?): (@Composable () -> Unit)? =
+    error?.let { { FieldError(stringResource(AuthErrorFormatter.message(it))) } }

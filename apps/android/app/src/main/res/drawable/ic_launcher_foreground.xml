@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The H_ monogram of docs/design/icon.svg (1024 viewBox), scaled to 90% so it stays inside the adaptive icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:scaleX="0.9"
+        android:scaleY="0.9">
+        <path
+            android:fillColor="#5DCAA5"
+            android:pathData="M270,316h56v312h-56zM414,316h56v312h-56zM326,448h88v48h-88zM530,660h224v48h-224z" />
+    </group>
+</vector>

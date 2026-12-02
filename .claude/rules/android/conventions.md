@@ -64,11 +64,11 @@ The app follows the iOS guidelines in Kotlin idioms (ADR 0018, D61). Request lay
 Under `app/src/main/java/com/harness/app/`:
 
 - `app/`: `HarnessApplication` (owns the one `AppDependencies`), `MainActivity`, `AppDependencies` (composition root, `LocalAppDependencies`), `RootScreen` + `RootViewModel`, and the navigation helpers (`Navigator`, `Router`, `RoutingHost`, `ViewModelStoreScope`). One folder per flow: `auth/` (`AuthRoute`, `AuthFlow`), `main/` (`AppRoute`, `AppFlow`).
-- `core/model/`: domain models (`User`, `Session`, `SessionState`, `SignOutReason`, `AuthError`) and validated value types (`Email`, `Password`: private constructor plus a factory returning `null`, so an invalid value cannot exist).
+- `core/model/`: domain models (`User`, `Session`, `SessionState`, `SignOutReason`, `AuthError`, `CredentialsError`) and validated value types (`Email`, `Password`: private constructor plus a factory returning `null`, so an invalid value cannot exist).
 - `core/repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
 - `core/services/network/`: shared infrastructure (`Endpoint`, `HttpMethod`, `ApiConfiguration`, `HttpSession`, `UrlConnectionHttpSession`, `ApiClient`, `TokenProvider`, `ApiError`, `ErrorApiModel`, `AuthErrorMapping`). `core/services/network/<resource>/`: `<Resource>Endpoint`, `<Resource>NetworkService`, `<Resource>ApiModel` DTOs.
 - `core/services/storage/`: storage services (see Storage below).
-- `design/components/` (stateless composables such as `PasswordField`), `design/formatter/` (typed state to string resources, such as `AuthErrorFormatter`).
+- `design/`: `tokens/` (`Color`, `Type`, `Shape`, `Spacing`, `Size`, `Radius`, `Stroke`, `Opacity`), `theme/` (`HarnessTheme`), `style/{button,focus,textfield,card}/` (defaults, focus ring, `cardBackground` / `bannerBackground` modifiers), `components/{brand,field,feedback,content,control}/` (stateless composables such as `PasswordField`), `formatter/` (error models to string resources, such as `AuthErrorFormatter`).
 - `screens/<name>/`: `<Name>Screen` and `<Name>ViewModel`, one package per screen (`login`, `signup`, `signedin`).
 - `res/values/strings.xml` (English source) and `res/values-fr/strings.xml` (French).
 
@@ -83,7 +83,7 @@ Under `app/src/main/java/com/harness/app/`:
 ### Screens
 
 - A screen composable takes only its ViewModel (`LogInScreen(viewModel)`). The flow builds it with `viewModel { dependencies.make<Name>ViewModel(...) }`.
-- View models expose one immutable UI state `data class` through `StateFlow` (conventions 4), with typed error enums, never text. A UI state holding a typed password overrides `toString()` to redact it. `AuthErrorFormatter` returns a `StringMessage` (resource id + format args) resolved in Compose with `stringResource(message)`.
+- View models expose one immutable UI state `data class` through `StateFlow` (conventions 4), exposing the error models (`AuthError?` for the banner, `CredentialsError?` per field), never text. A UI state holding a typed password overrides `toString()` to redact it. `AuthErrorFormatter` formats both (`AuthError` with a `LogIn` / `SignUp` context) and returns a `StringMessage` (resource id + format args) resolved in Compose with `stringResource(message)`.
 - Below the screen, composables are stateless (conventions 5). UI-only state (password visibility, focus) is remembered in the screen and passed down.
 - Accessibility and UX: labelled fields, IME Next/Done, autofill `ContentType` (`Username`, `Password`, `NewPassword`), show/hide password, error lines in a polite live region, submit disabled with a progress indicator while sending, edge-to-edge insets.
 

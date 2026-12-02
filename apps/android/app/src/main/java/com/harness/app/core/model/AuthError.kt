@@ -1,7 +1,7 @@
 package com.harness.app.core.model
 
 /**
- * Domain failures of the auth and user calls; view models map them to their typed error states.
+ * Domain failures of the auth and user calls; view models expose them as is; `AuthErrorFormatter` turns them into copy.
  * Thrown by network services and repositories, which never expose `ApiError` (D56).
  */
 internal sealed class AuthError : Exception() {
