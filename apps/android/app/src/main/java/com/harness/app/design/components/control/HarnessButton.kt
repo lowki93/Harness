@@ -58,7 +58,7 @@ internal fun HarnessButton(
             enabled = isEnabled,
             shape = shape,
             colors = colors,
-            border = BorderStroke(Stroke.Hairline, MaterialTheme.colorScheme.outline),
+            border = BorderStroke(Stroke.Xs, MaterialTheme.colorScheme.outline),
             interactionSource = interaction,
         ) { content() }
     }

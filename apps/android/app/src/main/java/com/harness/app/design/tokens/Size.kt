@@ -2,18 +2,15 @@ package com.harness.app.design.tokens
 
 import androidx.compose.ui.unit.dp
 
-/** Every fixed size of the design system: control heights, tap target, monogram tiles, spinners and icons. */
+/** Size scale of the design system: component-agnostic values, meaning is read at the call site. */
 internal object Size {
-    val Field = 48.dp
-    val Button = 52.dp
-    val MinTarget = 48.dp
-
-    val MonogramHeader = 40.dp
-    val MonogramStartup = 88.dp
-    const val MonogramHeaderGlyph = 17f
-    const val MonogramStartupGlyph = 38f
-
-    val Spinner = 16.dp
-    val StartupSpinner = 32.dp
-    val IconSmall = 18.dp
+    val Xxxs = 8.dp
+    val Xxs = 16.dp
+    val Xs = 20.dp
+    val Sm = 32.dp
+    val Md = 40.dp
+    val Lg = 44.dp
+    val Xl = 48.dp
+    val Xxl = 52.dp
+    val Xxxl = 88.dp
 }

@@ -25,7 +25,7 @@ internal fun Startup(modifier: Modifier = Modifier) {
         Monogram(size = MonogramSize.Startup)
         CircularProgressIndicator(
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(Size.StartupSpinner),
+            modifier = Modifier.size(Size.Sm),
         )
     }
 }

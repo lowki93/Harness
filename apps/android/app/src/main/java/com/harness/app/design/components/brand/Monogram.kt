@@ -12,27 +12,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
+import com.harness.app.design.tokens.MonogramHeaderTextStyle
+import com.harness.app.design.tokens.MonogramStartupTextStyle
 import com.harness.app.design.tokens.Radius
 import com.harness.app.design.tokens.Size
 import com.harness.app.design.tokens.Stroke
 
 /** Monogram sizes of the design system: the brand header tile and the startup tile. */
-internal enum class MonogramSize(val tile: Dp, val radius: Dp, val border: Dp, val fontSize: Float) {
+internal enum class MonogramSize(val tile: Dp, val radius: Dp, val border: Dp, val textStyle: TextStyle) {
     Header(
-        tile = Size.MonogramHeader,
-        radius = Radius.MonogramHeader,
-        border = Stroke.MonogramHeader,
-        fontSize = Size.MonogramHeaderGlyph,
+        tile = Size.Md,
+        radius = Radius.Sm,
+        border = Stroke.Sm,
+        textStyle = MonogramHeaderTextStyle,
     ),
     Startup(
-        tile = Size.MonogramStartup,
-        radius = Radius.MonogramStartup,
-        border = Stroke.MonogramStartup,
-        fontSize = Size.MonogramStartupGlyph,
+        tile = Size.Xxxl,
+        radius = Radius.Lg,
+        border = Stroke.Md,
+        textStyle = MonogramStartupTextStyle,
     ),
 }
 
@@ -50,9 +50,7 @@ internal fun Monogram(modifier: Modifier = Modifier, size: MonogramSize = Monogr
             Text(
                 text = "H_",
                 color = accent,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = size.fontSize.sp,
+                style = size.textStyle,
             )
         }
     }

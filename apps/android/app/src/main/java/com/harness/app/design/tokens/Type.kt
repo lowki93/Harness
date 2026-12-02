@@ -25,3 +25,9 @@ internal val HarnessTypography = Typography(
 
 /** Mono 15: email, details, status. */
 internal val MonoTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 15.sp, lineHeight = 22.sp)
+
+/** Monogram glyph in the brand header tile: mono 17 semibold. */
+internal val MonogramHeaderTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+
+/** Monogram glyph in the startup tile: mono 38 semibold. */
+internal val MonogramStartupTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 38.sp, fontWeight = FontWeight.SemiBold)

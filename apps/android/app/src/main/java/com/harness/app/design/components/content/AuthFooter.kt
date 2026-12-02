@@ -27,7 +27,7 @@ internal fun AuthFooter(prompt: String, action: String, onClick: () -> Unit, mod
         TextButton(
             onClick = onClick,
             interactionSource = interaction,
-            modifier = Modifier.defaultMinSize(minHeight = Size.MinTarget).harnessFocusRing(interaction),
+            modifier = Modifier.defaultMinSize(minHeight = Size.Xl).harnessFocusRing(interaction),
         ) { Text(action) }
     }
 }

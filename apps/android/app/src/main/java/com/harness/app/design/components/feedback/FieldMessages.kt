@@ -31,7 +31,7 @@ internal fun ErrorBanner(text: String, modifier: Modifier = Modifier) {
             painter = painterResource(R.drawable.ic_alert_circle),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onErrorContainer,
-            modifier = Modifier.size(Size.IconSmall),
+            modifier = Modifier.size(Size.Xs),
         )
         Text(
             text = text,

@@ -17,5 +17,5 @@ internal fun Modifier.harnessFocusRing(
     shape: Shape = MaterialTheme.shapes.small,
 ): Modifier {
     val focused by interactionSource.collectIsFocusedAsState()
-    return if (focused) border(Stroke.FocusRing, MaterialTheme.colorScheme.primary, shape) else this
+    return if (focused) border(Stroke.Md, MaterialTheme.colorScheme.primary, shape) else this
 }

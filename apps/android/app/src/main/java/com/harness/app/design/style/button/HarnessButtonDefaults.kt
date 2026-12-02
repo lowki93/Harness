@@ -6,18 +6,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import com.harness.app.design.tokens.Opacity
 import com.harness.app.design.tokens.Size
 import com.harness.app.design.tokens.Stroke
 
 internal object HarnessButtonDefaults {
     /** Height of both variants. */
-    val Height: Dp = Size.Button
+    val Height: Dp = Size.Xxl
 
-    /** Disabled content and container stay readable: 38% alpha on the enabled colour, as Material does. */
-    const val DisabledAlpha = 0.38f
+    /** Disabled content and container stay readable: 40% alpha on the enabled colour (Opacity.Sm, nearest to Material 38%). */
+    val DisabledAlpha = Opacity.Sm
 
-    val SpinnerSize: Dp = Size.Spinner
-    val SpinnerStroke: Dp = Stroke.Spinner
+    val SpinnerSize: Dp = Size.Xxs
+    val SpinnerStroke: Dp = Stroke.Md
 
     @Composable
     fun colors(variant: HarnessButtonVariant): ButtonColors {

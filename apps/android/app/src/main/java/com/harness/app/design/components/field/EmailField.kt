@@ -44,7 +44,7 @@ internal fun EmailField(
             imeAction = ImeAction.Next,
         ),
         keyboardActions = KeyboardActions(onNext = { onNext() }),
-        modifier = labelled.defaultMinSize(minHeight = Size.Field).semantics { contentType = ContentType.Username + ContentType.EmailAddress },
+        modifier = labelled.defaultMinSize(minHeight = Size.Xl).semantics { contentType = ContentType.Username + ContentType.EmailAddress },
     )
     }
 }

@@ -13,7 +13,7 @@ import com.harness.app.design.tokens.Stroke
 internal fun Modifier.cardBackground(): Modifier {
     val shape = MaterialTheme.shapes.large
     return background(MaterialTheme.colorScheme.surface, shape)
-        .border(Stroke.Hairline, MaterialTheme.colorScheme.outlineVariant, shape)
+        .border(Stroke.Xs, MaterialTheme.colorScheme.outlineVariant, shape)
 }
 
 /** Danger fill and border on the control radius. Apply after the size, before the padding. */
@@ -21,5 +21,5 @@ internal fun Modifier.cardBackground(): Modifier {
 internal fun Modifier.bannerBackground(): Modifier {
     val shape = MaterialTheme.shapes.small
     return background(MaterialTheme.colorScheme.errorContainer, shape)
-        .border(Stroke.Hairline, HarnessTheme.palette.dangerBorder, shape)
+        .border(Stroke.Xs, HarnessTheme.palette.dangerBorder, shape)
 }

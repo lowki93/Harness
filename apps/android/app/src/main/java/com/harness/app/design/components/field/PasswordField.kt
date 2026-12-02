@@ -65,7 +65,7 @@ internal fun PasswordField(
             val eyeInteraction = remember { MutableInteractionSource() }
             IconButton(
                 interactionSource = eyeInteraction,
-                modifier = Modifier.size(Size.MinTarget).harnessFocusRing(eyeInteraction, CircleShape),
+                modifier = Modifier.size(Size.Xl).harnessFocusRing(eyeInteraction, CircleShape),
                 onClick = { onRevealChange(!isRevealed) },
             ) {
                 Icon(
@@ -74,7 +74,7 @@ internal fun PasswordField(
                 )
             }
         },
-        modifier = labelled.defaultMinSize(minHeight = Size.Field).semantics { this.contentType = contentType },
+        modifier = labelled.defaultMinSize(minHeight = Size.Xl).semantics { this.contentType = contentType },
     )
     }
 }
