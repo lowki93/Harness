@@ -21,15 +21,47 @@ internal data class LogInUiState(
     val password: String = "",
     /** Server or session failure, shown in the banner. */
     val error: AuthError? = null,
-    /** Input problem found on the device; on Log in it only means something is missing, shown in the same banner. */
-    val credentialsError: CredentialsError? = null,
+    /** Shown under the email field once it was edited and left empty (or after a submit). */
+    val emailError: CredentialsError? = null,
+    /** Shown under the password field once it was edited and left empty (or after a submit). */
+    val passwordError: CredentialsError? = null,
     val isSending: Boolean = false,
+    internal val isEmailEdited: Boolean = false,
+    internal val isPasswordEdited: Boolean = false,
 ) {
-    val canSubmit: Boolean get() = !isSending
+    /** The only rule on Log in: something was typed; the sign-up rules must not leak here (D32, D51). */
+    private val missingEmail: CredentialsError? get() = if (email.isBlank()) CredentialsError.MissingEmail else null
+    private val missingPassword: CredentialsError? get() = if (password.isEmpty()) CredentialsError.MissingPassword else null
+
+    val canSubmit: Boolean get() = !isSending && missingEmail == null && missingPassword == null
+
+    /** A shown error goes away as soon as the value is valid; an invalid change never adds one. */
+    internal fun withEmail(email: String): LogInUiState {
+        val next = copy(email = email, isEmailEdited = true)
+        return if (next.missingEmail == null) next.copy(emailError = null) else next
+    }
+
+    internal fun withPassword(password: String): LogInUiState {
+        val next = copy(password = password, isPasswordEdited = true)
+        return if (next.missingPassword == null) next.copy(passwordError = null) else next
+    }
+
+    internal fun blurred(field: LogInViewModel.Field): LogInUiState = when (field) {
+        LogInViewModel.Field.Email -> if (isEmailEdited) copy(emailError = missingEmail) else this
+        LogInViewModel.Field.Password -> if (isPasswordEdited) copy(passwordError = missingPassword) else this
+    }
+
+    internal fun withAllErrors(): LogInUiState = copy(
+        emailError = missingEmail,
+        passwordError = missingPassword,
+        isEmailEdited = true,
+        isPasswordEdited = true,
+    )
 
     /** Never prints the typed password. */
     override fun toString(): String =
-        "LogInUiState(email=$email, password=redacted, error=$error, credentialsError=$credentialsError, isSending=$isSending)"
+        "LogInUiState(email=$email, password=redacted, error=$error, emailError=$emailError, " +
+            "passwordError=$passwordError, isSending=$isSending)"
 }
 
 internal class LogInViewModel(
@@ -50,25 +82,30 @@ internal class LogInViewModel(
         }
     }
 
-    fun onEmailChange(email: String) = mutableState.update { it.copy(email = email) }
+    fun onEmailChange(email: String) = mutableState.update { it.withEmail(email) }
 
-    fun onPasswordChange(password: String) = mutableState.update { it.copy(password = password) }
+    fun onPasswordChange(password: String) = mutableState.update { it.withPassword(password) }
+
+    /** Called when [field] goes from focused to unfocused. */
+    fun onFieldBlur(field: Field) = mutableState.update { it.blurred(field) }
+
+    enum class Field { Email, Password }
 
     fun submit() {
         val current = mutableState.value
-        if (!current.canSubmit) return
-        // Log in only checks that something was typed; the sign-up password rule must not leak here (D32, D51).
-        if (current.email.isBlank() || current.password.isEmpty()) {
-            mutableState.update { it.copy(error = null, credentialsError = CredentialsError.MissingInput) }
+        if (current.isSending) return
+        // Keyboard submit on an invalid form shows every missing field's error and sends nothing (D7).
+        if (!current.canSubmit) {
+            mutableState.update { it.withAllErrors().copy(error = null) }
             return
         }
         // No account can have a malformed email, so answer like the API would, without a request.
         val email = Email.parse(current.email)
         if (email == null) {
-            mutableState.update { it.copy(error = AuthError.InvalidCredentials, credentialsError = null) }
+            mutableState.update { it.copy(error = AuthError.InvalidCredentials) }
             return
         }
-        mutableState.update { it.copy(error = null, credentialsError = null, isSending = true) }
+        mutableState.update { it.copy(error = null, isSending = true) }
         viewModelScope.launch {
             try {
                 // The saved session changes the session state, which swaps the root (D59): no navigation here.

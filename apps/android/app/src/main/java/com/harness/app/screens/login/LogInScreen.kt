@@ -16,6 +16,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
+import com.harness.app.core.model.CredentialsError
+import com.harness.app.design.components.feedback.FieldError
 import com.harness.app.design.components.brand.BrandHeader
 import com.harness.app.design.components.content.ScreenTitle
 import com.harness.app.design.components.content.AuthFooter
@@ -25,7 +27,6 @@ import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.components.field.PasswordField
 import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.formatter.AuthErrorFormatter
-import com.harness.app.design.formatter.StringMessage
 import com.harness.app.design.formatter.stringResource
 
 @Composable
@@ -41,6 +42,9 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
             value = state.email,
             onValueChange = viewModel::onEmailChange,
             onNext = { passwordFocus.requestFocus() },
+            isError = state.emailError != null,
+            supportingText = fieldError(state.emailError),
+            onBlur = { viewModel.onFieldBlur(LogInViewModel.Field.Email) },
             modifier = Modifier.fillMaxWidth(),
         )
         PasswordField(
@@ -52,9 +56,17 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
             contentType = ContentType.Password,
             imeAction = ImeAction.Done,
             onImeAction = viewModel::submit,
+            isError = state.passwordError != null,
+            supportingText = fieldError(state.passwordError),
+            onBlur = { viewModel.onFieldBlur(LogInViewModel.Field.Password) },
             modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus),
         )
-        banner(state)?.let { ErrorBanner(stringResource(it), Modifier.fillMaxWidth()) }
+        state.error?.let {
+            ErrorBanner(
+                stringResource(AuthErrorFormatter.message(it, AuthErrorFormatter.Context.LogIn)),
+                Modifier.fillMaxWidth(),
+            )
+        }
         HarnessButton(
             text = stringResource(R.string.auth_log_in),
             loading = state.isSending,
@@ -71,7 +83,6 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
     }
 }
 
-/** Missing input and server failures share the one banner on Log in. */
-private fun banner(state: LogInUiState): StringMessage? =
-    state.credentialsError?.let { AuthErrorFormatter.message(it) }
-        ?: state.error?.let { AuthErrorFormatter.message(it, AuthErrorFormatter.Context.LogIn) }
+/** The field's error under it, announced by TalkBack; `null` hides the line. */
+private fun fieldError(error: CredentialsError?): (@Composable () -> Unit)? =
+    error?.let { { FieldError(stringResource(AuthErrorFormatter.message(it))) } }
