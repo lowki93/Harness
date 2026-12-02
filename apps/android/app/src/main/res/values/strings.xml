@@ -17,6 +17,8 @@
     <string name="auth_log_out">Log out</string>
 
     <string name="auth_error_missing_input">Enter your email and password</string>
+    <string name="auth_error_missing_email">Enter your email</string>
+    <string name="auth_error_missing_password">Enter your password</string>
     <string name="auth_error_incorrect_credentials">Incorrect email or password</string>
     <string name="auth_error_invalid_email">Enter a valid email address</string>
     <string name="auth_error_invalid_password">Password must be %1$d to %2$d characters</string>

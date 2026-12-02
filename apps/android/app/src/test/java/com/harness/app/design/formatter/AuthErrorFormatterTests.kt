@@ -77,7 +77,8 @@ class AuthErrorFormatterTests {
         @Test
         fun givenEachCredentialsError_whenFormatting_thenUsesItsString() {
             val expectations = mapOf(
-                CredentialsError.MissingInput to StringMessage(R.string.auth_error_missing_input),
+                CredentialsError.MissingEmail to StringMessage(R.string.auth_error_missing_email),
+                CredentialsError.MissingPassword to StringMessage(R.string.auth_error_missing_password),
                 CredentialsError.InvalidEmail to StringMessage(R.string.auth_error_invalid_email),
                 CredentialsError.InvalidPassword to StringMessage(R.string.auth_error_invalid_password, listOf(8, 128)),
                 CredentialsError.PasswordsDiffer to StringMessage(R.string.auth_error_passwords_differ),

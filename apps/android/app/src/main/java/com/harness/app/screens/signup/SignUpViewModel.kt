@@ -25,8 +25,54 @@ internal data class SignUpUiState(
     /** Server failure for the whole form, shown in the banner. */
     val error: AuthError? = null,
     val isSending: Boolean = false,
+    internal val edited: Set<SignUpViewModel.Field> = emptySet(),
 ) {
-    val canSubmit: Boolean get() = !isSending
+    private val emailRule: CredentialsError? get() = if (Email.parse(email) == null) CredentialsError.InvalidEmail else null
+    private val passwordRule: CredentialsError? get() = if (Password.new(password) == null) CredentialsError.InvalidPassword else null
+    private val confirmationRule: CredentialsError? get() = if (password == confirmation) null else CredentialsError.PasswordsDiffer
+
+    val canSubmit: Boolean
+        get() = !isSending && emailRule == null && passwordRule == null && confirmationRule == null
+
+    private fun rule(field: SignUpViewModel.Field): CredentialsError? = when (field) {
+        SignUpViewModel.Field.Email -> emailRule
+        SignUpViewModel.Field.Password -> passwordRule
+        SignUpViewModel.Field.Confirmation -> confirmationRule
+    }
+
+    private fun withError(field: SignUpViewModel.Field, error: CredentialsError?): SignUpUiState = when (field) {
+        SignUpViewModel.Field.Email -> copy(emailError = error)
+        SignUpViewModel.Field.Password -> copy(passwordError = error)
+        SignUpViewModel.Field.Confirmation -> copy(confirmationError = error)
+    }
+
+    private fun shownError(field: SignUpViewModel.Field): CredentialsError? = when (field) {
+        SignUpViewModel.Field.Email -> emailError
+        SignUpViewModel.Field.Password -> passwordError
+        SignUpViewModel.Field.Confirmation -> confirmationError
+    }
+
+    /** Applies a changed [field]: it becomes edited, and a shown error goes away once the value is valid. */
+    internal fun changed(field: SignUpViewModel.Field, next: SignUpUiState): SignUpUiState {
+        val edited = next.copy(edited = edited + field)
+        return if (edited.rule(field) == null) edited.withError(field, null) else edited
+    }
+
+    internal fun blurred(field: SignUpViewModel.Field): SignUpUiState {
+        var next = if (field in edited) withError(field, rule(field)) else this
+        // The confirmation is compared with the password: refresh its error when the password is left (D6).
+        if (field == SignUpViewModel.Field.Password && SignUpViewModel.Field.Confirmation in edited) {
+            next = next.withError(SignUpViewModel.Field.Confirmation, next.confirmationRule)
+        }
+        return next
+    }
+
+    internal fun withAllErrors(): SignUpUiState = copy(
+        emailError = emailRule,
+        passwordError = passwordRule,
+        confirmationError = confirmationRule,
+        edited = SignUpViewModel.Field.entries.toSet(),
+    )
 
     /** Never prints the typed password or its confirmation. */
     override fun toString(): String =
@@ -42,29 +88,29 @@ internal class SignUpViewModel(
     private val mutableState = MutableStateFlow(SignUpUiState())
     val state: StateFlow<SignUpUiState> = mutableState.asStateFlow()
 
-    fun onEmailChange(email: String) = mutableState.update { it.copy(email = email) }
+    enum class Field { Email, Password, Confirmation }
 
-    fun onPasswordChange(password: String) = mutableState.update { it.copy(password = password) }
+    fun onEmailChange(email: String) = mutableState.update { it.changed(Field.Email, it.copy(email = email)) }
 
-    fun onConfirmationChange(confirmation: String) = mutableState.update { it.copy(confirmation = confirmation) }
+    fun onPasswordChange(password: String) = mutableState.update { it.changed(Field.Password, it.copy(password = password)) }
+
+    fun onConfirmationChange(confirmation: String) =
+        mutableState.update { it.changed(Field.Confirmation, it.copy(confirmation = confirmation)) }
+
+    /** Called when [field] goes from focused to unfocused. */
+    fun onFieldBlur(field: Field) = mutableState.update { it.blurred(field) }
 
     fun submit() {
         val current = mutableState.value
-        if (!current.canSubmit) return
+        if (current.isSending) return
+        // Keyboard submit on an invalid form shows every invalid field's error and sends nothing (D7).
         val email = Email.parse(current.email)
         val password = Password.new(current.password)
-        val passwordsMatch = current.password == current.confirmation
-        mutableState.update {
-            it.copy(
-                emailError = if (email == null) CredentialsError.InvalidEmail else null,
-                passwordError = if (password == null) CredentialsError.InvalidPassword else null,
-                confirmationError = if (passwordsMatch) null else CredentialsError.PasswordsDiffer,
-                error = null,
-            )
+        if (!current.canSubmit || email == null || password == null) {
+            mutableState.update { it.withAllErrors().copy(error = null) }
+            return
         }
-        if (email == null || password == null || !passwordsMatch) return
-
-        mutableState.update { it.copy(isSending = true) }
+        mutableState.update { it.withAllErrors().copy(error = null, isSending = true) }
         viewModelScope.launch {
             try {
                 // The saved session changes the session state, which swaps the root (D59): no navigation here.
