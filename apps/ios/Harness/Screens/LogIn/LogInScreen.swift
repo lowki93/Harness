@@ -3,9 +3,7 @@ import SwiftUI
 struct LogInScreen: View {
     @State var viewModel: LogInViewModel
     private let formatter = AuthErrorFormatter()
-    @FocusState private var focus: Field?
-
-    private enum Field { case email, password }
+    @FocusState private var focus: LogInViewModel.Field?
 
     var body: some View {
         ScrollView {
@@ -14,26 +12,33 @@ struct LogInScreen: View {
                 ScreenTitle("Log in")
 
                 VStack(alignment: .leading, spacing: .md) {
-                    LabeledField(title: "Email") {
-                        TextField("Email", text: $viewModel.email, prompt: Text(verbatim: "name@example.com"))
-                            .textFieldStyle(.harness(isFocused: focus == .email))
-                            .textContentType(.username)
-                            .keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .submitLabel(.next)
-                            .focused($focus, equals: .email)
-                            .onSubmit { focus = .password }
+                    VStack(alignment: .leading, spacing: .xxs) {
+                        LabeledField(title: "Email") {
+                            TextField("Email", text: $viewModel.email, prompt: Text(verbatim: "name@example.com"))
+                                .textFieldStyle(.harness(isInvalid: viewModel.emailError != nil, isFocused: focus == .email))
+                                .textContentType(.username)
+                                .keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .submitLabel(.next)
+                                .focused($focus, equals: .email)
+                                .onSubmit { focus = .password }
+                        }
+                        fieldError(viewModel.emailError)
                     }
-                    LabeledField(title: "Password") {
-                        PasswordField(
-                            title: "Password",
-                            text: $viewModel.password,
-                            contentType: .password,
-                            isFocused: focus == .password
-                        )
-                        .focused($focus, equals: .password)
-                        .onSubmit { submit() }
+                    VStack(alignment: .leading, spacing: .xxs) {
+                        LabeledField(title: "Password") {
+                            PasswordField(
+                                title: "Password",
+                                text: $viewModel.password,
+                                contentType: .password,
+                                isInvalid: viewModel.passwordError != nil,
+                                isFocused: focus == .password
+                            )
+                            .focused($focus, equals: .password)
+                            .onSubmit { submit() }
+                        }
+                        fieldError(viewModel.passwordError)
                     }
                 }
 
@@ -64,17 +69,31 @@ struct LogInScreen: View {
         .background(Color.background)
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
+        .onChange(of: focus) { old, _ in
+            if let old { viewModel.fieldDidLoseFocus(old) }
+        }
+        .onChange(of: fieldAnnouncement) { _, announcement in
+            if let announcement {
+                AccessibilityNotification.Announcement(formatter.string(for: announcement)).post()
+            }
+        }
     }
 }
 
 private extension LogInScreen {
     var bannerMessage: String? {
-        if let credentialsError = viewModel.credentialsError {
-            formatter.string(for: credentialsError)
-        } else if let error = viewModel.error {
-            formatter.string(for: error, context: .logIn)
-        } else {
-            nil
+        viewModel.error.map { formatter.string(for: $0, context: .logIn) }
+    }
+
+    /// The first field error on screen, read out to VoiceOver when it appears; the banner announces itself.
+    var fieldAnnouncement: CredentialsError? {
+        viewModel.emailError ?? viewModel.passwordError
+    }
+
+    @ViewBuilder
+    func fieldError(_ error: CredentialsError?) -> some View {
+        if let error {
+            FieldError(message: formatter.string(for: error))
         }
     }
 

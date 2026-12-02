@@ -3,9 +3,7 @@ import SwiftUI
 struct SignUpScreen: View {
     @State var viewModel: SignUpViewModel
     private let formatter = AuthErrorFormatter()
-    @FocusState private var focus: Field?
-
-    private enum Field { case email, password, confirmation }
+    @FocusState private var focus: SignUpViewModel.Field?
 
     var body: some View {
         ScrollView {
@@ -92,6 +90,9 @@ struct SignUpScreen: View {
         .background(Color.background)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
+        .onChange(of: focus) { old, _ in
+            if let old { viewModel.fieldDidLoseFocus(old) }
+        }
         .onChange(of: fieldAnnouncement) { _, announcement in
             if let announcement {
                 AccessibilityNotification.Announcement(formatter.string(for: announcement)).post()

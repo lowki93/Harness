@@ -37,7 +37,8 @@ struct AuthErrorFormatterTests {
     }
 
     @Test(arguments: [
-        (CredentialsError.missingInput, "Enter your email and password", "Saisissez votre e-mail et votre mot de passe"),
+        (CredentialsError.missingEmail, "Enter your email", "Saisissez votre e-mail"),
+        (.missingPassword, "Enter your password", "Saisissez votre mot de passe"),
         (.invalidEmail, "Enter a valid email address", "Saisissez une adresse e-mail valide"),
         (.invalidPassword, "Password must be 8 to 128 characters", "Le mot de passe doit contenir de 8 à 128 caractères"),
         (.passwordsDiffer, "Passwords do not match", "Les mots de passe ne correspondent pas"),
