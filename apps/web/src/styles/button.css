@@ -13,13 +13,13 @@ button[data-variant] {
 }
 
 button[data-variant="primary"] {
-  height: var(--size-primary);
+  height: var(--size-button);
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
 
 button[data-variant="secondary"] {
-  height: var(--size-field);
+  height: var(--size-button);
   background: transparent;
   color: var(--color-text);
   border-color: var(--color-border-field);
