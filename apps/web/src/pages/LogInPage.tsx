@@ -10,38 +10,79 @@ import { logIn } from "../services/requests/auth"
 import { followLink } from "../services/router"
 import { useSession } from "../services/session"
 
+type Field = "email" | "password"
+type FieldErrors = Partial<Record<Field, CredentialsError>>
+
+// Log in only checks the fields are filled, it never reveals the sign-up rules (D3).
+const validate = (email: string, password: string): FieldErrors => ({
+  ...(email.trim() === "" ? { email: "missingEmail" as const } : {}),
+  ...(password === "" ? { password: "missingPassword" as const } : {}),
+})
+
 export const LogInPage = () => {
   const { signIn, notice } = useSession()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [credentialsError, setCredentialsError] = useState<CredentialsError>()
+  const [edited, setEdited] = useState<ReadonlySet<Field>>(new Set())
+  const [shown, setShown] = useState<FieldErrors>({})
   const mutation = useMutation({ mutationFn: logIn, onSuccess: (account) => signIn(account.email) })
+
+  const found = validate(email, password)
+  const valid = Object.keys(found).length === 0
+
+  const change = (field: Field, value: string) => {
+    const next = validate(field === "email" ? value : email, field === "password" ? value : password)
+    ;(field === "email" ? setEmail : setPassword)(value)
+    setEdited((previous) => new Set(previous).add(field))
+    if (!next[field]) setShown((previous) => ({ ...previous, [field]: undefined }))
+  }
+
+  const blur = (field: Field) => {
+    if (edited.has(field)) setShown((previous) => ({ ...previous, [field]: found[field] }))
+  }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (mutation.isPending) return
-    if (email.trim() === "" || password === "") {
-      setCredentialsError("missingInput")
+    if (!valid) {
+      setEdited(new Set<Field>(["email", "password"]))
+      setShown(found)
       return
     }
-    setCredentialsError(undefined)
     mutation.mutate({ email, password })
   }
 
-  const message = credentialsError
-    ? credentialsMessage(credentialsError)
-    : mutation.isError
-      ? apiErrorMessage(mutation.error, "logIn")
-      : notice
+  const message = mutation.isError ? apiErrorMessage(mutation.error, "logIn") : notice
+  const errorText = (field: Field) => {
+    const error = shown[field]
+    return error ? credentialsMessage(error) : undefined
+  }
 
   return (
     <section className="page">
       <h1 className="page-title">Log in</h1>
       <form className="page-form" onSubmit={submit} noValidate>
-        <TextField id="email" label="Email" type="email" autoComplete="email" value={email} onChange={setEmail} />
-        <PasswordField id="password" label="Password" autoComplete="current-password" value={password} onChange={setPassword} />
+        <TextField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(value) => change("email", value)}
+          onBlur={() => blur("email")}
+          error={errorText("email")}
+        />
+        <PasswordField
+          id="password"
+          label="Password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(value) => change("password", value)}
+          onBlur={() => blur("password")}
+          error={errorText("password")}
+        />
         {message ? <ErrorBanner>{message}</ErrorBanner> : null}
-        <Button type="submit" loading={mutation.isPending}>
+        <Button type="submit" loading={mutation.isPending} incomplete={!valid}>
           Log in
         </Button>
       </form>

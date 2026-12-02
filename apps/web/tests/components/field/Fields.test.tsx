@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react"
-import { describe, expect, test } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { describe, expect, test, vi } from "vitest"
 import { FieldError } from "../../../src/components/field/FieldError"
 import { FieldHint } from "../../../src/components/field/FieldHint"
 import { TextField } from "../../../src/components/field/TextField"
@@ -47,5 +47,14 @@ describe("TextField", () => {
     render(<TextField id="name" label="Name" type="text" autoComplete="off" value="" onChange={() => {}} hint="Your name" />)
 
     expect(screen.getByLabelText("Name")).toHaveAccessibleDescription("Your name")
+  })
+
+  test("calls onBlur when the input loses focus", () => {
+    const onBlur = vi.fn()
+    render(<TextField id="email" label="Email" type="email" autoComplete="email" value="" onChange={() => {}} onBlur={onBlur} />)
+
+    fireEvent.blur(screen.getByLabelText("Email"))
+
+    expect(onBlur).toHaveBeenCalledTimes(1)
   })
 })

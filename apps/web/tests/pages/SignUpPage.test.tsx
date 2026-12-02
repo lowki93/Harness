@@ -206,4 +206,125 @@ describe("SignUpPage", () => {
     expect(confirmation).toHaveAttribute("type", "text")
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password")
   })
+
+  const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+  test("enables the button only when the email is valid, the password 8 to 128 long and the confirmation equal", () => {
+    stubApi()
+    renderAt("/signup")
+    const button = screen.getByRole("button", { name: "Sign up" })
+    expect(button).toHaveAttribute("aria-disabled", "true")
+
+    fill("Email", "ada@example.com")
+    fill("Password", "short")
+    fill("Confirm password", "short")
+    expect(button).toHaveAttribute("aria-disabled", "true")
+
+    fill("Password", "correct horse")
+    expect(button).toHaveAttribute("aria-disabled", "true")
+
+    fill("Confirm password", "correct horse")
+    expect(button).toHaveAttribute("aria-disabled", "false")
+
+    fill("Email", "not-an-email")
+    expect(button).toHaveAttribute("aria-disabled", "true")
+  })
+
+  test("shows the existing message of an edited invalid field when it loses focus", () => {
+    stubApi()
+    renderAt("/signup")
+
+    fill("Email", "not-an-email")
+    fireEvent.blur(screen.getByLabelText("Email"))
+    fill("Password", "short")
+    fireEvent.blur(screen.getByLabelText("Password"))
+
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+      "Enter a valid email address",
+      "Password must be 8 to 128 characters",
+    ])
+    expect(screen.getByLabelText("Email")).toBeInvalid()
+  })
+
+  test("shows no error for untouched fields when another field loses focus", () => {
+    stubApi()
+    renderAt("/signup")
+
+    fill("Email", "not-an-email")
+    fireEvent.blur(screen.getByLabelText("Email"))
+    fireEvent.blur(screen.getByLabelText("Password"))
+    fireEvent.blur(screen.getByLabelText("Confirm password"))
+
+    expect(screen.getAllByRole("alert")).toHaveLength(1)
+    expect(screen.getByLabelText("Password")).toBeValid()
+    expect(screen.getByLabelText("Confirm password")).toBeValid()
+  })
+
+  test("clears a shown error while typing once valid and does not add one while typing", () => {
+    stubApi()
+    renderAt("/signup")
+    fill("Email", "not-an-email")
+    fireEvent.blur(screen.getByLabelText("Email"))
+    expect(screen.getByRole("alert")).toBeInTheDocument()
+
+    fill("Email", "ada@example.com")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+
+    fill("Email", "ada@")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  test("refreshes the confirmation mismatch when the edited password loses focus", () => {
+    stubApi()
+    renderAt("/signup")
+    fill("Password", "correct horse")
+    fill("Confirm password", "correct horse")
+    fireEvent.blur(screen.getByLabelText("Confirm password"))
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+
+    fill("Password", "another horse")
+    fireEvent.blur(screen.getByLabelText("Password"))
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Passwords do not match")
+    expect(screen.getByLabelText("Confirm password")).toBeInvalid()
+  })
+
+  test("does not show a confirmation error on password blur when the confirmation was never edited", () => {
+    stubApi()
+    renderAt("/signup")
+
+    fill("Password", "correct horse")
+    fireEvent.blur(screen.getByLabelText("Password"))
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  test("enables the button on change events alone, as autofill does", () => {
+    stubApi()
+    renderAt("/signup")
+
+    fill("Email", "ada@example.com")
+    fill("Password", "correct horse")
+    fill("Confirm password", "correct horse")
+
+    expect(screen.getByRole("button", { name: "Sign up" })).toHaveAttribute("aria-disabled", "false")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  test("shows every invalid field's error and sends nothing when submitting an empty form", async () => {
+    const fetch = stubApi()
+    renderAt("/signup")
+    const button = screen.getByRole("button", { name: "Sign up" })
+
+    button.focus()
+    expect(button).toHaveFocus()
+    fireEvent.submit(button.closest("form") as HTMLFormElement)
+    await flush()
+
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+      "Enter a valid email address",
+      "Password must be 8 to 128 characters",
+    ])
+    expect(signUpCalls(fetch)).toHaveLength(0)
+  })
 })

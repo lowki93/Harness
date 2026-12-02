@@ -8,12 +8,13 @@ interface TextFieldProps {
   readonly autoComplete: string
   readonly value: string
   readonly onChange: (value: string) => void
+  readonly onBlur?: (() => void) | undefined
   readonly hint?: string | undefined
   readonly error?: string | undefined
   readonly disabled?: boolean | undefined
 }
 
-export const TextField = ({ id, label, type, autoComplete, value, onChange, hint, error, disabled }: TextFieldProps) => {
+export const TextField = ({ id, label, type, autoComplete, value, onChange, onBlur, hint, error, disabled }: TextFieldProps) => {
   const errorId = `${id}-error`
   const hintId = `${id}-hint`
   const describedBy = [error ? errorId : undefined, hint ? hintId : undefined].filter(Boolean).join(" ") || undefined
@@ -31,6 +32,7 @@ export const TextField = ({ id, label, type, autoComplete, value, onChange, hint
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={onBlur}
           aria-invalid={error !== undefined}
           aria-describedby={describedBy}
         />

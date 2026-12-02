@@ -50,4 +50,54 @@ describe("Button", () => {
 
     expect(screen.getByRole("button", { name: "Go" })).toHaveAttribute("type", "submit")
   })
+
+  test("is aria-disabled yet focusable and not natively disabled when incomplete", () => {
+    render(<Button incomplete>Log in</Button>)
+
+    const button = screen.getByRole("button", { name: "Log in" })
+    button.focus()
+    expect(button).toHaveAttribute("aria-disabled", "true")
+    expect(button).toBeEnabled()
+    expect(button).toHaveFocus()
+    expect(button).toHaveAttribute("aria-busy", "false")
+  })
+
+  test("lets an incomplete submit button's click reach the form", () => {
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault())
+    render(
+      <form onSubmit={onSubmit}>
+        <Button type="submit" incomplete>
+          Log in
+        </Button>
+      </form>,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  test("does not call onClick of an incomplete button", () => {
+    const onClick = vi.fn()
+    render(<Button incomplete onClick={onClick}>Go</Button>)
+
+    fireEvent.click(screen.getByRole("button", { name: "Go" }))
+
+    expect(onClick).not.toHaveBeenCalled()
+  })
+
+  test("keeps blocking the form submit while loading", () => {
+    const onSubmit = vi.fn()
+    render(
+      <form onSubmit={onSubmit}>
+        <Button type="submit" loading incomplete>
+          Log in
+        </Button>
+      </form>,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
 })
