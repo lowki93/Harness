@@ -2,35 +2,35 @@ button[data-variant] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  min-height: var(--size-target);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-control);
-  border: 1px solid transparent;
+  gap: var(--space-sm);
+  min-height: var(--size-lg);
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-sm);
+  border: var(--stroke-xs) solid transparent;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
 button[data-variant="primary"] {
-  height: var(--size-button);
+  height: var(--size-xxl);
   background: var(--color-accent);
   color: var(--color-on-accent);
 }
 
 button[data-variant="secondary"] {
-  height: var(--size-button);
+  height: var(--size-xxl);
   background: transparent;
   color: var(--color-text);
   border-color: var(--color-border-field);
 }
 
 button[data-variant]:active:not([aria-disabled="true"]) {
-  opacity: 0.85;
+  opacity: var(--opacity-lg);
 }
 
 button[data-variant][aria-disabled="true"] {
-  opacity: 0.6;
+  opacity: var(--opacity-md);
   cursor: not-allowed;
 }
 
@@ -39,8 +39,8 @@ button[data-variant][aria-busy="true"] {
 }
 
 .spinner {
-  width: var(--size-spinner);
-  height: var(--size-spinner);
+  width: var(--size-xxs);
+  height: var(--size-xxs);
   animation: spin 0.9s linear infinite;
 }
 

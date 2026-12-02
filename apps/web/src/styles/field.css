@@ -1,7 +1,7 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-xs);
 }
 
 .field-label {
@@ -13,10 +13,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  height: var(--size-field);
-  padding: 0 var(--space-1) 0 var(--space-3);
-  border-radius: var(--radius-control);
-  border: 1px solid var(--color-border-field);
+  height: var(--size-xl);
+  padding: 0 var(--space-xxs) 0 var(--space-sm);
+  border-radius: var(--radius-sm);
+  border: var(--stroke-xs) solid var(--color-border-field);
   background: var(--color-field);
 }
 
@@ -40,26 +40,26 @@
 }
 
 .field-control input:disabled {
-  opacity: 0.6;
+  opacity: var(--opacity-md);
 }
 
 .field-icon-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--size-target);
-  height: var(--size-target);
+  width: var(--size-lg);
+  height: var(--size-lg);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
 }
 
 .field-icon-button svg {
-  width: var(--size-icon);
-  height: var(--size-icon);
+  width: var(--size-xs);
+  height: var(--size-xs);
 }
 
 .field-hint,

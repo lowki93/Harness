@@ -9,7 +9,7 @@ The web side of the cross-platform design system. Tokens, type, components and r
 
 ## Rules
 
-- Tokens only: colours, sizes, spacing, radii and focus come from the CSS variables in `src/styles/tokens.css`. Never hard-code a colour or a size in a component or a page. A new value goes in `docs/design/README.md` first, then in the tokens.
+- Tokens only: colours, type, spacing, sizes, radii, strokes, opacities and focus come from the CSS variables in `src/styles/tokens.css`. Numeric groups are value scales named t-shirt style and ascending (`--space-xxs…xl`, `--size-xxxs…xxxl`, `--radius-sm/md/lg`, `--stroke-xs/sm/md`, `--opacity-sm/md/lg`), never by component or role (no `--size-button`, `--radius-card`); the call site gives the meaning. Only colours and type keep role names. Never hard-code a colour or a size in a component or a page. A new value goes in `docs/design/README.md` first, then in the tokens.
 - Dark and light follow `prefers-color-scheme` through the variables; do not branch on the theme in components.
 - Named variants: a button is the native `<button data-variant="primary|secondary">`, rendered by `Button` (`variant`, `loading`). Do not add one-off button styles.
 - Screens compose the components in `src/components/` (`brand/`: `BrandHeader`, `Monogram`; `control/`: `Button`, `Spinner`; `field/`: `TextField`, `PasswordField`, `FieldError`, `FieldHint`; `feedback/`: `ErrorBanner`, `ApiStatus`; `content/`: anything else) and never restyle them.

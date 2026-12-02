@@ -52,6 +52,7 @@ Spacing, radius, sizes:
 | Button height (primary and secondary) | 52 |
 | Minimum target | 44 pt (iOS) · 48 dp (Android) · 44 px (web) |
 | Focus ring | 2 px accent, 2 px offset, on every interactive element |
+| Web token names | Numeric groups are value-only scales, no component names: `--space-xxs…xl` (4–32), `--size-xxxs…xxxl` (8, 16, 20, 32, 40, 44, 48, 52, 88), `--radius-sm/md/lg` (8, 12, 20), `--stroke-xs/sm/md` (1, 1.5, 2), `--opacity-sm/md/lg` (0.4, 0.5, 0.85). Colours and type stay role-named. |
 
 Monogram (`H_`, mono 600, accent):
 

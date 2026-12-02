@@ -25,27 +25,37 @@
   --text-label: 13px;
   --text-mono: 15px;
 
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
 
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --radius-monogram: 9px;
-  --stroke-monogram: 1.5px;
+  --size-xxxs: 8px;
+  --size-xxs: 16px;
+  --size-xs: 20px;
+  --size-sm: 32px;
+  --size-md: 40px;
+  --size-lg: 44px;
+  --size-xl: 48px;
+  --size-xxl: 52px;
+  --size-xxxl: 88px;
 
-  --size-field: 48px;
-  --size-button: 52px;
-  --size-target: 44px;
-  --size-monogram: 40px;
-  --size-icon: 20px;
-  --size-spinner: 18px;
-  --size-dot: 8px;
-  --focus-width: 2px;
-  --focus-offset: 2px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+
+  --stroke-xs: 1px;
+  --stroke-sm: 1.5px;
+  --stroke-md: 2px;
+
+  --opacity-sm: 0.4;
+  --opacity-md: 0.5;
+  --opacity-lg: 0.85;
+
+  --focus-width: var(--stroke-md);
+  --focus-offset: var(--stroke-md);
 }
 
 @media (prefers-color-scheme: dark) {
