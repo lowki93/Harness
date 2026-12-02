@@ -32,20 +32,20 @@ private struct FieldChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .font(Typography.body)
-            .foregroundStyle(Color(.textPrimary))
-            .padding(.horizontal, Spacing.md)
+            .font(.bodyText)
+            .foregroundStyle(.textPrimary)
+            .padding(.horizontal, .md)
             .frame(minHeight: ControlSize.field)
-            .background(Color(.field), in: shape)
+            .background(.field, in: shape)
             .overlay(shape.strokeBorder(borderColor, lineWidth: isFocused ? Stroke.focusRing : Stroke.hairline))
-            .opacity(isEnabled ? 1 : Fade.disabledField)
+            .opacity(isEnabled ? 1 : Opacity.disabledField)
     }
 }
 
 private extension FieldChrome {
     var borderColor: Color {
-        if isInvalid { return Color(.danger) }
-        return isFocused ? Color(.accent) : Color(.borderField)
+        if isInvalid { return .danger }
+        return isFocused ? .accent : .borderField
     }
 
     var shape: RoundedRectangle {

@@ -6,8 +6,7 @@ struct FieldHint: View {
 
     var body: some View {
         Text(text)
-            .font(Typography.label)
-            .foregroundStyle(Color(.textMuted))
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.label)
+            .foregroundStyle(.textMuted)
     }
 }

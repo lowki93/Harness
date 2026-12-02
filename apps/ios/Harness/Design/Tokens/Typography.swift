@@ -2,10 +2,11 @@ import SwiftUI
 
 /// Type styles of the design system: system sans plus system mono, no downloaded fonts.
 /// Each style maps to a text style whose default size matches the token (28, 17, 16, 13, 15), so it follows Dynamic Type.
-enum Typography {
-    static let title = Font.system(.title, design: .default, weight: .semibold)
-    static let headline = Font.system(.headline, design: .default, weight: .semibold)
-    static let body = Font.system(.callout, design: .default, weight: .regular)
+/// The names differ from SwiftUI's own `Font.title`, `.headline` and `.body` so the two never clash: `.font(.screenTitle)`.
+extension Font {
+    static let screenTitle = Font.system(.title, design: .default, weight: .semibold)
+    static let headlineStrong = Font.system(.headline, design: .default, weight: .semibold)
+    static let bodyText = Font.system(.callout, design: .default, weight: .regular)
     static let label = Font.system(.footnote, design: .default, weight: .regular)
     static let mono = Font.system(.subheadline, design: .monospaced, weight: .regular)
 

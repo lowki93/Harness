@@ -5,19 +5,19 @@ struct ErrorBanner: View {
     let message: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: Spacing.sm) {
+        HStack(alignment: .top, spacing: .sm) {
             Image(systemName: "exclamationmark.circle")
                 .accessibilityHidden(true)
             Text(message)
-                .font(Typography.label)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .font(.label)
+            Spacer(minLength: 0)
         }
-        .foregroundStyle(Color(.danger))
-        .padding(Spacing.md)
-        .background(Color(.dangerBackground), in: RoundedRectangle(cornerRadius: Radius.control))
+        .foregroundStyle(.danger)
+        .padding(.md)
+        .background(.dangerBackground, in: RoundedRectangle(cornerRadius: Radius.control))
         .overlay(
             RoundedRectangle(cornerRadius: Radius.control)
-                .strokeBorder(Color(.dangerBorder), lineWidth: 1)
+                .strokeBorder(.dangerBorder, lineWidth: 1)
         )
         .accessibilityElement(children: .combine)
         .onAppear { announce() }

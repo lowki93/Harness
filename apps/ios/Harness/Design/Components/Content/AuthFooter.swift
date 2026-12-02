@@ -7,16 +7,15 @@ struct AuthFooter: View {
     let perform: () -> Void
 
     var body: some View {
-        HStack(spacing: Spacing.xxs) {
+        HStack(spacing: .xxs) {
             Text(prompt)
-                .foregroundStyle(Color(.textSecondary))
+                .foregroundStyle(.textSecondary)
             Button(action, action: perform)
                 .buttonStyle(.link)
                 .fontWeight(.semibold)
-                .foregroundStyle(Color(.accent))
+                .foregroundStyle(.accent)
                 .frame(minHeight: ControlSize.minimumTarget)
         }
-        .font(Typography.body)
-        .frame(maxWidth: .infinity)
+        .font(.bodyText)
     }
 }

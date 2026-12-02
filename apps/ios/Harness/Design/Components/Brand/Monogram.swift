@@ -11,12 +11,12 @@ struct Monogram: View {
 
     var body: some View {
         Text(verbatim: "H_")
-            .font(Typography.monogram(size: fontSize))
-            .foregroundStyle(Color(.accent))
+            .font(.monogram(size: fontSize))
+            .foregroundStyle(.accent)
             .frame(width: side, height: side)
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius)
-                    .strokeBorder(Color(.accent), lineWidth: lineWidth)
+                    .strokeBorder(.accent, lineWidth: lineWidth)
             )
             .accessibilityHidden(true)
     }

@@ -10,8 +10,8 @@ struct ScreenTitle: View {
 
     var body: some View {
         Text(text)
-            .font(Typography.title)
-            .foregroundStyle(Color(.textPrimary))
+            .font(.screenTitle)
+            .foregroundStyle(.textPrimary)
             .accessibilityAddTraits(.isHeader)
     }
 }

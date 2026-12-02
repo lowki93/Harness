@@ -9,11 +9,11 @@ struct LogInScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.lg) {
+            VStack(alignment: .leading, spacing: .lg) {
                 BrandHeader()
                 ScreenTitle("Log in")
 
-                VStack(alignment: .leading, spacing: Spacing.md) {
+                VStack(alignment: .leading, spacing: .md) {
                     LabeledField(title: "Email") {
                         TextField("Email", text: $viewModel.email, prompt: Text(verbatim: "name@example.com"))
                             .textFieldStyle(.harness(isFocused: focus == .email))
@@ -38,26 +38,28 @@ struct LogInScreen: View {
                 }
 
                 if let error = viewModel.error {
-                    ErrorBanner(message: formatter.string(for: error))
+                    ErrorBanner(message: formatter.string(for: error, context: .logIn))
                 }
 
                 Button(action: submit) {
-                    HStack(spacing: Spacing.xs) {
+                    HStack(spacing: .xs) {
                         Text("Log in")
                         if viewModel.isSending {
                             ProgressView()
-                                .tint(Color(.onAccent))
+                                .tint(.onAccent)
                         }
                     }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.primary)
                 .disabled(!viewModel.canSubmit)
 
                 AuthFooter(prompt: "No account yet?", action: "Sign up", perform: viewModel.showSignUp)
+                    .frame(maxWidth: .infinity)
             }
-            .padding(Spacing.lg)
+            .padding(.lg)
         }
-        .background(Color(.background))
+        .background(Color.background)
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
     }

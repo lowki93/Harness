@@ -9,12 +9,12 @@ struct SignUpScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.lg) {
+            VStack(alignment: .leading, spacing: .lg) {
                 BrandHeader()
                 ScreenTitle("Sign up")
 
-                VStack(alignment: .leading, spacing: Spacing.md) {
-                    VStack(alignment: .leading, spacing: Spacing.xxs) {
+                VStack(alignment: .leading, spacing: .md) {
+                    VStack(alignment: .leading, spacing: .xxs) {
                         LabeledField(title: "Email") {
                             TextField("Email", text: $viewModel.email, prompt: Text(verbatim: "name@example.com"))
                                 .textFieldStyle(.harness(isInvalid: viewModel.emailError != nil, isFocused: focus == .email))
@@ -29,7 +29,7 @@ struct SignUpScreen: View {
                         fieldError(viewModel.emailError)
                     }
 
-                    VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    VStack(alignment: .leading, spacing: .xxs) {
                         LabeledField(title: "Password") {
                             PasswordField(
                                 title: "Password",
@@ -49,7 +49,7 @@ struct SignUpScreen: View {
                         }
                     }
 
-                    VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    VStack(alignment: .leading, spacing: .xxs) {
                         LabeledField(title: "Confirm password") {
                             PasswordField(
                                 title: "Confirm password",
@@ -65,27 +65,29 @@ struct SignUpScreen: View {
                     }
                 }
 
-                if let error = viewModel.message {
-                    ErrorBanner(message: formatter.string(for: error))
+                if let error = viewModel.error {
+                    ErrorBanner(message: formatter.string(for: error, context: .signUp))
                 }
 
                 Button(action: submit) {
-                    HStack(spacing: Spacing.xs) {
+                    HStack(spacing: .xs) {
                         Text("Sign up")
                         if viewModel.isSending {
                             ProgressView()
-                                .tint(Color(.onAccent))
+                                .tint(.onAccent)
                         }
                     }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.primary)
                 .disabled(!viewModel.canSubmit)
 
                 AuthFooter(prompt: "Already have an account?", action: "Log in", perform: viewModel.showLogIn)
+                    .frame(maxWidth: .infinity)
             }
-            .padding(Spacing.lg)
+            .padding(.lg)
         }
-        .background(Color(.background))
+        .background(Color.background)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .onChange(of: fieldAnnouncement) { _, announcement in
@@ -98,12 +100,12 @@ struct SignUpScreen: View {
 
 private extension SignUpScreen {
     /// The first field error on screen, read out to VoiceOver when it appears; the banner announces itself.
-    var fieldAnnouncement: SignUpError? {
+    var fieldAnnouncement: CredentialsError? {
         viewModel.emailError ?? viewModel.passwordError ?? viewModel.confirmationError
     }
 
     @ViewBuilder
-    func fieldError(_ error: SignUpError?) -> some View {
+    func fieldError(_ error: CredentialsError?) -> some View {
         if let error {
             FieldError(message: formatter.string(for: error))
         }

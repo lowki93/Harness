@@ -9,6 +9,8 @@ struct RootScreen: View {
             switch viewModel.state {
             case nil:
                 StartupView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.background)
             case .signedOut:
                 AuthFlowScreen()
             case .signedIn(let user):

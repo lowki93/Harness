@@ -11,7 +11,7 @@ struct PasswordField: View {
     @State private var isRevealed = false
 
     var body: some View {
-        HStack(spacing: Spacing.xs) {
+        HStack(spacing: .xs) {
             Group {
                 if isRevealed {
                     TextField(title, text: $text, prompt: Text(verbatim: ""))
@@ -30,7 +30,7 @@ struct PasswordField: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.link)
-            .foregroundStyle(Color(.textSecondary))
+            .foregroundStyle(.textSecondary)
             .frame(minWidth: ControlSize.minimumTarget, minHeight: ControlSize.minimumTarget)
         }
         .fieldChrome(isInvalid: isInvalid, isFocused: isFocused)

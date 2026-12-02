@@ -83,7 +83,7 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.error == .missingInput)
+            #expect(sut.error == .invalidInput)
             #expect(await repository.calls.isEmpty)
             #expect(!test.didNavigate)
         }
@@ -98,7 +98,7 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.error == .incorrectCredentials)
+            #expect(sut.error == .invalidCredentials)
             #expect(await repository.calls.isEmpty)
             #expect(!test.didNavigate)
         }
@@ -117,13 +117,9 @@ struct LogInViewModelTests {
         }
 
         @MainActor @Test(arguments: [
-            (AuthError.invalidCredentials, LogInError.incorrectCredentials),
-            (AuthError.tooManyAttempts, LogInError.tooManyAttempts),
-            (AuthError.invalidInput, LogInError.missingInput),
-            (AuthError.transport, LogInError.unexpected),
-            (AuthError.unexpected, LogInError.unexpected),
-        ] as [(AuthError, LogInError)])
-        static func givenRepositoryFailure_whenSubmit_thenShowsTheMessageAndKeepsTheInput(error: AuthError, expected: LogInError) async {
+            AuthError.invalidCredentials, .tooManyAttempts, .invalidInput, .transport, .unexpected, .signedOut,
+        ])
+        static func givenRepositoryFailure_whenSubmit_thenShowsTheErrorAndKeepsTheInput(error: AuthError) async {
             let repository = AuthRepositoryMock(authResult: .failure(error))
             let test = LogInViewModelTests()
             let sut = test.makeSUT(repository)
@@ -132,7 +128,7 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.error == expected)
+            #expect(sut.error == error)
             #expect(sut.email == "ada@example.com")
             #expect(sut.password == "secret123")
             #expect(!sut.isSending)

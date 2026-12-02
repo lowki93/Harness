@@ -6,10 +6,10 @@ struct LabeledField<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
+        VStack(alignment: .leading, spacing: .xs) {
             Text(title)
-                .font(Typography.label)
-                .foregroundStyle(Color(.textSecondary))
+                .font(.label)
+                .foregroundStyle(.textSecondary)
                 .accessibilityHidden(true)
             content
         }

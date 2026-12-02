@@ -85,7 +85,7 @@ Primary and secondary are named variants of the native control, not separate com
 
 | Platform | Variants and theme | Tokens in |
 |---|---|---|
-| iOS | `ButtonStyle` / `TextFieldStyle` (`.buttonStyle(.primary)`, `.secondary`); colour sets Any/Dark read through generated symbols | `apps/ios/Harness/Resources/Assets.xcassets` (colour sets, `AccentColor`, `AppIcon`), `Design/Style`, components in `Design/Components` |
+| iOS | `ButtonStyle` / `TextFieldStyle` (`.buttonStyle(.primary)`, `.secondary`); colour sets Any/Dark read through generated symbols | `apps/ios/Harness/Resources/Assets.xcassets` (colour sets, `AccentColor`, `AppIcon`), tokens in `Design/Tokens`, styles in `Design/Style/{Button,TextField}`, components in `Design/Components/{Brand,Field,Feedback,Content}` |
 | Android | `HarnessTheme` mapping tokens onto Material 3 roles, follows the system; `HarnessButtonDefaults` + `HarnessButton(variant, loading)` wrapping `Button` / `OutlinedButton` | `app/design/theme`, components in `app/design/components`, icon in `res/` |
 | Web | native `<button data-variant="primary\|secondary">` styled from CSS variables; dark/light via `prefers-color-scheme` | `apps/web/src/styles` (`tokens.css`, `components.css`), components in `src/components`, favicon in `public/` |
 

@@ -99,21 +99,16 @@ struct SignUpViewModelTests {
         }
 
         @MainActor @Test(arguments: [
-            (AuthError.emailTaken, SignUpError.emailTaken),
-            (AuthError.tooManyAttempts, SignUpError.tooManyAttempts),
-            (AuthError.transport, SignUpError.unexpected),
-            (AuthError.unexpected, SignUpError.unexpected),
-            (AuthError.invalidInput, SignUpError.invalidInput),
-            (AuthError.invalidCredentials, SignUpError.unexpected),
-        ] as [(AuthError, SignUpError)])
-        static func givenRepositoryFailure_whenSubmit_thenShowsTheMessageAndKeepsTheInput(error: AuthError, expected: SignUpError) async {
+            AuthError.emailTaken, .tooManyAttempts, .transport, .unexpected, .invalidInput,
+        ])
+        static func givenRepositoryFailure_whenSubmit_thenShowsTheErrorAndKeepsTheInput(error: AuthError) async {
             let repository = AuthRepositoryMock(authResult: .failure(error))
             let test = SignUpViewModelTests()
             let sut = test.makeSUT(repository)
 
             await sut.submit()
 
-            #expect(sut.message == expected)
+            #expect(sut.error == error)
             #expect(sut.email == "ada@example.com")
             #expect(sut.password == "secret123")
             #expect(sut.confirmation == "secret123")
