@@ -15,7 +15,7 @@ internal object HarnessButtonDefaults {
     val Height: Dp = Size.Xxl
 
     /** Disabled content and container stay readable: 40% alpha on the enabled colour (Opacity.Sm, nearest to Material 38%). */
-    val DisabledAlpha = Opacity.Sm
+    const val DisabledAlpha = Opacity.Sm
 
     val SpinnerSize: Dp = Size.Xxs
     val SpinnerStroke: Dp = Stroke.Md
