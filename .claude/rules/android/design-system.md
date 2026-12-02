@@ -22,7 +22,7 @@ How Android screens use the shared design system. Source of truth for tokens, co
 ## 3) Compose components
 
 - Components live in `design/components/{brand,field,feedback,content,control}`, are stateless, `internal`, with `Modifier` as the first optional parameter (conventions 5).
-- Components never size themselves: no `fillMaxWidth` / `fillMaxSize` inside `design/components`; the caller passes the size in `modifier`. Card and banner fills are `Modifier` extensions in `design/style/card` applied after the caller's size.
+- Components never size themselves: the outer layout of a `design/components` composable takes its size only from the caller's `modifier` (no `fillMaxWidth` / `fillMaxSize` on it). Inside, a child may fill its parent when that parent is sized by the caller (e.g. `LabeledField`'s field fills a column sized with `IntrinsicSize.Max`). Card and banner fills are `Modifier` extensions in `design/style/card` applied after the caller's size.
 - Styles (button defaults, focus ring, text field colours, card modifiers) live in `design/style/{button,focus,textfield,card}`.
 - Sizes: targets 48 dp minimum, fields 48 dp+, primary button 52 dp, controls radius 8 dp, cards 12 dp.
 - Keep accessibility on the component: field labels, `ContentType` autofill, IME actions, error text in a polite live region (`ErrorBanner`, `FieldError`).
