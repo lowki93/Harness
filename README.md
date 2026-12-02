@@ -30,7 +30,7 @@ make setup
 make dev
 ```
 
-`make setup` installs the JS dependencies, creates `apps/api/.env` from `apps/api/.env.example` if it is missing, starts Postgres and waits until it is healthy, then runs the migrations. `make dev` runs the API and the web app.
+`make setup` installs the JS dependencies, creates `apps/api/.env` from `apps/api/.env.example` if it is missing, starts Postgres and Mailpit and waits until they are healthy, then runs the migrations. `make dev` runs the API and the web app.
 
 | Target | What it does |
 |---|---|
@@ -38,7 +38,7 @@ make dev
 | `make setup` | Install deps, create `.env`, start Postgres, run migrations |
 | `make install` | Install workspace dependencies |
 | `make env` | Create `apps/api/.env` from `.env.example` if missing |
-| `make db-up` | Start local Postgres and wait until healthy |
+| `make db-up` | Start local Postgres and Mailpit and wait until healthy |
 | `make db-down` | Stop local Postgres (keeps data) |
 | `make db-reset` | Delete local database data, then restart Postgres and migrate |
 | `make migrate` | Run the API database migrations |
@@ -90,6 +90,46 @@ DATABASE_URL=postgres://harness:harness@localhost:5432/harness
 The API also reads `COOKIE_SECURE` (default `true`). The session cookie is `Secure`, so browsers drop it over plain `http`: set `COOKIE_SECURE=false` in `apps/api/.env` for local http development, and keep it unset in production.
 
 The API also reads an optional `SERVICE_REVISION` (a git hash or image tag, default `dev`), written as `service_revision` on every log line.
+
+### Email (API)
+
+The API sends email over SMTP. It reads these variables and refuses to start when one is missing or invalid:
+
+| Variable | Meaning |
+|---|---|
+| `SMTP_HOST` | SMTP server host (required) |
+| `SMTP_PORT` | SMTP server port, an integer from 1 to 65535 (required) |
+| `SMTP_FROM` | Sender, `address` or `Name <address>` (required) |
+| `SMTP_USER` | Login, set together with `SMTP_PASSWORD` or not at all |
+| `SMTP_PASSWORD` | Password, set together with `SMTP_USER` or not at all |
+
+`apps/api/.env.example` is pre-filled for Mailpit, the local mail catcher that `make db-up` starts next to Postgres: `SMTP_HOST=localhost`, `SMTP_PORT=1025`, `SMTP_FROM="Harness <no-reply@harness.local>"`, no login. Mailpit keeps every message and shows it in its UI at http://localhost:8025. Nothing leaves your machine.
+
+Mailjet example (use the API key as `SMTP_USER` and the secret key as `SMTP_PASSWORD`):
+
+```bash
+SMTP_HOST=in-v3.mailjet.com
+SMTP_PORT=587
+SMTP_USER=<api key>
+SMTP_PASSWORD=<secret key>
+SMTP_FROM="Harness <no-reply@your-domain.example>"
+```
+
+There is no TLS setting: the mode follows from the port and host.
+
+- Port 465 uses implicit TLS.
+- Any other port requires STARTTLS, and the send fails if the server does not offer it.
+- Clear text is allowed only on `localhost`, `127.0.0.1` and `::1` (that is how Mailpit works).
+
+The mailer contract suite runs against an in-memory fake every time. To also run it against the real SMTP adapter and Mailpit, start Mailpit (`make db-up`), load the `SMTP_*` values from `apps/api/.env.example` into your shell, and set `MAILPIT_URL`:
+
+```bash
+MAILPIT_URL=http://localhost:8025 bun run --filter @harness/api test
+```
+
+Without `MAILPIT_URL` that run is skipped, so CI never sends an email.
+
+**Upgrading an existing checkout:** `make env` never overwrites `apps/api/.env`. Copy the `SMTP_*` lines from `apps/api/.env.example` into your existing `apps/api/.env`, or the API refuses to start. Run `make db-up` to start Mailpit.
 
 `GET /health` answers `200` when the database is reachable and `503` when it is not; the API keeps running if the database is down. `bun run generate` and the tests need no database or `DATABASE_URL`. The exceptions are the Kysely repository integration tests (`apps/api/tests/identity/repositories/*.test.ts`): they run only when `DATABASE_URL` is set and the migrations are applied, and are skipped otherwise; api CI sets it.
 
