@@ -87,6 +87,120 @@ struct SignUpViewModelTests {
         }
     }
 
+    enum Validity {
+        @MainActor @Test(arguments: [
+            ("ada@example.com", "secret123", "secret123", true),
+            ("ada", "secret123", "secret123", false),
+            ("ada@example.com", "short12", "short12", false),
+            ("ada@example.com", String(repeating: "a", count: 129), String(repeating: "a", count: 129), false),
+            ("ada@example.com", "secret123", "secret124", false),
+            ("ada@example.com", "secret123", "", false),
+        ])
+        static func givenValues_whenInspected_thenCanSubmitOnlyWhenAllRulesPass(
+            email: String, password: String, confirmation: String, expected: Bool
+        ) {
+            let sut = SignUpViewModelTests().makeSUT(AuthRepositoryMock(), email: email, password: password, confirmation: confirmation)
+
+            #expect(sut.canSubmit == expected)
+            #expect(sut.emailError == nil)
+            #expect(sut.passwordError == nil)
+            #expect(sut.confirmationError == nil)
+        }
+    }
+
+    enum FocusChange {
+        @MainActor @Test static func givenEditedInvalidFields_whenTheyLoseFocus_thenShowsEachError() {
+            let sut = SignUpViewModelTests().makeSUT(AuthRepositoryMock(), email: "nope", password: "short", confirmation: "other")
+
+            sut.fieldDidLoseFocus(.email)
+            sut.fieldDidLoseFocus(.password)
+            sut.fieldDidLoseFocus(.confirmation)
+
+            #expect(sut.emailError == .invalidEmail)
+            #expect(sut.passwordError == .invalidPassword)
+            #expect(sut.confirmationError == .passwordsDiffer)
+        }
+
+        @MainActor @Test static func givenUntouchedInvalidFields_whenTheyLoseFocus_thenShowsNoError() {
+            let sut = SignUpViewModel(repository: AuthRepositoryMock(), router: RouterSpy(root: AuthRoute.logIn))
+
+            sut.fieldDidLoseFocus(.email)
+            sut.fieldDidLoseFocus(.password)
+            sut.fieldDidLoseFocus(.confirmation)
+
+            #expect(sut.emailError == nil)
+            #expect(sut.passwordError == nil)
+            #expect(sut.confirmationError == nil)
+        }
+
+        @MainActor @Test static func givenOnlyEmailEdited_whenEmailLosesFocus_thenOtherFieldsShowNoError() {
+            let sut = SignUpViewModel(repository: AuthRepositoryMock(), router: RouterSpy(root: AuthRoute.logIn))
+            sut.email = "nope"
+
+            sut.fieldDidLoseFocus(.email)
+
+            #expect(sut.emailError == .invalidEmail)
+            #expect(sut.passwordError == nil)
+            #expect(sut.confirmationError == nil)
+        }
+
+        @MainActor @Test static func givenShownError_whenValueBecomesValid_thenClearsItAtOnce() {
+            let sut = SignUpViewModelTests().makeSUT(AuthRepositoryMock(), email: "nope")
+            sut.fieldDidLoseFocus(.email)
+
+            sut.email = "ada@example.com"
+
+            #expect(sut.emailError == nil)
+        }
+
+        @MainActor @Test static func givenNoShownError_whenValueBecomesInvalid_thenDoesNotShowOneWhileTyping() {
+            let sut = SignUpViewModelTests().makeSUT(AuthRepositoryMock())
+
+            sut.email = "nope"
+            sut.password = "short"
+            sut.confirmation = "other"
+
+            #expect(sut.emailError == nil)
+            #expect(sut.passwordError == nil)
+            #expect(sut.confirmationError == nil)
+        }
+
+        @MainActor @Test static func givenEditedConfirmation_whenPasswordLosesFocus_thenRefreshesTheMismatchError() {
+            let sut = SignUpViewModelTests().makeSUT(AuthRepositoryMock())
+
+            sut.password = "secret999"
+            sut.fieldDidLoseFocus(.password)
+            #expect(sut.confirmationError == .passwordsDiffer)
+
+            sut.password = "secret123"
+            sut.fieldDidLoseFocus(.password)
+            #expect(sut.confirmationError == nil)
+        }
+
+        @MainActor @Test static func givenUntouchedConfirmation_whenPasswordLosesFocus_thenConfirmationShowsNoError() {
+            let sut = SignUpViewModel(repository: AuthRepositoryMock(), router: RouterSpy(root: AuthRoute.logIn))
+            sut.password = "secret123"
+
+            sut.fieldDidLoseFocus(.password)
+
+            #expect(sut.confirmationError == nil)
+        }
+    }
+
+    enum SubmitInvalid {
+        @MainActor @Test static func givenInvalidForm_whenSubmit_thenShowsEveryInvalidFieldAndSendsNothing() async {
+            let repository = AuthRepositoryMock()
+            let sut = SignUpViewModel(repository: repository, router: RouterSpy(root: AuthRoute.logIn))
+
+            await sut.submit()
+
+            #expect(sut.emailError == .invalidEmail)
+            #expect(sut.passwordError == .invalidPassword)
+            #expect(sut.confirmationError == nil)
+            #expect(await repository.calls.isEmpty)
+        }
+    }
+
     enum Submit {
         @MainActor @Test static func givenValidInput_whenSubmit_thenSignsUpWithTheTrimmedEmail() async {
             let repository = AuthRepositoryMock()

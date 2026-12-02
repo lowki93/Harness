@@ -73,8 +73,15 @@ struct LogInViewModelTests {
             #expect(await repository.calls == [.logIn(email: .fixture("ada@example.com"), password: "abc")])
         }
 
-        @MainActor @Test(arguments: [("", ""), ("ada@example.com", ""), ("", "secret123"), ("   ", "secret123")])
-        static func givenMissingInput_whenSubmit_thenAsksForEmailAndPasswordWithoutCallingTheRepository(email: String, password: String) async {
+        @MainActor @Test(arguments: [
+            ("", "", CredentialsError?.some(.missingEmail), CredentialsError?.some(.missingPassword)),
+            ("ada@example.com", "", nil, .missingPassword),
+            ("", "secret123", .missingEmail, nil),
+            ("   ", "secret123", .missingEmail, nil),
+        ])
+        static func givenMissingInput_whenSubmit_thenShowsEachMissingFieldWithoutCallingTheRepository(
+            email: String, password: String, emailError: CredentialsError?, passwordError: CredentialsError?
+        ) async {
             let repository = AuthRepositoryMock()
             let test = LogInViewModelTests()
             let sut = test.makeSUT(repository)
@@ -83,7 +90,8 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.credentialsError == .missingInput)
+            #expect(sut.emailError == emailError)
+            #expect(sut.passwordError == passwordError)
             #expect(sut.error == nil)
             #expect(await repository.calls.isEmpty)
             #expect(!test.didNavigate)
@@ -146,7 +154,8 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.credentialsError == nil)
+            #expect(sut.emailError == nil)
+            #expect(sut.passwordError == nil)
         }
 
         @MainActor @Test static func givenAPreviousMessage_whenSubmitSucceeds_thenClearsIt() async {
@@ -160,6 +169,85 @@ struct LogInViewModelTests {
             await sut.submit()
 
             #expect(sut.error == nil)
+        }
+    }
+
+    enum Validity {
+        @MainActor @Test(arguments: [("", ""), ("ada@example.com", ""), ("", "secret123"), ("   ", "secret123")])
+        static func givenEmptyEmailOrPassword_whenInspected_thenCannotSubmit(email: String, password: String) {
+            let sut = LogInViewModelTests().makeSUT(AuthRepositoryMock())
+            sut.email = email
+            sut.password = password
+
+            #expect(!sut.canSubmit)
+        }
+
+        @MainActor @Test(arguments: ["ada@example.com", "ada"])
+        static func givenEmailAndPassword_whenInspected_thenCanSubmitWithoutFocusChange(email: String) {
+            let sut = LogInViewModelTests().makeSUT(AuthRepositoryMock())
+            sut.email = email
+            sut.password = "abc"
+
+            #expect(sut.canSubmit)
+            #expect(sut.emailError == nil)
+            #expect(sut.passwordError == nil)
+        }
+    }
+
+    enum FocusChange {
+        @MainActor @Test static func givenEditedEmptyFields_whenTheyLoseFocus_thenShowsEachMissingError() {
+            let sut = LogInViewModelTests().makeSUT(AuthRepositoryMock())
+            sut.email = "a"
+            sut.email = ""
+            sut.password = "a"
+            sut.password = ""
+
+            sut.fieldDidLoseFocus(.email)
+            sut.fieldDidLoseFocus(.password)
+
+            #expect(sut.emailError == .missingEmail)
+            #expect(sut.passwordError == .missingPassword)
+        }
+
+        @MainActor @Test static func givenUntouchedFields_whenTheyLoseFocus_thenShowsNoError() {
+            let sut = LogInViewModelTests().makeSUT(AuthRepositoryMock())
+
+            sut.fieldDidLoseFocus(.email)
+            sut.fieldDidLoseFocus(.password)
+
+            #expect(sut.emailError == nil)
+            #expect(sut.passwordError == nil)
+        }
+
+        @MainActor @Test static func givenOnlyEmailEdited_whenEmailLosesFocus_thenPasswordShowsNoError() {
+            let sut = LogInViewModelTests().makeSUT(AuthRepositoryMock())
+            sut.email = "a"
+            sut.email = ""
+
+            sut.fieldDidLoseFocus(.email)
+
+            #expect(sut.emailError == .missingEmail)
+            #expect(sut.passwordError == nil)
+        }
+
+        @MainActor @Test static func givenShownError_whenValueBecomesValid_thenClearsItAtOnce() {
+            let sut = LogInViewModelTests().makeSUT(AuthRepositoryMock())
+            sut.email = "a"
+            sut.email = ""
+            sut.fieldDidLoseFocus(.email)
+
+            sut.email = "a"
+
+            #expect(sut.emailError == nil)
+        }
+
+        @MainActor @Test static func givenNoShownError_whenValueBecomesEmpty_thenDoesNotShowOneWhileTyping() {
+            let sut = LogInViewModelTests().makeSUT(AuthRepositoryMock())
+            sut.password = "a"
+
+            sut.password = ""
+
+            #expect(sut.passwordError == nil)
         }
     }
 

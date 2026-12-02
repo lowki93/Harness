@@ -30,7 +30,8 @@ struct AuthErrorFormatter {
 
     func string(for error: CredentialsError) -> String {
         switch error {
-        case .missingInput: localized("auth.error.missingInput")
+        case .missingEmail: localized("auth.error.missingEmail")
+        case .missingPassword: localized("auth.error.missingPassword")
         case .invalidEmail: localized("auth.error.invalidEmail")
         case .invalidPassword:
             String(

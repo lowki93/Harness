@@ -206,6 +206,40 @@
         }
       }
     },
+    "auth.error.missingEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your email"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez votre e-mail"
+          }
+        }
+      }
+    },
+    "auth.error.missingPassword": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your password"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez votre mot de passe"
+          }
+        }
+      }
+    },
     "auth.error.missingInput": {
       "extractionState": "manual",
       "localizations": {
