@@ -325,4 +325,18 @@ describe("LogInPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Hide password" }))
     expect(password).toHaveAttribute("type", "password")
   })
+
+  test("clears the previous server banner when an invalid form is submitted", async () => {
+    stubApi({ [logInPath]: () => Response.json({ code: "too_many_attempts" }, { status: 429 }) })
+    renderAt("/login")
+    fillAndSubmit("ada@example.com", "correct horse")
+    expect(await screen.findByText("Too many attempts, try again later")).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "" } })
+    fireEvent.submit(screen.getByRole("button", { name: "Log in" }).closest("form") as HTMLFormElement)
+    await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+    expect(screen.queryByText("Too many attempts, try again later")).not.toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter your email")
+  })
 })

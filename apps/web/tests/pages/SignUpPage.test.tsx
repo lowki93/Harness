@@ -327,4 +327,33 @@ describe("SignUpPage", () => {
     ])
     expect(signUpCalls(fetch)).toHaveLength(0)
   })
+
+  test("removes the confirmation mismatch when the password is changed to match and loses focus", () => {
+    stubApi()
+    renderAt("/signup")
+    fill("Password", "correct horse")
+    fill("Confirm password", "another horse")
+    fireEvent.blur(screen.getByLabelText("Confirm password"))
+    expect(screen.getByRole("alert")).toHaveTextContent("Passwords do not match")
+
+    fill("Password", "another horse")
+    fireEvent.blur(screen.getByLabelText("Password"))
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Confirm password")).toBeValid()
+  })
+
+  test("clears the previous server banner when an invalid form is submitted", async () => {
+    stubApi({ [signUpPath]: () => Response.json({ code: "too_many_attempts" }, { status: 429 }) })
+    renderAt("/signup")
+    fillAndSubmit("ada@example.com", "correct horse", "correct horse")
+    expect(await screen.findByText("Too many attempts, try again later")).toBeInTheDocument()
+
+    fill("Email", "not-an-email")
+    fireEvent.submit(screen.getByRole("button", { name: "Sign up" }).closest("form") as HTMLFormElement)
+    await flush()
+
+    expect(screen.queryByText("Too many attempts, try again later")).not.toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a valid email address")
+  })
 })

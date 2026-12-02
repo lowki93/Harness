@@ -197,6 +197,18 @@ class SignUpViewModelTests {
         }
 
         @Test
+        fun givenShownMismatch_whenPasswordChangesToMatchAndLosesFocus_thenRemovesIt() = runTest {
+            viewModel.fill("ada@example.com", "secret123", "secret124")
+            viewModel.onFieldBlur(SignUpViewModel.Field.Confirmation)
+            assertEquals(CredentialsError.PasswordsDiffer, viewModel.state.value.confirmationError)
+
+            viewModel.onPasswordChange("secret124")
+            viewModel.onFieldBlur(SignUpViewModel.Field.Password)
+
+            assertNull(viewModel.state.value.confirmationError)
+        }
+
+        @Test
         fun givenUneditedConfirmation_whenPasswordLosesFocus_thenShowsNoMismatch() = runTest {
             viewModel.onPasswordChange("secret123")
 

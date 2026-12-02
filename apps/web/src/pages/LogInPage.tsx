@@ -44,6 +44,7 @@ export const LogInPage = () => {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (mutation.isPending) return
+    mutation.reset()
     if (!valid) {
       setEdited(new Set<Field>(["email", "password"]))
       setShown(found)
