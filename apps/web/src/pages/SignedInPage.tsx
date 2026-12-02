@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
-import { Button } from "../components/Button"
+import { Button } from "../components/control/Button"
 import { logOut } from "../services/requests/auth"
 import { useSession } from "../services/session"
 

@@ -1,10 +1,11 @@
 import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
-import { Button } from "../components/Button"
-import { ErrorBanner } from "../components/ErrorBanner"
-import { PasswordField } from "../components/PasswordField"
-import { TextField } from "../components/TextField"
-import { signUpErrorMessage } from "../services/messages"
+import { Button } from "../components/control/Button"
+import { ErrorBanner } from "../components/feedback/ErrorBanner"
+import { PasswordField } from "../components/field/PasswordField"
+import { TextField } from "../components/field/TextField"
+import type { CredentialsError } from "../services/credentials-error"
+import { apiErrorMessage, credentialsMessage } from "../services/messages"
 import { signUp } from "../services/requests/auth"
 import { followLink } from "../services/router"
 import { useSession } from "../services/session"
@@ -12,15 +13,15 @@ import { useSession } from "../services/session"
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface FieldErrors {
-  readonly email?: string
-  readonly password?: string
-  readonly confirmation?: string
+  readonly email?: CredentialsError
+  readonly password?: CredentialsError
+  readonly confirmation?: CredentialsError
 }
 
 const validate = (email: string, password: string, confirmation: string): FieldErrors => ({
-  ...(emailPattern.test(email.trim()) ? {} : { email: "Enter a valid email address" }),
-  ...(password.length >= 8 && password.length <= 128 ? {} : { password: "Password must be 8 to 128 characters" }),
-  ...(password === confirmation ? {} : { confirmation: "Passwords do not match" }),
+  ...(emailPattern.test(email.trim()) ? {} : { email: "invalidEmail" as const }),
+  ...(password.length >= 8 && password.length <= 128 ? {} : { password: "invalidPassword" as const }),
+  ...(password === confirmation ? {} : { confirmation: "passwordsDiffer" as const }),
 })
 
 export const SignUpPage = () => {
@@ -44,7 +45,7 @@ export const SignUpPage = () => {
     <section className="page">
       <h1 className="page-title">Sign up</h1>
       <form className="page-form" onSubmit={submit} noValidate>
-        <TextField id="email" label="Email" type="email" autoComplete="email" value={email} onChange={setEmail} error={errors.email} />
+        <TextField id="email" label="Email" type="email" autoComplete="email" value={email} onChange={setEmail} error={errors.email ? credentialsMessage(errors.email) : undefined} />
         <PasswordField
           id="password"
           label="Password"
@@ -52,7 +53,7 @@ export const SignUpPage = () => {
           value={password}
           onChange={setPassword}
           hint="8 to 128 characters"
-          error={errors.password}
+          error={errors.password ? credentialsMessage(errors.password) : undefined}
         />
         <PasswordField
           id="confirmation"
@@ -60,9 +61,9 @@ export const SignUpPage = () => {
           autoComplete="new-password"
           value={confirmation}
           onChange={setConfirmation}
-          error={errors.confirmation}
+          error={errors.confirmation ? credentialsMessage(errors.confirmation) : undefined}
         />
-        {mutation.isError ? <ErrorBanner>{signUpErrorMessage(mutation.error)}</ErrorBanner> : null}
+        {mutation.isError ? <ErrorBanner>{apiErrorMessage(mutation.error, "signUp")}</ErrorBanner> : null}
         <Button type="submit" loading={mutation.isPending}>
           Sign up
         </Button>

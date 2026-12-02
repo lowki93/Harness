@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, test, vi } from "vitest"
-import { Button } from "../../src/components/Button"
+import { Button } from "../../../src/components/control/Button"
 
 describe("Button", () => {
   test("renders a primary button by default", () => {

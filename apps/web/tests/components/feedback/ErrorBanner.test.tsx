@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, test } from "vitest"
-import { ErrorBanner } from "../../src/components/ErrorBanner"
+import { ErrorBanner } from "../../../src/components/feedback/ErrorBanner"
 
 describe("ErrorBanner", () => {
   test("announces the message as an alert", () => {

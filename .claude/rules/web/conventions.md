@@ -15,8 +15,9 @@ Code conventions for the React web app in `apps/web`. They describe what the cur
 ## Layout
 
 - `src/` root keeps only `main.tsx` and `App.tsx`.
-- `src/services/`: everything that is not UI: `api.ts` (the single `apiClient`), `requests/` (one module per resource, plus `errors.ts`), `router.ts`, `session.tsx` (session provider), `session-storage.ts`, `messages.ts` (error code → copy).
-- `src/pages/`: one component per route. `src/components/`: shared UI pieces. `src/styles/`: design tokens (`tokens.css`) and component styles (`components.css`), see `design-system.md`.
+- `src/services/`: everything that is not UI: `api.ts` (the single `apiClient`), `requests/` (one module per resource, plus `errors.ts`), `router.ts`, `session.tsx` (session provider), `session-storage.ts`, `messages.ts` (formatters `apiErrorMessage(error, context)` and `credentialsMessage(error)`, context is `"logIn" | "signUp"`), `credentials-error.ts` (`CredentialsError`: `missingInput`, `invalidEmail`, `invalidPassword`, `passwordsDiffer`).
+- `src/pages/`: one component per route. `src/components/`: shared UI pieces grouped by type (`brand/`, `control/`, `field/`, `feedback/`, `content/` for anything else). `src/styles/`: `tokens.css`, `button.css`, `field.css`, `card.css`, `feedback.css`, `layout.css`, imported from `main.tsx` in that order, see `design-system.md`.
+- Pages keep error models in state (a `CredentialsError` from local validation, the failed mutation for an API error code) and format copy at render through `messages.ts`; they never store copy strings.
 - Tests mirror `src/` under `tests/` (example: `src/services/requests/auth.ts` → `tests/services/requests/auth.test.ts`).
 
 ## 2) Components and exports

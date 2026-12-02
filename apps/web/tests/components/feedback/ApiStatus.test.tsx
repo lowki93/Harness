@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
 import { describe, expect, test, vi } from "vitest"
-import { ApiStatus } from "../../src/components/ApiStatus"
+import { ApiStatus } from "../../../src/components/feedback/ApiStatus"
 
 const renderStatus = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

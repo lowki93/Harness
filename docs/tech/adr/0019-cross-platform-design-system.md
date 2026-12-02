@@ -13,7 +13,7 @@ Web is unstyled HTML, iOS and Android use stock defaults, and there is no logo, 
 - **One design system per platform** (D18): tokens (light and dark colours, type, spacing, radius) and reusable components (brand header, text field, password field, primary and secondary buttons, error banner, field error, startup). Screens only compose components and never hard-code a colour or size.
   - iOS: `Design/Tokens` + `Design/Style/{Button,TextField,Card}` + `Design/Components/{Brand,Field,Feedback,Content}` (layout of [ADR-0017](0017-ios-app-layout.md)).
   - Android: `design/{tokens,theme,style,components}` ([ADR-0018](0018-android-app-layout.md)).
-  - Web: CSS variables + `src/components`.
+  - Web: CSS variables in `src/styles` (split by type) + `src/components/{brand,control,field,feedback,content}`.
 - **Tokens are mirrored per platform**, from the token table in `docs/design/README.md`; there is no shared cross-platform token package.
 - **Named variants on native controls** (D19), `primary` and `secondary`:
   - iOS: `ButtonStyle` / `TextFieldStyle` (`.buttonStyle(.primary)`), loading through the label.

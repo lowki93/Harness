@@ -1,6 +1,6 @@
 import { useEffect } from "react"
-import { ApiStatus } from "./components/ApiStatus"
-import { BrandHeader } from "./components/BrandHeader"
+import { ApiStatus } from "./components/feedback/ApiStatus"
+import { BrandHeader } from "./components/brand/BrandHeader"
 import { LogInPage } from "./pages/LogInPage"
 import { SignedInPage } from "./pages/SignedInPage"
 import { SignUpPage } from "./pages/SignUpPage"

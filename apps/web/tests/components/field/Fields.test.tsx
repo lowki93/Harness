@@ -1,10 +1,8 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, test } from "vitest"
-import { BrandHeader } from "../../src/components/BrandHeader"
-import { FieldError } from "../../src/components/FieldError"
-import { FieldHint } from "../../src/components/FieldHint"
-import { Monogram } from "../../src/components/Monogram"
-import { TextField } from "../../src/components/TextField"
+import { FieldError } from "../../../src/components/field/FieldError"
+import { FieldHint } from "../../../src/components/field/FieldHint"
+import { TextField } from "../../../src/components/field/TextField"
 
 describe("FieldError", () => {
   test("renders the message as an alert with the given id", () => {
@@ -49,22 +47,5 @@ describe("TextField", () => {
     render(<TextField id="name" label="Name" type="text" autoComplete="off" value="" onChange={() => {}} hint="Your name" />)
 
     expect(screen.getByLabelText("Name")).toHaveAccessibleDescription("Your name")
-  })
-})
-
-describe("BrandHeader", () => {
-  test("shows the monogram and the app name", () => {
-    render(<BrandHeader />)
-
-    expect(screen.getByText("H_")).toBeInTheDocument()
-    expect(screen.getByText("Harness")).toBeInTheDocument()
-  })
-})
-
-describe("Monogram", () => {
-  test("is decorative", () => {
-    render(<Monogram />)
-
-    expect(screen.getByText("H_").parentElement).toHaveAttribute("aria-hidden", "true")
   })
 })

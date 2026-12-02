@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, test } from "vitest"
-import { PasswordField } from "../../src/components/PasswordField"
+import { PasswordField } from "../../../src/components/field/PasswordField"
 
 const renderField = (label = "Password", error?: string) =>
   render(<PasswordField id="pw" label={label} autoComplete="new-password" value="secret" onChange={() => {}} error={error} />)
