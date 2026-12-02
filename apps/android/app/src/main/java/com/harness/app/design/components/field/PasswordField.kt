@@ -1,7 +1,6 @@
-package com.harness.app.design.components
+package com.harness.app.design.components.field
 
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,7 +23,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.harness.app.R
-import com.harness.app.design.theme.Dimens
+import com.harness.app.design.style.button.harnessFocusRing
+import com.harness.app.design.style.textfield.harnessTextFieldColors
+import com.harness.app.design.tokens.ControlSize
 
 /**
  * Masked password field with a show/hide toggle (AC20). Stateless: the caller owns [isRevealed].
@@ -44,7 +45,7 @@ internal fun PasswordField(
     isError: Boolean = false,
     supportingText: (@Composable () -> Unit)? = null,
 ) {
-    LabeledField(label = label, modifier = modifier.fillMaxWidth()) { labelled ->
+    LabeledField(label = label, modifier = modifier) { labelled ->
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -64,7 +65,7 @@ internal fun PasswordField(
             val eyeInteraction = remember { MutableInteractionSource() }
             IconButton(
                 interactionSource = eyeInteraction,
-                modifier = Modifier.size(Dimens.MinTarget).harnessFocusRing(eyeInteraction, CircleShape),
+                modifier = Modifier.size(ControlSize.MinTarget).harnessFocusRing(eyeInteraction, CircleShape),
                 onClick = { onRevealChange(!isRevealed) },
             ) {
                 Icon(
@@ -73,7 +74,7 @@ internal fun PasswordField(
                 )
             }
         },
-        modifier = labelled.fillMaxWidth().defaultMinSize(minHeight = Dimens.FieldHeight).semantics { this.contentType = contentType },
+        modifier = labelled.defaultMinSize(minHeight = ControlSize.Field).semantics { this.contentType = contentType },
     )
     }
 }

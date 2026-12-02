@@ -2,6 +2,7 @@ package com.harness.app.screens.signup
 
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.CredentialsError
 import com.harness.app.mock.app.NavigatorMock
 import com.harness.app.mock.coroutines.MainDispatcherRule
 import com.harness.app.mock.repository.AuthRepositoryMock
@@ -38,7 +39,7 @@ class SignUpViewModelTests {
 
             viewModel.submit()
 
-            assertEquals(SignUpError.PasswordsDiffer, viewModel.state.value.confirmationError)
+            assertEquals(CredentialsError.PasswordsDiffer, viewModel.state.value.confirmationError)
             assertTrue(repository.calls.isEmpty())
         }
 
@@ -49,7 +50,7 @@ class SignUpViewModelTests {
 
                 viewModel.submit()
 
-                assertEquals(email, SignUpError.InvalidEmail, viewModel.state.value.emailError)
+                assertEquals(email, CredentialsError.InvalidEmail, viewModel.state.value.emailError)
             }
             assertTrue(repository.calls.isEmpty())
         }
@@ -61,7 +62,7 @@ class SignUpViewModelTests {
 
                 viewModel.submit()
 
-                assertEquals(SignUpError.InvalidPassword, viewModel.state.value.passwordError)
+                assertEquals(CredentialsError.InvalidPassword, viewModel.state.value.passwordError)
             }
             assertTrue(repository.calls.isEmpty())
         }
@@ -108,22 +109,22 @@ class SignUpViewModelTests {
         }
 
         @Test
-        fun givenEachRepositoryError_whenSubmitting_thenShowsTheMatchingMessageAndKeepsTheInput() = runTest {
-            val expectations = mapOf(
-                AuthError.EmailTaken to SignUpError.EmailTaken,
-                AuthError.TooManyAttempts to SignUpError.TooManyAttempts,
-                AuthError.Transport to SignUpError.Unexpected,
-                AuthError.InvalidInput to SignUpError.InvalidInput,
-                AuthError.Unexpected to SignUpError.Unexpected,
+        fun givenEachRepositoryError_whenSubmitting_thenExposesItAsTheErrorAndKeepsTheInput() = runTest {
+            val errors = listOf(
+                AuthError.EmailTaken,
+                AuthError.TooManyAttempts,
+                AuthError.Transport,
+                AuthError.InvalidInput,
+                AuthError.Unexpected,
             )
-            for ((error, expected) in expectations) {
+            for (error in errors) {
                 val viewModel = SignUpViewModel(AuthRepositoryMock(Result.failure(error)), NavigatorMock())
                 viewModel.fill("ada@example.com", "secret123")
 
                 viewModel.submit()
 
                 val state = viewModel.state.value
-                assertEquals("$error", expected, state.message)
+                assertEquals(error, state.error)
                 assertEquals("ada@example.com", state.email)
                 assertEquals("secret123", state.password)
                 assertFalse(state.isSending)

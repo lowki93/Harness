@@ -1,4 +1,4 @@
-package com.harness.app.design.components
+package com.harness.app.design.style.textfield
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults

@@ -1,4 +1,4 @@
-package com.harness.app.design.components
+package com.harness.app.design.components.brand
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box

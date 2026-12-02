@@ -1,5 +1,6 @@
 package com.harness.app.screens.signup
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -15,16 +16,17 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
-import com.harness.app.design.components.AuthFooter
-import com.harness.app.design.components.BrandHeader
-import com.harness.app.design.components.ScreenTitle
-import com.harness.app.design.components.EmailField
-import com.harness.app.design.components.FieldHint
-import com.harness.app.design.components.HarnessButton
-import com.harness.app.design.components.FormColumn
-import com.harness.app.design.components.ErrorBanner
-import com.harness.app.design.components.FieldError
-import com.harness.app.design.components.PasswordField
+import com.harness.app.core.model.CredentialsError
+import com.harness.app.design.components.content.AuthFooter
+import com.harness.app.design.components.brand.BrandHeader
+import com.harness.app.design.components.content.ScreenTitle
+import com.harness.app.design.components.field.EmailField
+import com.harness.app.design.components.feedback.FieldHint
+import com.harness.app.design.components.content.HarnessButton
+import com.harness.app.design.components.content.FormColumn
+import com.harness.app.design.components.feedback.ErrorBanner
+import com.harness.app.design.components.feedback.FieldError
+import com.harness.app.design.components.field.PasswordField
 import com.harness.app.design.formatter.AuthErrorFormatter
 import com.harness.app.design.formatter.stringResource
 
@@ -36,7 +38,7 @@ internal fun SignUpScreen(viewModel: SignUpViewModel) {
     val passwordFocus = remember { FocusRequester() }
     val confirmationFocus = remember { FocusRequester() }
 
-    FormColumn {
+    FormColumn(modifier = Modifier.fillMaxSize()) {
         BrandHeader()
         ScreenTitle(stringResource(R.string.auth_sign_up))
         EmailField(
@@ -73,7 +75,12 @@ internal fun SignUpScreen(viewModel: SignUpViewModel) {
             supportingText = fieldError(state.confirmationError),
             modifier = Modifier.fillMaxWidth().focusRequester(confirmationFocus),
         )
-        state.message?.let { ErrorBanner(stringResource(AuthErrorFormatter.message(it))) }
+        state.error?.let {
+            ErrorBanner(
+                stringResource(AuthErrorFormatter.message(it, AuthErrorFormatter.Context.SignUp)),
+                Modifier.fillMaxWidth(),
+            )
+        }
         HarnessButton(
             text = stringResource(R.string.auth_sign_up),
             loading = state.isSending,
@@ -85,10 +92,11 @@ internal fun SignUpScreen(viewModel: SignUpViewModel) {
             prompt = stringResource(R.string.auth_have_account),
             action = stringResource(R.string.auth_log_in),
             onClick = viewModel::showLogIn,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
 /** The field's error under it, announced by TalkBack; `null` hides the line. */
-private fun fieldError(error: SignUpError?): (@Composable () -> Unit)? =
+private fun fieldError(error: CredentialsError?): (@Composable () -> Unit)? =
     error?.let { { FieldError(stringResource(AuthErrorFormatter.message(it))) } }

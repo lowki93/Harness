@@ -1,5 +1,6 @@
 package com.harness.app.screens.login
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -15,15 +16,16 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
-import com.harness.app.design.components.BrandHeader
-import com.harness.app.design.components.ScreenTitle
-import com.harness.app.design.components.AuthFooter
-import com.harness.app.design.components.EmailField
-import com.harness.app.design.components.FormColumn
-import com.harness.app.design.components.ErrorBanner
-import com.harness.app.design.components.PasswordField
-import com.harness.app.design.components.HarnessButton
+import com.harness.app.design.components.brand.BrandHeader
+import com.harness.app.design.components.content.ScreenTitle
+import com.harness.app.design.components.content.AuthFooter
+import com.harness.app.design.components.field.EmailField
+import com.harness.app.design.components.content.FormColumn
+import com.harness.app.design.components.feedback.ErrorBanner
+import com.harness.app.design.components.field.PasswordField
+import com.harness.app.design.components.content.HarnessButton
 import com.harness.app.design.formatter.AuthErrorFormatter
+import com.harness.app.design.formatter.StringMessage
 import com.harness.app.design.formatter.stringResource
 
 @Composable
@@ -32,7 +34,7 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
     var isPasswordRevealed by rememberSaveable { mutableStateOf(false) }
     val passwordFocus = remember { FocusRequester() }
 
-    FormColumn {
+    FormColumn(modifier = Modifier.fillMaxSize()) {
         BrandHeader()
         ScreenTitle(stringResource(R.string.auth_log_in))
         EmailField(
@@ -52,7 +54,7 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
             onImeAction = viewModel::submit,
             modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus),
         )
-        state.error?.let { ErrorBanner(stringResource(AuthErrorFormatter.message(it))) }
+        banner(state)?.let { ErrorBanner(stringResource(it), Modifier.fillMaxWidth()) }
         HarnessButton(
             text = stringResource(R.string.auth_log_in),
             loading = state.isSending,
@@ -64,6 +66,12 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
             prompt = stringResource(R.string.auth_no_account_yet),
             action = stringResource(R.string.auth_sign_up),
             onClick = viewModel::showSignUp,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
+
+/** Missing input and server failures share the one banner on Log in. */
+private fun banner(state: LogInUiState): StringMessage? =
+    state.credentialsError?.let { AuthErrorFormatter.message(it) }
+        ?: state.error?.let { AuthErrorFormatter.message(it, AuthErrorFormatter.Context.LogIn) }

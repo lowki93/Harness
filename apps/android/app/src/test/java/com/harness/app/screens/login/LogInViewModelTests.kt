@@ -2,6 +2,7 @@ package com.harness.app.screens.login
 
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.CredentialsError
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.mock.app.NavigatorMock
 import com.harness.app.mock.coroutines.MainDispatcherRule
@@ -39,7 +40,7 @@ class LogInViewModelTests {
                 NavigatorMock(),
             )
 
-            assertEquals(LogInError.SessionExpired, viewModel.state.value.error)
+            assertEquals(AuthError.SessionExpired, viewModel.state.value.error)
         }
 
         @Test
@@ -92,7 +93,8 @@ class LogInViewModelTests {
 
                 viewModel.submit()
 
-                assertEquals(LogInError.MissingInput, viewModel.state.value.error)
+                assertEquals(CredentialsError.MissingInput, viewModel.state.value.credentialsError)
+                assertNull(viewModel.state.value.error)
             }
             assertTrue(authRepository.calls.isEmpty())
         }
@@ -104,7 +106,8 @@ class LogInViewModelTests {
 
                 viewModel.submit()
 
-                assertEquals(LogInError.IncorrectCredentials, viewModel.state.value.error)
+                assertEquals(AuthError.InvalidCredentials, viewModel.state.value.error)
+                assertNull(viewModel.state.value.credentialsError)
             }
             assertTrue(authRepository.calls.isEmpty())
         }
@@ -118,6 +121,7 @@ class LogInViewModelTests {
             viewModel.submit()
 
             assertNull(viewModel.state.value.error)
+            assertNull(viewModel.state.value.credentialsError)
             assertFalse(viewModel.state.value.isSending)
         }
     }
@@ -127,22 +131,22 @@ class LogInViewModelTests {
         val mainDispatcher = MainDispatcherRule()
 
         @Test
-        fun givenEachRepositoryError_whenSubmitting_thenShowsTheMatchingErrorAndKeepsTheInput() = runTest {
-            val expectations = mapOf(
-                AuthError.InvalidCredentials to LogInError.IncorrectCredentials,
-                AuthError.TooManyAttempts to LogInError.TooManyAttempts,
-                AuthError.InvalidInput to LogInError.MissingInput,
-                AuthError.Transport to LogInError.Unexpected,
-                AuthError.Unexpected to LogInError.Unexpected,
+        fun givenEachRepositoryError_whenSubmitting_thenExposesItAsTheErrorAndKeepsTheInput() = runTest {
+            val errors = listOf(
+                AuthError.InvalidCredentials,
+                AuthError.TooManyAttempts,
+                AuthError.InvalidInput,
+                AuthError.Transport,
+                AuthError.Unexpected,
             )
-            for ((error, expected) in expectations) {
+            for (error in errors) {
                 val viewModel = LogInViewModel(AuthRepositoryMock(Result.failure(error)), UserRepositoryMock(), NavigatorMock())
                 viewModel.fill("ada@example.com", "secret123")
 
                 viewModel.submit()
 
                 val state = viewModel.state.value
-                assertEquals("$error", expected, state.error)
+                assertEquals(error, state.error)
                 assertEquals("ada@example.com", state.email)
                 assertEquals("secret123", state.password)
                 assertFalse(state.isSending)

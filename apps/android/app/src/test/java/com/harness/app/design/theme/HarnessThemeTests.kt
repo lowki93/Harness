@@ -1,6 +1,8 @@
 package com.harness.app.design.theme
 
 import androidx.compose.ui.graphics.Color
+import com.harness.app.design.tokens.DarkPalette
+import com.harness.app.design.tokens.LightPalette
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith

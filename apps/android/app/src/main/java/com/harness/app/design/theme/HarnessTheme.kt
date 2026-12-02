@@ -7,6 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.harness.app.design.tokens.DarkPalette
+import com.harness.app.design.tokens.HarnessPalette
+import com.harness.app.design.tokens.HarnessShapes
+import com.harness.app.design.tokens.HarnessTypography
+import com.harness.app.design.tokens.LightPalette
 
 private val LocalPalette = staticCompositionLocalOf { DarkPalette }
 

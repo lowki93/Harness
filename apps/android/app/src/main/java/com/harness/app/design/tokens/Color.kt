@@ -1,4 +1,4 @@
-package com.harness.app.design.theme
+package com.harness.app.design.tokens
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color

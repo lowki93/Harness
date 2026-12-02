@@ -9,19 +9,21 @@ How Android screens use the shared design system. Source of truth for tokens, co
 
 ## 1) Tokens only
 
-- Colours, type, shapes and sizes come from `design/theme` (`Color.kt`, `Type.kt`, `Shape.kt`, `Dimens.kt`). No colour literal, `sp` or magic `dp` outside it; screens read `MaterialTheme.colorScheme`, `MaterialTheme.typography`, `MaterialTheme.shapes`, `Dimens` and `HarnessTheme.palette` (tokens without an M3 role: text-muted, danger-border).
-- `HarnessTheme` maps tokens onto M3 roles (primary = accent, onPrimary = on-accent, surfaceVariant = field, outline = border-field, outlineVariant = border, error = danger, errorContainer = danger-bg) and follows the system light/dark. No dynamic colour.
+- Colours, type, shapes and sizes come from `design/tokens` (`Color.kt`, `Type.kt`, `Shape.kt`, `Spacing.kt`, `Radius.kt`, `ControlSize.kt`, `Stroke.kt`). No colour literal, `sp` or magic `dp` outside it; screens read `MaterialTheme.colorScheme`, `MaterialTheme.typography`, `MaterialTheme.shapes`, `Spacing` / `Radius` / `ControlSize` / `Stroke` and `HarnessTheme.palette` (tokens without an M3 role: text-muted, danger-border).
+- `design/theme/HarnessTheme` maps tokens onto M3 roles (primary = accent, onPrimary = on-accent, surfaceVariant = field, outline = border-field, outlineVariant = border, error = danger, errorContainer = danger-bg) and follows the system light/dark. No dynamic colour.
 - Launcher icon and window background colours live in `res/values*/` and mirror the same tokens.
 - A token change starts in `docs/design/README.md`, then the three platforms (token sync).
 
 ## 2) Named variants
 
-- One control, named variants: `HarnessButton(variant = Primary | Secondary, loading)` wraps M3 `Button` / `OutlinedButton`. Add a variant to `HarnessButtonVariant` and `HarnessButtonDefaults`, never a parallel button.
+- One control, named variants: `HarnessButton(variant = Primary | Secondary, loading)` wraps M3 `Button` / `OutlinedButton`. Add a variant to `HarnessButtonVariant` and `HarnessButtonDefaults` (`design/style/button`), never a parallel button.
 - Loading keeps the label, shows the 16 dp spinner and disables the button.
 
 ## 3) Compose components
 
-- Components live in `design/components`, are stateless, `internal`, with `Modifier` as the first optional parameter (conventions 5).
+- Components live in `design/components/{brand,field,feedback,content}`, are stateless, `internal`, with `Modifier` as the first optional parameter (conventions 5).
+- Components never size themselves: no `fillMaxWidth` / `fillMaxSize` inside `design/components`; the caller passes the size in `modifier` (the one exception is `LabeledField` stretching its field over its own column). Card and banner fills are `Modifier` extensions in `design/style/card` applied after the caller's size.
+- Styles (button defaults, focus ring, text field colours, card modifiers) live in `design/style/{button,textfield,card}`.
 - Sizes: targets 48 dp minimum, fields 48 dp+, primary button 52 dp, controls radius 8 dp, cards 12 dp.
 - Keep accessibility on the component: field labels, `ContentType` autofill, IME actions, error text in a polite live region (`ErrorBanner`, `FieldError`).
 - Screens compose components and never hard-code a colour or size.

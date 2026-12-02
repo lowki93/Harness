@@ -1,4 +1,4 @@
-package com.harness.app.design.theme
+package com.harness.app.design.tokens
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
