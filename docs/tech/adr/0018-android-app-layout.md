@@ -9,7 +9,7 @@ The owner asked Android to follow the same guidelines as iOS (D61): the iOS app 
 
 ## Decision
 
-**Layout.** Under `app/src/main/java/com/harness/app/`: `app/` (`HarnessApplication`, `MainActivity`, `AppDependencies`, `RootScreen` + `RootViewModel`, the navigation helpers `Navigator`/`Router`/`RoutingHost`/`ViewModelStoreScope`, and one folder per flow: `auth/` with `AuthRoute` + `AuthFlow`, `main/` with `AppRoute` + `AppFlow`), `core/model/`, `core/repository/`, `core/services/network/` (shared infrastructure, then `auth/` and `user/` with `<Resource>Endpoint`, `<Resource>NetworkService`, `<Resource>ApiModel`), `core/services/storage/`, `design/{tokens,theme,style,components,formatter}/` (`style/{button,textfield,card}`, `components/{brand,field,feedback,content}`), `screens/<name>/` (`<Name>Screen` + `<Name>ViewModel`). Tests mirror it; mocks live in `test/.../mock/<layer>/`.
+**Layout.** Under `app/src/main/java/com/harness/app/`: `app/` (`HarnessApplication`, `MainActivity`, `AppDependencies`, `RootScreen` + `RootViewModel`, the navigation helpers `Navigator`/`Router`/`RoutingHost`/`ViewModelStoreScope`, and one folder per flow: `auth/` with `AuthRoute` + `AuthFlow`, `main/` with `AppRoute` + `AppFlow`), `core/model/`, `core/repository/`, `core/services/network/` (shared infrastructure, then `auth/` and `user/` with `<Resource>Endpoint`, `<Resource>NetworkService`, `<Resource>ApiModel`), `core/services/storage/`, `design/{tokens,theme,style,components,formatter}/` (`style/{button,textfield,card,focus}`, `components/{brand,control,field,feedback,content}`), `screens/<name>/` (`<Name>Screen` + `<Name>ViewModel`). Tests mirror it; mocks live in `test/.../mock/<layer>/`.
 
 **Screens.** A screen composable takes only its ViewModel. Flows build view models with `viewModel { appDependencies.make<Name>ViewModel(...) }` (lifecycle-viewmodel-compose). `AppDependencies` is owned by `HarnessApplication` (it needs a `Context` and must outlive activities) and reaches the App layer through `LocalAppDependencies`; nothing below the App layer reads it.
 
@@ -37,3 +37,4 @@ One architecture across the owner's apps, in Kotlin idioms: a `Mutex` instead of
 |---|---|
 | 2026-12-01 | Created |
 | 2026-12-01 | Review 27 fixes (D62): one flow store at a time, unrecoverable token reads as signed out, backup rules, failed clear remembered in memory, log out clears even when cancelled, launch check once per process |
+| 2026-12-02 | Design layout (D33, D34): tokens, theme, style/{button,textfield,card,focus}, components/{brand,control,field,feedback,content} |
