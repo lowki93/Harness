@@ -4,7 +4,7 @@ import SwiftUI
 struct BrandHeader: View {
     var body: some View {
         HStack(spacing: .sm) {
-            Monogram(size: .small)
+            Monogram(scale: .small)
             Text(verbatim: "Harness")
                 .font(.headlineStrong)
                 .foregroundStyle(.textPrimary)

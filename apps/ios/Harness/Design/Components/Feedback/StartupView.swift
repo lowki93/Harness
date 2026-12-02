@@ -4,7 +4,7 @@ import SwiftUI
 struct StartupView: View {
     var body: some View {
         VStack(spacing: .lg) {
-            Monogram(size: .large)
+            Monogram(scale: .large)
             ProgressView()
                 .controlSize(.small)
                 .tint(.textSecondary)

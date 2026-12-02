@@ -4,5 +4,5 @@ import SwiftUI
 enum Opacity {
     static let disabledField = 0.5
     static let disabledButton = 0.4
-    static let pressedButton = 0.7
+    static let pressedButton = 0.85
 }

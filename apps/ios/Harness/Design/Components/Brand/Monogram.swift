@@ -7,7 +7,7 @@ struct Monogram: View {
         case large
     }
 
-    let size: Scale
+    let scale: Scale
 
     var body: some View {
         Text(verbatim: "H_")
@@ -23,8 +23,8 @@ struct Monogram: View {
 }
 
 private extension Monogram {
-    var side: CGFloat { size == .small ? Size.monogramSmall : Size.monogramLarge }
-    var fontSize: CGFloat { size == .small ? Size.monogramSmallGlyph : Size.monogramLargeGlyph }
-    var cornerRadius: CGFloat { size == .small ? Radius.monogramSmall : Radius.monogramLarge }
-    var lineWidth: CGFloat { size == .small ? Stroke.monogramSmall : Stroke.monogramLarge }
+    var side: CGFloat { scale == .small ? Size.monogramSmall : Size.monogramLarge }
+    var fontSize: CGFloat { scale == .small ? Size.monogramSmallGlyph : Size.monogramLargeGlyph }
+    var cornerRadius: CGFloat { scale == .small ? Radius.monogramSmall : Radius.monogramLarge }
+    var lineWidth: CGFloat { scale == .small ? Stroke.monogramSmall : Stroke.monogramLarge }
 }

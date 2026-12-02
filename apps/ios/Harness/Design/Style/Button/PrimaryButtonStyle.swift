@@ -21,7 +21,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 private extension PrimaryButtonStyle {
     func opacity(isPressed: Bool) -> Double {
         guard isEnabled else { return Opacity.disabledButton }
-        return isPressed ? 0.85 : 1
+        return isPressed ? Opacity.pressedButton : 1
     }
 }
 
