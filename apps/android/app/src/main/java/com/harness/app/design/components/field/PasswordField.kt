@@ -25,7 +25,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import com.harness.app.R
 import com.harness.app.design.style.focus.harnessFocusRing
 import com.harness.app.design.style.textfield.harnessTextFieldColors
-import com.harness.app.design.tokens.ControlSize
+import com.harness.app.design.tokens.Size
 
 /**
  * Masked password field with a show/hide toggle (AC20). Stateless: the caller owns [isRevealed].
@@ -65,7 +65,7 @@ internal fun PasswordField(
             val eyeInteraction = remember { MutableInteractionSource() }
             IconButton(
                 interactionSource = eyeInteraction,
-                modifier = Modifier.size(ControlSize.MinTarget).harnessFocusRing(eyeInteraction, CircleShape),
+                modifier = Modifier.size(Size.MinTarget).harnessFocusRing(eyeInteraction, CircleShape),
                 onClick = { onRevealChange(!isRevealed) },
             ) {
                 Icon(
@@ -74,7 +74,7 @@ internal fun PasswordField(
                 )
             }
         },
-        modifier = labelled.defaultMinSize(minHeight = ControlSize.Field).semantics { this.contentType = contentType },
+        modifier = labelled.defaultMinSize(minHeight = Size.Field).semantics { this.contentType = contentType },
     )
     }
 }

@@ -9,7 +9,7 @@ How Android screens use the shared design system. Source of truth for tokens, co
 
 ## 1) Tokens only
 
-- Colours, type, shapes and sizes come from `design/tokens` (`Color.kt`, `Type.kt`, `Shape.kt`, `Spacing.kt`, `Radius.kt`, `ControlSize.kt`, `Stroke.kt`). No colour literal, `sp` or magic `dp` outside it; screens read `MaterialTheme.colorScheme`, `MaterialTheme.typography`, `MaterialTheme.shapes`, `Spacing` / `Radius` / `ControlSize` / `Stroke` and `HarnessTheme.palette` (tokens without an M3 role: text-muted, danger-border).
+- Colours, type, shapes and sizes come from `design/tokens` (`Color.kt`, `Type.kt`, `Shape.kt`, `Spacing.kt`, `Radius.kt`, `Size.kt`, `Stroke.kt`). No colour literal, `sp` or magic `dp` outside it (every fixed size lives in the single `Size` object: field, button, min target, monogram, spinner, icons); screens read `MaterialTheme.colorScheme`, `MaterialTheme.typography`, `MaterialTheme.shapes`, `Spacing` / `Radius` / `Size` / `Stroke` and `HarnessTheme.palette` (tokens without an M3 role: text-muted, danger-border).
 - `design/theme/HarnessTheme` maps tokens onto M3 roles (primary = accent, onPrimary = on-accent, surfaceVariant = field, outline = border-field, outlineVariant = border, error = danger, errorContainer = danger-bg) and follows the system light/dark. No dynamic colour.
 - Launcher icon and window background colours live in `res/values*/` and mirror the same tokens.
 - A token change starts in `docs/design/README.md`, then the three platforms (token sync).

@@ -15,13 +15,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.harness.app.design.tokens.Size
 
 /** Monogram sizes of the design system: the brand header tile and the startup tile. */
 internal enum class MonogramSize(val tile: Dp, val radius: Dp, val border: Dp, val fontSize: Float) {
-    Header(tile = 40.dp, radius = 9.dp, border = 1.5.dp, fontSize = 18f),
-    Startup(tile = 88.dp, radius = 20.dp, border = 2.dp, fontSize = 38f),
+    Header(Size.MonogramHeader, Size.MonogramHeaderRadius, Size.MonogramHeaderBorder, Size.MonogramHeaderGlyph),
+    Startup(Size.MonogramStartup, Size.MonogramStartupRadius, Size.MonogramStartupBorder, Size.MonogramStartupGlyph),
 }
 
 /** The `H_` mark: monospace semibold accent text in an accent-outlined tile. Decorative, hidden from TalkBack. */

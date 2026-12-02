@@ -68,7 +68,7 @@ Under `app/src/main/java/com/harness/app/`:
 - `core/repository/`: `<Domain>Repository` and `Default<Domain>Repository`.
 - `core/services/network/`: shared infrastructure (`Endpoint`, `HttpMethod`, `ApiConfiguration`, `HttpSession`, `UrlConnectionHttpSession`, `ApiClient`, `TokenProvider`, `ApiError`, `ErrorApiModel`, `AuthErrorMapping`). `core/services/network/<resource>/`: `<Resource>Endpoint`, `<Resource>NetworkService`, `<Resource>ApiModel` DTOs.
 - `core/services/storage/`: storage services (see Storage below).
-- `design/`: `tokens/` (`Color`, `Type`, `Shape`, `Spacing`, `Radius`, `ControlSize`, `Stroke`), `theme/` (`HarnessTheme`), `style/{button,focus,textfield,card}/` (defaults, focus ring, `cardBackground` / `bannerBackground` modifiers), `components/{brand,field,feedback,content,control}/` (stateless composables such as `PasswordField`), `formatter/` (error models to string resources, such as `AuthErrorFormatter`).
+- `design/`: `tokens/` (`Color`, `Type`, `Shape`, `Spacing`, `Radius`, `Size`, `Stroke`), `theme/` (`HarnessTheme`), `style/{button,focus,textfield,card}/` (defaults, focus ring, `cardBackground` / `bannerBackground` modifiers), `components/{brand,field,feedback,content,control}/` (stateless composables such as `PasswordField`), `formatter/` (error models to string resources, such as `AuthErrorFormatter`).
 - `screens/<name>/`: `<Name>Screen` and `<Name>ViewModel`, one package per screen (`login`, `signup`, `signedin`).
 - `res/values/strings.xml` (English source) and `res/values-fr/strings.xml` (French).
 

@@ -12,7 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.defaultMinSize
 import com.harness.app.design.style.focus.harnessFocusRing
-import com.harness.app.design.tokens.ControlSize
+import com.harness.app.design.tokens.Size
 
 /** Footer line "[prompt] [action]" where the action is a 48 dp text button, e.g. "No account yet? Sign up". */
 @Composable
@@ -27,7 +27,7 @@ internal fun AuthFooter(prompt: String, action: String, onClick: () -> Unit, mod
         TextButton(
             onClick = onClick,
             interactionSource = interaction,
-            modifier = Modifier.defaultMinSize(minHeight = ControlSize.MinTarget).harnessFocusRing(interaction),
+            modifier = Modifier.defaultMinSize(minHeight = Size.MinTarget).harnessFocusRing(interaction),
         ) { Text(action) }
     }
 }

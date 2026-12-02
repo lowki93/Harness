@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import com.harness.app.R
 import com.harness.app.design.style.card.bannerBackground
-import com.harness.app.design.tokens.ControlSize
+import com.harness.app.design.tokens.Size
 import com.harness.app.design.tokens.Spacing
 
 /** Form-level error on a danger surface; TalkBack announces it as soon as it appears (AC18). */
@@ -31,7 +31,7 @@ internal fun ErrorBanner(text: String, modifier: Modifier = Modifier) {
             painter = painterResource(R.drawable.ic_alert_circle),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onErrorContainer,
-            modifier = Modifier.size(ControlSize.IconSmall),
+            modifier = Modifier.size(Size.IconSmall),
         )
         Text(
             text = text,

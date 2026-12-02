@@ -11,7 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.harness.app.design.components.brand.Monogram
 import com.harness.app.design.components.brand.MonogramSize
-import com.harness.app.design.tokens.ControlSize
+import com.harness.app.design.tokens.Size
 import com.harness.app.design.tokens.Spacing
 
 /** Startup state: the large monogram and an accent spinner on the background. The caller sizes it (fill the screen). */
@@ -25,7 +25,7 @@ internal fun Startup(modifier: Modifier = Modifier) {
         Monogram(size = MonogramSize.Startup)
         CircularProgressIndicator(
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(ControlSize.StartupSpinner),
+            modifier = Modifier.size(Size.StartupSpinner),
         )
     }
 }

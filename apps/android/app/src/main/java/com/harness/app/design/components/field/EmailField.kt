@@ -16,7 +16,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.harness.app.R
 import com.harness.app.design.style.textfield.harnessTextFieldColors
-import com.harness.app.design.tokens.ControlSize
+import com.harness.app.design.tokens.Size
 
 /** Labelled email field offered to autofill as the account username (AC18, AC19); IME Next moves on. */
 @Composable
@@ -44,7 +44,7 @@ internal fun EmailField(
             imeAction = ImeAction.Next,
         ),
         keyboardActions = KeyboardActions(onNext = { onNext() }),
-        modifier = labelled.defaultMinSize(minHeight = ControlSize.Field).semantics { contentType = ContentType.Username + ContentType.EmailAddress },
+        modifier = labelled.defaultMinSize(minHeight = Size.Field).semantics { contentType = ContentType.Username + ContentType.EmailAddress },
     )
     }
 }
