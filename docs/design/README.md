@@ -47,7 +47,7 @@ Spacing, radius, sizes:
 | Token | Value |
 |---|---|
 | Spacing scale | 4 · 8 · 12 · 16 · 24 · 32 |
-| Radius | 8 controls, 12 cards |
+| Radius | sm 8 · md 12 · lg 20 (controls and small monogram sm, cards md, large monogram lg) |
 | Field height | 48 |
 | Button height (primary and secondary) | 52 |
 | Minimum target | 44 pt (iOS) · 48 dp (Android) · 44 px (web) |

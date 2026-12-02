@@ -54,8 +54,6 @@
   --opacity-md: 0.5;
   --opacity-lg: 0.85;
 
-  --focus-width: var(--stroke-md);
-  --focus-offset: var(--stroke-md);
 }
 
 @media (prefers-color-scheme: dark) {

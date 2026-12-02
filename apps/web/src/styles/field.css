@@ -21,8 +21,8 @@
 }
 
 .field-control:focus-within {
-  outline: var(--focus-width) solid var(--color-accent);
-  outline-offset: var(--focus-offset);
+  outline: var(--stroke-md) solid var(--color-accent);
+  outline-offset: var(--stroke-md);
 }
 
 .field-control:has(input[aria-invalid="true"]) {

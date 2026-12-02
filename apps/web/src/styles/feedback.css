@@ -14,8 +14,8 @@
 
 .error-banner svg {
   flex-shrink: 0;
-  width: var(--size-xxs);
-  height: var(--size-xxs);
+  width: var(--size-xs);
+  height: var(--size-xs);
   margin-top: 1px;
 }
 
