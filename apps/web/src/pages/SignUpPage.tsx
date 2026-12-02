@@ -58,6 +58,7 @@ export const SignUpPage = () => {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (mutation.isPending) return
+    mutation.reset()
     if (!valid) {
       setEdited(new Set<Field>(["email", "password", "confirmation"]))
       setShown(found)

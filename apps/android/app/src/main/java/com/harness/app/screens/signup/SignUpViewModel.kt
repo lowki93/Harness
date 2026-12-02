@@ -46,16 +46,10 @@ internal data class SignUpUiState(
         SignUpViewModel.Field.Confirmation -> copy(confirmationError = error)
     }
 
-    private fun shownError(field: SignUpViewModel.Field): CredentialsError? = when (field) {
-        SignUpViewModel.Field.Email -> emailError
-        SignUpViewModel.Field.Password -> passwordError
-        SignUpViewModel.Field.Confirmation -> confirmationError
-    }
-
     /** Applies a changed [field]: it becomes edited, and a shown error goes away once the value is valid. */
     internal fun changed(field: SignUpViewModel.Field, next: SignUpUiState): SignUpUiState {
-        val edited = next.copy(edited = edited + field)
-        return if (edited.rule(field) == null) edited.withError(field, null) else edited
+        val updated = next.copy(edited = edited + field)
+        return if (updated.rule(field) == null) updated.withError(field, null) else updated
     }
 
     internal fun blurred(field: SignUpViewModel.Field): SignUpUiState {
