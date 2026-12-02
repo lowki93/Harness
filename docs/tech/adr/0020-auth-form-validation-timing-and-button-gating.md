@@ -15,6 +15,7 @@ On log in and sign up, validation ran only at submit and errors stayed while the
   - Sign up: email valid (existing client rule), password 8 to 128 characters, confirmation equal to the password (D5).
 - A field error appears when the person leaves a field they edited and it is invalid; it disappears as soon as the value becomes valid while typing. Untouched fields never show an error (D4).
 - Keyboard submit (Enter / Done) on an invalid form sends nothing and shows the error of every invalid field (D7).
+- Web: the disabled submit button uses `aria-disabled` (dimmed, focusable, click ignored), like the loading state, not native `disabled`, so Enter in a field still reaches the form and shows the errors (D11).
 - Consequences of these choices, also decided:
   - Log in field errors use new per-field copy "Enter your email" and "Enter your password", with the error border (D8).
   - When the password loses focus and the confirmation was already edited, the mismatch error is refreshed (D6).
@@ -29,6 +30,7 @@ Gating the button gives immediate feedback that the form is not ready; checking 
 - Validate on every keystroke: scolds people before they finish typing.
 - Apply the sign-up format and length rules on log in: would disclose the sign-up rules.
 - Keep the button enabled and rely on errors at submit: the status quo, no hint that the form is not ready.
+- Web native `disabled` button: blocks implicit submission (Enter) and drops the button from the tab order.
 
 ## Consequences
 
@@ -41,3 +43,4 @@ Gating the button gives immediate feedback that the form is not ready; checking 
 | Date | Change |
 |---|---|
 | 2026-12-02 | Created |
+| 2026-12-02 | Web disabled button via aria-disabled (D11) |
