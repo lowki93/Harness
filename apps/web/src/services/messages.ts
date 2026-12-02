@@ -42,8 +42,10 @@ export const apiErrorMessage = (error: unknown, context: AuthContext) => {
 // Maps a local validation failure to its English copy (D32).
 export const credentialsMessage = (error: CredentialsError) => {
   switch (error) {
-    case "missingInput":
-      return "Enter your email and password"
+    case "missingEmail":
+      return "Enter your email"
+    case "missingPassword":
+      return "Enter your password"
     case "invalidEmail":
       return "Enter a valid email address"
     case "invalidPassword":

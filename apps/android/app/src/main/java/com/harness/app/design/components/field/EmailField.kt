@@ -8,6 +8,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
@@ -27,6 +32,7 @@ internal fun EmailField(
     modifier: Modifier = Modifier,
     isError: Boolean = false,
     supportingText: (@Composable () -> Unit)? = null,
+    onBlur: () -> Unit = {},
 ) {
     LabeledField(label = stringResource(R.string.auth_email), modifier = modifier) { labelled ->
     OutlinedTextField(
@@ -44,7 +50,20 @@ internal fun EmailField(
             imeAction = ImeAction.Next,
         ),
         keyboardActions = KeyboardActions(onNext = { onNext() }),
-        modifier = labelled.defaultMinSize(minHeight = Size.Xl).semantics { contentType = ContentType.Username + ContentType.EmailAddress },
+        modifier = labelled.onFocusLost(onBlur).defaultMinSize(minHeight = Size.Xl).semantics { contentType = ContentType.Username + ContentType.EmailAddress },
     )
+    }
+}
+
+/**
+ * Calls [onBlur] on the focused to unfocused edge only: `onFocusChanged` also reports the initial
+ * unfocused state on composition, which must not count as a blur.
+ */
+@Composable
+internal fun Modifier.onFocusLost(onBlur: () -> Unit): Modifier {
+    var wasFocused by remember { mutableStateOf(false) }
+    return onFocusChanged { focus ->
+        if (wasFocused && !focus.isFocused) onBlur()
+        wasFocused = focus.isFocused
     }
 }

@@ -44,6 +44,7 @@ internal fun PasswordField(
     modifier: Modifier = Modifier,
     isError: Boolean = false,
     supportingText: (@Composable () -> Unit)? = null,
+    onBlur: () -> Unit = {},
 ) {
     LabeledField(label = label, modifier = modifier) { labelled ->
     OutlinedTextField(
@@ -74,7 +75,7 @@ internal fun PasswordField(
                 )
             }
         },
-        modifier = labelled.defaultMinSize(minHeight = Size.Xl).semantics { this.contentType = contentType },
+        modifier = labelled.onFocusLost(onBlur).defaultMinSize(minHeight = Size.Xl).semantics { this.contentType = contentType },
     )
     }
 }

@@ -93,6 +93,131 @@ class SignUpViewModelTests {
         }
     }
 
+    class CanSubmit {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val viewModel = SignUpViewModel(AuthRepositoryMock(), NavigatorMock())
+
+        @Test
+        fun givenNothingTyped_thenCannotSubmit() = runTest {
+            assertFalse(viewModel.state.value.canSubmit)
+        }
+
+        @Test
+        fun givenEachRuleBroken_thenCannotSubmit() = runTest {
+            val inputs = listOf(
+                Triple("ada", "secret123", "secret123"),
+                Triple("ada@example.com", "short12", "short12"),
+                Triple("ada@example.com", "a".repeat(129), "a".repeat(129)),
+                Triple("ada@example.com", "secret123", "secret124"),
+            )
+            for ((email, password, confirmation) in inputs) {
+                viewModel.fill(email, password, confirmation)
+
+                assertFalse("$email/$password/$confirmation", viewModel.state.value.canSubmit)
+            }
+        }
+
+        @Test
+        fun givenAllRulesMetWithoutAnyBlur_thenCanSubmit() = runTest {
+            viewModel.fill("ada@example.com", "12345678")
+
+            assertTrue(viewModel.state.value.canSubmit)
+        }
+    }
+
+    class Blur {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val viewModel = SignUpViewModel(AuthRepositoryMock(), NavigatorMock())
+
+        @Test
+        fun givenEditedInvalidFields_whenEachLosesFocus_thenShowsItsError() = runTest {
+            viewModel.fill("ada", "short", "other")
+
+            viewModel.onFieldBlur(SignUpViewModel.Field.Email)
+            viewModel.onFieldBlur(SignUpViewModel.Field.Password)
+            viewModel.onFieldBlur(SignUpViewModel.Field.Confirmation)
+
+            assertEquals(CredentialsError.InvalidEmail, viewModel.state.value.emailError)
+            assertEquals(CredentialsError.InvalidPassword, viewModel.state.value.passwordError)
+            assertEquals(CredentialsError.PasswordsDiffer, viewModel.state.value.confirmationError)
+        }
+
+        @Test
+        fun givenUntouchedFields_whenTheyLoseFocus_thenShowNoError() = runTest {
+            viewModel.onEmailChange("ada")
+
+            viewModel.onFieldBlur(SignUpViewModel.Field.Email)
+            viewModel.onFieldBlur(SignUpViewModel.Field.Password)
+            viewModel.onFieldBlur(SignUpViewModel.Field.Confirmation)
+
+            assertEquals(CredentialsError.InvalidEmail, viewModel.state.value.emailError)
+            assertNull(viewModel.state.value.passwordError)
+            assertNull(viewModel.state.value.confirmationError)
+        }
+
+        @Test
+        fun givenShownError_whenValueBecomesValid_thenClearsItAtOnce() = runTest {
+            viewModel.onEmailChange("ada")
+            viewModel.onFieldBlur(SignUpViewModel.Field.Email)
+
+            viewModel.onEmailChange("ada@example.com")
+
+            assertNull(viewModel.state.value.emailError)
+        }
+
+        @Test
+        fun givenNoShownError_whenValueBecomesInvalid_thenShowsNoneWhileTyping() = runTest {
+            viewModel.onEmailChange("ada@example.com")
+
+            viewModel.onEmailChange("ada")
+
+            assertNull(viewModel.state.value.emailError)
+        }
+
+        @Test
+        fun givenShownMismatch_whenConfirmationBecomesEqual_thenClearsIt() = runTest {
+            viewModel.fill("ada@example.com", "secret123", "other")
+            viewModel.onFieldBlur(SignUpViewModel.Field.Confirmation)
+
+            viewModel.onConfirmationChange("secret123")
+
+            assertNull(viewModel.state.value.confirmationError)
+        }
+
+        @Test
+        fun givenEditedConfirmation_whenPasswordChangesAndLosesFocus_thenRefreshesTheMismatch() = runTest {
+            viewModel.fill("ada@example.com", "secret123")
+
+            viewModel.onPasswordChange("secret124")
+            viewModel.onFieldBlur(SignUpViewModel.Field.Password)
+
+            assertEquals(CredentialsError.PasswordsDiffer, viewModel.state.value.confirmationError)
+        }
+
+        @Test
+        fun givenShownMismatch_whenPasswordChangesToMatchAndLosesFocus_thenRemovesIt() = runTest {
+            viewModel.fill("ada@example.com", "secret123", "secret124")
+            viewModel.onFieldBlur(SignUpViewModel.Field.Confirmation)
+            assertEquals(CredentialsError.PasswordsDiffer, viewModel.state.value.confirmationError)
+
+            viewModel.onPasswordChange("secret124")
+            viewModel.onFieldBlur(SignUpViewModel.Field.Password)
+
+            assertNull(viewModel.state.value.confirmationError)
+        }
+
+        @Test
+        fun givenUneditedConfirmation_whenPasswordLosesFocus_thenShowsNoMismatch() = runTest {
+            viewModel.onPasswordChange("secret123")
+
+            viewModel.onFieldBlur(SignUpViewModel.Field.Password)
+
+            assertNull(viewModel.state.value.confirmationError)
+        }
+    }
+
     class Submit {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()

@@ -33,7 +33,8 @@ internal object AuthErrorFormatter {
     )
 
     fun message(error: CredentialsError): StringMessage = when (error) {
-        CredentialsError.MissingInput -> StringMessage(R.string.auth_error_missing_input)
+        CredentialsError.MissingEmail -> StringMessage(R.string.auth_error_missing_email)
+        CredentialsError.MissingPassword -> StringMessage(R.string.auth_error_missing_password)
         CredentialsError.InvalidEmail -> StringMessage(R.string.auth_error_invalid_email)
         CredentialsError.InvalidPassword -> StringMessage(
             R.string.auth_error_invalid_password,

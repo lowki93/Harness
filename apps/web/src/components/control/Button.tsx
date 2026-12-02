@@ -7,6 +7,8 @@ interface ButtonProps extends Omit<
 > {
   readonly variant?: "primary" | "secondary"
   readonly loading?: boolean
+  // Looks and announces as disabled but stays focusable; a submit click still reaches the form so it can show what is missing.
+  readonly incomplete?: boolean
   readonly type?: "button" | "submit"
 }
 
@@ -14,6 +16,7 @@ interface ButtonProps extends Omit<
 export const Button = ({
   variant = "primary",
   loading = false,
+  incomplete = false,
   type = "button",
   disabled,
   onClick,
@@ -21,17 +24,19 @@ export const Button = ({
   ...rest
 }: ButtonProps) => {
   const inactive = disabled === true || loading
+  const looksDisabled = inactive || incomplete
   return (
     <button
       {...rest}
       type={type}
       data-variant={variant}
       disabled={disabled === true}
-      aria-disabled={inactive}
+      aria-disabled={looksDisabled}
       aria-busy={loading}
-      onClick={(event) =>
-        inactive ? event.preventDefault() : onClick?.(event)
-      }
+      onClick={(event) => {
+        if (inactive) event.preventDefault()
+        else if (!incomplete) onClick?.(event)
+      }}
     >
       {loading ? <Spinner /> : null}
       <span>{children}</span>

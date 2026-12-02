@@ -87,13 +87,20 @@ class LogInViewModelTests {
         }
 
         @Test
-        fun givenEmptyFields_whenSubmitting_thenAsksForBothAndSendsNothing() = runTest {
-            for ((email, password) in listOf("" to "", "ada@example.com" to "", "" to "secret123", "   " to "secret123")) {
-                viewModel.fill(email, password)
+        fun givenEmptyFields_whenSubmitting_thenShowsEveryMissingFieldErrorAndSendsNothing() = runTest {
+            val expectations = listOf(
+                Triple("" to "", CredentialsError.MissingEmail, CredentialsError.MissingPassword),
+                Triple("ada@example.com" to "", null, CredentialsError.MissingPassword),
+                Triple("" to "secret123", CredentialsError.MissingEmail, null),
+                Triple("   " to "secret123", CredentialsError.MissingEmail, null),
+            )
+            for ((input, emailError, passwordError) in expectations) {
+                viewModel.fill(input.first, input.second)
 
                 viewModel.submit()
 
-                assertEquals(CredentialsError.MissingInput, viewModel.state.value.credentialsError)
+                assertEquals(emailError, viewModel.state.value.emailError)
+                assertEquals(passwordError, viewModel.state.value.passwordError)
                 assertNull(viewModel.state.value.error)
             }
             assertTrue(authRepository.calls.isEmpty())
@@ -107,7 +114,8 @@ class LogInViewModelTests {
                 viewModel.submit()
 
                 assertEquals(AuthError.InvalidCredentials, viewModel.state.value.error)
-                assertNull(viewModel.state.value.credentialsError)
+                assertNull(viewModel.state.value.emailError)
+                assertNull(viewModel.state.value.passwordError)
             }
             assertTrue(authRepository.calls.isEmpty())
         }
@@ -121,8 +129,101 @@ class LogInViewModelTests {
             viewModel.submit()
 
             assertNull(viewModel.state.value.error)
-            assertNull(viewModel.state.value.credentialsError)
+            assertNull(viewModel.state.value.emailError)
+            assertNull(viewModel.state.value.passwordError)
             assertFalse(viewModel.state.value.isSending)
+        }
+    }
+
+    class CanSubmit {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val viewModel by lazy { LogInViewModel(AuthRepositoryMock(), UserRepositoryMock(), NavigatorMock()) }
+
+        @Test
+        fun givenNothingTyped_thenCannotSubmit() = runTest {
+            assertFalse(viewModel.state.value.canSubmit)
+        }
+
+        @Test
+        fun givenBlankEmailOrEmptyPassword_thenCannotSubmit() = runTest {
+            for ((email, password) in listOf("" to "secret123", "   " to "secret123", "ada@example.com" to "")) {
+                viewModel.fill(email, password)
+
+                assertFalse("$email/$password", viewModel.state.value.canSubmit)
+            }
+        }
+
+        @Test
+        fun givenEmailAndPassword_thenCanSubmitWithoutAnyBlur() = runTest {
+            viewModel.fill("ada@example.com", "x")
+
+            assertTrue(viewModel.state.value.canSubmit)
+        }
+
+        @Test
+        fun givenMalformedEmailAndPassword_thenCanSubmitAndShowsNoFieldError() = runTest {
+            viewModel.fill("ada", "secret123")
+            viewModel.onFieldBlur(LogInViewModel.Field.Email)
+
+            assertTrue(viewModel.state.value.canSubmit)
+            assertNull(viewModel.state.value.emailError)
+        }
+    }
+
+    class Blur {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val viewModel by lazy { LogInViewModel(AuthRepositoryMock(), UserRepositoryMock(), NavigatorMock()) }
+
+        @Test
+        fun givenEditedEmptyEmail_whenEmailLosesFocus_thenShowsMissingEmail() = runTest {
+            viewModel.onEmailChange("a")
+            viewModel.onEmailChange("")
+
+            viewModel.onFieldBlur(LogInViewModel.Field.Email)
+
+            assertEquals(CredentialsError.MissingEmail, viewModel.state.value.emailError)
+            assertNull(viewModel.state.value.passwordError)
+        }
+
+        @Test
+        fun givenEditedEmptyPassword_whenPasswordLosesFocus_thenShowsMissingPassword() = runTest {
+            viewModel.onPasswordChange("a")
+            viewModel.onPasswordChange("")
+
+            viewModel.onFieldBlur(LogInViewModel.Field.Password)
+
+            assertEquals(CredentialsError.MissingPassword, viewModel.state.value.passwordError)
+        }
+
+        @Test
+        fun givenUntouchedFields_whenTheyLoseFocus_thenShowNoError() = runTest {
+            viewModel.onFieldBlur(LogInViewModel.Field.Email)
+            viewModel.onFieldBlur(LogInViewModel.Field.Password)
+
+            assertNull(viewModel.state.value.emailError)
+            assertNull(viewModel.state.value.passwordError)
+        }
+
+        @Test
+        fun givenShownError_whenValueBecomesValid_thenClearsItAtOnce() = runTest {
+            viewModel.onEmailChange("a")
+            viewModel.onEmailChange("")
+            viewModel.onFieldBlur(LogInViewModel.Field.Email)
+
+            viewModel.onEmailChange("a")
+
+            assertNull(viewModel.state.value.emailError)
+        }
+
+        @Test
+        fun givenNoShownError_whenValueBecomesInvalid_thenShowsNoneWhileTyping() = runTest {
+            viewModel.onPasswordChange("a")
+
+            viewModel.onPasswordChange("")
+
+            assertNull(viewModel.state.value.passwordError)
         }
     }
 

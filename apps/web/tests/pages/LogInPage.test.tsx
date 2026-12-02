@@ -106,17 +106,132 @@ describe("LogInPage", () => {
     expect(window.location.pathname).toBe("/login")
   })
 
-  test("shows Enter your email and password locally and sends no request when a field is empty", async () => {
+  test("disables the button until the email and the password are filled", () => {
+    stubApi()
+    renderAt("/login")
+    const button = screen.getByRole("button", { name: "Log in" })
+    expect(button).toHaveAttribute("aria-disabled", "true")
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "   " } })
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
+    expect(button).toHaveAttribute("aria-disabled", "true")
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } })
+    expect(button).toHaveAttribute("aria-disabled", "false")
+
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "" } })
+    expect(button).toHaveAttribute("aria-disabled", "true")
+  })
+
+  test("enables the button on change events alone, as autofill does", () => {
+    stubApi()
+    renderAt("/login")
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } })
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
+
+    expect(screen.getByRole("button", { name: "Log in" })).toHaveAttribute("aria-disabled", "false")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  test("keeps the disabled button focusable", () => {
+    stubApi()
+    renderAt("/login")
+    const button = screen.getByRole("button", { name: "Log in" })
+
+    button.focus()
+
+    expect(button).toHaveFocus()
+    expect(button).toBeEnabled()
+  })
+
+  test("shows Enter your email under an edited empty email when it loses focus", () => {
+    stubApi()
+    renderAt("/login")
+    const email = screen.getByLabelText("Email")
+
+    fireEvent.change(email, { target: { value: "a" } })
+    fireEvent.change(email, { target: { value: "" } })
+    fireEvent.blur(email)
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter your email")
+    expect(email).toBeInvalid()
+    expect(email).toHaveAccessibleDescription("Enter your email")
+  })
+
+  test("shows Enter your password under an edited empty password when it loses focus", () => {
+    stubApi()
+    renderAt("/login")
+    const password = screen.getByLabelText("Password")
+
+    fireEvent.change(password, { target: { value: "a" } })
+    fireEvent.change(password, { target: { value: "" } })
+    fireEvent.blur(password)
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter your password")
+    expect(password).toBeInvalid()
+  })
+
+  test("shows no error for untouched fields when another field loses focus", () => {
+    stubApi()
+    renderAt("/login")
+    const email = screen.getByLabelText("Email")
+
+    fireEvent.change(email, { target: { value: "a" } })
+    fireEvent.change(email, { target: { value: "" } })
+    fireEvent.blur(email)
+    fireEvent.blur(screen.getByLabelText("Password"))
+
+    expect(screen.getAllByRole("alert")).toHaveLength(1)
+    expect(screen.getByLabelText("Password")).toBeValid()
+  })
+
+  test("clears a shown error while typing once valid and does not add one while typing", () => {
+    stubApi()
+    renderAt("/login")
+    const email = screen.getByLabelText("Email")
+    fireEvent.change(email, { target: { value: "a" } })
+    fireEvent.change(email, { target: { value: "" } })
+    fireEvent.blur(email)
+    expect(screen.getByRole("alert")).toBeInTheDocument()
+
+    fireEvent.change(email, { target: { value: "a" } })
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+
+    fireEvent.change(email, { target: { value: "" } })
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  test("keeps the button enabled for a malformed email and sends the request", async () => {
+    const fetch = stubApi({ [logInPath]: () => Response.json({ code: "unauthenticated" }, { status: 401 }) })
+    renderAt("/login")
+
+    fillAndSubmit("not-an-email", "correct horse")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect email or password")
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "false")
+    expect(fetch.mock.calls.filter(([call]) => new URL(call.url).pathname === logInPath)).toHaveLength(1)
+  })
+
+  test("shows every invalid field's error and sends nothing when submitting an invalid form", async () => {
     const fetch = stubApi()
     renderAt("/login")
 
-    fillAndSubmit("", "")
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter your email and password")
-    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } })
-    fireEvent.click(screen.getByRole("button", { name: "Log in" }))
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter your email and password")
+    fireEvent.submit(screen.getByRole("button", { name: "Log in" }).closest("form") as HTMLFormElement)
     await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
 
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["Enter your email", "Enter your password"])
+    expect(fetch.mock.calls.filter(([call]) => new URL(call.url).pathname === logInPath)).toHaveLength(0)
+  })
+
+  test("shows the errors and sends nothing when clicking the disabled button", async () => {
+    const fetch = stubApi()
+    renderAt("/login")
+
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+    await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+    expect(screen.getAllByRole("alert")).toHaveLength(2)
     expect(fetch.mock.calls.filter(([call]) => new URL(call.url).pathname === logInPath)).toHaveLength(0)
   })
 
@@ -209,5 +324,19 @@ describe("LogInPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Hide password" }))
     expect(password).toHaveAttribute("type", "password")
+  })
+
+  test("clears the previous server banner when an invalid form is submitted", async () => {
+    stubApi({ [logInPath]: () => Response.json({ code: "too_many_attempts" }, { status: 429 }) })
+    renderAt("/login")
+    fillAndSubmit("ada@example.com", "correct horse")
+    expect(await screen.findByText("Too many attempts, try again later")).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "" } })
+    fireEvent.submit(screen.getByRole("button", { name: "Log in" }).closest("form") as HTMLFormElement)
+    await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+
+    expect(screen.queryByText("Too many attempts, try again later")).not.toBeInTheDocument()
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter your email")
   })
 })

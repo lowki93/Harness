@@ -1,6 +1,6 @@
 # Users: sign up, log in, log out
 
-Available on web, iOS and Android, backed by the API. Decisions: [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0014](../tech/adr/0014-auth-mechanism-and-contract.md) (routes: `POST /v1/auth/sign-up`, `POST /v1/auth/log-in`, `POST /v1/auth/log-out`, `GET /v1/users/me`), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
+Available on web, iOS and Android, backed by the API. Decisions: [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md) (form validation timing), [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0014](../tech/adr/0014-auth-mechanism-and-contract.md) (routes: `POST /v1/auth/sign-up`, `POST /v1/auth/log-in`, `POST /v1/auth/log-out`, `GET /v1/users/me`), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
 
 ## Screens
 
@@ -14,7 +14,12 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0010](../t
 
 ## Rules
 
-- Log in with an empty email or password shows "Enter your email and password" locally and sends nothing, on all three apps.
+- Form validation (same on all three apps, [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md)):
+  - The submit button is disabled until the form is valid, and reacts on every change. Log in: trimmed email and password both non-empty (no format or length check, so log in never reveals the sign-up rules). Sign up: valid email, password of 8 to 128 characters, confirmation equal to the password.
+  - A field is checked when the person leaves it after editing it: if invalid, its error shows under it. The error disappears as soon as the value becomes valid, without leaving the field. A field never edited shows no error.
+  - On sign up, when the password loses focus and the confirmation was already edited, the mismatch error is updated.
+  - Enter / Done on an invalid form sends nothing and shows the error of every invalid field.
+  - Password-manager autofill enables the button without a focus change. A request in flight still disables the button with its spinner; server errors stay in the banner.
 - Email: trimmed, case-insensitive, format-checked. Password: 8 to 128 characters, no other rule. The client checks the confirmation matches before sending; the API enforces the same rules.
 - A user session survives restarts and reloads and expires after 30 days without use; each use extends it. An expired session sends the person to Log in with the message "Your session has expired, please log in again". There is no refresh token.
 - At launch with a stored session, the app shows the signed-in screen from the locally kept email (works offline), then checks with the server. Not authenticated: back to Log in, local state cleared, no message. Network error: stays signed in.
@@ -28,7 +33,7 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0010](../t
 | Sign up with a taken email | An account already exists with this email |
 | Passwords differ (client side, nothing sent) | Passwords do not match |
 | Sign up rejected by the server as invalid input (all apps) | Enter a valid email address and a password of 8 to 128 characters |
-| Log in with an empty field (client side, nothing sent) | Enter your email and password |
+| Log in field left empty (under the field, nothing sent) | Enter your email; Enter your password |
 | Sign up field errors (under the field) | Enter a valid email address; Password must be 8 to 128 characters; Passwords do not match |
 | Server or network failure | Something went wrong, try again later (input kept) |
 | Throttled | Too many attempts, try again later |
@@ -42,7 +47,7 @@ Placement: field errors show under their field with an error border; every other
 
 ## Accessibility and UX
 
-Labelled fields, keyboard submit (Enter / Done), errors announced to screen readers, password masked by default, password-manager autofill, while a request runs the submit button (Log in, Sign up, Log out) keeps its label, shows an inline spinner and is disabled and busy.
+Labelled fields, keyboard submit (Enter / Done), a disabled submit button announced as disabled (design-system disabled state), errors announced to screen readers, password masked by default, password-manager autofill, while a request runs the submit button (Log in, Sign up, Log out) keeps its label, shows an inline spinner and is disabled and busy.
 
 Also: WCAG AA contrast in light and dark, visible teal focus ring, interactive targets of at least 44 pt / 48 dp / 44 px.
 

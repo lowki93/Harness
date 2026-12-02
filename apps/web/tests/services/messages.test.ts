@@ -4,7 +4,8 @@ import { HttpError, TransportError } from "../../src/services/requests/errors"
 
 describe("credentialsMessage", () => {
   test.each([
-    ["missingInput", "Enter your email and password"],
+    ["missingEmail", "Enter your email"],
+    ["missingPassword", "Enter your password"],
     ["invalidEmail", "Enter a valid email address"],
     ["invalidPassword", "Password must be 8 to 128 characters"],
     ["passwordsDiffer", "Passwords do not match"],
