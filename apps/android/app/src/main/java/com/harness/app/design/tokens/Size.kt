@@ -10,11 +10,7 @@ internal object Size {
 
     val MonogramHeader = 40.dp
     val MonogramStartup = 88.dp
-    val MonogramHeaderRadius = 9.dp
-    val MonogramStartupRadius = 20.dp
-    val MonogramHeaderBorder = 1.5.dp
-    val MonogramStartupBorder = 2.dp
-    const val MonogramHeaderGlyph = 18f
+    const val MonogramHeaderGlyph = 17f
     const val MonogramStartupGlyph = 38f
 
     val Spinner = 16.dp
