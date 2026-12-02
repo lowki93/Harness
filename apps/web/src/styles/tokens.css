@@ -53,7 +53,6 @@
   --opacity-sm: 0.4;
   --opacity-md: 0.5;
   --opacity-lg: 0.85;
-
 }
 
 @media (prefers-color-scheme: dark) {
