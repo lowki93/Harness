@@ -1,6 +1,6 @@
 import Foundation
 
-/// Turns the typed error states of the account screens into localized text from the String Catalog (D52).
+/// Turns the error models of the account screens into localized text from the String Catalog (D52).
 struct AuthErrorFormatter {
     let locale: Locale
 
@@ -8,18 +8,29 @@ struct AuthErrorFormatter {
         self.locale = locale
     }
 
-    func string(for error: LogInError) -> String {
-        switch error {
-        case .missingInput: localized("auth.error.missingInput")
-        case .incorrectCredentials: localized("auth.error.incorrectCredentials")
-        case .tooManyAttempts: localized("auth.error.tooManyAttempts")
-        case .unexpected: localized("auth.error.unexpected")
-        case .sessionExpired: localized("auth.error.sessionExpired")
+    /// Screen the error is shown on; `invalidInput` reads differently on each.
+    enum Context {
+        case logIn
+        case signUp
+    }
+
+    /// Errors that cannot happen on the screen (an expired session while signing up) read as unexpected.
+    func string(for error: AuthError, context: Context) -> String {
+        switch (context, error) {
+        case (.logIn, .invalidInput): localized("auth.error.missingInput")
+        case (.logIn, .invalidCredentials): localized("auth.error.incorrectCredentials")
+        case (.logIn, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.logIn, .sessionExpired): localized("auth.error.sessionExpired")
+        case (.signUp, .invalidInput): localized("auth.error.invalidSignUpInput")
+        case (.signUp, .emailTaken): localized("auth.error.emailTaken")
+        case (.signUp, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        default: localized("auth.error.unexpected")
         }
     }
 
-    func string(for error: SignUpError) -> String {
+    func string(for error: CredentialsError) -> String {
         switch error {
+        case .missingInput: localized("auth.error.missingInput")
         case .invalidEmail: localized("auth.error.invalidEmail")
         case .invalidPassword:
             String(
@@ -29,9 +40,6 @@ struct AuthErrorFormatter {
                 Password.maximumLength
             )
         case .passwordsDiffer: localized("auth.error.passwordsDiffer")
-        case .emailTaken: localized("auth.error.emailTaken")
-        case .tooManyAttempts: localized("auth.error.tooManyAttempts")
-        case .unexpected: localized("auth.error.unexpected")
         }
     }
 }

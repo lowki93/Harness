@@ -8,54 +8,76 @@ struct LogInScreen: View {
     private enum Field { case email, password }
 
     var body: some View {
-        Form {
-            Section {
-                TextField("Email", text: $viewModel.email)
-                    .textContentType(.username)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.next)
-                    .focused($focus, equals: .email)
-                    .onSubmit { focus = .password }
-                PasswordField(title: "Password", text: $viewModel.password, contentType: .password)
-                    .focused($focus, equals: .password)
-                    .onSubmit { submit() }
-            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: .lg) {
+                BrandHeader()
+                ScreenTitle("Log in")
 
-            if let error = viewModel.error {
-                Section {
-                    Text(formatter.string(for: error))
-                        .foregroundStyle(.red)
-                }
-            }
-
-            Section {
-                Button(action: submit) {
-                    HStack {
-                        Text("Log in")
-                        if viewModel.isSending {
-                            Spacer()
-                            ProgressView()
-                        }
+                VStack(alignment: .leading, spacing: .md) {
+                    LabeledField(title: "Email") {
+                        TextField("Email", text: $viewModel.email, prompt: Text(verbatim: "name@example.com"))
+                            .textFieldStyle(.harness(isFocused: focus == .email))
+                            .textContentType(.username)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.next)
+                            .focused($focus, equals: .email)
+                            .onSubmit { focus = .password }
+                    }
+                    LabeledField(title: "Password") {
+                        PasswordField(
+                            title: "Password",
+                            text: $viewModel.password,
+                            contentType: .password,
+                            isFocused: focus == .password
+                        )
+                        .focused($focus, equals: .password)
+                        .onSubmit { submit() }
                     }
                 }
+
+                if let message = bannerMessage {
+                    ErrorBanner(message: message)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .bannerBackground()
+                }
+
+                Button(action: submit) {
+                    HStack(spacing: .xs) {
+                        Text("Log in")
+                        if viewModel.isSending {
+                            ProgressView()
+                                .tint(.onAccent)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.primary)
                 .disabled(!viewModel.canSubmit)
 
-                Button("Create an account", action: viewModel.showSignUp)
+                AuthFooter(prompt: "No account yet?", action: "Sign up", perform: viewModel.showSignUp)
+                    .frame(maxWidth: .infinity)
             }
+            .padding(.lg)
         }
-        .navigationTitle("Log in")
+        .background(Color.background)
+        .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
-        .onChange(of: viewModel.error) { _, error in
-            if let error {
-                AccessibilityNotification.Announcement(formatter.string(for: error)).post()
-            }
-        }
     }
 }
 
 private extension LogInScreen {
+    var bannerMessage: String? {
+        if let credentialsError = viewModel.credentialsError {
+            formatter.string(for: credentialsError)
+        } else if let error = viewModel.error {
+            formatter.string(for: error, context: .logIn)
+        } else {
+            nil
+        }
+    }
+
     func submit() {
         Task { await viewModel.submit() }
     }

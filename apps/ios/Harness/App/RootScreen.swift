@@ -8,7 +8,9 @@ struct RootScreen: View {
         Group {
             switch viewModel.state {
             case nil:
-                ProgressView()
+                StartupView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.background)
             case .signedOut:
                 AuthFlowScreen()
             case .signedIn(let user):

@@ -49,7 +49,7 @@ Spacing, radius, sizes:
 | Spacing scale | 4 · 8 · 12 · 16 · 24 · 32 |
 | Radius | 8 controls, 12 cards |
 | Field height | 48 |
-| Primary button height | 52 |
+| Button height (primary and secondary) | 52 |
 | Minimum target | 44 pt (iOS) · 48 dp (Android) · 44 px (web) |
 | Focus ring | 2 px accent, 2 px offset, on every interactive element |
 
@@ -85,7 +85,7 @@ Primary and secondary are named variants of the native control, not separate com
 
 | Platform | Variants and theme | Tokens in |
 |---|---|---|
-| iOS | `ButtonStyle` / `TextFieldStyle` (`.buttonStyle(.primary)`, `.secondary`); colour sets Any/Dark read through generated symbols | `apps/ios/Harness/Resources/Assets.xcassets` (colour sets, `AccentColor`, `AppIcon`), `Design/Style`, components in `Design/Components` |
+| iOS | `ButtonStyle` / `TextFieldStyle` (`.buttonStyle(.primary)`, `.secondary`); colour sets Any/Dark read through generated symbols | `apps/ios/Harness/Resources/Assets.xcassets` (colour sets, `AccentColor`, `AppIcon`), tokens in `Design/Tokens` (numeric tokens `Spacing`, `Size`, `Radius`, `Stroke`, `Opacity` are value-only t-shirt scales used in dot syntax, monogram glyph fonts in Typography), styles in `Design/Style/{Button,TextField}`, components in `Design/Components/{Brand,Field,Feedback,Content}` |
 | Android | `HarnessTheme` mapping tokens onto Material 3 roles, follows the system; `HarnessButtonDefaults` + `HarnessButton(variant, loading)` wrapping `Button` / `OutlinedButton` | `app/design/theme`, components in `app/design/components`, icon in `res/` |
 | Web | native `<button data-variant="primary\|secondary">` styled from CSS variables; dark/light via `prefers-color-scheme` | `apps/web/src/styles` (`tokens.css`, `components.css`), components in `src/components`, favicon in `public/` |
 

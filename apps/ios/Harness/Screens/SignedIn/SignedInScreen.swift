@@ -4,24 +4,31 @@ struct SignedInScreen: View {
     @State var viewModel: SignedInViewModel
 
     var body: some View {
-        VStack(spacing: 24) {
-            Text("Signed in as")
-                .foregroundStyle(.secondary)
-            Text(viewModel.email)
-                .font(.title2.bold())
+        VStack(alignment: .leading, spacing: .lg) {
+            BrandHeader()
+
+            InfoCard(label: "Signed in as", value: viewModel.email)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardBackground()
+
+            Spacer()
+
             Button {
                 Task { await viewModel.logOut() }
             } label: {
-                HStack {
+                HStack(spacing: .xs) {
                     Text("Log out")
                     if viewModel.isLoggingOut {
-                        ProgressView()
+                        ProgressView().tint(.textPrimary)
                     }
                 }
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.secondary)
             .disabled(viewModel.isLoggingOut)
         }
-        .navigationTitle("Harness")
+        .padding(.lg)
+        .background(Color.background)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }

@@ -11,7 +11,7 @@ Web is unstyled HTML, iOS and Android use stock defaults, and there is no logo, 
 
 - **Identity** (D1, D4): "tech dark" with a teal accent, monospace for details, small radius. Light and dark palettes are both defined; all three apps follow the system setting. System sans and system mono only, no downloaded fonts (D7).
 - **One design system per platform** (D18): tokens (light and dark colours, type, spacing, radius) and reusable components (brand header, text field, password field, primary and secondary buttons, error banner, field error, startup). Screens only compose components and never hard-code a colour or size.
-  - iOS: `Design/Style` + `Design/Components` (layout of [ADR-0017](0017-ios-app-layout.md)).
+  - iOS: `Design/Tokens` + `Design/Style/{Button,TextField,Card}` + `Design/Components/{Brand,Field,Feedback,Content}` (layout of [ADR-0017](0017-ios-app-layout.md)).
   - Android: `design/theme` + `design/components` ([ADR-0018](0018-android-app-layout.md)).
   - Web: CSS variables + `src/components`.
 - **Tokens are mirrored per platform**, from the token table in `docs/design/README.md`; there is no shared cross-platform token package.
