@@ -11,7 +11,7 @@ Harness is an agentic sandbox ([ADR-0001](../tech/adr/0001-harness-is-an-agentic
 
 ## Web
 
-- Home page shows "API: ok", fetched through the generated client.
+- The API status is a discreet indicator in the page footer (a dot plus monospace text, `role="status"`): "API: ok", "API: checking" or "API unreachable", fetched through the generated client.
 - With the API down, it shows a clear "API unreachable" message, not a blank page. Unchanged by the database check: with only the database down, the 503 also shows "API unreachable".
 - API calls live in one request module per resource, outside components, through the single client.
 

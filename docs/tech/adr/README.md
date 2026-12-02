@@ -20,3 +20,4 @@
 | [0016](0016-api-layering-by-bounded-context-and-versioned-routes.md) | API layering: `identity` context (routes, controllers, services, repositories), `/v1` routes, light domain model, shared kernel, test seams |
 | [0017](0017-ios-app-layout.md) | iOS app layout after VoodooTest: App/Core/Design/Screens, screens take only a view model, per-endpoint Bearer token, storage actors |
 | [0018](0018-android-app-layout.md) | Android app layout after the iOS guidelines: app/core/design/screens, screens take only a view model, flow-scoped view models, Mutex session storage, per-endpoint Bearer token |
+| [0019](0019-cross-platform-design-system.md) | Cross-platform design system: tech dark + teal tokens per platform, named primary/secondary variants, `H_` monogram, WCAG AA, mockup sources in `docs/design/` |

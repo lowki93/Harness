@@ -46,3 +46,4 @@ Smallest surface that proves the chain; features come as separate work items.
 |---|---|
 | 2026-11-27 | Created |
 | 2026-11-27 | Added See also links to 0008 and 0009 |
+| 2026-12-01 | The shared design system is now in scope, see [0019](0019-cross-platform-design-system.md) |

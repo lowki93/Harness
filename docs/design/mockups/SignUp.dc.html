@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign up</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#5DCAA5}a:hover{color:#9FE1CB}
+input::placeholder{color:inherit}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 72px 24px 40px; display: flex; flex-direction: column; gap: 28px; background: {{t.bg}}; color: {{t.text}}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<div style="display: flex; gap: 12px; align-items: center">
+<div style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 9px; border: 1.5px solid {{t.accent}}; display: flex; align-items: center; justify-content: center">
+<span style="font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace; font-size: 17px; font-weight: 600; color: {{t.accent}}">H_</span>
+</div>
+<span style="font-size: 17px; font-weight: 600">Harness</span>
+</div>
+<h1 style="margin: 8px 0 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em">Sign up</h1>
+<form style="display: flex; flex-direction: column; gap: 16px; margin: 0">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="email" style="font-size: 13px; color: {{t.text2}}">Email</label>
+<input id="email" type="email" placeholder="{{emailValue}}" aria-invalid="{{errFlag}}" style="height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: {{emailBorder}}; background: {{t.field}}; color: {{emailColor}}; font-size: 16px; font-family: inherit" />
+<sc-if value="{{hasErrors}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; color: {{t.danger}}">Enter a valid email address</span>
+</sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="password" style="font-size: 13px; color: {{t.text2}}">Password</label>
+<div style="height: 48px; box-sizing: border-box; padding: 0 2px 0 14px; border-radius: 8px; border: 1px solid {{t.fieldBorder}}; background: {{t.field}}; display: flex; align-items: center">
+<input id="password" type="text" placeholder="{{passwordValue}}" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; letter-spacing: 0.12em; font-family: inherit" />
+<button type="button" aria-label="Show password" style="width: 44px; height: 44px; border: 0; background: transparent; color: {{t.text2}}; display: flex; align-items: center; justify-content: center; padding: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+</button>
+</div>
+<span style="font-size: 13px; color: {{t.text2}}">8 to 128 characters</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="confirm" style="font-size: 13px; color: {{t.text2}}">Confirm password</label>
+<div style="height: 48px; box-sizing: border-box; padding: 0 2px 0 14px; border-radius: 8px; border: {{confirmBorder}}; background: {{t.field}}; display: flex; align-items: center">
+<input id="confirm" type="text" placeholder="{{confirmValue}}" aria-invalid="{{errFlag}}" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; letter-spacing: 0.12em; font-family: inherit" />
+<button type="button" aria-label="Show password" style="width: 44px; height: 44px; border: 0; background: transparent; color: {{t.text2}}; display: flex; align-items: center; justify-content: center; padding: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+</button>
+</div>
+<sc-if value="{{hasErrors}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; color: {{t.danger}}">Passwords do not match</span>
+</sc-if>
+</div>
+<button type="submit" style="height: 52px; margin-top: 8px; border-radius: 8px; border: 0; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 16px; font-weight: 600; font-family: inherit">Sign up</button>
+</form>
+<p style="margin: auto 0 0; text-align: center; font-size: 15px; color: {{t.text2}}">Already have an account? <a href="#" style="color: {{t.accent}}; font-weight: 600; text-decoration: none">Log in</a></p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"state":{"editor":"enum","options":["default","errors"],"default":"default"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const T = {
+dark: { bg: '#0E1211', field: '#1B2220', fieldBorder: '#5E716B', text: '#E6F2EE', text2: '#9DB3AC', muted: '#7E948E', accent: '#5DCAA5', onAccent: '#04342C', danger: '#F28B82' },
+light: { bg: '#F5F8F7', field: '#FFFFFF', fieldBorder: '#7A8C87', text: '#0F1A17', text2: '#4A5E58', muted: '#5F716C', accent: '#0F6E56', onAccent: '#FFFFFF', danger: '#B3261E' }
+};
+const t = T[this.props.mode ?? 'dark'] ?? T.dark;
+const err = (this.props.state ?? 'default') === 'errors';
+const errBorder = '1.5px solid ' + t.danger;
+const okBorder = '1px solid ' + t.fieldBorder;
+return {
+t,
+hasErrors: err,
+errFlag: err ? 'true' : 'false',
+emailValue: err ? 'ada@example' : 'name@example.com',
+emailColor: err ? t.text : t.muted,
+emailBorder: err ? errBorder : okBorder,
+confirmBorder: err ? errBorder : okBorder,
+passwordValue: err ? '••••••••••' : '',
+confirmValue: err ? '•••••••' : ''
+};
+}
+}
+</script>
+</body>
+</html>

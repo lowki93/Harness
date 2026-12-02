@@ -4,14 +4,17 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0010](../t
 
 ## Screens
 
-- **Log in** (opening screen when signed out): email, password with show/hide toggle, link to Sign up.
-- **Sign up**: email, password, confirm password, link back to Log in. Success signs the person in at once.
-- **Signed-in screen**: the user email and a Log out button. Nothing else is protected yet.
-- The mobile "Hello World" is gone. On web the API status line stays visible on every screen.
+- **Startup** (native only): while the session loads, the `H_` monogram with a small spinner.
+- **Log in** (opening screen when signed out): brand header (monogram + "Harness"), labelled email and password fields, password with an eye icon button ("Show password" / "Hide password"), error banner, submit, footer "No account yet? Sign up".
+- **Sign up**: brand header, email, password (hint "8 to 128 characters"), confirm password, submit, footer "Already have an account? Log in" (also on iOS). Success signs the person in at once.
+- **Signed-in screen**: brand header, "Signed in as" with the email in monospace in a card, and Log out as a secondary (outlined) button at the bottom. Nothing else is protected yet.
+- The mobile "Hello World" is gone. On web the API status shows as a discreet footer indicator on every screen, see [health-and-skeleton.md](health-and-skeleton.md).
+- Look: tech dark with a teal accent and monospace details, light and dark following the system setting on all three apps ([ADR-0019](../tech/adr/0019-cross-platform-design-system.md)). The web form sits in a centred card up to 400 px wide, full width on small screens.
 - Web redirects: a signed-in user opening Log in or Sign up goes to the signed-in screen; a signed-out user opening the signed-in screen goes to Log in.
 
 ## Rules
 
+- Log in with an empty email or password shows "Enter your email and password" locally and sends nothing, on all three apps.
 - Email: trimmed, case-insensitive, format-checked. Password: 8 to 128 characters, no other rule. The client checks the confirmation matches before sending; the API enforces the same rules.
 - A user session survives restarts and reloads and expires after 30 days without use; each use extends it. An expired session sends the person to Log in with the message "Your session has expired, please log in again". There is no refresh token.
 - At launch with a stored session, the app shows the signed-in screen from the locally kept email (works offline), then checks with the server. Not authenticated: back to Log in, local state cleared, no message. Network error: stays signed in.
@@ -24,9 +27,14 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0010](../t
 | Wrong password or unknown email | Incorrect email or password |
 | Sign up with a taken email | An account already exists with this email |
 | Passwords differ (client side, nothing sent) | Passwords do not match |
+| Sign up rejected by the server as invalid input (all apps) | Enter a valid email address and a password of 8 to 128 characters |
+| Log in with an empty field (client side, nothing sent) | Enter your email and password |
+| Sign up field errors (under the field) | Enter a valid email address; Password must be 8 to 128 characters; Passwords do not match |
 | Server or network failure | Something went wrong, try again later (input kept) |
 | Throttled | Too many attempts, try again later |
 | Session expired (30 days unused) | Your session has expired, please log in again |
+
+Placement: field errors show under their field with an error border; every other error (incorrect credentials, throttled, session expired, unexpected failure, email taken, server-rejected sign up) shows in an error banner with an icon above the submit button. All are announced to screen readers.
 
 ## Throttling
 
@@ -34,7 +42,9 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0010](../t
 
 ## Accessibility and UX
 
-Labelled fields, keyboard submit (Enter / Done), errors announced to screen readers, password masked by default, password-manager autofill, submit disabled with a progress indicator while a request runs.
+Labelled fields, keyboard submit (Enter / Done), errors announced to screen readers, password masked by default, password-manager autofill, while a request runs the submit button (Log in, Sign up, Log out) keeps its label, shows an inline spinner and is disabled and busy.
+
+Also: WCAG AA contrast in light and dark, visible teal focus ring, interactive targets of at least 44 pt / 48 dp / 44 px.
 
 ## Out of scope
 

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harness identity and tokens</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0F6E56}a:hover{color:#085041}
+</style>
+</helmet>
+<div style="width: 1200px; height: 640px; box-sizing: border-box; padding: 48px; display: grid; grid-template-columns: 260px minmax(0, 1fr) 300px; gap: 48px; background: #F5F8F7; color: #0F1A17; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<div style="display: flex; flex-direction: column; gap: 24px">
+<p style="margin: 0; font-size: 13px; color: #4A5E58; font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace">identity</p>
+<div style="display: flex; gap: 16px; align-items: flex-end">
+<div style="width: 120px; height: 120px; border-radius: 28px; background: #0E1211; display: flex; align-items: center; justify-content: center">
+<span style="font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace; font-size: 52px; font-weight: 600; color: #5DCAA5">H_</span>
+</div>
+<div style="width: 48px; height: 48px; border-radius: 11px; background: #0E1211; display: flex; align-items: center; justify-content: center">
+<span style="font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace; font-size: 21px; font-weight: 600; color: #5DCAA5">H_</span>
+</div>
+<div style="width: 16px; height: 16px; border-radius: 4px; background: #0E1211; display: flex; align-items: center; justify-content: center">
+<span style="font-family: ui-monospace, monospace; font-size: 8px; font-weight: 700; color: #5DCAA5">H</span>
+</div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A5E58; line-height: 1.5">App icon (iOS, Android), in-app monogram, web favicon. Always the dark tile, in both modes.</p>
+<div style="display: flex; gap: 12px; align-items: center">
+<div style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 9px; border: 1.5px solid #0F6E56; display: flex; align-items: center; justify-content: center">
+<span style="font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace; font-size: 17px; font-weight: 600; color: #0F6E56">H_</span>
+</div>
+<span style="font-size: 17px; font-weight: 600">Harness</span>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A5E58; line-height: 1.5">Brand header: outlined monogram in the accent colour plus the name.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 13px; color: #4A5E58; font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace">colour tokens · dark / light</p>
+<div style="display: grid; grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; align-items: center; font-size: 13px">
+<sc-for list="{{tokens}}" as="tk" hint-placeholder-count="13">
+<span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; color: #0F1A17">{{tk.name}}</span>
+<div style="display: flex; gap: 8px; align-items: center"><span style="width: 28px; height: 22px; border-radius: 5px; border: 1px solid #D5DEDB; background: {{tk.dark}}"></span><span style="font-family: ui-monospace, monospace; color: #4A5E58">{{tk.dark}}</span></div>
+<div style="display: flex; gap: 8px; align-items: center"><span style="width: 28px; height: 22px; border-radius: 5px; border: 1px solid #D5DEDB; background: {{tk.light}}"></span><span style="font-family: ui-monospace, monospace; color: #4A5E58">{{tk.light}}</span></div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<p style="margin: 0; font-size: 13px; color: #4A5E58; font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace">type · system sans + system mono</p>
+<p style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em">Title 28</p>
+<p style="margin: 0; font-size: 17px; font-weight: 600">Headline 17</p>
+<p style="margin: 0; font-size: 16px">Body 16</p>
+<p style="margin: 0; font-size: 13px; color: #4A5E58">Label 13</p>
+<p style="margin: 0; font-size: 15px; font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace">mono 15 · ada@example.com</p>
+<p style="margin: 16px 0 0; font-size: 13px; color: #4A5E58; font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace">shape and space</p>
+<p style="margin: 0; font-size: 13px; color: #4A5E58; line-height: 1.6">Radius 8 controls, 12 cards. Spacing 4 · 8 · 12 · 16 · 24 · 32. Fields and buttons 48 high (52 primary). Focus ring 2 px accent, 2 px offset.</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":640}}'>
+class Component extends DCLogic {
+renderVals() {
+return { tokens: [
+{ name: 'background', dark: '#0E1211', light: '#F5F8F7' },
+{ name: 'surface', dark: '#161C1A', light: '#FFFFFF' },
+{ name: 'field', dark: '#1B2220', light: '#FFFFFF' },
+{ name: 'border', dark: '#26302D', light: '#D5DEDB' },
+{ name: 'border-field', dark: '#5E716B', light: '#7A8C87' },
+{ name: 'text', dark: '#E6F2EE', light: '#0F1A17' },
+{ name: 'text-secondary', dark: '#9DB3AC', light: '#4A5E58' },
+{ name: 'text-muted', dark: '#7E948E', light: '#5F716C' },
+{ name: 'accent', dark: '#5DCAA5', light: '#0F6E56' },
+{ name: 'on-accent', dark: '#04342C', light: '#FFFFFF' },
+{ name: 'danger', dark: '#F28B82', light: '#B3261E' },
+{ name: 'danger-bg', dark: '#2A1716', light: '#FCEBEA' },
+{ name: 'danger-border', dark: '#5C2B28', light: '#F2B8B5' }
+] };
+}
+}
+</script>
+</body>
+</html>
