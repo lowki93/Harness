@@ -17,11 +17,15 @@ struct Size: Sendable {
 }
 
 extension View {
-    nonisolated func frame(width: Size? = nil, height: Size? = nil, alignment: Alignment = .center) -> some View {
-        frame(width: width?.value, height: height?.value, alignment: alignment)
+    nonisolated func frame(width: Size, height: Size, alignment: Alignment = .center) -> some View {
+        frame(width: width.value, height: height.value, alignment: alignment)
     }
 
-    nonisolated func frame(minWidth: Size? = nil, minHeight: Size? = nil, alignment: Alignment = .center) -> some View {
-        frame(minWidth: minWidth?.value, minHeight: minHeight?.value, alignment: alignment)
+    nonisolated func frame(minHeight: Size, alignment: Alignment = .center) -> some View {
+        frame(minHeight: minHeight.value, alignment: alignment)
+    }
+
+    nonisolated func frame(minWidth: Size, minHeight: Size, alignment: Alignment = .center) -> some View {
+        frame(minWidth: minWidth.value, minHeight: minHeight.value, alignment: alignment)
     }
 }

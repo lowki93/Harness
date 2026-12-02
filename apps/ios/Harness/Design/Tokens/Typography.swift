@@ -11,6 +11,6 @@ extension Font {
     static let mono = Font.system(.subheadline, design: .monospaced, weight: .regular)
 
     /// Monogram glyphs: monospaced semibold, fixed size since the tile around it is fixed.
-    static let glyphSmall = Font.system(size: 17, weight: .semibold, design: .monospaced)
-    static let glyphLarge = Font.system(size: 38, weight: .semibold, design: .monospaced)
+    static let monogramSmall = Font.system(size: 17, weight: .semibold, design: .monospaced)
+    static let monogramLarge = Font.system(size: 38, weight: .semibold, design: .monospaced)
 }
