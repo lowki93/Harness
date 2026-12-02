@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { PasswordField } from "../../../src/components/field/PasswordField"
 
 const renderField = (label = "Password", error?: string) =>
@@ -34,5 +34,14 @@ describe("PasswordField", () => {
     const input = screen.getByLabelText("Password")
     expect(input).toHaveAttribute("aria-invalid", "true")
     expect(input).toHaveAccessibleDescription("Too short")
+  })
+
+  test("calls onBlur when the input loses focus", () => {
+    const onBlur = vi.fn()
+    render(<PasswordField id="pw" label="Password" autoComplete="new-password" value="" onChange={() => {}} onBlur={onBlur} />)
+
+    fireEvent.blur(screen.getByLabelText("Password"))
+
+    expect(onBlur).toHaveBeenCalledTimes(1)
   })
 })

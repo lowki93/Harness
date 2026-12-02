@@ -8,6 +8,7 @@ interface PasswordFieldProps {
   readonly autoComplete: "current-password" | "new-password"
   readonly value: string
   readonly onChange: (value: string) => void
+  readonly onBlur?: (() => void) | undefined
   readonly hint?: string | undefined
   readonly error?: string | undefined
 }
@@ -20,7 +21,7 @@ const EyeIcon = ({ crossed }: { readonly crossed: boolean }) => (
   </svg>
 )
 
-export const PasswordField = ({ id, label, autoComplete, value, onChange, hint, error }: PasswordFieldProps) => {
+export const PasswordField = ({ id, label, autoComplete, value, onChange, onBlur, hint, error }: PasswordFieldProps) => {
   const [visible, setVisible] = useState(false)
   const errorId = `${id}-error`
   const hintId = `${id}-hint`
@@ -38,6 +39,7 @@ export const PasswordField = ({ id, label, autoComplete, value, onChange, hint, 
           autoComplete={autoComplete}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={onBlur}
           aria-invalid={error !== undefined}
           aria-describedby={describedBy}
         />
