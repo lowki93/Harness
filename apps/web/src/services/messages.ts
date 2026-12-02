@@ -1,10 +1,25 @@
+import type { CredentialsError } from "./credentials-error"
 import { HttpError } from "./requests/errors"
+
+export type AuthContext = "logIn" | "signUp"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
 
 const genericMessage = "Something went wrong, try again later"
 
-const messageFor = (error: unknown, invalidInputMessage: string) => {
+const invalidInputMessage = (context: AuthContext) => {
+  switch (context) {
+    case "logIn":
+      return "Enter your email and password"
+    case "signUp":
+      return "Enter a valid email address and a password of 8 to 128 characters"
+    default:
+      return context satisfies never
+  }
+}
+
+// Maps a failed call to its English copy by error code. Log-in never reveals the sign-up password rule (D10, D32).
+export const apiErrorMessage = (error: unknown, context: AuthContext) => {
   if (!(error instanceof HttpError)) return genericMessage
   switch (error.code) {
     case "email_taken":
@@ -14,7 +29,7 @@ const messageFor = (error: unknown, invalidInputMessage: string) => {
     case "too_many_attempts":
       return "Too many attempts, try again later"
     case "invalid_input":
-      return invalidInputMessage
+      return invalidInputMessage(context)
     case "session_expired":
     case "internal_error":
     case undefined:
@@ -24,9 +39,18 @@ const messageFor = (error: unknown, invalidInputMessage: string) => {
   }
 }
 
-// Maps a failed log-in call to its English copy by error code; it never reveals the sign-up password rule (D10, D32).
-export const logInErrorMessage = (error: unknown) => messageFor(error, "Enter your email and password")
-
-// Maps a failed sign-up call to its English copy by error code (D13, D24, D28).
-export const signUpErrorMessage = (error: unknown) =>
-  messageFor(error, "Enter a valid email address and a password of 8 to 128 characters")
+// Maps a local validation failure to its English copy (D32).
+export const credentialsMessage = (error: CredentialsError) => {
+  switch (error) {
+    case "missingInput":
+      return "Enter your email and password"
+    case "invalidEmail":
+      return "Enter a valid email address"
+    case "invalidPassword":
+      return "Password must be 8 to 128 characters"
+    case "passwordsDiffer":
+      return "Passwords do not match"
+    default:
+      return error satisfies never
+  }
+}

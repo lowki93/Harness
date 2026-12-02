@@ -1,0 +1,45 @@
+.error-banner {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--space-sm);
+  border-radius: var(--radius-sm);
+  border: var(--stroke-xs) solid var(--color-danger-border);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  font-size: var(--text-label);
+  line-height: 1.4;
+}
+
+.error-banner svg {
+  flex-shrink: 0;
+  width: var(--size-xs);
+  height: var(--size-xs);
+  margin-top: 1px;
+}
+
+.api-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  color: var(--color-text-muted);
+}
+
+.api-status-dot {
+  width: var(--size-xxxs);
+  height: var(--size-xxxs);
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+
+.api-status[data-state="ok"] .api-status-dot {
+  background: var(--color-accent);
+}
+
+.api-status[data-state="error"] .api-status-dot {
+  background: var(--color-danger);
+}

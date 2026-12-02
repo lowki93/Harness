@@ -1,0 +1,77 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.field-label {
+  font-size: var(--text-label);
+  color: var(--color-text-secondary);
+}
+
+.field-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  height: var(--size-xl);
+  padding: 0 var(--space-xxs) 0 var(--space-sm);
+  border-radius: var(--radius-sm);
+  border: var(--stroke-xs) solid var(--color-border-field);
+  background: var(--color-field);
+}
+
+.field-control:focus-within {
+  outline: var(--stroke-md) solid var(--color-accent);
+  outline-offset: var(--stroke-md);
+}
+
+.field-control:has(input[aria-invalid="true"]) {
+  border-color: var(--color-danger);
+}
+
+.field-control input {
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+
+.field-control input:disabled {
+  opacity: var(--opacity-md);
+}
+
+.field-icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-lg);
+  height: var(--size-lg);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.field-icon-button svg {
+  width: var(--size-xs);
+  height: var(--size-xs);
+}
+
+.field-hint,
+.field-error {
+  margin: 0;
+  font-size: var(--text-label);
+}
+
+.field-hint {
+  color: var(--color-text-muted);
+}
+
+.field-error {
+  color: var(--color-danger);
+}

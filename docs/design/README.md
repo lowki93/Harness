@@ -47,11 +47,12 @@ Spacing, radius, sizes:
 | Token | Value |
 |---|---|
 | Spacing scale | 4 · 8 · 12 · 16 · 24 · 32 |
-| Radius | 8 controls, 12 cards |
+| Radius | sm 8 · md 12 · lg 20 (controls and small monogram sm, cards md, large monogram lg) |
 | Field height | 48 |
 | Button height (primary and secondary) | 52 |
 | Minimum target | 44 pt (iOS) · 48 dp (Android) · 44 px (web) |
 | Focus ring | 2 px accent, 2 px offset, on every interactive element |
+| Web token names | Numeric groups are value-only scales, no component names: `--space-xxs…xl` (4–32), `--size-xxxs…xxxl` (8, 16, 20, 32, 40, 44, 48, 52, 88), `--radius-sm/md/lg` (8, 12, 20), `--stroke-xs/sm/md` (1, 1.5, 2), `--opacity-sm/md/lg` (0.4, 0.5, 0.85). Colours and type stay role-named. |
 
 Monogram (`H_`, mono 600, accent):
 
@@ -87,7 +88,7 @@ Primary and secondary are named variants of the native control, not separate com
 |---|---|---|
 | iOS | `ButtonStyle` / `TextFieldStyle` (`.buttonStyle(.primary)`, `.secondary`); colour sets Any/Dark read through generated symbols | `apps/ios/Harness/Resources/Assets.xcassets` (colour sets, `AccentColor`, `AppIcon`), tokens in `Design/Tokens` (numeric tokens `Spacing`, `Size`, `Radius`, `Stroke`, `Opacity` are value-only t-shirt scales used in dot syntax, monogram glyph fonts in Typography), styles in `Design/Style/{Button,TextField}`, components in `Design/Components/{Brand,Field,Feedback,Content}` |
 | Android | `HarnessTheme` mapping tokens onto Material 3 roles, follows the system; `HarnessButtonDefaults` + `HarnessButton(variant, loading)` wrapping `Button` / `OutlinedButton` | `app/design/{tokens,theme,style,components}` (tokens, value-only `Spacing` / `Size` / `Radius` / `Stroke` / `Opacity` scales, secondary button 52 dp transparent with a border-field outline, `HarnessTheme`, button / focus / textfield / card styles, components by `brand`, `field`, `feedback`, `content`, `control`, the last matching web's `control/`), icon in `res/` |
-| Web | native `<button data-variant="primary\|secondary">` styled from CSS variables; dark/light via `prefers-color-scheme` | `apps/web/src/styles` (`tokens.css`, `components.css`), components in `src/components`, favicon in `public/` |
+| Web | native `<button data-variant="primary\|secondary">` styled from CSS variables; dark/light via `prefers-color-scheme` | `apps/web/src/styles` (`tokens`, `button`, `field`, `card`, `feedback`, `layout` `.css`), components in `src/components/{brand,control,field,feedback,content}`, favicon in `public/` |
 
 Screens only compose components and never hard-code a colour or size.
 

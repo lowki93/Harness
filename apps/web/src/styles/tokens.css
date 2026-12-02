@@ -1,0 +1,74 @@
+/* Design tokens. Source of truth: docs/design/README.md */
+:root {
+  color-scheme: light dark;
+
+  --color-background: #f5f8f7;
+  --color-surface: #ffffff;
+  --color-field: #ffffff;
+  --color-border: #d5dedb;
+  --color-border-field: #7a8c87;
+  --color-text: #0f1a17;
+  --color-text-secondary: #4a5e58;
+  --color-text-muted: #5f716c;
+  --color-accent: #0f6e56;
+  --color-on-accent: #ffffff;
+  --color-danger: #b3261e;
+  --color-danger-bg: #fcebea;
+  --color-danger-border: #f2b8b5;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
+
+  --text-title: 28px;
+  --text-headline: 17px;
+  --text-body: 16px;
+  --text-label: 13px;
+  --text-mono: 15px;
+
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  --size-xxxs: 8px;
+  --size-xxs: 16px;
+  --size-xs: 20px;
+  --size-sm: 32px;
+  --size-md: 40px;
+  --size-lg: 44px;
+  --size-xl: 48px;
+  --size-xxl: 52px;
+  --size-xxxl: 88px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+
+  --stroke-xs: 1px;
+  --stroke-sm: 1.5px;
+  --stroke-md: 2px;
+
+  --opacity-sm: 0.4;
+  --opacity-md: 0.5;
+  --opacity-lg: 0.85;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #0e1211;
+    --color-surface: #161c1a;
+    --color-field: #1b2220;
+    --color-border: #26302d;
+    --color-border-field: #5e716b;
+    --color-text: #e6f2ee;
+    --color-text-secondary: #9db3ac;
+    --color-text-muted: #7e948e;
+    --color-accent: #5dcaa5;
+    --color-on-accent: #04342c;
+    --color-danger: #f28b82;
+    --color-danger-bg: #2a1716;
+    --color-danger-border: #5c2b28;
+  }
+}

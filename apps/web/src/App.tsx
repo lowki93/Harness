@@ -1,5 +1,6 @@
 import { useEffect } from "react"
-import { ApiStatus } from "./components/ApiStatus"
+import { ApiStatus } from "./components/feedback/ApiStatus"
+import { BrandHeader } from "./components/brand/BrandHeader"
 import { LogInPage } from "./pages/LogInPage"
 import { SignedInPage } from "./pages/SignedInPage"
 import { SignUpPage } from "./pages/SignUpPage"
@@ -29,10 +30,14 @@ const Pages = () => {
 
 export const App = () => (
   <SessionProvider>
-    <main>
-      <h1>Harness</h1>
-      <Pages />
-      <ApiStatus />
-    </main>
+    <div className="app-shell">
+      <main className="app-card">
+        <BrandHeader />
+        <Pages />
+      </main>
+      <footer className="app-footer">
+        <ApiStatus />
+      </footer>
+    </div>
   </SessionProvider>
 )
