@@ -9,7 +9,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.bodyText.weight(.semibold))
             .foregroundStyle(.onAccent)
-            .frame(minHeight: ControlSize.primaryButton)
+            .frame(minHeight: Size.button)
             .tint(.onAccent)
             .background(.accent, in: RoundedRectangle(cornerRadius: Radius.control))
             .focusRing(isFocused, cornerRadius: Radius.control)

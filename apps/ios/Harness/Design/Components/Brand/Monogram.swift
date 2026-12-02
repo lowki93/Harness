@@ -2,12 +2,12 @@ import SwiftUI
 
 /// Outlined `H_` tile in the accent colour (40 in the brand header, 88 on startup).
 struct Monogram: View {
-    enum Size {
+    enum Scale {
         case small
         case large
     }
 
-    let size: Size
+    let size: Scale
 
     var body: some View {
         Text(verbatim: "H_")
@@ -23,8 +23,8 @@ struct Monogram: View {
 }
 
 private extension Monogram {
-    var side: CGFloat { size == .small ? MonogramMetrics.smallSide : MonogramMetrics.largeSide }
-    var fontSize: CGFloat { size == .small ? MonogramMetrics.smallFont : MonogramMetrics.largeFont }
-    var cornerRadius: CGFloat { size == .small ? MonogramMetrics.smallRadius : MonogramMetrics.largeRadius }
-    var lineWidth: CGFloat { size == .small ? MonogramMetrics.smallLine : MonogramMetrics.largeLine }
+    var side: CGFloat { size == .small ? Size.monogramSmall : Size.monogramLarge }
+    var fontSize: CGFloat { size == .small ? Size.monogramSmallGlyph : Size.monogramLargeGlyph }
+    var cornerRadius: CGFloat { size == .small ? Radius.monogramSmall : Radius.monogramLarge }
+    var lineWidth: CGFloat { size == .small ? Stroke.monogramSmall : Stroke.monogramLarge }
 }

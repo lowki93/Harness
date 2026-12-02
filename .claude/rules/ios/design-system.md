@@ -12,15 +12,15 @@ How the iOS app consumes the design system. Source of truth: [docs/design/README
 - Colours come from the colour sets in `Resources/Assets.xcassets` through the generated symbol extensions (`ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES`), in dot syntax: `.foregroundStyle(.textPrimary)`, `.background(.surface, in: shape)`. Where a `Color` type is needed or the name clashes with SwiftUI (`background`), write `Color.background`. Each set has an Any and a Dark appearance; the accent token is `AccentColor` (`.accent`).
 - Spacing is a `Spacing` value used in dot syntax through the stack and padding extensions in `Design/Tokens/Spacing.swift`: `HStack(spacing: .xs)`, `VStack(alignment: .leading, spacing: .lg)`, `.padding(.lg)`, `.padding(.horizontal, .md)`.
 - Fonts are `Font` statics: `.font(.screenTitle)`, `.headlineStrong`, `.bodyText`, `.label`, `.mono`, `Font.monogram(size:)` (the first three are named apart from SwiftUI's `Font.title`, `.headline`, `.body`).
-- Never write a hex value, `Color(red:)`, `Color(.token)`, `.red` or another system colour in Swift. Never hard-code a spacing, radius, size or font: use the tokens in `Design/Tokens` (`Spacing`, `Radius`, `ControlSize`, `Stroke`, `Opacity`, fonts).
+- Never write a hex value, `Color(red:)`, `Color(.token)`, `.red` or another system colour in Swift. Never hard-code a spacing, radius, size or font: use the tokens in `Design/Tokens` (`Spacing`, `Radius`, `Size`, `Stroke`, `Opacity`, fonts).
 - A new token is added to `docs/design/README.md` and the mockup first, then to all three platforms (token sync rule), with a contrast check.
 
 ## 2) Named variants
 
-- Buttons are the native `Button` with a named style: `.buttonStyle(.primary)` for the main action, `.buttonStyle(.secondary)` for others such as Log out. No ad-hoc `.background` or `.padding` on a button.
+- Buttons are the native `Button` with a named style: `.buttonStyle(.primary)` for the main action, `.buttonStyle(.secondary)` (outlined, transparent fill, same 52 height) for others such as Log out. No ad-hoc `.background` or `.padding` on a button.
 - Fields use `.textFieldStyle(.harness)` (or `.harness(isInvalid:)`); content that wraps a field with other controls uses `.fieldChrome(isInvalid:)`.
 - A new look is a new named style in `Design/Style/<Type>/`, one file per style, never a one-off modifier chain in a screen.
-- Styles read `isEnabled` and `isPressed` for the disabled and pressed looks; targets stay at least 44 pt (primary button 52, field 48).
+- Styles read `isEnabled` and `isPressed` for the disabled and pressed looks; targets stay at least 44 pt (both buttons 52, field 48; every fixed size lives in the single `Size` enum).
 
 ## 3) Compose components
 

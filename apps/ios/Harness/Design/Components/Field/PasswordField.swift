@@ -31,7 +31,7 @@ struct PasswordField: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.link)
             .foregroundStyle(.textSecondary)
-            .frame(minWidth: ControlSize.minimumTarget, minHeight: ControlSize.minimumTarget)
+            .frame(minWidth: Size.minimumTarget, minHeight: Size.minimumTarget)
         }
         .fieldChrome(isInvalid: isInvalid, isFocused: isFocused)
     }

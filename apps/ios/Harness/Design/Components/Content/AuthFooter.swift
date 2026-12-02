@@ -14,7 +14,7 @@ struct AuthFooter: View {
                 .buttonStyle(.link)
                 .fontWeight(.semibold)
                 .foregroundStyle(.accent)
-                .frame(minHeight: ControlSize.minimumTarget)
+                .frame(minHeight: Size.minimumTarget)
         }
         .font(.bodyText)
     }

@@ -59,7 +59,7 @@ The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders
 - `Core/Services/ModelConvertible/`: `ModelConvertible` protocol and the array conversion strategy (`.allElements`, `.dropFailingElements`).
 - `Core/Services/Network/`: shared infrastructure (`Endpoint`, `HTTPMethod`, `APIConfiguration`, `HTTPSession`, `APIClient`, `TokenProvider`, `APIError`, `ErrorAPIModel`). `Core/Services/Network/<Resource>/`: `<Resource>Endpoint` enum, `<Resource>NetworkService`, `<Resource>APIModel` DTOs.
 - `Core/Services/Storage/`: storage services as actors (see Storage below).
-- `Design/Tokens/` (UI values: `Spacing`, `Radius`, `Typography`, `ControlSize`, `Stroke`, `Opacity`, `MonogramMetrics`), `Design/Style/{Button,TextField}/` (one file per style), `Design/Components/{Brand,Field,Feedback,Content}/`, `Design/Formatter/` (error models to localized text, such as `AuthErrorFormatter`).
+- `Design/Tokens/` (UI values: `Spacing`, `Radius`, `Typography`, `Size`, `Stroke`, `Opacity`), `Design/Style/{Button,TextField}/` (one file per style), `Design/Components/{Brand,Field,Feedback,Content}/`, `Design/Formatter/` (error models to localized text, such as `AuthErrorFormatter`).
 - `Screens/<Name>/`: `<Name>Screen` and `<Name>ViewModel`, one folder per screen.
 - `Resources/`: `Assets.xcassets`, `Localizable.xcstrings` (English source plus French) and any plist.
 

@@ -35,7 +35,7 @@ private struct FieldChrome: ViewModifier {
             .font(.bodyText)
             .foregroundStyle(.textPrimary)
             .padding(.horizontal, .md)
-            .frame(minHeight: ControlSize.field)
+            .frame(minHeight: Size.field)
             .background(.field, in: shape)
             .overlay(shape.strokeBorder(borderColor, lineWidth: isFocused ? Stroke.focusRing : Stroke.hairline))
             .opacity(isEnabled ? 1 : Opacity.disabledField)
