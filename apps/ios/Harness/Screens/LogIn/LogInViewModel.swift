@@ -8,6 +8,7 @@ final class LogInViewModel {
     var email = ""
     var password = ""
     private(set) var error: AuthError?
+    private(set) var credentialsError: CredentialsError?
     private(set) var isSending = false
 
     var canSubmit: Bool { !isSending }
@@ -31,9 +32,11 @@ final class LogInViewModel {
 
     func submit() async {
         guard canSubmit else { return }
+        credentialsError = nil
         // Log in only checks that something was typed; the sign-up password rule must not leak here (D32, D51).
         guard !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !password.isEmpty else {
-            error = .invalidInput
+            error = nil
+            credentialsError = .missingInput
             return
         }
         // No account can have a malformed email, so answer like the API would, without a request.

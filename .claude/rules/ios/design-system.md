@@ -19,7 +19,7 @@ How the iOS app consumes the design system. Source of truth: [docs/design/README
 
 - Buttons are the native `Button` with a named style: `.buttonStyle(.primary)` for the main action, `.buttonStyle(.secondary)` for others such as Log out. No ad-hoc `.background` or `.padding` on a button.
 - Fields use `.textFieldStyle(.harness)` (or `.harness(isInvalid:)`); content that wraps a field with other controls uses `.fieldChrome(isInvalid:)`.
-- A new look is a new named style in `Design/Style/<Type>/`, one file per style,, never a one-off modifier chain in a screen.
+- A new look is a new named style in `Design/Style/<Type>/`, one file per style, never a one-off modifier chain in a screen.
 - Styles read `isEnabled` and `isPressed` for the disabled and pressed looks; targets stay at least 44 pt (primary button 52, field 48).
 
 ## 3) Compose components
@@ -33,8 +33,8 @@ How the iOS app consumes the design system. Source of truth: [docs/design/README
 
 - Pure views and assets have no unit test. Each redesign PR attaches light and dark simulator screenshots of the screens it changes.
 
-## 4) Error models, folders, sizing
+## 5) Error models, folders, sizing
 
-- Folders: `Design/Tokens`, `Design/Style/{Button,TextField}`, `Design/Components/{Brand,Field,Feedback,Content}`, `Design/Formatter`.
-- Error models are used directly: view models expose `AuthError?` (banner) and `CredentialsError?` (per field); `AuthErrorFormatter` turns both into text, `invalidInput` with a `.logIn` or `.signUp` context. No per-screen error enums.
-- Components and styles never force `maxWidth` or `maxHeight` `.infinity`; callers size them. A full-width button sizes its label (`HStack { … }.frame(maxWidth: .infinity)`), the screen centres `StartupView` and gives it the background. Banner-like cards that draw their own background may use a trailing `Spacer(minLength: 0)` in their row.
+- Folders: `Design/Tokens`, `Design/Style/{Button,TextField,Card}`, `Design/Components/{Brand,Field,Feedback,Content}`, `Design/Formatter`.
+- Error models are used directly: view models expose `AuthError?` (banner, server answers) and `CredentialsError?` (per field, and the log-in banner for empty input); `AuthErrorFormatter` turns both into text, `AuthError` is formatted with a required `.logIn` or `.signUp` context; errors that cannot happen on that screen read as unexpected. No per-screen error enums.
+- Components and styles never force `maxWidth` or `maxHeight` `.infinity`; callers size them. A full-width button sizes its label (`HStack { … }.frame(maxWidth: .infinity)`), the screen centres `StartupView` and gives it the background. Cards (`ErrorBanner`, `InfoCard`) keep only their content: the caller sizes first (`.frame(maxWidth: .infinity, alignment: .leading)`), then applies `.bannerBackground()` or `.cardBackground()` from `Design/Style/Card`. No `Spacer` to fill the width.

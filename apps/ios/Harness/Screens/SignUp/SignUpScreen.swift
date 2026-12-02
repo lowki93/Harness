@@ -67,6 +67,8 @@ struct SignUpScreen: View {
 
                 if let error = viewModel.error {
                     ErrorBanner(message: formatter.string(for: error, context: .signUp))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .bannerBackground()
                 }
 
                 Button(action: submit) {

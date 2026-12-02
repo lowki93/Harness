@@ -8,6 +8,8 @@ struct SignedInScreen: View {
             BrandHeader()
 
             InfoCard(label: "Signed in as", value: viewModel.email)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardBackground()
 
             Spacer()
 

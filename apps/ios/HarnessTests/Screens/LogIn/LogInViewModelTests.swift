@@ -83,7 +83,8 @@ struct LogInViewModelTests {
 
             await sut.submit()
 
-            #expect(sut.error == .invalidInput)
+            #expect(sut.credentialsError == .missingInput)
+            #expect(sut.error == nil)
             #expect(await repository.calls.isEmpty)
             #expect(!test.didNavigate)
         }
@@ -133,6 +134,19 @@ struct LogInViewModelTests {
             #expect(sut.password == "secret123")
             #expect(!sut.isSending)
             #expect(!test.didNavigate)
+        }
+
+        @MainActor @Test static func givenMissingInputShown_whenSubmitWithInput_thenClearsIt() async {
+            let repository = AuthRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.submit()
+            sut.email = "ada@example.com"
+            sut.password = "secret123"
+
+            await sut.submit()
+
+            #expect(sut.credentialsError == nil)
         }
 
         @MainActor @Test static func givenAPreviousMessage_whenSubmitSucceeds_thenClearsIt() async {

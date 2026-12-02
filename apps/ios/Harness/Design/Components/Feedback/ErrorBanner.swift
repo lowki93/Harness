@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Form-level error: danger colours, icon, and a VoiceOver announcement when the message appears or changes.
+/// Form-level error content: danger colours, icon, and a VoiceOver announcement when the message appears or changes.
+/// The caller sizes it, then draws the card with `.bannerBackground()`.
 struct ErrorBanner: View {
     let message: String
 
@@ -10,15 +11,8 @@ struct ErrorBanner: View {
                 .accessibilityHidden(true)
             Text(message)
                 .font(.label)
-            Spacer(minLength: 0)
         }
         .foregroundStyle(.danger)
-        .padding(.md)
-        .background(.dangerBackground, in: RoundedRectangle(cornerRadius: Radius.control))
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.control)
-                .strokeBorder(.dangerBorder, lineWidth: 1)
-        )
         .accessibilityElement(children: .combine)
         .onAppear { announce() }
         .onChange(of: message) { announce() }

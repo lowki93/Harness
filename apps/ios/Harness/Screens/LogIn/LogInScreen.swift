@@ -37,8 +37,10 @@ struct LogInScreen: View {
                     }
                 }
 
-                if let error = viewModel.error {
-                    ErrorBanner(message: formatter.string(for: error, context: .logIn))
+                if let message = bannerMessage {
+                    ErrorBanner(message: message)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .bannerBackground()
                 }
 
                 Button(action: submit) {
@@ -66,6 +68,16 @@ struct LogInScreen: View {
 }
 
 private extension LogInScreen {
+    var bannerMessage: String? {
+        if let credentialsError = viewModel.credentialsError {
+            formatter.string(for: credentialsError)
+        } else if let error = viewModel.error {
+            formatter.string(for: error, context: .logIn)
+        } else {
+            nil
+        }
+    }
+
     func submit() {
         Task { await viewModel.submit() }
     }

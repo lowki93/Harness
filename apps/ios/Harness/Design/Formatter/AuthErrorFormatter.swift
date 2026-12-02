@@ -14,15 +14,17 @@ struct AuthErrorFormatter {
         case signUp
     }
 
-    func string(for error: AuthError, context: Context = .logIn) -> String {
-        switch (error, context) {
-        case (.invalidInput, .logIn): localized("auth.error.missingInput")
-        case (.invalidInput, .signUp): localized("auth.error.invalidSignUpInput")
-        case (.invalidCredentials, _): localized("auth.error.incorrectCredentials")
-        case (.tooManyAttempts, _): localized("auth.error.tooManyAttempts")
-        case (.emailTaken, _): localized("auth.error.emailTaken")
-        case (.sessionExpired, _): localized("auth.error.sessionExpired")
-        case (.transport, _), (.signedOut, _), (.unexpected, _): localized("auth.error.unexpected")
+    /// Errors that cannot happen on the screen (an expired session while signing up) read as unexpected.
+    func string(for error: AuthError, context: Context) -> String {
+        switch (context, error) {
+        case (.logIn, .invalidInput): localized("auth.error.missingInput")
+        case (.logIn, .invalidCredentials): localized("auth.error.incorrectCredentials")
+        case (.logIn, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.logIn, .sessionExpired): localized("auth.error.sessionExpired")
+        case (.signUp, .invalidInput): localized("auth.error.invalidSignUpInput")
+        case (.signUp, .emailTaken): localized("auth.error.emailTaken")
+        case (.signUp, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        default: localized("auth.error.unexpected")
         }
     }
 
