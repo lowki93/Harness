@@ -25,4 +25,19 @@
     <string name="auth_error_too_many_attempts">Trop de tentatives, réessayez plus tard</string>
     <string name="auth_error_session_expired">Votre session a expiré, veuillez vous reconnecter</string>
     <string name="auth_error_unexpected">Une erreur s\'est produite, réessayez plus tard</string>
+
+    <string name="auth_error_incorrect_code">Code incorrect</string>
+    <string name="auth_error_code_expired">Ce code a expiré, demandez-en un nouveau</string>
+
+    <string name="check_email_title">Vérifiez votre e-mail</string>
+    <string name="check_email_message">Nous avons envoyé un code à 6 chiffres à</string>
+    <string name="check_email_code_label">Code de vérification</string>
+    <string name="check_email_hint">Valable 15 minutes</string>
+    <string name="check_email_verify">Vérifier</string>
+    <string name="check_email_resend">Renvoyer le code</string>
+    <string name="check_email_resend_countdown">Renvoyer le code dans %1$s</string>
+    <string name="check_email_countdown_started">Nouveau code envoyé. Vous pourrez le renvoyer dans 1 minute</string>
+    <string name="check_email_countdown_ended">Vous pouvez renvoyer le code maintenant</string>
+    <string name="check_email_back_prompt">Mauvais e-mail ? </string>
+    <string name="check_email_back_action">Retour à la connexion</string>
 </resources>

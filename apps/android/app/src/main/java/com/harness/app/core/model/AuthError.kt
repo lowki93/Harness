@@ -10,6 +10,12 @@ internal sealed class AuthError : Exception() {
     data object InvalidCredentials : AuthError()
     data object TooManyAttempts : AuthError()
 
+    /** The verification code is wrong (shown under the code boxes). */
+    data object IncorrectCode : AuthError()
+
+    /** The code is expired or burnt by wrong attempts: a new one must be sent. */
+    data object CodeExpired : AuthError()
+
     /** The stored session expired on the server (shows the expired message). */
     data object SessionExpired : AuthError()
 

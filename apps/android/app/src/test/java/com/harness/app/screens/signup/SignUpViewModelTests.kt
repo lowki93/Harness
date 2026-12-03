@@ -2,6 +2,7 @@ package com.harness.app.screens.signup
 
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.CredentialsError
 import com.harness.app.mock.app.NavigatorMock
 import com.harness.app.mock.coroutines.MainDispatcherRule
@@ -283,6 +284,51 @@ class SignUpViewModelTests {
             SignUpViewModel(AuthRepositoryMock(), navigator).showLogIn()
 
             assertEquals(1, navigator.popCount)
+        }
+    }
+
+    class Verification {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+
+        @Test
+        fun givenVerificationRequired_whenSubmitting_thenReplacesSignUpWithCheckEmail() = runTest {
+            val navigator = NavigatorMock<AuthRoute>()
+            val repository = AuthRepositoryMock(outcome = AuthOutcome.VerificationRequired("ada@example.com"))
+            val viewModel = SignUpViewModel(repository, navigator)
+            viewModel.fill("ada@example.com", "secret123")
+
+            viewModel.submit()
+
+            // Sign up leaves the stack first, so going back from the code screen lands on Log in (AC19).
+            assertEquals(listOf(AuthRoute.CheckEmail), navigator.pushes)
+            assertEquals(1, navigator.popCount)
+            assertFalse(viewModel.state.value.isSending)
+        }
+
+        @Test
+        fun givenEmailTaken_whenSubmitting_thenStaysOnSignUpWithTheError() = runTest {
+            val navigator = NavigatorMock<AuthRoute>()
+            val viewModel = SignUpViewModel(AuthRepositoryMock(Result.failure(AuthError.EmailTaken)), navigator)
+            viewModel.fill("ada@example.com", "secret123")
+
+            viewModel.submit()
+
+            assertEquals(AuthError.EmailTaken, viewModel.state.value.error)
+            assertTrue(navigator.pushes.isEmpty())
+            assertEquals(0, navigator.popCount)
+        }
+
+        @Test
+        fun givenSignedIn_whenSubmitting_thenDoesNotNavigate() = runTest {
+            val navigator = NavigatorMock<AuthRoute>()
+            val viewModel = SignUpViewModel(AuthRepositoryMock(), navigator)
+            viewModel.fill("ada@example.com", "secret123")
+
+            viewModel.submit()
+
+            assertTrue(navigator.pushes.isEmpty())
+            assertEquals(0, navigator.popCount)
         }
     }
 

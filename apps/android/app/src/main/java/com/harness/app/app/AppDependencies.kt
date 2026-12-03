@@ -22,6 +22,7 @@ import com.harness.app.core.services.storage.AesGcmTokenCipher
 import com.harness.app.core.services.storage.KeystoreSecretKeyProvider
 import com.harness.app.core.services.storage.KeystoreSessionStorage
 import com.harness.app.core.services.storage.SharedPreferencesKeyValueStore
+import com.harness.app.screens.checkemail.CheckEmailViewModel
 import com.harness.app.screens.login.LogInViewModel
 import com.harness.app.screens.signedin.SignedInViewModel
 import com.harness.app.screens.signup.SignUpViewModel
@@ -69,6 +70,9 @@ internal class AppDependencies(context: Context) {
         LogInViewModel(makeAuthRepository(), makeUserRepository(), navigator)
 
     fun makeSignUpViewModel(navigator: Navigator<AuthRoute>): SignUpViewModel = SignUpViewModel(makeAuthRepository(), navigator)
+
+    fun makeCheckEmailViewModel(navigator: Navigator<AuthRoute>): CheckEmailViewModel =
+        CheckEmailViewModel(makeAuthRepository(), navigator)
 
     fun makeSignedInViewModel(user: User): SignedInViewModel = SignedInViewModel(user, makeAuthRepository())
 

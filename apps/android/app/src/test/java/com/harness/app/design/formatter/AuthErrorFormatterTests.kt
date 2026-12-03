@@ -5,6 +5,7 @@ import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.CredentialsError
 import com.harness.app.design.formatter.AuthErrorFormatter.Context
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
@@ -14,7 +15,7 @@ class AuthErrorFormatterTests {
 
     private companion object {
         /** Every `AuthError` case: a new one must be added to both context maps. */
-        const val ALL_AUTH_ERRORS = 8
+        const val ALL_AUTH_ERRORS = 10
     }
 
     class LogIn {
@@ -29,6 +30,8 @@ class AuthErrorFormatterTests {
                 AuthError.EmailTaken to R.string.auth_error_unexpected,
                 AuthError.Transport to R.string.auth_error_unexpected,
                 AuthError.Unexpected to R.string.auth_error_unexpected,
+                AuthError.IncorrectCode to R.string.auth_error_unexpected,
+                AuthError.CodeExpired to R.string.auth_error_unexpected,
             )
             assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
@@ -57,6 +60,8 @@ class AuthErrorFormatterTests {
                 AuthError.SignedOut to R.string.auth_error_unexpected,
                 AuthError.Transport to R.string.auth_error_unexpected,
                 AuthError.Unexpected to R.string.auth_error_unexpected,
+                AuthError.IncorrectCode to R.string.auth_error_unexpected,
+                AuthError.CodeExpired to R.string.auth_error_unexpected,
             )
             assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
@@ -70,6 +75,44 @@ class AuthErrorFormatterTests {
                 StringMessage(R.string.auth_error_unexpected),
                 AuthErrorFormatter.message(AuthError.SessionExpired, Context.SignUp),
             )
+        }
+    }
+
+    class Verify {
+        @Test
+        fun givenEachAuthError_whenFormattingForVerify_thenUsesItsString() {
+            val expectations = mapOf(
+                AuthError.IncorrectCode to R.string.auth_error_incorrect_code,
+                AuthError.CodeExpired to R.string.auth_error_code_expired,
+                AuthError.TooManyAttempts to R.string.auth_error_too_many_attempts,
+                AuthError.InvalidInput to R.string.auth_error_unexpected,
+                AuthError.EmailTaken to R.string.auth_error_unexpected,
+                AuthError.InvalidCredentials to R.string.auth_error_unexpected,
+                AuthError.SessionExpired to R.string.auth_error_unexpected,
+                AuthError.SignedOut to R.string.auth_error_unexpected,
+                AuthError.Transport to R.string.auth_error_unexpected,
+                AuthError.Unexpected to R.string.auth_error_unexpected,
+            )
+            assertEquals(ALL_AUTH_ERRORS, expectations.size)
+            for ((error, id) in expectations) {
+                assertEquals("$error", StringMessage(id), AuthErrorFormatter.message(error, Context.Verify))
+            }
+        }
+
+        @Test
+        fun givenTheNewStrings_thenBothLanguagesDefineThem() {
+            val names = listOf(
+                "auth_error_incorrect_code", "auth_error_code_expired", "check_email_title", "check_email_message",
+                "check_email_code_label", "check_email_hint", "check_email_verify", "check_email_resend",
+                "check_email_resend_countdown", "check_email_countdown_started", "check_email_countdown_ended",
+                "check_email_back_prompt", "check_email_back_action",
+            )
+            for (folder in listOf("values", "values-fr")) {
+                val xml = java.io.File("src/main/res/$folder/strings.xml").readText()
+                for (name in names) {
+                    assertTrue("$folder is missing $name", xml.contains("name=\"$name\""))
+                }
+            }
         }
     }
 
