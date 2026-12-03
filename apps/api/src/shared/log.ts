@@ -17,11 +17,17 @@ const base = (message: string) => ({
   environment,
 })
 
-export const logError = (message: string, error: unknown) => {
+// Callers pass identifiers only; the error text itself is logged, so never pass a raw error that may carry user data.
+export const logError = (
+  message: string,
+  error: unknown,
+  fields: Readonly<Record<string, string>> = {},
+) => {
   console.error(
     JSON.stringify({
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
+      ...fields,
       ...base(message),
     }),
   )

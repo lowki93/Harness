@@ -30,7 +30,7 @@ env: ## Create apps/api/.env from .env.example if missing
 		echo "Created $(API_ENV) from apps/api/.env.example"; \
 	fi
 
-db-up: ## Start local Postgres and wait until healthy
+db-up: ## Start local Postgres and Mailpit
 	$(COMPOSE) up -d --wait
 
 db-down: ## Stop local Postgres (keeps data)

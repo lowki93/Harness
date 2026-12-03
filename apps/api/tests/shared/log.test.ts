@@ -32,6 +32,18 @@ describe("logError", () => {
     expect(entry.stack).toBeUndefined()
     logged.mockRestore()
   })
+
+  test("adds caller fields while reserved keys still win", () => {
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+
+    logError("something_failed", "plain", { reason: "rejected", message: "x", service_name: "x" })
+
+    const entry = JSON.parse(String(logged.mock.calls[0]?.[0]))
+    expect(entry.reason).toBe("rejected")
+    expect(entry.message).toBe("something_failed")
+    expect(entry.service_name).toBe("harness-api")
+    logged.mockRestore()
+  })
 })
 
 describe("logInfo", () => {
