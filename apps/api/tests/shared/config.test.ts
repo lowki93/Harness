@@ -116,7 +116,7 @@ describe("parseMailConfig", () => {
     expect(parseMailConfig({ ...valid, SMTP_HOST: host, SMTP_PORT: port }).tls).toBe(tls)
   })
 
-  test("parses the .env.example values to the Mailpit config", () => {
+  test("parses the .env.development values to the Mailpit config", () => {
     const config = parseMailConfig({
       SMTP_HOST: "localhost",
       SMTP_PORT: "1025",

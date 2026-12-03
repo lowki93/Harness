@@ -1,17 +1,15 @@
 BUN ?= bun
 COMPOSE ?= docker compose
-API_ENV := apps/api/.env
 
 .DEFAULT_GOAL := help
 
-.PHONY: help setup check-tools install env db-up db-down db-reset migrate generate dev build test typecheck verify
+.PHONY: help setup check-tools install db-up db-down db-reset migrate generate dev build test typecheck verify
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
-setup: check-tools ## Install deps, create .env, start Postgres, run migrations
+setup: check-tools ## Install deps, start Postgres and Mailpit, run migrations
 	@$(MAKE) install
-	@$(MAKE) env
 	@$(MAKE) db-up
 	@$(MAKE) migrate
 
@@ -21,14 +19,6 @@ check-tools:
 
 install: ## Install workspace dependencies
 	$(BUN) install
-
-env: ## Create apps/api/.env from .env.example if missing
-	@if [ -f $(API_ENV) ]; then \
-		echo "$(API_ENV) already exists, left unchanged"; \
-	else \
-		cp apps/api/.env.example $(API_ENV); \
-		echo "Created $(API_ENV) from apps/api/.env.example"; \
-	fi
 
 db-up: ## Start local Postgres and Mailpit
 	$(COMPOSE) up -d --wait
@@ -41,7 +31,7 @@ db-reset: ## DELETES local database data, then restart Postgres and migrate
 	@$(MAKE) db-up
 	@$(MAKE) migrate
 
-migrate: env ## Run API database migrations
+migrate: ## Run API database migrations
 	$(BUN) run --filter @harness/api migrate
 
 generate: ## Regenerate OpenAPI spec and web client

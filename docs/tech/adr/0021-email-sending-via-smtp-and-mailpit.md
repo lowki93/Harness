@@ -16,7 +16,7 @@ No part of Harness can send email ([ADR-0010](0010-accounts-email-password-self-
   - Dev: Mailpit in `compose.yaml`, with its web UI on port 8025, started together with PostgreSQL by the existing setup and database targets.
   - Automated tests: an in-memory fake that records messages.
   - CI: never sends a real email.
-- Config follows the fail-fast rule of [ADR-0008](0008-api-database-foundation-via-kysely.md) (D8): SMTP host, port and sender address are required; user and password are optional but both or neither. A missing or invalid setting stops the API at startup with a message naming it. The tracked example env file is pre-filled for Mailpit.
+- Config follows the fail-fast rule of [ADR-0008](0008-api-database-foundation-via-kysely.md) (D8): SMTP host, port and sender address are required; user and password are optional but both or neither. A missing or invalid setting stops the API at startup with a message naming it. The tracked dev env file is pre-filled for Mailpit.
 - Connections to a real provider are always encrypted (TLS), otherwise sending is refused; only a local catcher (Mailpit) may be unencrypted (D12).
 - A failed send is returned to the calling feature with no automatic retry; a send gives up after 10 seconds; the failure is logged server-side without recipient, subject or content (D11).
 - SMTP library: nodemailer, pinned exactly, with its types as a dev dependency. Bun has no SMTP client (D13).
@@ -29,7 +29,7 @@ No part of Harness can send email ([ADR-0010](0010-accounts-email-password-self-
   - Config table tests in `config.test.ts`.
   - A Mailer contract suite run against the in-memory fake and against the SMTP adapter with Mailpit (read through Mailpit's HTTP API), skipped when `MAILPIT_URL` is unset.
   - Adapter failure tests (unreachable, silent server timeout, TLS refused) against a small local TCP server started by the test, so nothing leaves the machine.
-- Minor choices: the mailer is not wired into `createApp` yet; the sign-up verification feature wires it when it consumes it (D17). The 10 second limit is an overall deadline around the send, adjustable in code but not through an env var so the timeout test runs in milliseconds, because nodemailer's connection, greeting and socket timeouts add up past 10 seconds (D19). The variables are SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM; the tracked example env file is pre-filled for Mailpit (localhost, 1025, no credentials, `Harness <no-reply@harness.local>`) and the README documents them with the Mailjet example (in-v3.mailjet.com:587, API key as user, secret as password) (D20).
+- Minor choices: the mailer is not wired into `createApp` yet; the sign-up verification feature wires it when it consumes it (D17). The 10 second limit is an overall deadline around the send, adjustable in code but not through an env var so the timeout test runs in milliseconds, because nodemailer's connection, greeting and socket timeouts add up past 10 seconds (D19). The variables are SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM; the tracked dev env file (apps/api/.env.development) is pre-filled for Mailpit (localhost, 1025, no credentials, `Harness <no-reply@harness.local>`) and the README documents them with the Mailjet example (in-v3.mailjet.com:587, API key as user, secret as password) (D20).
 - Details: the From address is a setting, with a Mailpit-friendly dev default, because the production domain is unknown (D9). A message holds one recipient, a subject and a plain-text body (D10). The success signal is a test that sends a real email to Mailpit and checks it arrived, skipped when Mailpit is not configured like the database suites, plus the API refusing to start on bad SMTP config (D6).
 
 ## Rationale
@@ -57,3 +57,4 @@ SMTP keeps the vendor swappable and Mailpit shows real emails locally without a 
 |---|---|
 | 2026-12-03 | Created |
 | 2026-12-03 | Refined with the implementation decisions of the plan |
+| 2026-12-03 | The Mailpit values moved from apps/api/.env.example to the tracked apps/api/.env.development (ADR-0008 History) |
