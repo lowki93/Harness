@@ -12,6 +12,7 @@ struct AuthErrorFormatter {
     enum Context {
         case logIn
         case signUp
+        case verify
     }
 
     /// Errors that cannot happen on the screen (an expired session while signing up) read as unexpected.
@@ -24,6 +25,9 @@ struct AuthErrorFormatter {
         case (.signUp, .invalidInput): localized("auth.error.invalidSignUpInput")
         case (.signUp, .emailTaken): localized("auth.error.emailTaken")
         case (.signUp, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.verify, .incorrectCode): localized("auth.error.incorrectCode")
+        case (.verify, .codeExpired): localized("auth.error.codeExpired")
+        case (.verify, .tooManyAttempts): localized("auth.error.tooManyAttempts")
         default: localized("auth.error.unexpected")
         }
     }

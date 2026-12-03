@@ -3,24 +3,126 @@ import Testing
 @testable import Harness
 
 struct AuthNetworkServiceTests {
-    @Test func givenSessionFixture_whenSignUp_thenReturnsSessionAndSendsEndpoint() async throws {
-        let client = APIClientMock(result: .success(try Fixture.data("session")))
+    @Test func givenVerificationRequiredFixture_whenSignUp_thenReturnsThePendingVerificationAndSendsEndpoint() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("verification-required")), statusCode: 201)
         let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
 
-        let session = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+        let pending = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
 
-        #expect(session == Session(token: "tok_abc123", email: "ada@example.com"))
+        #expect(pending == PendingVerification(email: "ada@example.com", token: "vt_abc123"))
         #expect(await client.endpoints as? [AuthEndpoint] == [.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))])
     }
 
-    @Test func givenSessionFixture_whenLogIn_thenReturnsSessionAndSendsEndpoint() async throws {
-        let client = APIClientMock(result: .success(try Fixture.data("session")))
+    @Test func givenSessionFixtureWith200_whenLogIn_thenReturnsTheSessionAndSendsEndpoint() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("session")), statusCode: 200)
         let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
 
-        let session = try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+        let result = try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
 
-        #expect(session.token == "tok_abc123")
+        #expect(result == .session(Session(token: "tok_abc123", email: "ada@example.com")))
         #expect(await client.endpoints as? [AuthEndpoint] == [.logIn(email: .fixture("a@b.co"), password: "secret123")])
+    }
+
+    @Test func givenVerificationRequiredFixtureWith202_whenLogIn_thenReturnsVerificationRequired() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("verification-required")), statusCode: 202)
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        let result = try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+
+        #expect(result == .verificationRequired(PendingVerification(email: "ada@example.com", token: "vt_abc123")))
+    }
+
+    @Test func givenSessionBodyWith202_whenLogIn_thenThrowsUnexpected() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("session")), statusCode: 202)
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.unexpected) {
+            _ = try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+        }
+    }
+
+    @Test func givenSessionFixture_whenVerify_thenReturnsTheSessionAndSendsEndpoint() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("session")))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+        let code = try #require(VerificationCode("482971"))
+
+        let session = try await sut.verify(token: "vt_abc123", code: code)
+
+        #expect(session == Session(token: "tok_abc123", email: "ada@example.com"))
+        #expect(await client.endpoints as? [AuthEndpoint] == [.verify(token: "vt_abc123", code: code)])
+    }
+
+    @Test(arguments: [
+        (400, "incorrect_code", AuthError.incorrectCode),
+        (400, "code_expired", AuthError.codeExpired),
+        (400, "invalid_input", AuthError.invalidInput),
+        (401, "unauthenticated", AuthError.signedOut),
+        (429, "too_many_attempts", AuthError.tooManyAttempts),
+        (500, nil, AuthError.unexpected),
+    ] as [(Int, String?, AuthError)])
+    func givenHTTPFailure_whenVerify_thenMapsToAuthError(status: Int, code: String?, expected: AuthError) async throws {
+        let client = APIClientMock(result: .failure(.httpStatus(status, code: code)))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: expected) {
+            _ = try await sut.verify(token: "vt_abc123", code: try #require(VerificationCode("482971")))
+        }
+    }
+
+    @Test(arguments: [
+        ("error-incorrect-code", AuthError.incorrectCode),
+        ("error-code-expired", AuthError.codeExpired),
+    ] as [(String, AuthError)])
+    func givenErrorFixture_whenVerify_thenMapsItsCode(fixture: String, expected: AuthError) async throws {
+        let code = try JSONDecoder().decode(ErrorAPIModel.self, from: Fixture.data(fixture)).code
+        let client = APIClientMock(result: .failure(.httpStatus(400, code: code)))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: expected) {
+            _ = try await sut.verify(token: "vt_abc123", code: try #require(VerificationCode("482971")))
+        }
+    }
+
+    @Test func givenTransportFailure_whenVerify_thenThrowsTransport() async throws {
+        let client = APIClientMock(result: .failure(.transport(URLError(.notConnectedToInternet))))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.transport) {
+            _ = try await sut.verify(token: "vt_abc123", code: try #require(VerificationCode("482971")))
+        }
+    }
+
+    @Test func givenNoContent_whenResendVerification_thenSendsTheEndpoint() async throws {
+        let client = APIClientMock(result: .success(Data()), statusCode: 204)
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        try await sut.resendVerification(token: "vt_abc123")
+
+        #expect(await client.endpoints as? [AuthEndpoint] == [.resendVerification(token: "vt_abc123")])
+    }
+
+    @Test(arguments: [
+        (401, "unauthenticated", AuthError.signedOut),
+        (429, "too_many_attempts", AuthError.tooManyAttempts),
+        (400, "invalid_input", AuthError.invalidInput),
+        (500, nil, AuthError.unexpected),
+    ] as [(Int, String?, AuthError)])
+    func givenHTTPFailure_whenResendVerification_thenMapsToAuthError(status: Int, code: String?, expected: AuthError) async {
+        let client = APIClientMock(result: .failure(.httpStatus(status, code: code)))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: expected) {
+            try await sut.resendVerification(token: "vt_abc123")
+        }
+    }
+
+    @Test func givenTransportFailure_whenResendVerification_thenThrowsTransport() async {
+        let client = APIClientMock(result: .failure(.transport(URLError(.timedOut))))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.transport) {
+            try await sut.resendVerification(token: "vt_abc123")
+        }
     }
 
     @Test func givenNoContent_whenLogOut_thenSendsLogOutEndpoint() async throws {
@@ -78,7 +180,7 @@ struct AuthNetworkServiceTests {
     }
 
     @Test func givenMalformedBody_whenLogIn_thenThrowsUnexpected() async {
-        let client = APIClientMock(result: .success(Data("{}".utf8)))
+        let client = APIClientMock(result: .success(Data("{}".utf8)), statusCode: 200)
         let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
 
         await #expect(throws: AuthError.unexpected) {

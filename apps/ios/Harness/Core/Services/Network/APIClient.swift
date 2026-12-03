@@ -1,8 +1,21 @@
 import Foundation
 
+/// A 2xx answer: the raw body and the status, which tells log in apart (`200` session, `202` code to enter, D30).
+struct APIResponse: Sendable, Equatable {
+    let data: Data
+    let statusCode: Int
+}
+
 /// Sends requests and returns the raw response body. Decoding is the job of the network services.
 protocol APIClient: Sendable {
-    func send(_ endpoint: some Endpoint) async throws(APIError) -> Data
+    func response(for endpoint: some Endpoint) async throws(APIError) -> APIResponse
+}
+
+extension APIClient {
+    /// The body only, for the calls whose status carries no meaning.
+    func send(_ endpoint: some Endpoint) async throws(APIError) -> Data {
+        try await response(for: endpoint).data
+    }
 }
 
 struct DefaultAPIClient: APIClient {
@@ -16,7 +29,7 @@ struct DefaultAPIClient: APIClient {
         self.tokenProvider = tokenProvider
     }
 
-    func send(_ endpoint: some Endpoint) async throws(APIError) -> Data {
+    func response(for endpoint: some Endpoint) async throws(APIError) -> APIResponse {
         let request = try await makeRequest(for: endpoint)
         let data: Data
         let response: URLResponse
@@ -37,7 +50,7 @@ struct DefaultAPIClient: APIClient {
             let code = (try? JSONDecoder().decode(ErrorAPIModel.self, from: data))?.code
             throw .httpStatus(httpResponse.statusCode, code: code)
         }
-        return data
+        return APIResponse(data: data, statusCode: httpResponse.statusCode)
     }
 }
 
