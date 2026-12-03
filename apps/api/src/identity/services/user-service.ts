@@ -3,17 +3,24 @@ import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
 import type { User } from "../domain/user"
 import type { UserRepository } from "../repositories/user-repository"
-import type { SessionService } from "./session-service"
 import { createSignUpThrottle } from "./throttle"
+import type { VerificationService } from "./verification-service"
 
 export interface UserServiceDependencies {
   readonly users: UserRepository
-  readonly sessionService: SessionService
+  readonly verification: VerificationService
   readonly now: () => Date
 }
 
-export const createUserService = ({ users, sessionService, now }: UserServiceDependencies) => {
+export const createUserService = ({ users, verification, now }: UserServiceDependencies) => {
   const signUpThrottle = createSignUpThrottle(now)
+
+  // An unverified holder keeps its id and gets the new password (D9); otherwise a new user is created.
+  const signUpUser = async (existing: User | undefined, email: string, passwordHash: string) => {
+    if (existing === undefined) return users.create({ email, passwordHash, now: now() })
+    await users.replaceUnverifiedPassword({ id: existing.id, passwordHash })
+    return existing
+  }
 
   return {
     // `source` is the connection IP the sign-up throttle keys on (ADR 0012).
@@ -23,12 +30,17 @@ export const createUserService = ({ users, sessionService, now }: UserServiceDep
         return { ok: false, code: "too_many_attempts" } as const
       }
       signUpThrottle.record(source)
+      const normalisedEmail = normaliseEmail(email)
+      const existing = await users.findByEmail(normalisedEmail)
+      if (existing?.verified === true) return { ok: false, code: "email_taken" } as const
+      // Nothing is created or replaced once the send cap is reached (D24).
+      if (!verification.reserveSend(normalisedEmail)) return { ok: false, code: "too_many_attempts" } as const
       const passwordHash = await Bun.password.hash(password, "argon2id")
-      const user = await users.create({ email: normaliseEmail(email), passwordHash, now: now() })
+      const user = await signUpUser(existing, normalisedEmail, passwordHash)
       if (user === "email_taken") return { ok: false, code: "email_taken" } as const
-      const token = await sessionService.open(user.id)
+      const verificationToken = await verification.issue(user)
       logInfo("auth_sign_up", { user_id: user.id })
-      return { ok: true, token, email: user.email } as const
+      return { ok: true, verificationToken, email: user.email } as const
     },
 
     currentUser: (session: AuthenticatedSession): User => ({ id: session.userId, email: session.email }),

@@ -6,6 +6,7 @@ import type { AuthenticatedSession } from "../domain/session"
 import type { SessionRepository } from "../repositories/session-repository"
 import type { UserRepository } from "../repositories/user-repository"
 import { createLogInAttemptThrottle } from "./throttle"
+import type { VerificationService } from "./verification-service"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 export const SESSION_LIFETIME_SECONDS = 30 * 24 * 60 * 60
@@ -14,12 +15,13 @@ const SESSION_LIFETIME_MS = SESSION_LIFETIME_SECONDS * 1000
 export interface SessionServiceDependencies {
   readonly users: UserRepository
   readonly sessions: SessionRepository
+  readonly verification: VerificationService
   readonly now: () => Date
 }
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex")
 
-export const createSessionService = ({ users, sessions, now }: SessionServiceDependencies) => {
+export const createSessionService = ({ users, sessions, verification, now }: SessionServiceDependencies) => {
   const logInThrottle = createLogInAttemptThrottle(now)
   // Verified against when the email is unknown, so a wrong email costs about as much as a wrong password.
   let decoyHash: Promise<string> | undefined
@@ -53,15 +55,32 @@ export const createSessionService = ({ users, sessions, now }: SessionServiceDep
           logInfo("auth_log_in_failed", user === undefined ? {} : { user_id: user.id })
           return { ok: false, code: "unauthenticated" } as const
         }
+        if (!user.verified) {
+          // The password is right: the ticket settles as a success whatever the send cap says (D24).
+          if (!verification.reserveSend(user.email)) {
+            attempt.succeed()
+            return { ok: false, code: "too_many_attempts" } as const
+          }
+          const verificationToken = await verification.issue(user)
+          attempt.succeed()
+          return { ok: true, status: "verification_required", verificationToken, email: user.email } as const
+        }
         const token = await open(user.id)
         attempt.succeed()
         logInfo("auth_log_in_succeeded", { user_id: user.id })
-        return { ok: true, token, email: user.email } as const
+        return { ok: true, status: "signed_in", token, email: user.email } as const
       } catch (error) {
         // A failure of ours (repository down) is not a wrong guess: do not count it.
         attempt.cancel()
         throw error
       }
+    },
+
+    // Confirms the emailed code, then opens a session exactly like log in.
+    verify: async (input: { readonly verificationToken: string; readonly code: string }) => {
+      const result = await verification.verify(input)
+      if (!result.ok) return result
+      return { ok: true, token: await open(result.userId), email: result.email } as const
     },
 
     authenticate: async (token: string | undefined) => {

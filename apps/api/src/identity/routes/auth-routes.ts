@@ -7,6 +7,10 @@ export const SessionResponse = z
   .object({ token: z.string(), email: z.string() })
   .openapi("SessionResponse")
 
+export const VerificationRequiredResponse = z
+  .object({ verificationToken: z.string(), email: z.string() })
+  .openapi("VerificationRequiredResponse")
+
 export const SignUpRequest = z
   .object({
     email: z.string().overwrite(normaliseEmail).max(254).email(),
@@ -22,6 +26,18 @@ export const LogInRequest = z
   })
   .openapi("LogInRequest")
 
+// Trust boundary (D24): exactly six digits, and a token of a bounded size.
+export const VerifyRequest = z
+  .object({
+    verificationToken: z.string().min(1).max(128),
+    code: z.string().regex(/^\d{6}$/),
+  })
+  .openapi("VerifyRequest")
+
+export const ResendVerificationRequest = z
+  .object({ verificationToken: z.string().min(1).max(128) })
+  .openapi("ResendVerificationRequest")
+
 export const sessionSecurity = [{ bearerAuth: [] }, { cookieAuth: [] }]
 
 export const signUpRoute = createRoute({
@@ -30,12 +46,12 @@ export const signUpRoute = createRoute({
   request: { body: { required: true, content: { "application/json": { schema: SignUpRequest } } } },
   responses: {
     201: {
-      description: "The user was created and the caller is signed in",
-      content: { "application/json": { schema: SessionResponse } },
+      description: "The user was created unverified and a code was emailed; no session is opened",
+      content: { "application/json": { schema: VerificationRequiredResponse } },
     },
     400: errorContent("The email or the password is invalid"),
-    409: errorContent("A user already exists with this email"),
-    429: errorContent("Too many sign-ups from this connection"),
+    409: errorContent("A verified user already exists with this email"),
+    429: errorContent("Too many sign-ups from this connection, or too many codes sent to this email"),
   },
 })
 
@@ -48,9 +64,13 @@ export const logInRoute = createRoute({
       description: "The caller is signed in",
       content: { "application/json": { schema: SessionResponse } },
     },
+    202: {
+      description: "The password is right but the email is not verified; a new code was emailed",
+      content: { "application/json": { schema: VerificationRequiredResponse } },
+    },
     400: errorContent("The request body is invalid"),
     401: errorContent("The email or the password is wrong"),
-    429: errorContent("Too many failed attempts for this email"),
+    429: errorContent("Too many failed attempts for this email, or too many codes sent to it"),
   },
 })
 
@@ -61,5 +81,31 @@ export const logOutRoute = createRoute({
   responses: {
     204: { description: "The session was deleted and the cookie cleared" },
     401: errorContent("There is no valid session"),
+  },
+})
+
+export const verifyRoute = createRoute({
+  method: "post",
+  path: "/v1/auth/verify",
+  request: { body: { required: true, content: { "application/json": { schema: VerifyRequest } } } },
+  responses: {
+    200: {
+      description: "The email is verified and the caller is signed in",
+      content: { "application/json": { schema: SessionResponse } },
+    },
+    400: errorContent("The request body is invalid, the code is wrong, or the code expired or ran out of attempts"),
+    401: errorContent("The verification token is unknown or stale"),
+  },
+})
+
+export const resendVerificationRoute = createRoute({
+  method: "post",
+  path: "/v1/auth/verification/resend",
+  request: { body: { required: true, content: { "application/json": { schema: ResendVerificationRequest } } } },
+  responses: {
+    204: { description: "A new code was emailed; the token stays valid" },
+    400: errorContent("The request body is invalid"),
+    401: errorContent("The verification token is unknown or stale"),
+    429: errorContent("Too many codes sent to this email"),
   },
 })

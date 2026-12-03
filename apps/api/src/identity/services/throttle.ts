@@ -121,6 +121,9 @@ const LOG_IN_FAILURE_LIMIT = 5
 const LOG_IN_WINDOW_MS = 15 * MINUTE_MS
 const SIGN_UP_LIMIT = 10
 const SIGN_UP_WINDOW_MS = 60 * MINUTE_MS
+// D21: at most 5 verification emails per address per hour, across sign-up, log in and resend.
+const VERIFICATION_SEND_LIMIT = 5
+const VERIFICATION_SEND_WINDOW_MS = 60 * MINUTE_MS
 // Shared bucket for a caller whose connection IP is unknown: stricter, never open.
 export const UNKNOWN_SOURCE = "unknown"
 
@@ -129,3 +132,6 @@ export const createSignUpThrottle = (now: () => Date) =>
 
 export const createLogInAttemptThrottle = (now: () => Date) =>
   createLogInThrottle({ limit: LOG_IN_FAILURE_LIMIT, windowMs: LOG_IN_WINDOW_MS, blockMs: LOG_IN_WINDOW_MS, now })
+
+export const createVerificationSendThrottle = (now: () => Date) =>
+  createThrottle({ limit: VERIFICATION_SEND_LIMIT, windowMs: VERIFICATION_SEND_WINDOW_MS, now })

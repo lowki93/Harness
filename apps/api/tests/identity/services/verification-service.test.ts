@@ -1,0 +1,81 @@
+import { createHash } from "node:crypto"
+
+import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from "bun:test"
+
+import { codeMatches } from "../../../src/identity/domain/verification"
+import { codeFrom, setup } from "./support"
+
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex")
+const user = { id: "00000000-0000-4000-8000-000000000001", email: "ada@example.com" }
+
+let logged: Mock<typeof console.log>
+beforeEach(() => {
+  logged = spyOn(console, "log").mockImplementation(() => {})
+})
+afterEach(() => {
+  logged.mockRestore()
+})
+
+// The service writes a row per user; a real user row keeps the in-memory state like the database.
+const newUser = async (repositories: ReturnType<typeof setup>) => {
+  const created = await repositories.userRepository.create({ email: user.email, passwordHash: "hash", now: new Date() })
+  if (created === "email_taken") throw new Error("unexpected")
+  return created
+}
+
+describe("VerificationService.issue", () => {
+  test("stores the SHA-256 of the token and of the code, never the raw values", async () => {
+    const harness = setup()
+    const created = await newUser(harness)
+
+    const token = await harness.verification.issue(created)
+
+    const code = codeFrom(harness.sentTo(user.email)[0])
+    expect(code).toMatch(/^\d{6}$/)
+    const row = await harness.emailVerificationRepository.findByTokenHash(sha256(token))
+    expect(row).toMatchObject({ userId: created.id, tokenHash: sha256(token), codeHash: sha256(code) })
+    expect(row?.tokenHash).not.toBe(token)
+    expect(row?.codeHash).not.toBe(code)
+    expect(await harness.emailVerificationRepository.findByTokenHash(token)).toBeUndefined()
+  })
+
+  test("sets the expiry 15 minutes after the send", async () => {
+    const harness = setup()
+    const created = await newUser(harness)
+
+    const token = await harness.verification.issue(created)
+
+    const row = await harness.emailVerificationRepository.findByTokenHash(sha256(token))
+    expect(row?.expiresAt).toEqual(new Date("2026-01-01T00:15:00Z"))
+  })
+})
+
+describe("VerificationService.resend", () => {
+  test("keeps the token, replaces the code hash and resets the attempts", async () => {
+    const harness = setup()
+    const created = await newUser(harness)
+    const token = await harness.verification.issue(created)
+    await harness.verification.verify({ verificationToken: token, code: "not-a-code" })
+    const before = await harness.emailVerificationRepository.findByTokenHash(sha256(token))
+    expect(before?.attempts).toBe(1)
+
+    const result = await harness.verification.resend(token)
+
+    expect(result).toEqual({ ok: true })
+    const after = await harness.emailVerificationRepository.findByTokenHash(sha256(token))
+    expect(after?.attempts).toBe(0)
+    expect(after?.codeHash).toBe(sha256(codeFrom(harness.sentTo(user.email).at(-1))))
+  })
+})
+
+describe("codeMatches", () => {
+  test("accepts the code of the stored hash and rejects another code", () => {
+    expect(codeMatches("123456", sha256("123456"))).toBe(true)
+    expect(codeMatches("123457", sha256("123456"))).toBe(false)
+  })
+
+  test("compares equal-length digests: a stored hash of another length answers false instead of throwing", () => {
+    expect(codeMatches("123456", "abcd")).toBe(false)
+    expect(codeMatches("123456", "")).toBe(false)
+  })
+})
