@@ -94,6 +94,18 @@ describe("LogInPage", () => {
     expect(await request?.json()).toEqual({ email: "Ada@Example.com", password: "correct horse" })
   })
 
+  test("lands on Check your email with that address when the account is not verified yet", async () => {
+    stubApi({ [logInPath]: () => Response.json({ verificationToken: "token-123", email: "ada@example.com" }, { status: 202 }) })
+    renderAt("/login")
+
+    fillAndSubmit("ada@example.com", "correct horse")
+
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument()
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/verify")
+    expect(localStorage).toHaveLength(0)
+  })
+
   test("shows Incorrect email or password on a 401 and keeps the input", async () => {
     stubApi({ [logInPath]: () => Response.json({ code: "unauthenticated" }, { status: 401 }) })
     renderAt("/login")

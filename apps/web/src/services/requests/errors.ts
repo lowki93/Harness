@@ -9,6 +9,8 @@ const knownErrorCodes = {
   session_expired: true,
   email_taken: true,
   too_many_attempts: true,
+  incorrect_code: true,
+  code_expired: true,
   internal_error: true,
 } satisfies Record<ErrorCode, true>
 

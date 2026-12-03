@@ -5,8 +5,17 @@ import { HttpError } from "./requests/errors"
 import { fetchCurrentUser } from "./requests/users"
 import { clearStoredEmail, readStoredEmail, saveStoredEmail } from "./session-storage"
 
+// A sign-up or an unverified log in waiting for its code. In memory only: a refresh drops it (D26).
+export interface PendingVerification {
+  readonly email: string
+  readonly verificationToken: string
+}
+
 interface Session {
   readonly email: string | undefined
+  readonly pending: PendingVerification | undefined
+  readonly startVerification: (pending: PendingVerification) => void
+  readonly clearVerification: () => void
   // Shown on Log in after the session was dropped by the server.
   readonly notice: string | undefined
   readonly signIn: (email: string) => void
@@ -25,6 +34,7 @@ export const useSession = () => {
 export const SessionProvider = ({ children }: { readonly children: ReactNode }) => {
   const [email, setEmail] = useState(readStoredEmail)
   const [notice, setNotice] = useState<string>()
+  const [pending, setPending] = useState<PendingVerification>()
   const queryClient = useQueryClient()
   const [checkAtLaunch, setCheckAtLaunch] = useState(() => email !== undefined)
 
@@ -41,6 +51,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       dropLaunchCheck()
       saveStoredEmail(signedInEmail)
       setNotice(undefined)
+      setPending(undefined)
       setEmail(signedInEmail)
     },
     [dropLaunchCheck],
@@ -55,6 +66,9 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     },
     [dropLaunchCheck],
   )
+
+  const startVerification = useCallback((next: PendingVerification) => setPending(next), [])
+  const clearVerification = useCallback(() => setPending(undefined), [])
 
   const check = useQuery({
     queryKey: ["session"],
@@ -77,6 +91,9 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     signOut(check.error.code === "session_expired" ? sessionExpiredMessage : undefined)
   }, [check.error, signOut])
 
-  const session = useMemo(() => ({ email, notice, signIn, signOut }), [email, notice, signIn, signOut])
+  const session = useMemo(
+    () => ({ email, pending, startVerification, clearVerification, notice, signIn, signOut }),
+    [email, pending, startVerification, clearVerification, notice, signIn, signOut],
+  )
   return <SessionContext value={session}>{children}</SessionContext>
 }

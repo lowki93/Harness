@@ -7,7 +7,7 @@ import { TextField } from "../components/field/TextField"
 import type { CredentialsError } from "../services/credentials-error"
 import { apiErrorMessage, credentialsMessage } from "../services/messages"
 import { logIn } from "../services/requests/auth"
-import { followLink } from "../services/router"
+import { followLink, navigate } from "../services/router"
 import { useSession } from "../services/session"
 
 type Field = "email" | "password"
@@ -20,12 +20,19 @@ const validate = (email: string, password: string): FieldErrors => ({
 })
 
 export const LogInPage = () => {
-  const { signIn, notice } = useSession()
+  const { signIn, startVerification, notice } = useSession()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [edited, setEdited] = useState<ReadonlySet<Field>>(new Set())
   const [shown, setShown] = useState<FieldErrors>({})
-  const mutation = useMutation({ mutationFn: logIn, onSuccess: (account) => signIn(account.email) })
+  const mutation = useMutation({
+    mutationFn: logIn,
+    onSuccess: (outcome) => {
+      if (outcome.status === "signedIn") return signIn(outcome.email)
+      startVerification(outcome)
+      navigate("/verify")
+    },
+  })
 
   const found = validate(email, password)
   const valid = Object.keys(found).length === 0

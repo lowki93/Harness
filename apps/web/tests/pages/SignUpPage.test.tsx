@@ -47,15 +47,20 @@ describe("SignUpPage", () => {
     localStorage.clear()
   })
 
-  test("signs up and lands on the signed-in page with the account email", async () => {
-    const fetch = stubApi({ [signUpPath]: () => Response.json({ token: "secret", email: "ada@example.com" }, { status: 201 }) })
+  test("signs up and lands on Check your email with the address, signed in nowhere and nothing stored", async () => {
+    const fetch = stubApi({
+      [signUpPath]: () => Response.json({ verificationToken: "token-123", email: "ada@example.com" }, { status: 201 }),
+    })
     renderAt("/signup")
 
     fillAndSubmit("ada@example.com", "correct horse", "correct horse")
 
-    expect(await screen.findByText("ada@example.com")).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
-    expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument()
+    expect(screen.getByText("We sent a 6-digit code to")).toBeInTheDocument()
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/verify")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(localStorage).toHaveLength(0)
     expect(await signUpCalls(fetch)[0]?.[0].json()).toEqual({ email: "ada@example.com", password: "correct horse" })
   })
 
