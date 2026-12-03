@@ -47,3 +47,4 @@ JWT: rejected, revocation on log out needs server state anyway.
 |---|---|
 | 2026-11-28 | Created |
 | 2026-11-29 | Routes moved under `/v1` with auth/users names (D37); tables renamed users and user_sessions with user_id, migration 0001 edited in place (D38, D41); test seams per D39, see [0016](0016-api-layering-by-bounded-context-and-versioned-routes.md) |
+| 2026-12-03 | Sign-up email verification, see [0022](0022-signup-email-verification-by-code.md) (D24, D25): sign-up 201 and log in 202 return `{verificationToken, email}` with no session; new `POST /v1/auth/verify` (200 session + cookie, 400 `incorrect_code`, 400 `code_expired`) and `POST /v1/auth/verification/resend` (204, 429); stale token 401 `unauthenticated`; migration 0002 adds `users.email_verified_at` and `email_verifications` (D23) |

@@ -5,7 +5,7 @@
 
 ## Context
 
-[ADR-0010](0010-accounts-email-password-self-sign-up.md) left sign-up unverified because no email existed, so anyone can create a user with an email they do not own. [ADR-0021](0021-email-sending-via-smtp-and-mailpit.md) added the sending path and named verification its first consumer. The work item `signup-email-verification` (D1) closes that risk and gives later features (password reset, email change) an email they can trust. Product and functional behaviour is settled here; the technical design (tables, endpoints, error codes) is settled by the plan.
+[ADR-0010](0010-accounts-email-password-self-sign-up.md) left sign-up unverified because no email existed, so anyone can create a user with an email they do not own. [ADR-0021](0021-email-sending-via-smtp-and-mailpit.md) added the sending path and named verification its first consumer. The work item `signup-email-verification` (D1) closes that risk and gives later features (password reset, email change) an email they can trust. Product and functional behaviour is settled here; the technical design is in the Technical design section below.
 
 ## Decision
 
@@ -14,7 +14,7 @@
 - Sign-up succeeds even if the send fails: the user is created unverified and lands on the code screen, where Resend code is the fallback. No send error is shown, since a timeout (ADR-0021) is unknown, not failed (D7).
 - Log in of an unverified user: right password is refused, a new code is sent (within the send limits) and the client shows the code screen; wrong password gives the usual "Incorrect email or password", so the unverified state is never disclosed without the password (D8).
 - Sign-up with an email held by an unverified user replaces it: new password, earlier codes void, new code sent. Only whoever set the current password can complete verification. An email held by a verified user still gets 409 `email_taken` (D9).
-- Code rules: 6 digits, valid 15 minutes, one active code per user (a new code voids the previous one), 5 wrong attempts burn the code and a new one must be requested (D10). A code submitted for an already verified user is answered like an incorrect code (D17).
+- Code rules: 6 digits, valid 15 minutes, one active code per user (a new code voids the previous one), 5 wrong attempts burn the code and a new one must be requested (D10). A verification token that is stale, because a later sign-up replaced it or the user is already verified, is answered 401 `unauthenticated` and the client returns to log in (D25, which supersedes D17).
 - Send limits: Resend code disabled for 60 s after each send with a countdown; at most 5 sends per email per hour across sign-up, log in and resend; beyond that the existing "Too many attempts, try again later" (D11).
 - A correct code verifies the user for good and opens a session at once, landing on the signed-in screen (D12).
 - Existing users are marked verified by the migration, since only dev users exist (D3).
@@ -22,7 +22,53 @@
 - Known limits: send and attempt counters are in memory per API instance like [ADR-0012](0012-login-and-sign-up-throttling.md), reset on restart; revisit when the API runs on several instances. Sign-up still discloses that a verified email exists (409), the trade-off of ADR-0010 (D16).
 - Out of scope: email change (paused work item 20261202-edit-email-password), password reset, HTML emails and branding, queue and retries, bounce and complaint handling, production deployment and real domain, analytics (D4).
 - Success signal: in dev the email lands in Mailpit, the code verifies the user, then log in succeeds; in tests an unverified user cannot log in (D5).
-- Technical design is not decided here; the plan settles it.
+- Technical design: see the section below (D19-D31).
+
+## Technical design
+
+**Verification token (D19).** Sign-up and log in of an unverified user return an opaque `verificationToken` (`randomBytes(32)` base64url, only its sha256 stored) instead of a session. Clients keep it in memory only and send it with the code and for resend. A new sign-up or unverified log in issues a new token and voids the previous one. Verify never receives the email.
+
+**Data model (D23).** Migration 0002:
+
+- `users.email_verified_at` timestamptz null (non-null means verified), backfilled to `now()` for existing users.
+- `email_verifications`, one row per unverified user: `user_id` primary key references `users` on delete cascade, `token_hash` unique, `code_hash`, `expires_at`, `attempts`.
+- A new code replaces the row; a successful verify deletes it.
+- The code comes from `crypto.randomInt`, is stored as sha256 and compared in constant time.
+
+**Contract (D24, D25).** Detail of the ADR-0014 changes:
+
+| Route | Result |
+|---|---|
+| `POST /v1/auth/sign-up` | 201 `{verificationToken, email}`, no cookie and no session token; 400, 409 unchanged |
+| `POST /v1/auth/log-in` | 200 `SessionResponse` when verified; 202 `{verificationToken, email}` for an unverified user with the right password; rest unchanged |
+| `POST /v1/auth/verify` `{verificationToken, code}` | 200 `SessionResponse` + cookie; 400 `incorrect_code`; 400 `code_expired` (expired or burnt) |
+| `POST /v1/auth/verification/resend` `{verificationToken}` | 204; 429 `too_many_attempts` |
+
+- Hourly send cap reached at sign-up or log in: 429 `too_many_attempts`, and the user is neither created nor replaced.
+- A stale token on verify or resend: 401 `unauthenticated`; the client returns to log in.
+- New error codes: `incorrect_code`, `code_expired`. A 2xx keeps error bodies as `{code}` only.
+
+**Sending (D20).** The service starts the send without awaiting it; the mailer never throws and logs `mail_send_failed` itself. Known limit: an API restart during a send loses that email and the user resends; revisit with a queue.
+
+**Throttling (D21).** Server: at most 5 sends per email per hour across sign-up, log in and resend, with the existing in-memory `createThrottle`. Client: the 60 s resend cooldown, not re-checked by the server. Wrong attempts are counted in the code's database row, so they survive restarts.
+
+**API code split (D27).**
+
+- New `identity/services/verification-service`: issue token and code, write the row, fire-and-forget send; verify; resend.
+- New `EmailVerificationRepository` port, Kysely adapter, in-memory fake in the shared fake state, and contract suite.
+- `UserRepository` gains `findById`, `replaceUnverifiedPassword`, `markVerified`.
+- The mailer is injected into `createApp` and `registerIdentity`; `index.ts` builds `createSmtpMailer`; stubs in `generate-openapi.ts`.
+
+**Concurrency (D29).** A concurrent sign-up on the same email hits the unique constraint and returns 409 `email_taken`; a retry goes through the unverified-replace path. No transaction.
+
+**Clients (D26, D30).**
+
+- Pending verification (email and token) lives in memory only: web in the session context, never localStorage, with a `/verify` route; iOS and Android in `AuthRepository` with a `checkEmail` route. A refresh or app kill returns to log in.
+- Web discriminates the two response shapes by key (`token` vs `verificationToken`); iOS and Android by status 200 vs 202. The repository result is an enum `signedIn | verificationRequired(email)`.
+
+**Observability (D28).** `auth_verification_sent {user_id}`, `auth_verification_succeeded {user_id}`, `auth_verification_failed {user_id, reason: incorrect|expired}`, `auth_throttled {action: verification_send}`. Ids only; never email, code or token.
+
+**Tests (D22).** Existing seams: API route tests on `createApp` with in-memory repositories and the in-memory mailer, reading the code from the received email; a contract suite for the new repository on the fake and on Postgres; client page and ViewModel tests with the existing mocks and an injected clock for the countdown.
 
 ## Rationale
 
@@ -49,3 +95,4 @@ A flag or banner alone leaves the email-squatting risk open, and a grace period 
 | Date | Change |
 |---|---|
 | 2026-12-03 | Created |
+| 2026-12-03 | Added Technical design (D19-D31): verification token, data model, contract, throttling, code split, logs; stale token answers 401 per D25 (supersedes D17) |
