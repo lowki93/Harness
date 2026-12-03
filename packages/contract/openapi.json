@@ -59,10 +59,10 @@
           "database"
         ]
       },
-      "SessionResponse": {
+      "VerificationRequiredResponse": {
         "type": "object",
         "properties": {
-          "token": {
+          "verificationToken": {
             "type": "string"
           },
           "email": {
@@ -70,7 +70,7 @@
           }
         },
         "required": [
-          "token",
+          "verificationToken",
           "email"
         ]
       },
@@ -85,6 +85,8 @@
               "session_expired",
               "email_taken",
               "too_many_attempts",
+              "incorrect_code",
+              "code_expired",
               "internal_error"
             ]
           }
@@ -112,6 +114,21 @@
           "password"
         ]
       },
+      "SessionResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "email"
+        ]
+      },
       "LogInRequest": {
         "type": "object",
         "properties": {
@@ -129,6 +146,37 @@
         "required": [
           "email",
           "password"
+        ]
+      },
+      "VerifyRequest": {
+        "type": "object",
+        "properties": {
+          "verificationToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": [
+          "verificationToken",
+          "code"
+        ]
+      },
+      "ResendVerificationRequest": {
+        "type": "object",
+        "properties": {
+          "verificationToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "verificationToken"
         ]
       },
       "CurrentUserResponse": {
@@ -186,11 +234,11 @@
         },
         "responses": {
           "201": {
-            "description": "The user was created and the caller is signed in",
+            "description": "The user was created unverified and a code was emailed; no session is opened",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionResponse"
+                  "$ref": "#/components/schemas/VerificationRequiredResponse"
                 }
               }
             }
@@ -206,7 +254,7 @@
             }
           },
           "409": {
-            "description": "A user already exists with this email",
+            "description": "A verified user already exists with this email",
             "content": {
               "application/json": {
                 "schema": {
@@ -216,7 +264,7 @@
             }
           },
           "429": {
-            "description": "Too many sign-ups from this connection",
+            "description": "Too many sign-ups from this connection, or too many codes sent to this email",
             "content": {
               "application/json": {
                 "schema": {
@@ -251,6 +299,16 @@
               }
             }
           },
+          "202": {
+            "description": "The password is right but the email is not verified; a new code was emailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationRequiredResponse"
+                }
+              }
+            }
+          },
           "400": {
             "description": "The request body is invalid",
             "content": {
@@ -272,7 +330,102 @@
             }
           },
           "429": {
-            "description": "Too many failed attempts for this email",
+            "description": "Too many failed attempts for this email, or too many codes sent to it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/verify": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The email is verified and the caller is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid, the code is wrong, or the code expired or ran out of attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The verification token is unknown or stale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/verification/resend": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendVerificationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "A new code was emailed; the token stays valid"
+          },
+          "400": {
+            "description": "The request body is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The verification token is unknown or stale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many codes sent to this email",
             "content": {
               "application/json": {
                 "schema": {
