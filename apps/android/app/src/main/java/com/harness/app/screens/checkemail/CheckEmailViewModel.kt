@@ -50,6 +50,11 @@ internal class CheckEmailViewModel(
     private val mutableState = MutableStateFlow(CheckEmailUiState(email = repository.pendingVerification?.email.orEmpty()))
     val state: StateFlow<CheckEmailUiState> = mutableState.asStateFlow()
 
+    // A code was just sent to reach this screen, so Resend code waits 60 s from the start (D11).
+    init {
+        startCountdown()
+    }
+
     /** Keeps the digits of what was typed, pasted or autofilled, at most six (AC4, D18). */
     fun onCodeChange(input: String) =
         mutableState.update { it.copy(code = VerificationCode.sanitize(input), codeError = null) }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -200,15 +201,37 @@ class CheckEmailViewModelTests {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()
 
-        @Test
-        fun givenTheScreenJustShown_thenResendIsAvailable() {
-            assertTrue(CheckEmailViewModel(repository(), NavigatorMock()).state.value.canResend)
+        /** Lets the entry countdown run out, so Resend code is available again. */
+        private fun TestScope.waitForResendToBecomeAvailable() {
+            advanceTimeBy(60_000)
+            runCurrent()
         }
 
         @Test
-        fun givenResend_thenRequestsANewCodeAndStartsTheCountdown() = runTest {
+        fun givenTheScreenJustShown_thenTheCountdownIsRunningAndResendIsNotAvailable() {
+            val state = CheckEmailViewModel(repository(), NavigatorMock()).state.value
+
+            assertEquals(60, state.resendSeconds)
+            assertFalse(state.canResend)
+            assertEquals(CountdownAnnouncement.Started, state.countdownAnnouncement)
+        }
+
+        @Test
+        fun givenTheScreenJustShown_whenResending_thenSendsNothing() = runTest {
             val repository = repository()
             val viewModel = CheckEmailViewModel(repository, NavigatorMock())
+
+            viewModel.resend()
+
+            assertTrue(repository.calls.isEmpty())
+        }
+
+        @Test
+        fun givenTheEntryCountdownEnded_whenResending_thenRequestsANewCodeAndStartsTheCountdown() = runTest {
+            val repository = repository()
+            val viewModel = CheckEmailViewModel(repository, NavigatorMock())
+            waitForResendToBecomeAvailable()
+            assertTrue(viewModel.state.value.canResend)
 
             viewModel.resend()
 
@@ -222,6 +245,7 @@ class CheckEmailViewModelTests {
         fun givenTheCountdownRunning_whenResendingAgain_thenSendsNothing() = runTest {
             val repository = repository()
             val viewModel = CheckEmailViewModel(repository, NavigatorMock())
+            waitForResendToBecomeAvailable()
             viewModel.resend()
 
             viewModel.resend()
@@ -232,7 +256,6 @@ class CheckEmailViewModelTests {
         @Test
         fun givenTheCountdown_whenTimePasses_thenTicksEverySecondAndEndsAfterSixtySeconds() = runTest {
             val viewModel = CheckEmailViewModel(repository(), NavigatorMock())
-            viewModel.resend()
 
             advanceTimeBy(1_000)
             runCurrent()
@@ -258,22 +281,19 @@ class CheckEmailViewModelTests {
             }
 
             runCurrent()
-
-            viewModel.resend()
-            runCurrent()
             advanceTimeBy(60_000)
             runCurrent()
 
-            assertEquals(listOf(null, CountdownAnnouncement.Started, CountdownAnnouncement.Ended), announcements)
+            assertEquals(listOf(CountdownAnnouncement.Started, CountdownAnnouncement.Ended), announcements)
         }
 
         @Test
         fun givenTheCountdownEnded_whenResendingAgain_thenStartsANewOne() = runTest {
             val repository = repository()
             val viewModel = CheckEmailViewModel(repository, NavigatorMock())
+            waitForResendToBecomeAvailable()
             viewModel.resend()
-            advanceTimeBy(60_000)
-            runCurrent()
+            waitForResendToBecomeAvailable()
 
             viewModel.resend()
 
@@ -283,20 +303,24 @@ class CheckEmailViewModelTests {
         }
 
         @Test
-        fun givenTooManyAttempts_whenResending_thenSetsTheBannerAndStartsNoCountdown() = runTest {
+        fun givenTooManyAttempts_whenResending_thenSetsTheBannerAndStartsNoNewCountdown() = runTest {
             val viewModel = CheckEmailViewModel(repository(Result.failure(AuthError.TooManyAttempts)), NavigatorMock())
+
+            waitForResendToBecomeAvailable()
 
             viewModel.resend()
 
             assertEquals(AuthError.TooManyAttempts, viewModel.state.value.error)
             assertEquals(0, viewModel.state.value.resendSeconds)
-            assertNull(viewModel.state.value.countdownAnnouncement)
+            assertEquals(CountdownAnnouncement.Ended, viewModel.state.value.countdownAnnouncement)
         }
 
         @Test
         fun givenTransportError_whenResending_thenSetsTheBannerAndStaysOnTheScreen() = runTest {
             val navigator = NavigatorMock<AuthRoute>()
             val viewModel = CheckEmailViewModel(repository(Result.failure(AuthError.Transport)), navigator)
+
+            waitForResendToBecomeAvailable()
 
             viewModel.resend()
 
@@ -308,6 +332,8 @@ class CheckEmailViewModelTests {
         fun givenAStaleToken_whenResending_thenPopsToLogIn() = runTest {
             val navigator = NavigatorMock<AuthRoute>()
             val viewModel = CheckEmailViewModel(repository(Result.failure(AuthError.SignedOut)), navigator)
+
+            waitForResendToBecomeAvailable()
 
             viewModel.resend()
 
@@ -321,6 +347,7 @@ class CheckEmailViewModelTests {
             viewModel.onCodeChange("123456")
             viewModel.verify()
             assertEquals(AuthError.CodeExpired, viewModel.state.value.codeError)
+            waitForResendToBecomeAvailable()
 
             viewModel.resend()
 
