@@ -41,7 +41,7 @@ export const createUserService = ({ users, verification, now }: UserServiceDepen
       const passwordHash = await Bun.password.hash(password, "argon2id")
       const user = await signUpUser(existing, normalisedEmail, passwordHash)
       if (user === "email_taken") return { ok: false, code: "email_taken" } as const
-      const verificationToken = await verification.issue(user)
+      const verificationToken = await verification.issue({ ...user, passwordHash })
       logInfo("auth_sign_up", { user_id: user.id })
       return { ok: true, verificationToken, email: user.email } as const
     },

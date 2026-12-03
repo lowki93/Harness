@@ -162,6 +162,33 @@ describe("UserService.signUp re-sign-up of an unverified email", () => {
   })
 })
 
+describe("UserService.signUp racing another re-sign-up", () => {
+  test("the sign-up whose password was replaced answers unauthenticated and the other token verifies", async () => {
+    const harness = setup()
+    await harness.userService.signUp({ ...credentials, source })
+    const replace = harness.userRepository.replaceUnverifiedPassword
+    let inner: Awaited<ReturnType<typeof harness.userService.signUp>> | undefined
+    Object.assign(harness.userRepository, {
+      replaceUnverifiedPassword: async (input: Parameters<typeof replace>[0]) => {
+        Object.assign(harness.userRepository, { replaceUnverifiedPassword: replace })
+        const replaced = await replace(input)
+        inner = await harness.userService.signUp({ email: credentials.email, password: "third one123", source })
+        return replaced
+      },
+    })
+    const sentBefore = harness.sent.length
+
+    const outer = await harness.userService.signUp({ email: credentials.email, password: "another one1", source })
+
+    if (!outer.ok || inner === undefined || !inner.ok) throw new Error("unexpected")
+    const innerCode = codeFrom(harness.sent[sentBefore])
+    const outerAttempt = await harness.sessionService.verify({ verificationToken: outer.verificationToken, code: innerCode })
+    const innerAttempt = await harness.sessionService.verify({ verificationToken: inner.verificationToken, code: innerCode })
+    expect(outerAttempt).toEqual({ ok: false, code: "unauthenticated" })
+    expect(innerAttempt.ok).toBe(true)
+  })
+})
+
 describe("UserService.currentUser", () => {
   test("returns the id and email of the authenticated session", async () => {
     const { signUpAndVerify, userService, sessionService } = setup()

@@ -12,5 +12,4 @@ export interface UserRepository {
   readonly findById: (id: string) => Promise<UserWithPasswordHash | undefined>
   // Only the holder of an unconfirmed address can be replaced (D9): false when no row was updated (verified user).
   readonly replaceUnverifiedPassword: (input: { readonly id: string; readonly passwordHash: string }) => Promise<boolean>
-  readonly markVerified: (input: { readonly id: string; readonly now: Date }) => Promise<void>
 }
