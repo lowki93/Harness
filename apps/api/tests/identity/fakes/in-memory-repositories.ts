@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 
 import type { SessionRepository } from "../../../src/identity/repositories/session-repository"
 import type { EmailVerificationRepository } from "../../../src/identity/repositories/email-verification-repository"
-import type { StoredVerification } from "../../../src/identity/domain/verification"
+import { isUsable, MAX_CODE_ATTEMPTS, type StoredVerification } from "../../../src/identity/domain/verification"
 import type { UserRepository } from "../../../src/identity/repositories/user-repository"
 import type { UserWithPasswordHash } from "../../../src/identity/domain/user"
 
@@ -36,7 +36,9 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     findById: async (id) => users.get(id),
     replaceUnverifiedPassword: async ({ id, passwordHash }) => {
       const user = users.get(id)
-      if (user !== undefined && !user.verified) users.set(id, { ...user, passwordHash })
+      if (user === undefined || user.verified) return false
+      users.set(id, { ...user, passwordHash })
+      return true
     },
     markVerified: async ({ id }) => {
       const user = users.get(id)
@@ -71,9 +73,23 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       verifications.set(userId, { userId, tokenHash, codeHash, expiresAt, attempts: 0 })
     },
     findByTokenHash: async (tokenHash) => [...verifications.values()].find((row) => row.tokenHash === tokenHash),
-    recordFailedAttempt: async (userId) => {
-      const row = verifications.get(userId)
-      if (row !== undefined) verifications.set(userId, { ...row, attempts: row.attempts + 1 })
+    // No await inside: the whole step is atomic, like the single SQL statement of the Kysely adapter.
+    consumeAttempt: async (tokenHash, now) => {
+      const row = [...verifications.values()].find((candidate) => candidate.tokenHash === tokenHash)
+      if (row === undefined) return { status: "unknown" }
+      if (!isUsable(row, now)) return { status: "unusable", userId: row.userId }
+      const verification = { ...row, attempts: row.attempts + 1 }
+      verifications.set(row.userId, verification)
+      return { status: "reserved", verification }
+    },
+    consumeAndVerify: async ({ tokenHash, now }) => {
+      const row = [...verifications.values()].find((candidate) => candidate.tokenHash === tokenHash)
+      const user = row === undefined ? undefined : users.get(row.userId)
+      if (row === undefined || user === undefined || row.attempts > MAX_CODE_ATTEMPTS || now.getTime() >= row.expiresAt.getTime())
+        return undefined
+      verifications.delete(row.userId)
+      users.set(user.id, { ...user, verified: true })
+      return { userId: user.id, email: user.email }
     },
     delete: async (userId) => {
       verifications.delete(userId)

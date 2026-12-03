@@ -57,12 +57,13 @@ export const createUserDatabase = (database: Kysely<Database>): UserRepository =
   },
 
   replaceUnverifiedPassword: async ({ id, passwordHash }) => {
-    await database
+    const result = await database
       .updateTable("users")
       .set({ password_hash: passwordHash })
       .where("id", "=", id)
       .where("email_verified_at", "is", null)
-      .execute()
+      .executeTakeFirst()
+    return result.numUpdatedRows > 0n
   },
 
   markVerified: async ({ id, now }) => {

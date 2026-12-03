@@ -15,11 +15,14 @@ export interface UserServiceDependencies {
 export const createUserService = ({ users, verification, now }: UserServiceDependencies) => {
   const signUpThrottle = createSignUpThrottle(now)
 
-  // An unverified holder keeps its id and gets the new password (D9); otherwise a new user is created.
+  // An unverified holder keeps its id and gets the new password (D9); otherwise a new user is created. The pending
+  // code is cancelled before the password changes, so an old code can no longer verify the account with the new
+  // password; "email_taken" when the holder got verified meanwhile.
   const signUpUser = async (existing: User | undefined, email: string, passwordHash: string) => {
     if (existing === undefined) return users.create({ email, passwordHash, now: now() })
-    await users.replaceUnverifiedPassword({ id: existing.id, passwordHash })
-    return existing
+    await verification.cancelPending(existing.id)
+    const replaced = await users.replaceUnverifiedPassword({ id: existing.id, passwordHash })
+    return replaced ? existing : "email_taken"
   }
 
   return {

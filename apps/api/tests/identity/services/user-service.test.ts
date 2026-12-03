@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 
 import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from "bun:test"
 
-import { credentials, DAY, setup, source } from "./support"
+import { codeFrom, credentials, DAY, setup, source } from "./support"
 
 let logged: Mock<typeof console.log>
 beforeEach(() => {
@@ -96,6 +96,69 @@ describe("UserService.signUp", () => {
     const result = await userService.signUp({ email: "user10@example.com", password: "correct horse", source })
 
     expect(result.ok).toBe(true)
+  })
+})
+
+describe("UserService.signUp re-sign-up of an unverified email", () => {
+  test("voids the old token and code: only the newest sign-up can verify", async () => {
+    const harness = setup()
+    const first = await harness.userService.signUp({ ...credentials, source })
+    const firstCode = codeFrom(harness.sentTo(credentials.email).at(-1))
+    const second = await harness.userService.signUp({ email: credentials.email, password: "another one1", source })
+    if (!first.ok || !second.ok) throw new Error("unexpected")
+    const secondCode = codeFrom(harness.sentTo(credentials.email).at(-1))
+
+    const oldAttempt = await harness.sessionService.verify({ verificationToken: first.verificationToken, code: firstCode })
+    const newAttempt = await harness.sessionService.verify({ verificationToken: second.verificationToken, code: secondCode })
+
+    expect(oldAttempt).toEqual({ ok: false, code: "unauthenticated" })
+    expect(newAttempt.ok).toBe(true)
+  })
+
+  test("a verify of the old token that lands in the middle of the re-sign-up answers unauthenticated and leaves the user unverified", async () => {
+    const harness = setup()
+    const first = await harness.userService.signUp({ ...credentials, source })
+    if (!first.ok) throw new Error("unexpected")
+    const firstCode = codeFrom(harness.sentTo(credentials.email).at(-1))
+    const replace = harness.userRepository.replaceUnverifiedPassword
+    let interleaved: Awaited<ReturnType<typeof harness.sessionService.verify>> | undefined
+    Object.assign(harness.userRepository, {
+      replaceUnverifiedPassword: async (input: Parameters<typeof replace>[0]) => {
+        interleaved = await harness.sessionService.verify({ verificationToken: first.verificationToken, code: firstCode })
+        return replace(input)
+      },
+    })
+
+    const second = await harness.userService.signUp({ email: credentials.email, password: "another one1", source })
+
+    expect(second.ok).toBe(true)
+    expect(interleaved).toEqual({ ok: false, code: "unauthenticated" })
+    const stored = await harness.userRepository.findByEmail(credentials.email)
+    expect(stored?.verified).toBe(false)
+    expect(await Bun.password.verify("another one1", stored?.passwordHash ?? "")).toBe(true)
+  })
+
+  test("answers email_taken and sends no code when the owner verified in the middle of the request", async () => {
+    const harness = setup()
+    const first = await harness.userService.signUp({ ...credentials, source })
+    if (!first.ok) throw new Error("unexpected")
+    const firstCode = codeFrom(harness.sentTo(credentials.email).at(-1))
+    const find = harness.userRepository.findByEmail
+    Object.assign(harness.userRepository, {
+      findByEmail: async (email: string) => {
+        const stale = await find(email)
+        await harness.sessionService.verify({ verificationToken: first.verificationToken, code: firstCode })
+        return stale
+      },
+    })
+    const sentBefore = harness.sent.length
+
+    const second = await harness.userService.signUp({ email: credentials.email, password: "another one1", source })
+
+    expect(second).toEqual({ ok: false, code: "email_taken" })
+    expect(harness.sent).toHaveLength(sentBefore)
+    const stored = await harness.userRepository.findByEmail(credentials.email)
+    expect(await Bun.password.verify(credentials.password, stored?.passwordHash ?? "")).toBe(true)
   })
 })
 

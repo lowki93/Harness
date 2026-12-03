@@ -10,7 +10,7 @@ export interface UserRepository {
   }) => Promise<User | "email_taken">
   readonly findByEmail: (email: string) => Promise<UserWithPasswordHash | undefined>
   readonly findById: (id: string) => Promise<UserWithPasswordHash | undefined>
-  // No-op on a verified user: only the holder of an unconfirmed address can be replaced (D9).
-  readonly replaceUnverifiedPassword: (input: { readonly id: string; readonly passwordHash: string }) => Promise<void>
+  // Only the holder of an unconfirmed address can be replaced (D9): false when no row was updated (verified user).
+  readonly replaceUnverifiedPassword: (input: { readonly id: string; readonly passwordHash: string }) => Promise<boolean>
   readonly markVerified: (input: { readonly id: string; readonly now: Date }) => Promise<void>
 }
