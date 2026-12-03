@@ -40,7 +40,9 @@ export interface MailConfig {
   readonly tls: MailTls
 }
 
-const SmtpHost = z.string().min(1)
+// Dot-separated labels of letters, digits and inner hyphens (RFC 1123); no scheme, path, port or whitespace.
+const Hostname = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/)
+const SmtpHost = z.union([Hostname, z.ipv4(), z.ipv6()])
 const SmtpPort = z.coerce.number().int().min(1).max(65535)
 // A bare address or "Name <address>"; nodemailer parses the display form.
 const SmtpFrom = z.string().regex(/^(?:[^<>\s@]+@[^<>\s@]+|[^<>]+<[^<>\s@]+@[^<>\s@]+>)$/)
@@ -57,7 +59,7 @@ const optional = (value: string | undefined) => (value === undefined || value ==
 export const parseMailConfig = (env: Record<string, string | undefined>): MailConfig => {
   const host = SmtpHost.safeParse(env["SMTP_HOST"])
   if (!host.success) {
-    throw new Error("SMTP_HOST is missing or invalid: expected a host name (see the README)")
+    throw new Error("SMTP_HOST is missing or invalid: expected a host name or IP address (see the README)")
   }
   const port = SmtpPort.safeParse(env["SMTP_PORT"])
   if (!port.success) {

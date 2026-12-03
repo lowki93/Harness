@@ -66,6 +66,13 @@ describe("parseMailConfig", () => {
   test.each([
     ["SMTP_HOST", { ...valid, SMTP_HOST: undefined }],
     ["SMTP_HOST", { ...valid, SMTP_HOST: "" }],
+    ["SMTP_HOST", { ...valid, SMTP_HOST: "smtp://in-v3.mailjet.com" }],
+    ["SMTP_HOST", { ...valid, SMTP_HOST: "mail example.com" }],
+    ["SMTP_HOST", { ...valid, SMTP_HOST: " localhost" }],
+    ["SMTP_HOST", { ...valid, SMTP_HOST: "localhost " }],
+    ["SMTP_HOST", { ...valid, SMTP_HOST: "mail.example.com/path" }],
+    ["SMTP_HOST", { ...valid, SMTP_HOST: "mail.example.com:587" }],
+    ["SMTP_HOST", { ...valid, SMTP_HOST: "-bad.example.com" }],
     ["SMTP_PORT", { ...valid, SMTP_PORT: undefined }],
     ["SMTP_PORT", { ...valid, SMTP_PORT: "abc" }],
     ["SMTP_PORT", { ...valid, SMTP_PORT: "0" }],
@@ -104,6 +111,7 @@ describe("parseMailConfig", () => {
     ["::1", "1025", "none"],
     ["in-v3.mailjet.com", "587", "required"],
     ["mail.example.com", "25", "required"],
+    ["smtp-relay.brevo.com", "587", "required"],
   ])("derives the TLS mode for %s:%s as %s", (host, port, tls) => {
     expect(parseMailConfig({ ...valid, SMTP_HOST: host, SMTP_PORT: port }).tls).toBe(tls)
   })
