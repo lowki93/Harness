@@ -3,10 +3,16 @@ package com.harness.app.core.services.network.auth
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
+import com.harness.app.core.model.VerificationCode
+import com.harness.app.core.services.network.ApiConfiguration
 import com.harness.app.core.services.network.ApiError
+import com.harness.app.core.services.network.DefaultApiClient
 import com.harness.app.mock.fixtures.fixture
 import com.harness.app.mock.services.network.ApiClientMock
+import com.harness.app.mock.services.network.HttpSessionMock
+import com.harness.app.mock.services.network.TokenProviderMock
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.test.runTest
@@ -21,6 +27,8 @@ private val json = Json { ignoreUnknownKeys = true }
 private val email = Email.parse("ada@example.com")!!
 private val password = Password.new("secret123")!!
 private val expectedSession = Session(token = "tok_abc123", email = "ada@example.com")
+private val expectedPending = PendingVerification(email = "ada@example.com", token = "vtok_abc123")
+private val code = VerificationCode.parse("123456")!!
 
 private fun failingClient(error: Exception) = ApiClientMock(Result.failure(error))
 
@@ -32,19 +40,49 @@ class AuthNetworkServiceTests {
         private val service = DefaultAuthNetworkService(apiClient, json)
 
         @Test
-        fun givenSessionFixture_whenSigningUp_thenReturnsTheSessionAndSendsSignUp() = runTest {
-            val session = service.signUp(email, password)
+        fun givenVerificationFixtureWith201_whenSigningUp_thenReturnsVerificationRequiredAndSendsSignUp() = runTest {
+            val apiClient = ApiClientMock(fixture("verification-required.json"), statusCode = 201)
 
-            assertEquals(expectedSession, session)
+            val result = DefaultAuthNetworkService(apiClient, json).signUp(email, password)
+
+            assertEquals(AuthNetworkResult.VerificationRequired(expectedPending), result)
             assertEquals("/v1/auth/sign-up", apiClient.endpoints.single().path)
         }
 
         @Test
         fun givenSessionFixture_whenLoggingIn_thenReturnsTheSessionAndSendsLogIn() = runTest {
-            val session = service.logIn(email, "secret123")
+            val result = service.logIn(email, "secret123")
+
+            assertEquals(AuthNetworkResult.SignedIn(expectedSession), result)
+            assertEquals("/v1/auth/log-in", apiClient.endpoints.single().path)
+        }
+
+        @Test
+        fun givenVerificationFixtureWith202_whenLoggingIn_thenReturnsVerificationRequired() = runTest {
+            val apiClient = ApiClientMock(fixture("verification-required.json"), statusCode = 202)
+
+            val result = DefaultAuthNetworkService(apiClient, json).logIn(email, "secret123")
+
+            assertEquals(AuthNetworkResult.VerificationRequired(expectedPending), result)
+        }
+
+        @Test
+        fun givenSessionFixture_whenVerifying_thenReturnsTheSessionAndSendsVerify() = runTest {
+            val apiClient = ApiClientMock(fixture("session.json"))
+
+            val session = DefaultAuthNetworkService(apiClient, json).verify("vtok_abc123", code)
 
             assertEquals(expectedSession, session)
-            assertEquals("/v1/auth/log-in", apiClient.endpoints.single().path)
+            assertEquals("/v1/auth/verify", apiClient.endpoints.single().path)
+        }
+
+        @Test
+        fun givenNoContent_whenResending_thenSendsResend() = runTest {
+            val apiClient = ApiClientMock(statusCode = 204)
+
+            DefaultAuthNetworkService(apiClient, json).resendVerification("vtok_abc123")
+
+            assertEquals("/v1/auth/verification/resend", apiClient.endpoints.single().path)
         }
 
         @Test
@@ -77,6 +115,40 @@ class AuthNetworkServiceTests {
 
                 assertEquals("$apiError", expected, error)
             }
+        }
+
+        @Test
+        fun givenCodeErrorFixtures_whenVerifying_thenThrowsIncorrectCodeAndCodeExpired() = runTest {
+            val expectations = mapOf(
+                "error-incorrect-code.json" to AuthError.IncorrectCode,
+                "error-code-expired.json" to AuthError.CodeExpired,
+            )
+            for ((name, expected) in expectations) {
+                val client = DefaultApiClient(
+                    ApiConfiguration("http://10.0.2.2:3000"),
+                    HttpSessionMock(statusCode = 400, body = fixture(name)),
+                    TokenProviderMock(),
+                )
+
+                val error = runCatching { DefaultAuthNetworkService(client, json).verify("vtok_abc123", code) }.exceptionOrNull()
+
+                assertEquals(name, expected, error)
+            }
+        }
+
+        @Test
+        fun givenStaleToken_whenVerifyingOrResending_thenThrowsInvalidCredentials() = runTest {
+            val service = DefaultAuthNetworkService(failingClient(ApiError.HttpStatus(401, "unauthenticated")), json)
+
+            assertEquals(AuthError.InvalidCredentials, runCatching { service.verify("t", code) }.exceptionOrNull())
+            assertEquals(AuthError.InvalidCredentials, runCatching { service.resendVerification("t") }.exceptionOrNull())
+        }
+
+        @Test
+        fun givenSendCap_whenResending_thenThrowsTooManyAttempts() = runTest {
+            val service = DefaultAuthNetworkService(failingClient(ApiError.HttpStatus(429, "too_many_attempts")), json)
+
+            assertEquals(AuthError.TooManyAttempts, runCatching { service.resendVerification("t") }.exceptionOrNull())
         }
 
         @Test

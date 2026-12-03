@@ -1,7 +1,9 @@
 package com.harness.app.core.services.network.auth
 
+import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
@@ -15,6 +17,37 @@ class AuthApiModelTests {
             val model = SessionApiModel(token = "tok_abc123", email = "ada@example.com")
 
             assertEquals(Session(token = "tok_abc123", email = "ada@example.com"), model.toModel())
+        }
+    }
+
+    class VerificationMapping {
+        @Test
+        fun givenVerificationRequiredApiModel_whenMapping_thenKeepsEmailAndToken() {
+            val model = VerificationRequiredApiModel(verificationToken = "vtok_abc123", email = "ada@example.com")
+
+            assertEquals(PendingVerification(email = "ada@example.com", token = "vtok_abc123"), model.toModel())
+        }
+
+        @Test
+        fun givenVerificationRequiredApiModel_whenPrinted_thenHidesTheToken() {
+            val model = VerificationRequiredApiModel(verificationToken = "vtok_abc123", email = "ada@example.com")
+
+            assertFalse(model.toString().contains("vtok_abc123"))
+        }
+
+        @Test
+        fun givenVerifyApiModel_whenPrinted_thenHidesTheTokenAndTheCode() {
+            val model = VerifyApiModel(verificationToken = "vtok_abc123", code = "123456")
+
+            assertFalse(model.toString().contains("vtok_abc123"))
+            assertFalse(model.toString().contains("123456"))
+        }
+
+        @Test
+        fun givenPendingVerification_whenPrinted_thenHidesTheToken() {
+            val pending = PendingVerification(email = "ada@example.com", token = "vtok_abc123")
+
+            assertFalse(pending.toString().contains("vtok_abc123"))
         }
     }
 }

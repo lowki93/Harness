@@ -3,9 +3,13 @@
 package com.harness.app.core.repository
 
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
+import com.harness.app.core.model.VerificationCode
+import com.harness.app.core.services.network.auth.AuthNetworkResult
 import com.harness.app.mock.services.network.AuthNetworkServiceMock
 import com.harness.app.mock.services.network.AuthNetworkServiceMock.Call
 import com.harness.app.mock.services.storage.SessionStorageMock
@@ -27,6 +31,9 @@ import org.junit.runner.RunWith
 private val email = Email.parse("ada@example.com")!!
 private val password = Password.new("secret123")!!
 private val expectedSession = Session("tok_abc123", "ada@example.com")
+private val pending = PendingVerification(email = "ada@example.com", token = "vtok_abc123")
+private val code = VerificationCode.parse("123456")!!
+private val verificationRequired = Result.success<AuthNetworkResult>(AuthNetworkResult.VerificationRequired(pending))
 
 @RunWith(Enclosed::class)
 class AuthRepositoryTests {
@@ -62,6 +69,155 @@ class AuthRepositoryTests {
                 .exceptionOrNull()
 
             assertEquals(AuthError.Unexpected, error)
+        }
+    }
+
+    class VerificationRequired {
+        private val storage = SessionStorageMock()
+
+        @Test
+        fun givenVerificationRequired_whenSigningUp_thenReturnsItSavesNoSessionAndKeepsThePendingVerification() = runTest {
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(result = verificationRequired), storage)
+
+            val outcome = repository.signUp(email, password)
+
+            assertEquals(AuthOutcome.VerificationRequired("ada@example.com"), outcome)
+            assertNull(storage.session)
+            assertEquals(pending, repository.pendingVerification)
+        }
+
+        @Test
+        fun givenVerificationRequired_whenLoggingIn_thenReturnsItSavesNoSessionAndKeepsThePendingVerification() = runTest {
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(result = verificationRequired), storage)
+
+            val outcome = repository.logIn(email, "secret123")
+
+            assertEquals(AuthOutcome.VerificationRequired("ada@example.com"), outcome)
+            assertNull(storage.session)
+            assertEquals(pending, repository.pendingVerification)
+        }
+
+        @Test
+        fun givenANewRepository_thenThereIsNoPendingVerification() {
+            assertNull(DefaultAuthRepository(AuthNetworkServiceMock(), storage).pendingVerification)
+        }
+    }
+
+    class Verify {
+        private val storage = SessionStorageMock()
+        private val network = AuthNetworkServiceMock(result = verificationRequired)
+        private val repository = DefaultAuthRepository(network, storage)
+
+        private suspend fun pendingRepository(network: AuthNetworkServiceMock): DefaultAuthRepository =
+            DefaultAuthRepository(network, storage).also { it.logIn(email, "secret123") }
+
+        @Test
+        fun givenARightCode_whenVerifying_thenSavesTheSessionAndDropsThePendingVerification() = runTest {
+            val repository = pendingRepository(network)
+
+            repository.verify(code)
+
+            assertEquals(expectedSession, storage.session)
+            assertNull(repository.pendingVerification)
+            assertEquals(Call.Verify("vtok_abc123", "123456"), network.calls.last())
+        }
+
+        @Test
+        fun givenNoPendingVerification_whenVerifying_thenThrowsSignedOutAndSendsNothing() = runTest {
+            val error = runCatching { repository.verify(code) }.exceptionOrNull()
+
+            assertEquals(AuthError.SignedOut, error)
+            assertTrue(network.calls.isEmpty())
+        }
+
+        @Test
+        fun givenAStaleToken_whenVerifying_thenThrowsSignedOutAndDropsThePendingVerification() = runTest {
+            val stale = AuthNetworkServiceMock(
+                sessionResult = Result.failure(AuthError.InvalidCredentials),
+                result = verificationRequired,
+            )
+            val repository = pendingRepository(stale)
+
+            val error = runCatching { repository.verify(code) }.exceptionOrNull()
+
+            assertEquals(AuthError.SignedOut, error)
+            assertNull(repository.pendingVerification)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenAnIncorrectCode_whenVerifying_thenRethrowsAndKeepsThePendingVerification() = runTest {
+            val wrong = AuthNetworkServiceMock(sessionResult = Result.failure(AuthError.IncorrectCode), result = verificationRequired)
+            val repository = pendingRepository(wrong)
+
+            val error = runCatching { repository.verify(code) }.exceptionOrNull()
+
+            assertEquals(AuthError.IncorrectCode, error)
+            assertEquals(pending, repository.pendingVerification)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenStorageFailure_whenVerifying_thenThrowsUnexpected() = runTest {
+            val repository = pendingRepository(network)
+            storage.saveError = IOException("disk full")
+
+            val error = runCatching { repository.verify(code) }.exceptionOrNull()
+
+            assertEquals(AuthError.Unexpected, error)
+        }
+    }
+
+    class Resend {
+        private val storage = SessionStorageMock()
+
+        @Test
+        fun givenAPendingVerification_whenResending_thenCallsTheApiAndKeepsIt() = runTest {
+            val network = AuthNetworkServiceMock(result = verificationRequired)
+            val repository = DefaultAuthRepository(network, storage).also { it.logIn(email, "secret123") }
+
+            repository.resendVerification()
+
+            assertEquals(Call.ResendVerification("vtok_abc123"), network.calls.last())
+            assertEquals(pending, repository.pendingVerification)
+        }
+
+        @Test
+        fun givenNoPendingVerification_whenResending_thenThrowsSignedOutAndSendsNothing() = runTest {
+            val network = AuthNetworkServiceMock()
+
+            val error = runCatching { DefaultAuthRepository(network, storage).resendVerification() }.exceptionOrNull()
+
+            assertEquals(AuthError.SignedOut, error)
+            assertTrue(network.calls.isEmpty())
+        }
+
+        @Test
+        fun givenAStaleToken_whenResending_thenThrowsSignedOutAndDropsThePendingVerification() = runTest {
+            val network = AuthNetworkServiceMock(
+                result = verificationRequired,
+                resendResult = Result.failure(AuthError.InvalidCredentials),
+            )
+            val repository = DefaultAuthRepository(network, storage).also { it.logIn(email, "secret123") }
+
+            val error = runCatching { repository.resendVerification() }.exceptionOrNull()
+
+            assertEquals(AuthError.SignedOut, error)
+            assertNull(repository.pendingVerification)
+        }
+
+        @Test
+        fun givenTheSendCap_whenResending_thenRethrowsAndKeepsThePendingVerification() = runTest {
+            val network = AuthNetworkServiceMock(
+                result = verificationRequired,
+                resendResult = Result.failure(AuthError.TooManyAttempts),
+            )
+            val repository = DefaultAuthRepository(network, storage).also { it.logIn(email, "secret123") }
+
+            val error = runCatching { repository.resendVerification() }.exceptionOrNull()
+
+            assertEquals(AuthError.TooManyAttempts, error)
+            assertEquals(pending, repository.pendingVerification)
         }
     }
 

@@ -12,7 +12,10 @@ import kotlinx.serialization.json.Json
 /** Sends requests and returns the raw response body. Decoding is the job of the network services. */
 internal interface ApiClient {
     /** Throws [ApiError]. */
-    suspend fun send(endpoint: Endpoint): ByteArray
+    suspend fun send(endpoint: Endpoint): ByteArray = sendForResponse(endpoint).body
+
+    /** Like [send] but also exposes the 2xx status, for the one call whose status tells the answer apart (D30). Throws [ApiError]. */
+    suspend fun sendForResponse(endpoint: Endpoint): HttpResponse
 }
 
 /** Adds the Bearer token from [tokenProvider] to authenticated endpoints only; a hand-set `Authorization` is dropped (D48). */
@@ -22,7 +25,7 @@ internal class DefaultApiClient(
     private val tokenProvider: TokenProvider,
 ) : ApiClient {
 
-    override suspend fun send(endpoint: Endpoint): ByteArray {
+    override suspend fun sendForResponse(endpoint: Endpoint): HttpResponse {
         val request = HttpRequest(makeUrl(endpoint), endpoint.method, makeHeaders(endpoint), endpoint.body)
         val response = try {
             session.execute(request)
@@ -34,7 +37,7 @@ internal class DefaultApiClient(
         if (response.statusCode !in 200..299) {
             throw ApiError.HttpStatus(response.statusCode, response.body.errorCode())
         }
-        return response.body
+        return response
     }
 
     private suspend fun makeHeaders(endpoint: Endpoint): Map<String, String> {

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.harness.app.app.Navigator
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.CredentialsError
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.SignOutReason
@@ -108,8 +109,11 @@ internal class LogInViewModel(
         mutableState.update { it.copy(error = null, isSending = true) }
         viewModelScope.launch {
             try {
-                // The saved session changes the session state, which swaps the root (D59): no navigation here.
-                authRepository.logIn(email, current.password)
+                // A saved session changes the session state, which swaps the root (D59): no navigation then.
+                when (authRepository.logIn(email, current.password)) {
+                    AuthOutcome.SignedIn -> Unit
+                    is AuthOutcome.VerificationRequired -> navigator.push(AuthRoute.CheckEmail)
+                }
             } catch (error: AuthError) {
                 mutableState.update { it.copy(error = error) }
             } finally {
