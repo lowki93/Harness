@@ -8,19 +8,22 @@
 "SignUp.dc.html":{"x":1880,"y":1000,"w":390,"h":844,"title":"Sign up · dark"},
 "SignUpErrors.dc.html":{"x":2350,"y":1000,"w":390,"h":844,"title":"Sign up · field errors · dark"},
 "SignedIn.dc.html":{"x":2820,"y":1000,"w":390,"h":844,"title":"Signed in · dark"},
+"CheckEmail.dc.html":{"x":3290,"y":1000,"w":390,"h":844,"title":"Check your email · dark"},
+"CheckEmailTyping.dc.html":{"x":3760,"y":1000,"w":390,"h":844,"title":"Check your email · typing · dark"},
 "StartupLight.dc.html":{"x":0,"y":2200,"w":390,"h":844,"title":"Startup · light"},
 "LogInLight.dc.html":{"x":470,"y":2200,"w":390,"h":844,"title":"Log in · light"},
 "LogInErrorLight.dc.html":{"x":940,"y":2200,"w":390,"h":844,"title":"Log in · error · light"},
 "SignUpErrorsLight.dc.html":{"x":2350,"y":2200,"w":390,"h":844,"title":"Sign up · field errors · light"},
 "SignedInLight.dc.html":{"x":2820,"y":2200,"w":390,"h":844,"title":"Signed in · light"},
+"CheckEmailErrorLight.dc.html":{"x":3290,"y":2200,"w":390,"h":844,"title":"Check your email · error · light"},
 "Web.dc.html":{"x":0,"y":3400,"w":1280,"h":800,"title":"Web · log in · dark"},
 "WebLight.dc.html":{"x":1360,"y":3400,"w":1280,"h":800,"title":"Web · log in · light"}
 },
-"order":["Main.dc.html","Startup.dc.html","LogIn.dc.html","LogInError.dc.html","LogInLoading.dc.html","SignUp.dc.html","SignUpErrors.dc.html","SignedIn.dc.html","StartupLight.dc.html","LogInLight.dc.html","LogInErrorLight.dc.html","SignUpErrorsLight.dc.html","SignedInLight.dc.html","Web.dc.html","WebLight.dc.html"],
+"order":["Main.dc.html","Startup.dc.html","LogIn.dc.html","LogInError.dc.html","LogInLoading.dc.html","SignUp.dc.html","SignUpErrors.dc.html","SignedIn.dc.html","CheckEmail.dc.html","CheckEmailTyping.dc.html","StartupLight.dc.html","LogInLight.dc.html","LogInErrorLight.dc.html","SignUpErrorsLight.dc.html","SignedInLight.dc.html","CheckEmailErrorLight.dc.html","Web.dc.html","WebLight.dc.html"],
 "notes":{
 "t0":{"x":0,"y":-260,"text":"Identity and tokens","kind":"title1","maxW":1200},
-"t1":{"x":0,"y":740,"text":"Mobile (iOS and Android) · dark","kind":"title1","maxW":3210},
-"t2":{"x":0,"y":1940,"text":"Mobile (iOS and Android) · light","kind":"title1","maxW":3210},
+"t1":{"x":0,"y":740,"text":"Mobile (iOS and Android) · dark","kind":"title1","maxW":4150},
+"t2":{"x":0,"y":1940,"text":"Mobile (iOS and Android) · light","kind":"title1","maxW":4150},
 "t3":{"x":0,"y":3140,"text":"Web","kind":"title1","maxW":2640}
 },
 "designSystems":[]}
