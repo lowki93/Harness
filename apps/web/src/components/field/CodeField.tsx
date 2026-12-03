@@ -21,7 +21,9 @@ export const CodeField = ({ id, value, onChange, hint, error, disabled, autoFocu
   const [focused, setFocused] = useState(false)
   const errorId = `${id}-error`
   const hintId = `${id}-hint`
-  const describedBy = [error ? errorId : undefined, hint ? hintId : undefined].filter(Boolean).join(" ") || undefined
+  // The error replaces the hint, as in the mockup.
+  const visibleHint = error ? undefined : hint
+  const describedBy = error ? errorId : visibleHint ? hintId : undefined
   const activeIndex = focused && !disabled && value.length < codeLength ? value.length : -1
 
   return (
@@ -58,7 +60,7 @@ export const CodeField = ({ id, value, onChange, hint, error, disabled, autoFocu
         />
       </div>
       {error ? <FieldError id={errorId}>{error}</FieldError> : null}
-      {hint ? <FieldHint id={hintId}>{hint}</FieldHint> : null}
+      {visibleHint ? <FieldHint id={hintId}>{visibleHint}</FieldHint> : null}
     </div>
   )
 }

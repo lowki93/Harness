@@ -107,6 +107,13 @@ describe("CodeField", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
+  test("replaces the hint with the error", () => {
+    render(<Harness hint="Valid for 15 minutes" error="Incorrect code" />)
+
+    expect(screen.queryByText("Valid for 15 minutes")).not.toBeInTheDocument()
+    expect(input()).toHaveAccessibleDescription("Incorrect code")
+  })
+
   test("disables the input", () => {
     render(<Harness disabled />)
 
