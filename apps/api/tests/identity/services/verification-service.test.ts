@@ -79,3 +79,52 @@ describe("codeMatches", () => {
     expect(codeMatches("123456", "")).toBe(false)
   })
 })
+
+describe("VerificationService.verify under concurrency", () => {
+  test("answers incorrect_code to exactly 5 of 10 parallel wrong codes and code_expired to the rest", async () => {
+    const harness = setup()
+    const created = await newUser(harness)
+    const token = await harness.verification.issue(created)
+
+    const results = await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        harness.verification.verify({ verificationToken: token, code: `00000${index}` }),
+      ),
+    )
+
+    const codes = results.map((result) => (result.ok ? "ok" : result.code))
+    expect(codes.filter((code) => code === "incorrect_code")).toHaveLength(5)
+    expect(codes.filter((code) => code === "code_expired")).toHaveLength(5)
+    expect((await harness.emailVerificationRepository.findByTokenHash(sha256(token)))?.attempts).toBe(5)
+  })
+
+  test("lets exactly one of 2 parallel right codes succeed and answers the other unauthenticated", async () => {
+    const harness = setup()
+    const created = await newUser(harness)
+    const token = await harness.verification.issue(created)
+    const code = codeFrom(harness.sentTo(user.email).at(-1))
+
+    const results = await Promise.all([
+      harness.verification.verify({ verificationToken: token, code }),
+      harness.verification.verify({ verificationToken: token, code }),
+    ])
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1)
+    expect(results.filter((result) => !result.ok)).toEqual([{ ok: false, code: "unauthenticated" }])
+    expect(await harness.emailVerificationRepository.findByTokenHash(sha256(token))).toBeUndefined()
+  })
+
+  test("opens exactly one session for 2 parallel right codes", async () => {
+    const harness = setup()
+    const signedUp = await harness.userService.signUp({ email: user.email, password: "correct horse", source: "203.0.113.7" })
+    if (!signedUp.ok) throw new Error("unexpected")
+    const code = codeFrom(harness.sentTo(user.email).at(-1))
+
+    const results = await Promise.all([
+      harness.sessionService.verify({ verificationToken: signedUp.verificationToken, code }),
+      harness.sessionService.verify({ verificationToken: signedUp.verificationToken, code }),
+    ])
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1)
+  })
+})

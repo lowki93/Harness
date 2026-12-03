@@ -6,7 +6,6 @@ import {
   generateCode,
   generateVerificationToken,
   hashSecret,
-  isUsable,
   verificationEmail,
 } from "../domain/verification"
 import type { EmailVerificationRepository } from "../repositories/email-verification-repository"
@@ -53,6 +52,9 @@ export const createVerificationService = ({ users, verifications, mailer, now }:
   return {
     reserveSend,
 
+    // Voids the pending token and code of a user, so the earlier ones answer unauthenticated (AC14).
+    cancelPending: (userId: string) => verifications.delete(userId),
+
     // A new token and code replace the row of the user, voiding the earlier ones. Returns the token.
     issue: async (user: { readonly id: string; readonly email: string }) => {
       const verificationToken = generateVerificationToken()
@@ -71,25 +73,25 @@ export const createVerificationService = ({ users, verifications, mailer, now }:
       return { ok: true } as const
     },
 
-    // Checks the code and marks the user verified; the caller opens the session.
+    // Checks the code and marks the user verified; the caller opens the session. The attempt is reserved before the
+    // comparison and the row is consumed atomically, so parallel requests cannot bypass the cap or both succeed.
     verify: async ({ verificationToken, code }: { readonly verificationToken: string; readonly code: string }) => {
-      const row = await verifications.findByTokenHash(hashSecret(verificationToken))
-      if (row === undefined) return { ok: false, code: "unauthenticated" } as const
-      if (!isUsable(row, now())) {
-        logInfo("auth_verification_failed", { user_id: row.userId, reason: "expired" })
+      const tokenHash = hashSecret(verificationToken)
+      const reservation = await verifications.consumeAttempt(tokenHash, now())
+      if (reservation.status === "unknown") return { ok: false, code: "unauthenticated" } as const
+      if (reservation.status === "unusable") {
+        logInfo("auth_verification_failed", { user_id: reservation.userId, reason: "expired" })
         return { ok: false, code: "code_expired" } as const
       }
-      if (!codeMatches(code, row.codeHash)) {
-        await verifications.recordFailedAttempt(row.userId)
-        logInfo("auth_verification_failed", { user_id: row.userId, reason: "incorrect" })
+      const { verification } = reservation
+      if (!codeMatches(code, verification.codeHash)) {
+        logInfo("auth_verification_failed", { user_id: verification.userId, reason: "incorrect" })
         return { ok: false, code: "incorrect_code" } as const
       }
-      const user = await users.findById(row.userId)
+      const user = await verifications.consumeAndVerify({ tokenHash, now: now() })
       if (user === undefined) return { ok: false, code: "unauthenticated" } as const
-      await users.markVerified({ id: user.id, now: now() })
-      await verifications.delete(user.id)
-      logInfo("auth_verification_succeeded", { user_id: user.id })
-      return { ok: true, userId: user.id, email: user.email } as const
+      logInfo("auth_verification_succeeded", { user_id: user.userId })
+      return { ok: true, userId: user.userId, email: user.email } as const
     },
   }
 }

@@ -14,7 +14,7 @@ const app = createApp({
     markVerified: unused,
   },
   sessionRepository: { create: unused, findByTokenHash: unused, touch: unused, delete: unused },
-  emailVerificationRepository: { save: unused, findByTokenHash: unused, recordFailedAttempt: unused, delete: unused },
+  emailVerificationRepository: { save: unused, findByTokenHash: unused, consumeAttempt: unused, consumeAndVerify: unused, delete: unused },
   mailer: { send: unused },
   now: () => new Date(),
   cookieSecure: true,
