@@ -20,7 +20,8 @@ struct CodeField: View {
         .accessibilityHidden(true)
         .overlay {
             // Invisible but real: it keeps focus, autofill, paste and the accessible name.
-            TextField(title, text: $text)
+            // Empty prompt: the title stays the accessible name without drawing a placeholder over the boxes.
+            TextField(text: $text, prompt: Text(verbatim: "")) { Text(title) }
                 .textContentType(.oneTimeCode)
                 .keyboardType(.numberPad)
                 .textInputAutocapitalization(.never)
