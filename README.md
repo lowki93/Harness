@@ -30,14 +30,13 @@ make setup
 make dev
 ```
 
-`make setup` installs the JS dependencies, creates `apps/api/.env` from `apps/api/.env.example` if it is missing, starts Postgres and Mailpit and waits until they are healthy, then runs the migrations. `make dev` runs the API and the web app.
+`make setup` installs the JS dependencies, starts Postgres and Mailpit and waits until they are healthy, then runs the migrations. `make dev` runs the API and the web app.
 
 | Target | What it does |
 |---|---|
 | `make help` | List the targets |
-| `make setup` | Install deps, create `.env`, start Postgres, run migrations |
+| `make setup` | Install deps, start Postgres and Mailpit, run migrations |
 | `make install` | Install workspace dependencies |
-| `make env` | Create `apps/api/.env` from `.env.example` if missing |
 | `make db-up` | Start local Postgres and Mailpit and wait until healthy |
 | `make db-down` | Stop local Postgres (keeps data) |
 | `make db-reset` | Delete local database data, then restart Postgres and migrate |
@@ -75,19 +74,22 @@ docker compose up -d --wait
 bun run --filter @harness/api migrate
 ```
 
-The API reads `DATABASE_URL` from its environment and refuses to start without a valid one. Bun loads `apps/api/.env` (gitignored) when you run the API from `apps/api`. Create it by copying the tracked `apps/api/.env.example` (`make env` does this when the file is missing):
+The API reads its settings from the environment and refuses to start when one is missing or invalid. The local dev values live in the tracked `apps/api/.env.development`, which matches `compose.yaml` and Mailpit, so there is nothing to copy. Bun loads the env files from the directory it runs in, `apps/api`, in this order, each one overriding the previous:
 
-```bash
-cp apps/api/.env.example apps/api/.env
-```
+| File | Tracked | Loaded |
+|---|---|---|
+| `.env` | no | always |
+| `.env.development` | yes | when `NODE_ENV` is unset or `development` (`dev`, `migrate`) |
+| `.env.local` | no | always; put your personal overrides here |
 
-It holds the dev value that matches `compose.yaml`:
+`bun test` sets `NODE_ENV=test`, so the tests never read `.env.development`. A deployment must set `NODE_ENV=production`: otherwise Bun loads the dev values and the API starts against `localhost` instead of refusing to start.
 
-```bash
-DATABASE_URL=postgres://harness:harness@localhost:5432/harness
-```
+| Variable | Meaning | Dev value |
+|---|---|---|
+| `DATABASE_URL` | Postgres connection URL (required) | `postgres://harness:harness@localhost:5432/harness` |
+| `COOKIE_SECURE` | `Secure` session cookie, default `true`; browsers drop it over plain `http`, so dev sets `false`. Keep it unset in production | `false` |
 
-The API also reads `COOKIE_SECURE` (default `true`). The session cookie is `Secure`, so browsers drop it over plain `http`: set `COOKIE_SECURE=false` in `apps/api/.env` for local http development, and keep it unset in production.
+**Upgrading an existing checkout:** `.env.development` overrides `apps/api/.env`. Move any personal value from `apps/api/.env` to `apps/api/.env.local`, or delete `apps/api/.env`.
 
 The API also reads an optional `SERVICE_REVISION` (a git hash or image tag, default `dev`), written as `service_revision` on every log line.
 
@@ -103,7 +105,7 @@ The API sends email over SMTP. It reads these variables and refuses to start whe
 | `SMTP_USER` | Login, set together with `SMTP_PASSWORD` or not at all |
 | `SMTP_PASSWORD` | Password, set together with `SMTP_USER` or not at all |
 
-`apps/api/.env.example` is pre-filled for Mailpit, the local mail catcher that `make db-up` starts next to Postgres: `SMTP_HOST=localhost`, `SMTP_PORT=1025`, `SMTP_FROM="Harness <no-reply@harness.local>"`, no login. Mailpit keeps every message and shows it in its UI at http://localhost:8025. Nothing leaves your machine.
+`apps/api/.env.development` is pre-filled for Mailpit, the local mail catcher that `make db-up` starts next to Postgres: `SMTP_HOST=localhost`, `SMTP_PORT=1025`, `SMTP_FROM="Harness <no-reply@harness.local>"`, no login. Mailpit keeps every message and shows it in its UI at http://localhost:8025. Nothing leaves your machine.
 
 Mailjet example (use the API key as `SMTP_USER` and the secret key as `SMTP_PASSWORD`):
 
@@ -121,15 +123,13 @@ There is no TLS setting: the mode follows from the port and host.
 - Any other port requires STARTTLS, and the send fails if the server does not offer it.
 - Clear text is allowed only on `localhost`, `127.0.0.1` and `::1` (that is how Mailpit works).
 
-The mailer contract suite runs against an in-memory fake every time. To also run it against the real SMTP adapter and Mailpit, start Mailpit (`make db-up`), load the `SMTP_*` values from `apps/api/.env.example` into your shell, and set `MAILPIT_URL`:
+The mailer contract suite runs against an in-memory fake every time. To also run it against the real SMTP adapter and Mailpit, start Mailpit (`make db-up`), load the `SMTP_*` values from `apps/api/.env.development` into your shell, and set `MAILPIT_URL`:
 
 ```bash
 MAILPIT_URL=http://localhost:8025 bun run --filter @harness/api test
 ```
 
 Without `MAILPIT_URL` that run is skipped, so CI never sends an email.
-
-**Upgrading an existing checkout:** `make env` never overwrites `apps/api/.env`. Copy the `SMTP_*` lines from `apps/api/.env.example` into your existing `apps/api/.env`, or the API refuses to start. Run `make db-up` to start Mailpit.
 
 `GET /health` answers `200` when the database is reachable and `503` when it is not; the API keeps running if the database is down. `bun run generate` and the tests need no database or `DATABASE_URL`. The exceptions are the Kysely repository integration tests (`apps/api/tests/identity/repositories/*.test.ts`): they run only when `DATABASE_URL` is set and the migrations are applied, and are skipped otherwise; api CI sets it.
 

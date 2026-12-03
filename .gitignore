@@ -11,5 +11,5 @@ coverage/
 
 # Env and OS
 .env*
-!.env.example
+!.env.development
 .DS_Store
