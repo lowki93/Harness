@@ -8,6 +8,8 @@ interface UsersTable {
   email: string
   password_hash: string
   created_at: Generated<Date>
+  // Null until the email address is confirmed by code.
+  email_verified_at: Generated<Date | null>
 }
 
 interface UserSessionsTable {
@@ -18,9 +20,18 @@ interface UserSessionsTable {
   last_used_at: Date
 }
 
+interface EmailVerificationsTable {
+  user_id: string
+  token_hash: string
+  code_hash: string
+  expires_at: Date
+  attempts: Generated<number>
+}
+
 export interface Database {
   users: UsersTable
   user_sessions: UserSessionsTable
+  email_verifications: EmailVerificationsTable
 }
 
 // Only the connect timeout is set here: migrations and feature queries are not capped.

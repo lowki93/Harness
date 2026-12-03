@@ -2,19 +2,24 @@ import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from 
 
 import { createApp } from "../../../src/app"
 import { ErrorResponse } from "../../../src/shared/errors"
-import { SessionResponse } from "../../../src/identity/routes/auth-routes"
+import { SessionResponse, VerificationRequiredResponse } from "../../../src/identity/routes/auth-routes"
 import { CurrentUserResponse } from "../../../src/identity/routes/user-routes"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
+import { codeFrom, createRecordingMailer, signUpVerified } from "../services/support"
 
 const DAY = 24 * 60 * 60 * 1000
 
-const buildApp = () =>
-  createApp({
+const buildApp = () => {
+  const recording = createRecordingMailer()
+  const app = createApp({
     checkDatabase: async () => {},
     ...createInMemoryRepositories(),
+    mailer: recording.mailer,
     now: () => new Date("2026-01-01T00:00:00Z"),
     cookieSecure: true,
   })
+  return Object.assign(app, { recording })
+}
 type App = ReturnType<typeof buildApp>
 
 const json = (body: unknown) => ({
@@ -23,10 +28,7 @@ const json = (body: unknown) => ({
   body: JSON.stringify(body),
 })
 
-const signUp = async (app: App) => {
-  const response = await app.request("/v1/auth/sign-up", json({ email: "ada@example.com", password: "correct horse" }))
-  return SessionResponse.parse(await response.json())
-}
+const signUp = (app: App) => signUpVerified(app, app.recording)
 
 let logged: Mock<typeof console.log>
 beforeEach(() => {
@@ -87,6 +89,52 @@ describe("POST /v1/auth/log-in", () => {
       expect(ErrorResponse.parse(await response.json())).toEqual({ code: "invalid_input" })
     })
   }
+})
+
+describe("POST /v1/auth/log-in for an unverified user", () => {
+  const signedUpUnverified = async (app: App) => {
+    const response = await app.request("/v1/auth/sign-up", json({ email: "ada@example.com", password: "correct horse" }))
+    return VerificationRequiredResponse.parse(await response.json())
+  }
+
+  test("answers 202 with a new token and no cookie, emails a new code, and voids the previous token", async () => {
+    const app = buildApp()
+    const earlier = await signedUpUnverified(app)
+
+    const response = await app.request("/v1/auth/log-in", json({ email: "ada@example.com", password: "correct horse" }))
+
+    expect(response.status).toBe(202)
+    const body = VerificationRequiredResponse.parse(await response.json())
+    expect(body.email).toBe("ada@example.com")
+    expect(body.verificationToken).not.toBe(earlier.verificationToken)
+    expect(response.headers.get("set-cookie")).toBeNull()
+    expect(app.recording.sentTo("ada@example.com")).toHaveLength(2)
+    const stale = await app.request(
+      "/v1/auth/verify",
+      json({ verificationToken: earlier.verificationToken, code: codeFrom(app.recording.sentTo("ada@example.com")[1]) }),
+    )
+    expect(stale.status).toBe(401)
+    const fresh = await app.request(
+      "/v1/auth/verify",
+      json({ verificationToken: body.verificationToken, code: codeFrom(app.recording.sentTo("ada@example.com")[1]) }),
+    )
+    expect(fresh.status).toBe(200)
+  })
+
+  test("answers the same 401 body as an unknown email for a wrong password, and sends no email", async () => {
+    const app = buildApp()
+    await signedUpUnverified(app)
+
+    const wrongPassword = await app.request("/v1/auth/log-in", json({ email: "ada@example.com", password: "wrong horse" }))
+    const unknownEmail = await app.request("/v1/auth/log-in", json({ email: "nobody@example.com", password: "wrong horse" }))
+
+    expect(wrongPassword.status).toBe(401)
+    const first = await wrongPassword.text()
+    expect(ErrorResponse.parse(JSON.parse(first))).toEqual({ code: "unauthenticated" })
+    expect(await unknownEmail.text()).toBe(first)
+    expect(wrongPassword.headers.get("set-cookie")).toBeNull()
+    expect(app.recording.sent).toHaveLength(1)
+  })
 })
 
 describe("POST /v1/auth/log-out", () => {
@@ -155,10 +203,7 @@ describe("POST /v1/auth/log-in with a body that is not JSON", () => {
 })
 
 describe("sessions of two users", () => {
-  const signUpAs = async (app: App, email: string) => {
-    const response = await app.request("/v1/auth/sign-up", json({ email, password: "correct horse" }))
-    return SessionResponse.parse(await response.json())
-  }
+  const signUpAs = (app: App, email: string) => signUpVerified(app, app.recording, email)
   const me = (app: App, token: string) => app.request("/v1/users/me", { headers: { authorization: `Bearer ${token}` } })
   const logOut = (app: App, token: string) =>
     app.request("/v1/auth/log-out", { method: "POST", headers: { authorization: `Bearer ${token}` } })
@@ -190,12 +235,17 @@ describe("sessions of two users", () => {
 
   test("returns 401 session_expired when logging out with an expired session", async () => {
     let current = new Date("2026-01-01T00:00:00Z")
-    const app = createApp({
-      checkDatabase: async () => {},
-      ...createInMemoryRepositories(),
-      now: () => current,
-      cookieSecure: true,
-    })
+    const recording = createRecordingMailer()
+    const app = Object.assign(
+      createApp({
+        checkDatabase: async () => {},
+        ...createInMemoryRepositories(),
+        mailer: recording.mailer,
+        now: () => current,
+        cookieSecure: true,
+      }),
+      { recording },
+    )
     const { token } = await signUpAs(app, "ada@example.com")
     current = new Date(current.getTime() + 31 * DAY)
 
@@ -212,13 +262,17 @@ describe("POST /v1/auth/log-in throttling", () => {
   beforeEach(() => {
     current = new Date("2026-01-01T00:00:00Z").getTime()
   })
-  const buildClockedApp = () =>
-    createApp({
+  const buildClockedApp = () => {
+    const recording = createRecordingMailer()
+    const app = createApp({
       checkDatabase: async () => {},
       ...createInMemoryRepositories(),
+      mailer: recording.mailer,
       now: () => new Date(current),
       cookieSecure: true,
     })
+    return Object.assign(app, { recording })
+  }
 
   const logIn = (app: App, email: string, password: string) => app.request("/v1/auth/log-in", json({ email, password }))
   const failTimes = async (app: App, count: number, email = "ada@example.com") => {
@@ -325,16 +379,21 @@ describe("POST /v1/auth/log-in throttling", () => {
   test("lets at most 5 concurrent attempts reach verification and refuses the rest, even the right password", async () => {
     const repositories = createInMemoryRepositories()
     let lookups = 0
-    const app = createApp({
-      checkDatabase: async () => {},
-      ...repositories,
-      userRepository: {
-        ...repositories.userRepository,
-        findByEmail: (email) => (lookups++, repositories.userRepository.findByEmail(email)),
-      },
-      now: () => new Date(current),
-      cookieSecure: true,
-    })
+    const recording = createRecordingMailer()
+    const app = Object.assign(
+      createApp({
+        checkDatabase: async () => {},
+        ...repositories,
+        mailer: recording.mailer,
+        userRepository: {
+          ...repositories.userRepository,
+          findByEmail: (email) => (lookups++, repositories.userRepository.findByEmail(email)),
+        },
+        now: () => new Date(current),
+        cookieSecure: true,
+      }),
+      { recording },
+    )
     await signUp(app)
     lookups = 0
 
@@ -381,17 +440,22 @@ describe("POST /v1/auth/log-in throttling", () => {
   test("does not count log ins that throw as failed attempts", async () => {
     const repositories = createInMemoryRepositories()
     let failing = false
-    const app = createApp({
-      checkDatabase: async () => {},
-      ...repositories,
-      userRepository: {
-        ...repositories.userRepository,
-        findByEmail: (email) =>
-          failing ? Promise.reject(new Error("repository down")) : repositories.userRepository.findByEmail(email),
-      },
-      now: () => new Date(current),
-      cookieSecure: true,
-    })
+    const recording = createRecordingMailer()
+    const app = Object.assign(
+      createApp({
+        checkDatabase: async () => {},
+        ...repositories,
+        mailer: recording.mailer,
+        userRepository: {
+          ...repositories.userRepository,
+          findByEmail: (email) =>
+            failing ? Promise.reject(new Error("repository down")) : repositories.userRepository.findByEmail(email),
+        },
+        now: () => new Date(current),
+        cookieSecure: true,
+      }),
+      { recording },
+    )
     await signUp(app)
     failing = true
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -407,20 +471,25 @@ describe("POST /v1/auth/log-in throttling", () => {
   test("does not count concurrent log ins that throw after an async delay as failed attempts", async () => {
     const repositories = createInMemoryRepositories()
     let failing = false
-    const app = createApp({
-      checkDatabase: async () => {},
-      ...repositories,
-      userRepository: {
-        ...repositories.userRepository,
-        findByEmail: async (email) => {
-          if (!failing) return repositories.userRepository.findByEmail(email)
-          await new Promise((resolve) => setTimeout(resolve, 5))
-          throw new Error("repository down")
+    const recording = createRecordingMailer()
+    const app = Object.assign(
+      createApp({
+        checkDatabase: async () => {},
+        ...repositories,
+        mailer: recording.mailer,
+        userRepository: {
+          ...repositories.userRepository,
+          findByEmail: async (email) => {
+            if (!failing) return repositories.userRepository.findByEmail(email)
+            await new Promise((resolve) => setTimeout(resolve, 5))
+            throw new Error("repository down")
+          },
         },
-      },
-      now: () => new Date(current),
-      cookieSecure: true,
-    })
+        now: () => new Date(current),
+        cookieSecure: true,
+      }),
+      { recording },
+    )
     await signUp(app)
     failing = true
 

@@ -6,6 +6,8 @@ export const ErrorCode = z.enum([
   "session_expired",
   "email_taken",
   "too_many_attempts",
+  "incorrect_code",
+  "code_expired",
   "internal_error",
 ])
 
