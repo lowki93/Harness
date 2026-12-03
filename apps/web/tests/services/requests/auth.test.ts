@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest"
 import { DecodingError, HttpError, TransportError } from "../../../src/services/requests/errors"
-import { logIn, logOut, signUp } from "../../../src/services/requests/auth"
+import { logIn, logOut, resendVerification, signUp, verify } from "../../../src/services/requests/auth"
 
 const credentials = { email: "ada@example.com", password: "correct horse" }
 
@@ -14,16 +14,18 @@ const rejectFetch = () => vi.stubGlobal("fetch", vi.fn(async () => Promise.rejec
 
 const brokenJson = () => new Response("not json", { status: 200, headers: { "content-type": "application/json" } })
 
+const pending = { verificationToken: "token-123", email: "ada@example.com" }
+
 describe.each([
-  { name: "signUp", call: signUp, path: "/api/v1/auth/sign-up", status: 201, failure: { status: 409, code: "email_taken" } },
-  { name: "logIn", call: logIn, path: "/api/v1/auth/log-in", status: 200, failure: { status: 401, code: "unauthenticated" } },
-])("$name", ({ call, path, status, failure }) => {
-  test("posts the credentials as JSON and resolves to the email only, never the token", async () => {
-    const fetchStub = stubFetch(() => Response.json({ token: "secret-token", email: "ada@example.com" }, { status }))
+  { name: "signUp", call: signUp, path: "/api/v1/auth/sign-up", failure: { status: 409, code: "email_taken" }, successes: [201] },
+  { name: "logIn", call: logIn, path: "/api/v1/auth/log-in", failure: { status: 401, code: "unauthenticated" }, successes: [200, 202] },
+])("$name", ({ call, path, failure, successes }) => {
+  test("posts the credentials as JSON and tells a verification token from a session by its key", async () => {
+    const fetchStub = stubFetch(() => Response.json(pending, { status: successes[successes.length - 1] ?? 201 }))
 
     const result = await call(credentials)
 
-    expect(result).toEqual({ email: "ada@example.com" })
+    expect(result).toEqual({ status: "verificationRequired", ...pending })
     const request = fetchStub.mock.calls[0]?.[0]
     expect(request?.method).toBe("POST")
     expect(new URL(request?.url ?? "").pathname).toBe(path)
@@ -49,6 +51,80 @@ describe.each([
     stubFetch(brokenJson)
 
     await expect(call(credentials)).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
+describe("logIn when verified", () => {
+  test("resolves to the email only, never the token", async () => {
+    stubFetch(() => Response.json({ token: "secret-token", email: "ada@example.com" }))
+
+    await expect(logIn(credentials)).resolves.toEqual({ status: "signedIn", email: "ada@example.com" })
+  })
+})
+
+describe("verify", () => {
+  const input = { verificationToken: "token-123", code: "482971" }
+
+  test("posts the token and the code and resolves to the email only, never the session token", async () => {
+    const fetchStub = stubFetch(() => Response.json({ token: "secret-token", email: "ada@example.com" }))
+
+    await expect(verify(input)).resolves.toEqual({ email: "ada@example.com" })
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(request?.method).toBe("POST")
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/auth/verify")
+    expect(await request?.json()).toEqual(input)
+  })
+
+  test("throws a TransportError when the fetch rejects", async () => {
+    rejectFetch()
+
+    await expect(verify(input)).rejects.toBeInstanceOf(TransportError)
+  })
+
+  test("throws an HttpError carrying the status and the decoded code", async () => {
+    stubFetch(() => Response.json({ code: "incorrect_code" }, { status: 400 }))
+
+    await expect(verify(input)).rejects.toMatchObject({ name: "HttpError", status: 400, code: "incorrect_code" })
+  })
+
+  test("throws a DecodingError when a 2xx body is not valid JSON", async () => {
+    stubFetch(brokenJson)
+
+    await expect(verify(input)).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
+describe("resendVerification", () => {
+  const input = { verificationToken: "token-123" }
+
+  test("resolves on a 204 and posts the token to /api/v1/auth/verification/resend", async () => {
+    const fetchStub = stubFetch(() => new Response(null, { status: 204 }))
+
+    await expect(resendVerification(input)).resolves.toBeUndefined()
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(request?.method).toBe("POST")
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/auth/verification/resend")
+    expect(await request?.json()).toEqual(input)
+  })
+
+  test("throws a TransportError when the fetch rejects", async () => {
+    rejectFetch()
+
+    await expect(resendVerification(input)).rejects.toBeInstanceOf(TransportError)
+  })
+
+  test("throws an HttpError carrying the status and the decoded code", async () => {
+    stubFetch(() => Response.json({ code: "unauthenticated" }, { status: 401 }))
+
+    await expect(resendVerification(input)).rejects.toMatchObject({ name: "HttpError", status: 401, code: "unauthenticated" })
+  })
+
+  test("throws a DecodingError when the success body is not valid JSON", async () => {
+    stubFetch(brokenJson)
+
+    await expect(resendVerification(input)).rejects.toBeInstanceOf(DecodingError)
   })
 })
 

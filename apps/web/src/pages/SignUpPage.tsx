@@ -7,7 +7,7 @@ import { TextField } from "../components/field/TextField"
 import type { CredentialsError } from "../services/credentials-error"
 import { apiErrorMessage, credentialsMessage } from "../services/messages"
 import { signUp } from "../services/requests/auth"
-import { followLink } from "../services/router"
+import { followLink, navigate } from "../services/router"
 import { useSession } from "../services/session"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -27,11 +27,18 @@ const validate = (email: string, password: string, confirmation: string): FieldE
 type Field = keyof FieldErrors
 
 export const SignUpPage = () => {
-  const { signIn } = useSession()
+  const { signIn, startVerification } = useSession()
   const [values, setValues] = useState({ email: "", password: "", confirmation: "" })
   const [edited, setEdited] = useState<ReadonlySet<Field>>(new Set())
   const [shown, setShown] = useState<FieldErrors>({})
-  const mutation = useMutation({ mutationFn: signUp, onSuccess: (account) => signIn(account.email) })
+  const mutation = useMutation({
+    mutationFn: signUp,
+    onSuccess: (outcome) => {
+      if (outcome.status === "signedIn") return signIn(outcome.email)
+      startVerification(outcome)
+      navigate("/verify")
+    },
+  })
   const { email, password, confirmation } = values
 
   const found = validate(email, password, confirmation)

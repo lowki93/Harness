@@ -34,6 +34,20 @@ describe("apiErrorMessage", () => {
     expect(apiErrorMessage(error, "signUp")).toBe(message)
   })
 
+  test.each([
+    ["incorrect_code", "Incorrect code"],
+    ["code_expired", "This code has expired, send a new one"],
+    ["too_many_attempts", "Too many attempts, try again later"],
+    ["invalid_input", "Something went wrong, try again later"],
+    ["unauthenticated", "Something went wrong, try again later"],
+  ] as const)("%s reads %s in the verify context", (code, message) => {
+    expect(apiErrorMessage(new HttpError(400, code), "verify")).toBe(message)
+  })
+
+  test("a transport failure reads as generic in the verify context", () => {
+    expect(apiErrorMessage(new TransportError(new Error("down")), "verify")).toBe("Something went wrong, try again later")
+  })
+
   test("an unknown code or a transport failure reads as generic", () => {
     expect(apiErrorMessage(new HttpError(500), "logIn")).toBe("Something went wrong, try again later")
     expect(apiErrorMessage(new TransportError(new Error("down")), "signUp")).toBe("Something went wrong, try again later")

@@ -75,3 +75,81 @@
 .field-error {
   color: var(--color-danger);
 }
+
+.code-field {
+  position: relative;
+}
+
+.code-boxes {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.code-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-xl);
+  height: var(--size-code-box);
+  border-radius: var(--radius-sm);
+  border: var(--stroke-xs) solid var(--color-border-field);
+  background: var(--color-field);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-code);
+}
+
+.code-box[data-active="true"] {
+  border: var(--stroke-md) solid var(--color-accent);
+}
+
+.code-box[data-active="true"]::after {
+  content: "";
+  width: var(--stroke-md);
+  height: var(--size-xs);
+  background: var(--color-accent);
+}
+
+.code-box[data-invalid="true"] {
+  border: var(--stroke-sm) solid var(--color-danger);
+}
+
+.code-box[data-disabled="true"] {
+  opacity: var(--opacity-md);
+}
+
+.code-field:has(.code-input:focus-visible) .code-boxes {
+  outline: var(--stroke-md) solid var(--color-accent);
+  outline-offset: var(--stroke-md);
+}
+
+/* The real input covers the boxes: invisible, but it takes taps, focus, paste and autofill. */
+.code-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  opacity: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: var(--text-body);
+}
+
+/* Lead of the Check your email page: the address is shown in mono and may wrap anywhere. */
+.page-lead {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.page-email {
+  display: block;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  word-break: break-all;
+}

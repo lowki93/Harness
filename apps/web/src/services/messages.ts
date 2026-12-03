@@ -1,7 +1,7 @@
 import type { CredentialsError } from "./credentials-error"
 import { HttpError } from "./requests/errors"
 
-export type AuthContext = "logIn" | "signUp"
+export type AuthContext = "logIn" | "signUp" | "verify"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
 
@@ -13,6 +13,8 @@ const invalidInputMessage = (context: AuthContext) => {
       return "Enter your email and password"
     case "signUp":
       return "Enter a valid email address and a password of 8 to 128 characters"
+    case "verify":
+      return genericMessage
     default:
       return context satisfies never
   }
@@ -25,7 +27,12 @@ export const apiErrorMessage = (error: unknown, context: AuthContext) => {
     case "email_taken":
       return "An account already exists with this email"
     case "unauthenticated":
-      return "Incorrect email or password"
+      // On verify a 401 drops the pending verification and never shows (D25).
+      return context === "verify" ? genericMessage : "Incorrect email or password"
+    case "incorrect_code":
+      return "Incorrect code"
+    case "code_expired":
+      return "This code has expired, send a new one"
     case "too_many_attempts":
       return "Too many attempts, try again later"
     case "invalid_input":
