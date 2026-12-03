@@ -230,6 +230,36 @@ struct SignUpViewModelTests {
         }
     }
 
+    enum Verification {
+        @MainActor @Test static func givenCodeSent_whenSubmit_thenPushesTheCheckEmailRoute() async {
+            let router = RouterSpy(root: AuthRoute.logIn)
+            let repository = AuthRepositoryMock(authResult: .success(.verificationRequired(email: "ada@example.com")))
+            let sut = SignUpViewModel(repository: repository, router: router)
+            sut.email = "ada@example.com"
+            sut.password = "secret123"
+            sut.confirmation = "secret123"
+
+            await sut.submit()
+
+            #expect(router.pushedRoutes.map { $0 as? AuthRoute } == [.checkEmail])
+            #expect(sut.error == nil)
+        }
+
+        @MainActor @Test static func givenEmailTaken_whenSubmit_thenShowsTheErrorAndDoesNotNavigate() async {
+            let router = RouterSpy(root: AuthRoute.logIn)
+            let repository = AuthRepositoryMock(authResult: .failure(.emailTaken))
+            let sut = SignUpViewModel(repository: repository, router: router)
+            sut.email = "ada@example.com"
+            sut.password = "secret123"
+            sut.confirmation = "secret123"
+
+            await sut.submit()
+
+            #expect(sut.error == .emailTaken)
+            #expect(router.pushedRoutes.isEmpty)
+        }
+    }
+
     enum Navigation {
         @MainActor @Test static func whenShowLogIn_thenPopsBackToLogIn() {
             let router = RouterSpy(root: AuthRoute.logIn)

@@ -10,6 +10,9 @@ extension Font {
     static let label = Font.system(.footnote, design: .default, weight: .regular)
     static let mono = Font.system(.subheadline, design: .monospaced, weight: .regular)
 
+    /// Digits of the `CodeField`: monospaced regular 24, fixed size since the box around it is fixed.
+    static let code = Font.system(size: 24, weight: .regular, design: .monospaced)
+
     /// Monogram glyphs: monospaced semibold, fixed size since the tile around it is fixed.
     static let monogramSmall = Font.system(size: 17, weight: .semibold, design: .monospaced)
     static let monogramLarge = Font.system(size: 38, weight: .semibold, design: .monospaced)

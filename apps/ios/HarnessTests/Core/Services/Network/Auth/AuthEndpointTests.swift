@@ -24,6 +24,26 @@ struct AuthEndpointTests {
         #expect(!sut.requiresAuthentication)
     }
 
+    @Test func givenVerify_thenPostsTokenAndCodeToV1WithoutAuthentication() throws {
+        let sut = AuthEndpoint.verify(token: "vt_abc123", code: try #require(VerificationCode("482971")))
+
+        #expect(sut.path == "/v1/auth/verify")
+        #expect(sut.method == .post)
+        #expect(try Self.json(sut) == ["verificationToken": "vt_abc123", "code": "482971"])
+        #expect(sut.headers.isEmpty)
+        #expect(!sut.requiresAuthentication)
+    }
+
+    @Test func givenResendVerification_thenPostsTheTokenToV1WithoutAuthentication() throws {
+        let sut = AuthEndpoint.resendVerification(token: "vt_abc123")
+
+        #expect(sut.path == "/v1/auth/verification/resend")
+        #expect(sut.method == .post)
+        #expect(try Self.json(sut) == ["verificationToken": "vt_abc123"])
+        #expect(sut.headers.isEmpty)
+        #expect(!sut.requiresAuthentication)
+    }
+
     @Test func givenLogOut_thenPostsAndRequiresAuthentication() {
         let sut = AuthEndpoint.logOut
 

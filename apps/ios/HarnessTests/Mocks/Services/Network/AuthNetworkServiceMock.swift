@@ -8,6 +8,8 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         case signUp(email: Email, password: Password)
         case logIn(email: Email, password: String)
         case logOut
+        case verify(token: String, code: VerificationCode)
+        case resendVerification(token: String)
     }
 
     enum Held {
@@ -18,7 +20,10 @@ actor AuthNetworkServiceMock: AuthNetworkService {
     private(set) var calls: [Call] = []
     /// Yields once each time a held call starts waiting.
     nonisolated let heldCallStarted: AsyncStream<Void>
-    private let sessionResult: Result<Session, AuthError>
+    private let signUpResult: Result<PendingVerification, AuthError>
+    private let logInResult: Result<LogInResult, AuthError>
+    private let verifyResult: Result<Session, AuthError>
+    private let resendResult: Result<Void, AuthError>
     private let logOutResult: Result<Void, AuthError>
     private let held: Held?
     private let startedContinuation: AsyncStream<Void>.Continuation
@@ -26,24 +31,41 @@ actor AuthNetworkServiceMock: AuthNetworkService {
 
     init(
         sessionResult: Result<Session, AuthError> = .success(Session(token: "tok_abc123", email: "ada@example.com")),
+        signUpResult: Result<PendingVerification, AuthError> = .success(PendingVerification(email: "ada@example.com", token: "vt_abc123")),
+        logInResult: Result<LogInResult, AuthError>? = nil,
+        resendResult: Result<Void, AuthError> = .success(()),
         logOutResult: Result<Void, AuthError> = .success(()),
         holds held: Held? = nil
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.held = held
-        self.sessionResult = sessionResult
+        self.signUpResult = signUpResult
+        // A session result stands for log in and verify; `logInResult` overrides log in only.
+        self.logInResult = logInResult ?? sessionResult.map(LogInResult.session)
+        self.verifyResult = sessionResult
+        self.resendResult = resendResult
         self.logOutResult = logOutResult
     }
 
-    func signUp(email: Email, password: Password) async throws(AuthError) -> Session {
+    func signUp(email: Email, password: Password) async throws(AuthError) -> PendingVerification {
         calls.append(.signUp(email: email, password: password))
-        return try sessionResult.get()
+        return try signUpResult.get()
     }
 
-    func logIn(email: Email, password: String) async throws(AuthError) -> Session {
+    func logIn(email: Email, password: String) async throws(AuthError) -> LogInResult {
         calls.append(.logIn(email: email, password: password))
         if held == .logIn { await hold() }
-        return try sessionResult.get()
+        return try logInResult.get()
+    }
+
+    func verify(token: String, code: VerificationCode) async throws(AuthError) -> Session {
+        calls.append(.verify(token: token, code: code))
+        return try verifyResult.get()
+    }
+
+    func resendVerification(token: String) async throws(AuthError) {
+        calls.append(.resendVerification(token: token))
+        try resendResult.get()
     }
 
     func logOut() async throws(AuthError) {

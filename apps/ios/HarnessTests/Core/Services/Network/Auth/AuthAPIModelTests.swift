@@ -9,6 +9,12 @@ struct AuthAPIModelTests {
         #expect(try dto.toModel() == Session(token: "tok_abc123", email: "ada@example.com"))
     }
 
+    @Test func givenVerificationRequiredFixture_whenToModel_thenHasTokenAndEmail() throws {
+        let dto = try JSONDecoder().decode(VerificationRequiredAPIModel.self, from: Fixture.data("verification-required"))
+
+        #expect(try dto.toModel() == PendingVerification(email: "ada@example.com", token: "vt_abc123"))
+    }
+
     @Test func givenArrayWithFailingElement_whenDropFailing_thenKeepsOthers() throws {
         let values = [1, -1, 2].map(ThrowingDTO.init)
 

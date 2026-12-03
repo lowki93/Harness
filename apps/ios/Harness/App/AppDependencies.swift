@@ -43,6 +43,10 @@ final class AppDependencies {
         SignUpViewModel(repository: makeAuthRepository(), router: router)
     }
 
+    func makeCheckEmailViewModel(router: any RouterModel) -> CheckEmailViewModel {
+        CheckEmailViewModel(repository: makeAuthRepository(), clock: ContinuousClock(), router: router)
+    }
+
     func makeSignedInViewModel(user: User) -> SignedInViewModel {
         SignedInViewModel(user: user, authRepository: makeAuthRepository())
     }

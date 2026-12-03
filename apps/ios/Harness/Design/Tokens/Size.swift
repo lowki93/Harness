@@ -14,6 +14,8 @@ struct Size: Sendable {
     static let xl = Size(value: 48)
     static let xxl = Size(value: 52)
     static let xxxl = Size(value: 88)
+    /// Height of a `CodeField` box; a named size outside the value-only scale (D32).
+    static let codeBox = Size(value: 56)
 }
 
 extension View {

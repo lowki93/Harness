@@ -8,7 +8,7 @@ extension AuthRoute: RouteDestination {
     }
 }
 
-/// Reads the router of the stack the screen is shown in, which Log in needs to push Sign up and Sign up to pop back.
+/// Reads the router of the stack the screen is shown in, which Log in needs to push Sign up, Sign up to pop back and Check your email to pop to Log in.
 private struct AuthRouteDestination: View {
     @Environment(\.router) private var router
     let route: AuthRoute
@@ -19,6 +19,8 @@ private struct AuthRouteDestination: View {
             LogInScreen(viewModel: appDependencies.makeLogInViewModel(router: router))
         case .signUp:
             SignUpScreen(viewModel: appDependencies.makeSignUpViewModel(router: router))
+        case .checkEmail:
+            CheckEmailScreen(viewModel: appDependencies.makeCheckEmailViewModel(router: router))
         }
     }
 }

@@ -58,8 +58,10 @@ final class LogInViewModel {
         isSending = true
         defer { isSending = false }
         do {
-            // The saved session changes the session state, which swaps the root (D59).
-            try await authRepository.logIn(email: email, password: password)
+            // A saved session changes the session state, which swaps the root (D59); an unverified user gets a code screen instead (D26).
+            if case .verificationRequired = try await authRepository.logIn(email: email, password: password) {
+                router.push(AuthRoute.checkEmail)
+            }
         } catch {
             self.error = error
         }

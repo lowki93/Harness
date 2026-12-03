@@ -289,6 +289,47 @@ struct LogInViewModelTests {
         }
     }
 
+    enum Verification {
+        @MainActor @Test static func givenUnverifiedUser_whenSubmit_thenPushesTheCheckEmailRoute() async {
+            let router = RouterSpy(root: AuthRoute.logIn)
+            let repository = AuthRepositoryMock(authResult: .success(.verificationRequired(email: "ada@example.com")))
+            let sut = LogInViewModel(authRepository: repository, userRepository: UserRepositoryMock(), router: router)
+            sut.email = "ada@example.com"
+            sut.password = "secret123"
+
+            await sut.submit()
+
+            #expect(router.pushedRoutes.map { $0 as? AuthRoute } == [.checkEmail])
+            #expect(sut.error == nil)
+        }
+
+        @MainActor @Test static func givenWrongPassword_whenSubmit_thenShowsIncorrectCredentialsAndDoesNotNavigate() async {
+            let router = RouterSpy(root: AuthRoute.logIn)
+            let repository = AuthRepositoryMock(authResult: .failure(.invalidCredentials))
+            let sut = LogInViewModel(authRepository: repository, userRepository: UserRepositoryMock(), router: router)
+            sut.email = "ada@example.com"
+            sut.password = "bad"
+
+            await sut.submit()
+
+            #expect(sut.error == .invalidCredentials)
+            #expect(router.pushedRoutes.isEmpty)
+        }
+
+        @MainActor @Test static func givenTooManyAttempts_whenSubmit_thenShowsTheBannerAndDoesNotNavigate() async {
+            let router = RouterSpy(root: AuthRoute.logIn)
+            let repository = AuthRepositoryMock(authResult: .failure(.tooManyAttempts))
+            let sut = LogInViewModel(authRepository: repository, userRepository: UserRepositoryMock(), router: router)
+            sut.email = "ada@example.com"
+            sut.password = "secret123"
+
+            await sut.submit()
+
+            #expect(sut.error == .tooManyAttempts)
+            #expect(router.pushedRoutes.isEmpty)
+        }
+    }
+
     enum Navigation {
         @MainActor @Test static func whenShowSignUp_thenPushesTheSignUpRoute() {
             let router = RouterSpy(root: AuthRoute.logIn)

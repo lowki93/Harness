@@ -37,6 +37,19 @@ struct AuthErrorFormatterTests {
     }
 
     @Test(arguments: [
+        (AuthError.incorrectCode, "Incorrect code", "Code incorrect"),
+        (.codeExpired, "This code has expired, send a new one", "Ce code a expiré, envoyez-en un nouveau"),
+        (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),
+        (.transport, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+        (.unexpected, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+        (.invalidCredentials, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+    ] as [(AuthError, String, String)])
+    func givenAuthErrorInVerify_whenString_thenReturnsEnglishAndFrenchCopy(error: AuthError, en: String, fr: String) {
+        #expect(english.string(for: error, context: .verify) == en)
+        #expect(french.string(for: error, context: .verify) == fr)
+    }
+
+    @Test(arguments: [
         (CredentialsError.missingEmail, "Enter your email", "Saisissez votre e-mail"),
         (.missingPassword, "Enter your password", "Saisissez votre mot de passe"),
         (.invalidEmail, "Enter a valid email address", "Saisissez une adresse e-mail valide"),
