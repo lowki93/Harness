@@ -4,7 +4,9 @@ import { createServer, type Server, type Socket } from "node:net"
 import type { MailConfig } from "../../src/shared/config"
 import { createSmtpMailer } from "../../src/shared/smtp-mailer"
 
-type Behaviour = "accept" | "reject-recipient" | "silent"
+type Behaviour = "accept" | "reject-recipient" | "silent" | "slow"
+
+const SlowReplyMs = 60
 
 interface FakeSmtpServer {
   readonly port: number
@@ -25,6 +27,10 @@ const startServer = async (behaviour: Behaviour): Promise<FakeSmtpServer> => {
     if (behaviour === "silent") return
     let inData = false
     let buffer = ""
+    const reply = (text: string) => {
+      if (behaviour === "slow") setTimeout(() => socket.writable && socket.write(text), SlowReplyMs)
+      else socket.write(text)
+    }
     socket.write("220 fake ESMTP\r\n")
     socket.on("data", (chunk) => {
       buffer += chunk.toString()
@@ -35,27 +41,27 @@ const startServer = async (behaviour: Behaviour): Promise<FakeSmtpServer> => {
         if (inData) {
           if (line === ".") {
             inData = false
-            socket.write("250 queued\r\n")
+            reply("250 queued\r\n")
           }
           continue
         }
         const command = line.slice(0, 4).toUpperCase()
-        if (command === "EHLO" || command === "HELO") socket.write("250 fake\r\n")
-        else if (command === "MAIL") socket.write("250 ok\r\n")
+        if (command === "EHLO" || command === "HELO") reply("250 fake\r\n")
+        else if (command === "MAIL") reply("250 ok\r\n")
         else if (command === "RCPT") {
           const recipient = /<([^>]*)>/.exec(line)?.[1] ?? ""
-          socket.write(
+          reply(
             behaviour === "reject-recipient"
               ? `550 5.1.1 <${recipient}> mailbox unavailable\r\n`
               : "250 ok\r\n",
           )
         } else if (command === "DATA") {
           inData = true
-          socket.write("354 go\r\n")
+          reply("354 go\r\n")
         } else if (command === "QUIT") {
-          socket.write("221 bye\r\n")
+          reply("221 bye\r\n")
           socket.end()
-        } else socket.write("502 command not implemented\r\n")
+        } else reply("502 command not implemented\r\n")
       }
     })
   })
@@ -130,6 +136,18 @@ describe("createSmtpMailer", () => {
 
     expect(result).toEqual({ ok: false, reason: "timeout" })
     expect(Date.now() - started).toBeLessThan(1000)
+    errors.mockRestore()
+  })
+
+  test("cancels the send at the deadline so a slow server never receives the message", async () => {
+    const server = await startServer("slow")
+    const errors = spyOn(console, "error").mockImplementation(() => {})
+
+    const result = await createSmtpMailer(configFor(server.port, "none"), { timeoutMs: 100 }).send(message)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+
+    expect(result).toEqual({ ok: false, reason: "timeout" })
+    expect(server.received()).not.toContain(".")
     errors.mockRestore()
   })
 

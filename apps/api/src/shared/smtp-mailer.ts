@@ -20,7 +20,7 @@ const readField = (error: unknown, key: string) =>
 const classify = (error: unknown): { reason: MailFailureReason; smtpCode: string | undefined } => {
   const code = readField(error, "code")
   const responseCode = readField(error, "responseCode")
-  if (code === "ETIMEDOUT") return { reason: "timeout", smtpCode: undefined }
+  if (code === "ETIMEDOUT" || code === "EABORT") return { reason: "timeout", smtpCode: undefined }
   if (typeof responseCode === "number") {
     return { reason: "rejected", smtpCode: String(responseCode) }
   }
@@ -28,10 +28,6 @@ const classify = (error: unknown): { reason: MailFailureReason; smtpCode: string
     return { reason: "rejected", smtpCode: undefined }
   }
   return { reason: "unreachable", smtpCode: undefined }
-}
-
-class DeadlineError extends Error {
-  readonly code = "ETIMEDOUT"
 }
 
 export const createSmtpMailer = (
@@ -51,20 +47,15 @@ export const createSmtpMailer = (
 
   return {
     send: async (message) => {
-      let timer: ReturnType<typeof setTimeout> | undefined
-      const deadline = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new DeadlineError("deadline")), timeoutMs)
-      })
       try {
-        await Promise.race([
-          transport.sendMail({
-            from: config.from,
-            to: message.to,
-            subject: message.subject,
-            text: message.text,
-          }),
-          deadline,
-        ])
+        await transport.sendMail({
+          from: config.from,
+          to: message.to,
+          subject: message.subject,
+          text: message.text,
+          // Aborting closes the connection mid-transaction, so a timed-out send is never delivered.
+          signal: AbortSignal.timeout(timeoutMs),
+        })
         return { ok: true }
       } catch (error) {
         const { reason, smtpCode } = classify(error)
@@ -74,9 +65,6 @@ export const createSmtpMailer = (
           ...(smtpCode === undefined ? {} : { smtp_code: smtpCode }),
         })
         return { ok: false, reason }
-      } finally {
-        clearTimeout(timer)
-        transport.close()
       }
     },
   }
