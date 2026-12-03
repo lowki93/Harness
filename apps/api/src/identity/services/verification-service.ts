@@ -28,16 +28,7 @@ export const createVerificationService = ({ users, verifications, mailer, now }:
     logInfo("auth_verification_sent", { user_id: user.id })
   }
 
-  const saveNewCode = async (userId: string, tokenHash: string) => {
-    const code = generateCode()
-    await verifications.save({
-      userId,
-      tokenHash,
-      codeHash: hashSecret(code),
-      expiresAt: new Date(now().getTime() + CODE_LIFETIME_MS),
-    })
-    return code
-  }
+  const newExpiry = () => new Date(now().getTime() + CODE_LIFETIME_MS)
 
   // Counts one send for this email against the hourly cap (D21); false when the cap is reached.
   const reserveSend = (email: string) => {
@@ -55,21 +46,35 @@ export const createVerificationService = ({ users, verifications, mailer, now }:
     // Voids the pending token and code of a user, so the earlier ones answer unauthenticated (AC14).
     cancelPending: (userId: string) => verifications.delete(userId),
 
-    // A new token and code replace the row of the user, voiding the earlier ones. Returns the token.
-    issue: async (user: { readonly id: string; readonly email: string }) => {
+    // A new token and code replace the row of the user, voiding the earlier ones, and are bound to the password the
+    // caller read: if that password was replaced meanwhile, the row is not written and the token is stale. Returns
+    // the token.
+    issue: async (user: { readonly id: string; readonly email: string; readonly passwordHash: string }) => {
       const verificationToken = generateVerificationToken()
-      const code = await saveNewCode(user.id, hashSecret(verificationToken))
+      const code = generateCode()
+      await verifications.save({
+        userId: user.id,
+        tokenHash: hashSecret(verificationToken),
+        codeHash: hashSecret(code),
+        passwordHash: user.passwordHash,
+        expiresAt: newExpiry(),
+      })
       sendCode(user, code)
       return verificationToken
     },
 
-    // Keeps the token and replaces the code.
+    // Keeps the token and replaces the code in place. A token that is gone or stale answers unauthenticated and
+    // sends nothing; resend never creates a row.
     resend: async (verificationToken: string) => {
-      const row = await verifications.findByTokenHash(hashSecret(verificationToken))
+      const tokenHash = hashSecret(verificationToken)
+      const row = await verifications.findByTokenHash(tokenHash)
       const user = row === undefined ? undefined : await users.findById(row.userId)
-      if (row === undefined || user === undefined) return { ok: false, code: "unauthenticated" } as const
+      if (user === undefined) return { ok: false, code: "unauthenticated" } as const
       if (!reserveSend(user.email)) return { ok: false, code: "too_many_attempts" } as const
-      sendCode(user, await saveNewCode(row.userId, row.tokenHash))
+      const code = generateCode()
+      const replaced = await verifications.replaceCode({ tokenHash, codeHash: hashSecret(code), expiresAt: newExpiry() })
+      if (replaced === undefined) return { ok: false, code: "unauthenticated" } as const
+      sendCode(user, code)
       return { ok: true } as const
     },
 
@@ -88,7 +93,7 @@ export const createVerificationService = ({ users, verifications, mailer, now }:
         logInfo("auth_verification_failed", { user_id: verification.userId, reason: "incorrect" })
         return { ok: false, code: "incorrect_code" } as const
       }
-      const user = await verifications.consumeAndVerify({ tokenHash, now: now() })
+      const user = await verifications.consumeAndVerify({ tokenHash, codeHash: verification.codeHash, now: now() })
       if (user === undefined) return { ok: false, code: "unauthenticated" } as const
       logInfo("auth_verification_succeeded", { user_id: user.userId })
       return { ok: true, userId: user.userId, email: user.email } as const

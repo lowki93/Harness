@@ -7,6 +7,8 @@ export interface StoredVerification {
   readonly userId: string
   readonly tokenHash: string
   readonly codeHash: string
+  // The user's password hash when the row was issued: only whoever set that password can verify (D9).
+  readonly passwordHash: string
   readonly expiresAt: Date
   // Wrong codes tried against the current code.
   readonly attempts: number

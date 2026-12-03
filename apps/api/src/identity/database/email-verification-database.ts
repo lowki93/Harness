@@ -8,27 +8,49 @@ const toStored = (row: {
   user_id: string
   token_hash: string
   code_hash: string
+  password_hash: string
   expires_at: Date
   attempts: number
 }): StoredVerification => ({
   userId: row.user_id,
   tokenHash: row.token_hash,
   codeHash: row.code_hash,
+  passwordHash: row.password_hash,
   expiresAt: row.expires_at,
   attempts: row.attempts,
 })
 
 export const createEmailVerificationDatabase = (database: Kysely<Database>): EmailVerificationRepository => ({
-  save: async ({ userId, tokenHash, codeHash, expiresAt }) => {
-    await database
-      .insertInto("email_verifications")
-      .values({ user_id: userId, token_hash: tokenHash, code_hash: codeHash, expires_at: expiresAt })
-      .onConflict((conflict) =>
-        conflict
-          .column("user_id")
-          .doUpdateSet({ token_hash: tokenHash, code_hash: codeHash, expires_at: expiresAt, attempts: 0 }),
-      )
-      .execute()
+  save: async ({ userId, tokenHash, codeHash, passwordHash, expiresAt }) => {
+    // One statement: the row is written only while the password it is bound to is still the user's.
+    await sql`
+      insert into email_verifications (user_id, token_hash, code_hash, password_hash, expires_at)
+      select id, ${tokenHash}, ${codeHash}, password_hash, ${expiresAt}::timestamptz
+      from users
+      where id = ${userId} and password_hash = ${passwordHash}
+      on conflict (user_id) do update set
+        token_hash = excluded.token_hash,
+        code_hash = excluded.code_hash,
+        password_hash = excluded.password_hash,
+        expires_at = excluded.expires_at,
+        attempts = 0`.execute(database)
+  },
+
+  replaceCode: async ({ tokenHash, codeHash, expiresAt }) => {
+    const result = await sql<{
+      user_id: string
+      token_hash: string
+      code_hash: string
+      password_hash: string
+      expires_at: Date
+      attempts: number
+    }>`
+      update email_verifications set code_hash = ${codeHash}, expires_at = ${expiresAt}::timestamptz, attempts = 0
+      where token_hash = ${tokenHash}
+        and password_hash = (select password_hash from users where id = user_id)
+      returning *`.execute(database)
+    const row = result.rows[0]
+    return row === undefined ? undefined : toStored(row)
   },
 
   findByTokenHash: async (tokenHash) => {
@@ -59,12 +81,15 @@ export const createEmailVerificationDatabase = (database: Kysely<Database>): Ema
     return existing === undefined ? { status: "unknown" } : { status: "unusable", userId: existing.user_id }
   },
 
-  consumeAndVerify: async ({ tokenHash, now }) => {
-    // One statement: the delete decides the single winner and the user is marked verified in the same snapshot.
+  consumeAndVerify: async ({ tokenHash, codeHash, now }) => {
+    // One statement: the delete decides the single winner and the user is marked verified in the same snapshot. The row
+    // must hold the compared code and the user's current password, so a resend or re-sign-up in between makes it stale.
     const result = await sql<{ id: string; email: string }>`
       with consumed as (
         delete from email_verifications
-        where token_hash = ${tokenHash} and attempts <= ${MAX_CODE_ATTEMPTS} and expires_at > ${now}
+        where token_hash = ${tokenHash} and code_hash = ${codeHash}
+          and password_hash = (select password_hash from users where id = user_id)
+          and attempts <= ${MAX_CODE_ATTEMPTS} and expires_at > ${now}
         returning user_id
       )
       update users set email_verified_at = ${now}

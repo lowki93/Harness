@@ -10,6 +10,7 @@ export const up = async (database: Kysely<unknown>) => {
     .addColumn("user_id", "uuid", (column) => column.primaryKey().references("users.id").onDelete("cascade"))
     .addColumn("token_hash", "text", (column) => column.notNull().unique())
     .addColumn("code_hash", "text", (column) => column.notNull())
+    .addColumn("password_hash", "text", (column) => column.notNull())
     .addColumn("expires_at", "timestamptz", (column) => column.notNull())
     .addColumn("attempts", "integer", (column) => column.notNull().defaultTo(0))
     .execute()

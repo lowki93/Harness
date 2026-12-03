@@ -27,12 +27,13 @@ export const describeEmailVerificationRepositoryContract = (name: string, create
       const userId = await newUser(harness)
       const tokenHash = randomUUID()
 
-      await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", expiresAt })
+      await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", passwordHash: "hash", expiresAt })
 
       expect(await harness.verifications.findByTokenHash(tokenHash)).toEqual({
         userId,
         tokenHash,
         codeHash: "code-hash",
+        passwordHash: "hash",
         expiresAt,
         attempts: 0,
       })
@@ -47,13 +48,66 @@ export const describeEmailVerificationRepositoryContract = (name: string, create
       const userId = await newUser(harness)
       const firstHash = randomUUID()
       const secondHash = randomUUID()
-      await harness.verifications.save({ userId, tokenHash: firstHash, codeHash: "first", expiresAt })
+      await harness.verifications.save({ userId, tokenHash: firstHash, codeHash: "first", passwordHash: "hash", expiresAt })
       await harness.verifications.consumeAttempt(firstHash, beforeExpiry)
 
-      await harness.verifications.save({ userId, tokenHash: secondHash, codeHash: "second", expiresAt })
+      await harness.verifications.save({ userId, tokenHash: secondHash, codeHash: "second", passwordHash: "hash", expiresAt })
 
       expect(await harness.verifications.findByTokenHash(firstHash)).toBeUndefined()
       expect(await harness.verifications.findByTokenHash(secondHash)).toMatchObject({ codeHash: "second", attempts: 0 })
+    })
+
+    describe("replaceCode", () => {
+      test("replaces the code and expiry of the row in place, keeps the token and resets the attempts", async () => {
+        const harness = createHarness()
+        const userId = await newUser(harness)
+        const tokenHash = randomUUID()
+        await harness.verifications.save({ userId, tokenHash, codeHash: "first", passwordHash: "hash", expiresAt })
+        await harness.verifications.consumeAttempt(tokenHash, beforeExpiry)
+        const laterExpiry = new Date("2026-01-01T00:30:00Z")
+
+        const replaced = await harness.verifications.replaceCode({ tokenHash, codeHash: "second", expiresAt: laterExpiry })
+
+        expect(replaced).toEqual({ userId, tokenHash, codeHash: "second", passwordHash: "hash", expiresAt: laterExpiry, attempts: 0 })
+        expect(await harness.verifications.findByTokenHash(tokenHash)).toEqual(replaced)
+      })
+
+      test("answers undefined and creates no row for an unknown token hash", async () => {
+        const harness = createHarness()
+        const tokenHash = randomUUID()
+
+        const replaced = await harness.verifications.replaceCode({ tokenHash, codeHash: "code", expiresAt })
+
+        expect(replaced).toBeUndefined()
+        expect(await harness.verifications.findByTokenHash(tokenHash)).toBeUndefined()
+      })
+
+      test("does not bring back a token that a re-sign-up superseded", async () => {
+        const harness = createHarness()
+        const userId = await newUser(harness)
+        const oldHash = randomUUID()
+        const newHash = randomUUID()
+        await harness.verifications.save({ userId, tokenHash: oldHash, codeHash: "old", passwordHash: "hash", expiresAt })
+        await harness.verifications.delete(userId)
+        await harness.verifications.save({ userId, tokenHash: newHash, codeHash: "new", passwordHash: "hash", expiresAt })
+
+        const replaced = await harness.verifications.replaceCode({ tokenHash: oldHash, codeHash: "resent", expiresAt })
+
+        expect(replaced).toBeUndefined()
+        expect(await harness.verifications.findByTokenHash(oldHash)).toBeUndefined()
+        expect(await harness.verifications.findByTokenHash(newHash)).toMatchObject({ codeHash: "new" })
+      })
+
+      test("answers undefined when the password changed since the row was issued", async () => {
+        const harness = createHarness()
+        const userId = await newUser(harness)
+        const tokenHash = randomUUID()
+        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", passwordHash: "hash", expiresAt })
+        await harness.users.replaceUnverifiedPassword({ id: userId, passwordHash: "new-hash" })
+
+        expect(await harness.verifications.replaceCode({ tokenHash, codeHash: "resent", expiresAt })).toBeUndefined()
+        expect(await harness.verifications.findByTokenHash(tokenHash)).toMatchObject({ codeHash: "code-hash" })
+      })
     })
 
     describe("consumeAttempt", () => {
@@ -61,7 +115,7 @@ export const describeEmailVerificationRepositoryContract = (name: string, create
         const harness = createHarness()
         const userId = await newUser(harness)
         const tokenHash = randomUUID()
-        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", expiresAt })
+        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", passwordHash: "hash", expiresAt })
         return { harness, userId, tokenHash }
       }
 
@@ -73,7 +127,7 @@ export const describeEmailVerificationRepositoryContract = (name: string, create
 
         expect(first).toEqual({
           status: "reserved",
-          verification: { userId, tokenHash, codeHash: "code-hash", expiresAt, attempts: 1 },
+          verification: { userId, tokenHash, codeHash: "code-hash", passwordHash: "hash", expiresAt, attempts: 1 },
         })
         expect(second).toMatchObject({ status: "reserved", verification: { attempts: 2 } })
         expect((await harness.verifications.findByTokenHash(tokenHash))?.attempts).toBe(2)
@@ -114,9 +168,9 @@ export const describeEmailVerificationRepositoryContract = (name: string, create
         const created = await harness.users.create({ email, passwordHash: "hash", now: new Date() })
         const userId = created === "email_taken" ? "" : created.id
         const tokenHash = randomUUID()
-        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", expiresAt })
+        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", passwordHash: "hash", expiresAt })
 
-        const result = await harness.verifications.consumeAndVerify({ tokenHash, now: beforeExpiry })
+        const result = await harness.verifications.consumeAndVerify({ tokenHash, codeHash: "code-hash", now: beforeExpiry })
 
         expect(result).toEqual({ userId, email })
         expect(await harness.verifications.findByTokenHash(tokenHash)).toBeUndefined()
@@ -127,22 +181,62 @@ export const describeEmailVerificationRepositoryContract = (name: string, create
         const harness = createHarness()
         const userId = await newUser(harness)
         const tokenHash = randomUUID()
-        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", expiresAt })
+        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", passwordHash: "hash", expiresAt })
 
-        expect(await harness.verifications.consumeAndVerify({ tokenHash: randomUUID(), now: beforeExpiry })).toBeUndefined()
-        expect(await harness.verifications.consumeAndVerify({ tokenHash, now: expiresAt })).toBeUndefined()
+        expect(await harness.verifications.consumeAndVerify({ tokenHash: randomUUID(), codeHash: "code-hash", now: beforeExpiry })).toBeUndefined()
+        expect(await harness.verifications.consumeAndVerify({ tokenHash, codeHash: "code-hash", now: expiresAt })).toBeUndefined()
         expect((await harness.users.findById(userId))?.verified).toBe(false)
+      })
+
+      test("answers undefined and keeps the row when the code hash is not the one compared (resend between compare and consume)", async () => {
+        const harness = createHarness()
+        const userId = await newUser(harness)
+        const tokenHash = randomUUID()
+        await harness.verifications.save({ userId, tokenHash, codeHash: "old-code", passwordHash: "hash", expiresAt })
+        await harness.verifications.replaceCode({ tokenHash, codeHash: "new-code", expiresAt })
+
+        const result = await harness.verifications.consumeAndVerify({ tokenHash, codeHash: "old-code", now: beforeExpiry })
+
+        expect(result).toBeUndefined()
+        expect(await harness.verifications.findByTokenHash(tokenHash)).toMatchObject({ codeHash: "new-code" })
+        expect((await harness.users.findById(userId))?.verified).toBe(false)
+      })
+
+      test("answers undefined and verifies nobody when the password was replaced after the row was issued", async () => {
+        const harness = createHarness()
+        const userId = await newUser(harness)
+        const tokenHash = randomUUID()
+        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", passwordHash: "hash", expiresAt })
+        await harness.users.replaceUnverifiedPassword({ id: userId, passwordHash: "new-hash" })
+
+        const result = await harness.verifications.consumeAndVerify({ tokenHash, codeHash: "code-hash", now: beforeExpiry })
+
+        expect(result).toBeUndefined()
+        expect((await harness.users.findById(userId))?.verified).toBe(false)
+      })
+
+      test("makes a verified user unreplaceable: replaceUnverifiedPassword then answers false", async () => {
+        const harness = createHarness()
+        const userId = await newUser(harness)
+        const tokenHash = randomUUID()
+        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", passwordHash: "hash", expiresAt })
+        await harness.verifications.consumeAndVerify({ tokenHash, codeHash: "code-hash", now: beforeExpiry })
+
+        const replaced = await harness.users.replaceUnverifiedPassword({ id: userId, passwordHash: "new-hash" })
+
+        expect(replaced).toBe(false)
+        expect((await harness.users.findById(userId))?.passwordHash).toBe("hash")
       })
 
       test("lets exactly one of 2 concurrent consumers win", async () => {
         const harness = createHarness()
         const userId = await newUser(harness)
         const tokenHash = randomUUID()
-        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", expiresAt })
+        await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", passwordHash: "hash", expiresAt })
 
         const results = await Promise.all([
-          harness.verifications.consumeAndVerify({ tokenHash, now: beforeExpiry }),
-          harness.verifications.consumeAndVerify({ tokenHash, now: beforeExpiry }),
+          harness.verifications.consumeAndVerify({ tokenHash, codeHash: "code-hash", now: beforeExpiry }),
+          harness.verifications.consumeAndVerify({ tokenHash, codeHash: "code-hash", now: beforeExpiry }),
         ])
 
         expect(results.filter((result) => result !== undefined)).toHaveLength(1)
@@ -153,7 +247,7 @@ export const describeEmailVerificationRepositoryContract = (name: string, create
       const harness = createHarness()
       const userId = await newUser(harness)
       const tokenHash = randomUUID()
-      await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", expiresAt })
+      await harness.verifications.save({ userId, tokenHash, codeHash: "code-hash", passwordHash: "hash", expiresAt })
 
       await harness.verifications.delete(userId)
 
@@ -163,9 +257,9 @@ export const describeEmailVerificationRepositoryContract = (name: string, create
     test("token_hash is unique across users", async () => {
       const harness = createHarness()
       const tokenHash = randomUUID()
-      await harness.verifications.save({ userId: await newUser(harness), tokenHash, codeHash: "a", expiresAt })
+      await harness.verifications.save({ userId: await newUser(harness), tokenHash, codeHash: "a", passwordHash: "hash", expiresAt })
 
-      const duplicate = harness.verifications.save({ userId: await newUser(harness), tokenHash, codeHash: "b", expiresAt })
+      const duplicate = harness.verifications.save({ userId: await newUser(harness), tokenHash, codeHash: "b", passwordHash: "hash", expiresAt })
 
       await expect(duplicate).rejects.toThrow()
     })

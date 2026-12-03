@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from 
 
 import { createSessionService } from "../../../src/identity/services/session-service"
 import { createHash } from "node:crypto"
-import { credentials, DAY, setup, source, start } from "./support"
+import { codeFrom, credentials, DAY, setup, source, start } from "./support"
 
 let logged: Mock<typeof console.log>
 beforeEach(() => {
@@ -219,5 +219,33 @@ describe("SessionService.logIn for an unverified user", () => {
       ok: false,
       code: "unauthenticated",
     })
+  })
+})
+
+describe("SessionService.logIn racing a re-sign-up", () => {
+  test("the token it issues for the replaced password answers unauthenticated and the re-sign-up token still verifies", async () => {
+    const harness = setup()
+    await harness.userService.signUp({ ...credentials, source })
+    const find = harness.userRepository.findByEmail
+    let resignUp: Awaited<ReturnType<typeof harness.userService.signUp>> | undefined
+    Object.assign(harness.userRepository, {
+      findByEmail: async (email: string) => {
+        const stale = await find(email)
+        Object.assign(harness.userRepository, { findByEmail: find })
+        resignUp = await harness.userService.signUp({ email, password: "another one1", source })
+        return stale
+      },
+    })
+    const sentBefore = harness.sent.length
+
+    const loggedIn = await harness.sessionService.logIn(credentials)
+
+    if (!loggedIn.ok || loggedIn.status !== "verification_required") throw new Error("unexpected")
+    if (resignUp === undefined || !resignUp.ok) throw new Error("unexpected")
+    const resignUpCode = codeFrom(harness.sent[sentBefore])
+    const stale = await harness.sessionService.verify({ verificationToken: loggedIn.verificationToken, code: resignUpCode })
+    const current = await harness.sessionService.verify({ verificationToken: resignUp.verificationToken, code: resignUpCode })
+    expect(stale).toEqual({ ok: false, code: "unauthenticated" })
+    expect(current.ok).toBe(true)
   })
 })

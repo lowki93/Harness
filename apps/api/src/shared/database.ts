@@ -24,6 +24,7 @@ interface EmailVerificationsTable {
   user_id: string
   token_hash: string
   code_hash: string
+  password_hash: string
   expires_at: Date
   attempts: Generated<number>
 }

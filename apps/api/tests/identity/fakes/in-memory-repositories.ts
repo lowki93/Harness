@@ -40,10 +40,6 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       users.set(id, { ...user, passwordHash })
       return true
     },
-    markVerified: async ({ id }) => {
-      const user = users.get(id)
-      if (user !== undefined) users.set(id, { ...user, verified: true })
-    },
   }
 
   const sessionRepository: SessionRepository = {
@@ -67,13 +63,21 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
   }
 
   const emailVerificationRepository: EmailVerificationRepository = {
-    save: async ({ userId, tokenHash, codeHash, expiresAt }) => {
+    // No await inside any step below: each is atomic, like the single SQL statement of the Kysely adapter.
+    save: async ({ userId, tokenHash, codeHash, passwordHash, expiresAt }) => {
       const clash = [...verifications.values()].some((row) => row.tokenHash === tokenHash && row.userId !== userId)
       if (clash) throw new Error("duplicate key value violates unique constraint on token_hash")
-      verifications.set(userId, { userId, tokenHash, codeHash, expiresAt, attempts: 0 })
+      if (users.get(userId)?.passwordHash !== passwordHash) return
+      verifications.set(userId, { userId, tokenHash, codeHash, passwordHash, expiresAt, attempts: 0 })
+    },
+    replaceCode: async ({ tokenHash, codeHash, expiresAt }) => {
+      const row = [...verifications.values()].find((candidate) => candidate.tokenHash === tokenHash)
+      if (row === undefined || users.get(row.userId)?.passwordHash !== row.passwordHash) return undefined
+      const replaced = { ...row, codeHash, expiresAt, attempts: 0 }
+      verifications.set(row.userId, replaced)
+      return replaced
     },
     findByTokenHash: async (tokenHash) => [...verifications.values()].find((row) => row.tokenHash === tokenHash),
-    // No await inside: the whole step is atomic, like the single SQL statement of the Kysely adapter.
     consumeAttempt: async (tokenHash, now) => {
       const row = [...verifications.values()].find((candidate) => candidate.tokenHash === tokenHash)
       if (row === undefined) return { status: "unknown" }
@@ -82,10 +86,17 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       verifications.set(row.userId, verification)
       return { status: "reserved", verification }
     },
-    consumeAndVerify: async ({ tokenHash, now }) => {
+    consumeAndVerify: async ({ tokenHash, codeHash, now }) => {
       const row = [...verifications.values()].find((candidate) => candidate.tokenHash === tokenHash)
       const user = row === undefined ? undefined : users.get(row.userId)
-      if (row === undefined || user === undefined || row.attempts > MAX_CODE_ATTEMPTS || now.getTime() >= row.expiresAt.getTime())
+      if (
+        row === undefined ||
+        user === undefined ||
+        row.codeHash !== codeHash ||
+        row.passwordHash !== user.passwordHash ||
+        row.attempts > MAX_CODE_ATTEMPTS ||
+        now.getTime() >= row.expiresAt.getTime()
+      )
         return undefined
       verifications.delete(row.userId)
       users.set(user.id, { ...user, verified: true })

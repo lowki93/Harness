@@ -31,8 +31,8 @@
 **Data model (D23).** Migration 0002:
 
 - `users.email_verified_at` timestamptz null (non-null means verified), backfilled to `now()` for existing users.
-- `email_verifications`, one row per unverified user: `user_id` primary key references `users` on delete cascade, `token_hash` unique, `code_hash`, `expires_at`, `attempts`.
-- A new code replaces the row; a successful verify deletes it.
+- `email_verifications`, one row per unverified user: `user_id` primary key references `users` on delete cascade, `token_hash` unique, `code_hash`, `password_hash` (the user's password hash when the row was issued), `expires_at`, `attempts`.
+- A new token replaces the row of the user (upsert by `user_id`); a resend replaces the code in place by token; a successful verify deletes the row.
 - The code comes from `crypto.randomInt`, is stored as sha256 and compared in constant time.
 
 **Contract (D24, D25).** Detail of the ADR-0014 changes:
@@ -56,10 +56,16 @@
 
 - New `identity/services/verification-service`: issue token and code, write the row, fire-and-forget send; verify; resend.
 - New `EmailVerificationRepository` port, Kysely adapter, in-memory fake in the shared fake state, and contract suite.
-- `UserRepository` gains `findById`, `replaceUnverifiedPassword`, `markVerified`.
+- `UserRepository` gains `findById` and `replaceUnverifiedPassword`; verified is set only by `consumeAndVerify`.
 - The mailer is injected into `createApp` and `registerIdentity`; `index.ts` builds `createSmtpMailer`; stubs in `generate-openapi.ts`.
 
-**Concurrency (D29).** A concurrent sign-up on the same email hits the unique constraint and returns 409 `email_taken`; a retry goes through the unverified-replace path. No transaction.
+**Concurrency (D29).** A concurrent sign-up on the same email hits the unique constraint and returns 409 `email_taken`; a retry goes through the unverified-replace path. Verification avoids transactions: every race is closed by a single-statement guard, which deviates from the plain "no transaction, retry" of D29 only in adding guards, not transactions.
+
+- Atomic attempt reservation: `consumeAttempt` is one `update ... where attempts < cap and expires_at > now returning`, so parallel guesses cannot share a count.
+- Single-statement consume-and-verify: one statement deletes the row and marks the user verified only `where token_hash = $1 and code_hash = $2 and password_hash = (select password_hash from users where id = user_id)`, and is bound to the code that was compared and to the password the row was issued for. Only one caller wins; a resend between compare and consume, or a re-sign-up or log in that replaced the password, makes the row stale and answers 401 (D25).
+- Issue binds the password: the row stores the `password_hash` the caller read, and the upsert writes only `where users.password_hash` still equals it, so an issue for a replaced password is dropped and cannot clobber the newer token.
+- Resend in place: `update ... set code_hash, expires_at, attempts = 0 where token_hash = $1 and password_hash = current returning`; no row updated means 401 and no send. Resend never upserts, so it cannot bring back a superseded token.
+- Cancel-before-replace: a re-sign-up deletes the pending row before it replaces the password, so an old code cannot verify the account under the new password in between.
 
 **Clients (D26, D30).**
 
@@ -96,3 +102,4 @@ A flag or banner alone leaves the email-squatting risk open, and a grace period 
 |---|---|
 | 2026-12-03 | Created |
 | 2026-12-03 | Added Technical design (D19-D31): verification token, data model, contract, throttling, code split, logs; stale token answers 401 per D25 (supersedes D17) |
+| 2026-12-03 | Verification avoids transactions through single-statement guards: rows bound to the code and to the issuing password (`password_hash`), consume-and-verify checks both, resend replaces the code in place by token, issue writes only while the password is current; D29 deviation noted |

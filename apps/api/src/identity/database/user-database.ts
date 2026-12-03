@@ -65,8 +65,4 @@ export const createUserDatabase = (database: Kysely<Database>): UserRepository =
       .executeTakeFirst()
     return result.numUpdatedRows > 0n
   },
-
-  markVerified: async ({ id, now }) => {
-    await database.updateTable("users").set({ email_verified_at: now }).where("id", "=", id).execute()
-  },
 })
