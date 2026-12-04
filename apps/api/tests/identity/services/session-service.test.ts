@@ -285,3 +285,44 @@ describe("SessionService.logIn racing a re-sign-up", () => {
     expect(current.ok).toBe(true)
   })
 })
+
+describe("SessionService.verify against a password reset", () => {
+  test("answers unauthenticated and opens no session when the password is replaced after the code is consumed", async () => {
+    const harness = setup()
+    const signedUp = await harness.userService.signUp({ ...credentials, source })
+    if (!signedUp.ok) throw new Error("unexpected")
+    const code = codeFrom(harness.sentTo(credentials.email).at(-1))
+    const user = await harness.userRepository.findByEmail(credentials.email)
+    if (user === undefined) throw new Error("unexpected")
+    const attempted: string[] = []
+    const sessionService = createSessionService({
+      users: harness.userRepository,
+      sessions: {
+        ...harness.sessionRepository,
+        create: (input) => {
+          attempted.push(input.tokenHash)
+          return harness.sessionRepository.create(input)
+        },
+      },
+      verification: {
+        ...harness.verification,
+        verify: async (input) => {
+          const result = await harness.verification.verify(input)
+          await harness.userRepository.updatePassword({
+            id: user.id,
+            currentHash: user.passwordHash,
+            newHash: "replaced-by-a-reset",
+          })
+          return result
+        },
+      },
+      now: harness.now,
+    })
+
+    const result = await sessionService.verify({ verificationToken: signedUp.verificationToken, code })
+
+    expect(result).toEqual({ ok: false, code: "unauthenticated" })
+    expect(attempted).toHaveLength(1)
+    expect(await harness.sessionRepository.findByTokenHash(attempted[0] ?? "")).toBeUndefined()
+  })
+})

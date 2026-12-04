@@ -84,7 +84,7 @@ export const createEmailVerificationDatabase = (database: Kysely<Database>): Ema
   consumeAndVerify: async ({ tokenHash, codeHash, now }) => {
     // One statement: the delete decides the single winner and the user is marked verified in the same snapshot. The row
     // must hold the compared code and the user's current password, so a resend or re-sign-up in between makes it stale.
-    const result = await sql<{ id: string; email: string }>`
+    const result = await sql<{ id: string; email: string; password_hash: string }>`
       with consumed as (
         delete from email_verifications
         where token_hash = ${tokenHash} and code_hash = ${codeHash}
@@ -94,9 +94,9 @@ export const createEmailVerificationDatabase = (database: Kysely<Database>): Ema
       )
       update users set email_verified_at = ${now}
       where id in (select user_id from consumed)
-      returning id, email`.execute(database)
+      returning id, email, password_hash`.execute(database)
     const row = result.rows[0]
-    return row === undefined ? undefined : { userId: row.id, email: row.email }
+    return row === undefined ? undefined : { userId: row.id, email: row.email, passwordHash: row.password_hash }
   },
 
   delete: async (userId) => {

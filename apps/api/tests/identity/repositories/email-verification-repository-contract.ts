@@ -162,7 +162,7 @@ export const describeEmailVerificationRepositoryContract = (name: string, create
     })
 
     describe("consumeAndVerify", () => {
-      test("deletes the row, marks the user verified and returns the user", async () => {
+      test("deletes the row, marks the user verified and returns the user with the hash the row was bound to", async () => {
         const harness = createHarness()
         const email = `${randomUUID()}@example.com`
         const created = await harness.users.create({ email, passwordHash: "hash", now: new Date() })
@@ -172,7 +172,7 @@ export const describeEmailVerificationRepositoryContract = (name: string, create
 
         const result = await harness.verifications.consumeAndVerify({ tokenHash, codeHash: "code-hash", now: beforeExpiry })
 
-        expect(result).toEqual({ userId, email })
+        expect(result).toEqual({ userId, email, passwordHash: "hash" })
         expect(await harness.verifications.findByTokenHash(tokenHash)).toBeUndefined()
         expect((await harness.users.findById(userId))?.verified).toBe(true)
       })
