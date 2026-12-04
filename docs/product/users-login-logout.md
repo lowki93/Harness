@@ -52,7 +52,7 @@ A signed-out user who forgot their password sets a new one by proving control of
 - The code is the Verification code: 6 digits, valid 15 minutes, 5 wrong attempts burn it, one active code per user (a reset request voids any earlier code, a pending sign-up code included). Resend has a 60 second countdown; the 5 sends per address per hour cap is shared with sign-up, log-in and email-change sends. The same password as before is allowed.
 - A correct code and a valid password change the password and sign the person in on this device. Every other session of the user ends (those devices land on Log in on their next request) and the plain-text notice "Your Harness password was changed" goes to the user's email; a send failure is only logged, without the recipient.
 - A reset verifies an unverified user (no second code), clears the log-in lockout for that email so the new password works at once, and voids any pending email change.
-- A wrong code shows "Incorrect code" and keeps the password; an expired or burnt code shows "This code has expired. Send a new one."; the cap or a throttle shows "Too many attempts, try again later". An email failure is only logged and the person sees the normal flow.
+- A wrong code shows "Incorrect code" and keeps the password; an expired or burnt code shows "This code has expired, send a new one"; the cap or a throttle shows "Too many attempts, try again later". An email failure is only logged and the person sees the normal flow.
 - A web refresh, killing the app or going back drops the pending reset and lands on Log in.
 - Mockups: none yet; the screens follow the Check your email and Change password designs.
 
@@ -79,8 +79,7 @@ Both need a signed-in user and the current password ([ADR-0023](../tech/adr/0023
 | Sign up field errors (under the field) | Enter a valid email address; Password must be 8 to 128 characters; Passwords do not match |
 | Server or network failure | Something went wrong, try again later (input kept) |
 | Wrong code (under the six boxes, all boxes marked invalid) | Incorrect code |
-| Code expired or burnt by 5 wrong attempts (under the boxes) | This code has expired, send a new one |
-| Code expired or burnt, password reset (under the boxes) | This code has expired. Send a new one. |
+| Code expired or burnt by 5 wrong attempts, verification or password reset (under the boxes) | This code has expired, send a new one |
 | Throttled | Too many attempts, try again later |
 | Session expired (30 days unused) | Your session has expired, please log in again |
 | Wrong current password on Change email or Change password (under the field) | Incorrect password |
