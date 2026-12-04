@@ -73,6 +73,12 @@ final class LogInViewModel {
         setError(validationError(for: field), for: field)
     }
 
+    /// Hands the typed email to the next screen through the repository, since routes carry no data (D9, D20).
+    func showForgotPassword() async {
+        await authRepository.rememberResetEmail(email.trimmingCharacters(in: .whitespacesAndNewlines))
+        router.push(AuthRoute.forgotPassword)
+    }
+
     func showSignUp() {
         router.push(AuthRoute.signUp)
     }

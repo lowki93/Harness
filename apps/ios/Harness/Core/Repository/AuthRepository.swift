@@ -18,12 +18,26 @@ protocol AuthRepository: Sendable {
     func verify(code: VerificationCode) async throws(AuthError)
     /// Same `.signedOut` rule as `verify`.
     func resendVerification() async throws(AuthError)
+    /// Hands the email typed on Log in to the next screen, since routes carry no data (D20).
+    func rememberResetEmail(_ email: String) async
+    /// The email to prefill "Reset your password" with; nil when none was handed over.
+    func resetEmailPrefill() async -> String?
+    /// Always succeeds for a valid email the API accepts (D16): keeps the pending reset in memory, replacing an earlier one (resend).
+    func requestPasswordReset(email: Email) async throws(AuthError)
+    /// The email the pending reset was requested for; nil when there is none (never requested, dropped, or the app was relaunched, D12).
+    func pendingResetEmail() async -> String?
+    /// Saves the session on the right code, so the root swaps to signed in. `.signedOut` when there is no pending reset.
+    /// A failure keeps the pending reset, so the code can be retyped.
+    func resetPassword(code: VerificationCode, newPassword: Password) async throws(AuthError)
+    /// "Back to log in": forgets the pending reset and the prefill.
+    func dropPasswordReset() async
 }
 
 final class DefaultAuthRepository: AuthRepository {
     private let networkService: any AuthNetworkService
     private let storage: any SessionStorage
     private let pending = PendingVerificationStore()
+    private let passwordReset = PendingPasswordResetStore()
 
     init(networkService: any AuthNetworkService, storage: any SessionStorage) {
         self.networkService = networkService
@@ -87,6 +101,37 @@ final class DefaultAuthRepository: AuthRepository {
             throw error
         }
     }
+
+    func rememberResetEmail(_ email: String) async {
+        await passwordReset.setPrefill(email)
+    }
+
+    func resetEmailPrefill() async -> String? {
+        await passwordReset.prefill
+    }
+
+    func requestPasswordReset(email: Email) async throws(AuthError) {
+        let token = try await networkService.requestPasswordReset(email: email)
+        await passwordReset.set(PendingPasswordReset(email: email.rawValue, token: token))
+    }
+
+    func pendingResetEmail() async -> String? {
+        await passwordReset.current?.email
+    }
+
+    func resetPassword(code: VerificationCode, newPassword: Password) async throws(AuthError) {
+        guard let reset = await passwordReset.current else { throw .signedOut }
+        let startedAt = await storage.generation()
+        let session = try await networkService.confirmPasswordReset(token: reset.token, code: code, newPassword: newPassword)
+        try await save(session, ifGenerationIs: startedAt)
+        await passwordReset.clear()
+        // The reset signs the user in and verifies them: a sign-up code still pending is void.
+        await pending.set(nil)
+    }
+
+    func dropPasswordReset() async {
+        await passwordReset.clear()
+    }
 }
 
 private extension DefaultAuthRepository {
@@ -117,5 +162,24 @@ private actor PendingVerificationStore {
 
     func set(_ verification: PendingVerification?) {
         current = verification
+    }
+}
+
+/// The pending password reset and the email handed over by Log in, in memory only: a relaunch starts without them (D12, D20).
+private actor PendingPasswordResetStore {
+    private(set) var current: PendingPasswordReset?
+    private(set) var prefill: String?
+
+    func set(_ reset: PendingPasswordReset) {
+        current = reset
+    }
+
+    func setPrefill(_ email: String) {
+        prefill = email
+    }
+
+    func clear() {
+        current = nil
+        prefill = nil
     }
 }

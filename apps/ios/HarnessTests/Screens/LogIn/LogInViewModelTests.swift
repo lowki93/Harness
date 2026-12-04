@@ -6,6 +6,29 @@ import Testing
 struct LogInViewModelTests {
     let router = RouterSpy(root: AuthRoute.logIn)
 
+    enum ForgotPassword {
+        @MainActor @Test static func givenTypedEmail_whenShowForgotPassword_thenHandsItToTheRepositoryAndPushesForgotPassword() async {
+            let repository = AuthRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            sut.email = "  Ada@Example.com "
+
+            await sut.showForgotPassword()
+
+            #expect(await repository.calls == [.rememberResetEmail("Ada@Example.com")])
+            #expect(test.router.pushedRoutes.map { $0 as? AuthRoute } == [.forgotPassword])
+        }
+
+        @MainActor @Test static func givenNoEmailTyped_whenShowForgotPassword_thenStillPushesForgotPassword() async {
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock())
+
+            await sut.showForgotPassword()
+
+            #expect(test.router.pushedRoutes.map { $0 as? AuthRoute } == [.forgotPassword])
+        }
+    }
+
     enum SignOutNotice {
         @MainActor @Test static func givenSessionExpiredReason_whenLoad_thenShowsTheExpiredMessage() async {
             let users = UserRepositoryMock(signOutReason: .sessionExpired)

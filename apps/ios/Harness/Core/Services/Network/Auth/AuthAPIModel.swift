@@ -21,3 +21,14 @@ extension VerificationRequiredAPIModel: ModelConvertible {
         PendingVerification(email: email, token: verificationToken)
     }
 }
+
+/// `PasswordResetResponse` of the request route (`202`, for every valid email): the token that binds the confirm call to this request.
+struct PasswordResetAPIModel: Decodable, Sendable {
+    let resetToken: String
+}
+
+extension PasswordResetAPIModel: ModelConvertible {
+    func toModel() throws -> String {
+        resetToken
+    }
+}

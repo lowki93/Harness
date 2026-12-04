@@ -13,6 +13,10 @@ struct AuthErrorFormatter {
         case logIn
         case signUp
         case verify
+        /// "Reset your password": the email step.
+        case forgotPassword
+        /// "Choose a new password": the code and password step.
+        case resetPassword
         case changePassword
         case changeEmail
         /// The code step of an email change.
@@ -32,6 +36,10 @@ struct AuthErrorFormatter {
         case (.verify, .incorrectCode): localized("auth.error.incorrectCode")
         case (.verify, .codeExpired): localized("auth.error.codeExpired")
         case (.verify, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.forgotPassword, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.resetPassword, .incorrectCode): localized("auth.error.incorrectCode")
+        case (.resetPassword, .codeExpired): localized("auth.error.codeExpired")
+        case (.resetPassword, .tooManyAttempts): localized("auth.error.tooManyAttempts")
         case (.changePassword, .incorrectPassword): localized("auth.error.incorrectPassword")
         case (.changePassword, .tooManyAttempts): localized("auth.error.tooManyAttempts")
         case (.changeEmail, .incorrectPassword): localized("auth.error.incorrectPassword")

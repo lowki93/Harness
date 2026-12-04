@@ -11,6 +11,12 @@ actor AuthRepositoryMock: AuthRepository {
         case pendingEmail
         case verify(code: VerificationCode)
         case resendVerification
+        case rememberResetEmail(String)
+        case resetEmailPrefill
+        case requestPasswordReset(email: Email)
+        case pendingResetEmail
+        case resetPassword(code: VerificationCode, newPassword: Password)
+        case dropPasswordReset
     }
 
     private(set) var calls: [Call] = []
@@ -22,6 +28,10 @@ actor AuthRepositoryMock: AuthRepository {
     private let verifyResult: Result<Void, AuthError>
     private let resendResult: Result<Void, AuthError>
     private let email: String?
+    private let requestResetResult: Result<Void, AuthError>
+    private let resetPasswordResult: Result<Void, AuthError>
+    private let resetEmail: String?
+    private let prefill: String?
     private let holdsAuthentication: Bool
     private let holdsLogOut: Bool
     private var heldContinuation: CheckedContinuation<Void, Never>?
@@ -31,6 +41,10 @@ actor AuthRepositoryMock: AuthRepository {
         verifyResult: Result<Void, AuthError> = .success(()),
         resendResult: Result<Void, AuthError> = .success(()),
         pendingEmail: String? = "ada@example.com",
+        requestResetResult: Result<Void, AuthError> = .success(()),
+        resetPasswordResult: Result<Void, AuthError> = .success(()),
+        pendingResetEmail: String? = "ada@example.com",
+        resetEmailPrefill: String? = nil,
         holdsAuthentication: Bool = false,
         holdsLogOut: Bool = false
     ) {
@@ -39,6 +53,10 @@ actor AuthRepositoryMock: AuthRepository {
         self.verifyResult = verifyResult
         self.resendResult = resendResult
         email = pendingEmail
+        self.requestResetResult = requestResetResult
+        self.resetPasswordResult = resetPasswordResult
+        resetEmail = pendingResetEmail
+        prefill = resetEmailPrefill
         self.holdsAuthentication = holdsAuthentication
         self.holdsLogOut = holdsLogOut
     }
@@ -69,6 +87,34 @@ actor AuthRepositoryMock: AuthRepository {
     func resendVerification() async throws(AuthError) {
         calls.append(.resendVerification)
         try resendResult.get()
+    }
+
+    func rememberResetEmail(_ email: String) async {
+        calls.append(.rememberResetEmail(email))
+    }
+
+    func resetEmailPrefill() async -> String? {
+        calls.append(.resetEmailPrefill)
+        return prefill
+    }
+
+    func requestPasswordReset(email: Email) async throws(AuthError) {
+        calls.append(.requestPasswordReset(email: email))
+        try requestResetResult.get()
+    }
+
+    func pendingResetEmail() async -> String? {
+        calls.append(.pendingResetEmail)
+        return resetEmail
+    }
+
+    func resetPassword(code: VerificationCode, newPassword: Password) async throws(AuthError) {
+        calls.append(.resetPassword(code: code, newPassword: newPassword))
+        try resetPasswordResult.get()
+    }
+
+    func dropPasswordReset() async {
+        calls.append(.dropPasswordReset)
     }
 
     func logOut() async {

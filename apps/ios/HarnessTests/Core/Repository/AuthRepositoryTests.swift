@@ -187,6 +187,101 @@ struct AuthRepositoryTests {
         }
     }
 
+    enum PasswordReset {
+        private static let code = VerificationCode("482971")!
+
+        @Test static func givenEmail_whenRequestPasswordReset_thenKeepsThePendingResetInMemoryOnly() async throws {
+            let service = AuthNetworkServiceMock()
+            let keychain = TokenKeychainFake()
+            let storage = KeychainSessionStorage(keychain: keychain, suiteName: "harness.tests.\(UUID().uuidString)")
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+            #expect(await sut.pendingResetEmail() == "a@b.co")
+            #expect(await service.calls == [.requestPasswordReset(email: .fixture("a@b.co"))])
+            #expect(try await storage.load() == nil)
+            #expect(try keychain.token() == nil)
+        }
+
+        @Test static func givenServiceFailure_whenRequestPasswordReset_thenRethrowsAndKeepsNothing() async {
+            let service = AuthNetworkServiceMock(resetTokens: .failure(.tooManyAttempts))
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+
+            await #expect(throws: AuthError.tooManyAttempts) {
+                try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+            }
+            #expect(await sut.pendingResetEmail() == nil)
+        }
+
+        @Test static func givenPendingReset_whenRequestAgain_thenTheNewTokenReplacesTheOldOne() async throws {
+            let service = AuthNetworkServiceMock(resetTokens: .success(["rt_first", "rt_second"]))
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+            try await sut.resetPassword(code: code, newPassword: .fixture("secret123"))
+
+            #expect(await service.calls.last == .confirmPasswordReset(token: "rt_second", code: code, newPassword: .fixture("secret123")))
+        }
+
+        @Test static func givenPendingReset_whenResetPassword_thenSavesTheSessionAndForgetsThePending() async throws {
+            let service = AuthNetworkServiceMock()
+            let storage = SessionStorageMock()
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+            try await sut.resetPassword(code: code, newPassword: .fixture("secret123"))
+
+            #expect(await storage.session == AuthRepositoryTests.stored)
+            #expect(await service.calls.last == .confirmPasswordReset(token: "rt_abc123", code: code, newPassword: .fixture("secret123")))
+            #expect(await sut.pendingResetEmail() == nil)
+        }
+
+        @Test static func givenNoPendingReset_whenResetPassword_thenThrowsSignedOutWithoutACall() async {
+            let service = AuthNetworkServiceMock()
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+
+            await #expect(throws: AuthError.signedOut) {
+                try await sut.resetPassword(code: code, newPassword: .fixture("secret123"))
+            }
+            #expect(await service.calls.isEmpty)
+        }
+
+        @Test(arguments: [AuthError.incorrectCode, .codeExpired, .tooManyAttempts, .transport, .unexpected])
+        static func givenFailure_whenResetPassword_thenRethrowsAndKeepsThePending(error: AuthError) async throws {
+            let storage = SessionStorageMock()
+            let service = AuthNetworkServiceMock(sessionResult: .failure(error))
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+            await #expect(throws: error) {
+                try await sut.resetPassword(code: code, newPassword: .fixture("secret123"))
+            }
+            #expect(await sut.pendingResetEmail() == "a@b.co")
+            #expect(await storage.session == nil)
+        }
+
+        @Test static func givenPendingReset_whenDropPasswordReset_thenForgetsItAndThePrefill() async throws {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            await sut.rememberResetEmail("ada@example.com")
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+            await sut.dropPasswordReset()
+
+            #expect(await sut.pendingResetEmail() == nil)
+            #expect(await sut.resetEmailPrefill() == nil)
+        }
+
+        @Test static func givenRememberedEmail_whenReadPrefill_thenReturnsIt() async {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+
+            await sut.rememberResetEmail("ada@example.com")
+
+            #expect(await sut.resetEmailPrefill() == "ada@example.com")
+        }
+    }
+
     enum Resend {
         @Test static func givenPendingVerification_whenResend_thenCallsTheServiceWithTheToken() async throws {
             let service = AuthNetworkServiceMock()

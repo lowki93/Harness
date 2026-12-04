@@ -21,6 +21,10 @@ private struct AuthRouteDestination: View {
             SignUpScreen(viewModel: appDependencies.makeSignUpViewModel(router: router))
         case .checkEmail:
             CheckEmailScreen(viewModel: appDependencies.makeCheckEmailViewModel(router: router))
+        case .forgotPassword:
+            ForgotPasswordScreen(viewModel: appDependencies.makeForgotPasswordViewModel(router: router))
+        case .resetPassword:
+            ResetPasswordScreen(viewModel: appDependencies.makeResetPasswordViewModel(router: router))
         }
     }
 }

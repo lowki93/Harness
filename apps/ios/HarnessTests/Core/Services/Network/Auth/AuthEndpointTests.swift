@@ -44,6 +44,30 @@ struct AuthEndpointTests {
         #expect(!sut.requiresAuthentication)
     }
 
+    @Test func givenRequestPasswordReset_thenPostsTheEmailToV1WithoutAuthentication() throws {
+        let sut = AuthEndpoint.requestPasswordReset(email: .fixture("a@b.co"))
+
+        #expect(sut.path == "/v1/auth/password-reset")
+        #expect(sut.method == .post)
+        #expect(try Self.json(sut) == ["email": "a@b.co"])
+        #expect(sut.headers.isEmpty)
+        #expect(!sut.requiresAuthentication)
+    }
+
+    @Test func givenConfirmPasswordReset_thenPostsTokenCodeAndPasswordToV1WithoutAuthentication() throws {
+        let sut = AuthEndpoint.confirmPasswordReset(
+            token: "rt_abc123",
+            code: try #require(VerificationCode("482971")),
+            newPassword: .fixture("secret123")
+        )
+
+        #expect(sut.path == "/v1/auth/password-reset/confirm")
+        #expect(sut.method == .post)
+        #expect(try Self.json(sut) == ["resetToken": "rt_abc123", "code": "482971", "newPassword": "secret123"])
+        #expect(sut.headers.isEmpty)
+        #expect(!sut.requiresAuthentication)
+    }
+
     @Test func givenLogOut_thenPostsAndRequiresAuthentication() {
         let sut = AuthEndpoint.logOut
 
