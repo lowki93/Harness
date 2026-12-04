@@ -23,10 +23,16 @@ struct SignedInScreen: View {
             Spacer()
 
             VStack(spacing: .md) {
-                Button("Change email", action: viewModel.showChangeEmail)
-                    .buttonStyle(.secondary)
-                Button("Change password", action: viewModel.showChangePassword)
-                    .buttonStyle(.secondary)
+                Button(action: viewModel.showChangeEmail) {
+                    Text("Change email")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.secondary)
+                Button(action: viewModel.showChangePassword) {
+                    Text("Change password")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.secondary)
 
                 Button {
                     Task { await viewModel.logOut() }

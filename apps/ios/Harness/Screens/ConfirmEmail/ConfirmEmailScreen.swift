@@ -59,7 +59,7 @@ struct ConfirmEmailScreen: View {
                     .disabled(!viewModel.canResend)
 
                     Button(action: back) {
-                        Text("Back")
+                        Text("Cancel")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.secondary)
