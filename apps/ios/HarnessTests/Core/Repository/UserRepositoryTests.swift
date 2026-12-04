@@ -168,4 +168,215 @@ struct UserRepositoryTests {
             #expect(await storage.session == nil)
         }
     }
+
+    /// The four account actions, so the session rules are checked on each.
+    enum Action: CaseIterable {
+        case changePassword, requestEmailChange, confirmEmailChange, resendEmailChange
+
+        func run(_ sut: DefaultUserRepository) async throws(AuthError) {
+            switch self {
+            case .changePassword: try await sut.changePassword(currentPassword: "old-secret", newPassword: .fixture("new-secret1"))
+            case .requestEmailChange: try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+            case .confirmEmailChange: try await sut.confirmEmailChange(code: VerificationCode("482971")!)
+            case .resendEmailChange: try await sut.resendEmailChange()
+            }
+        }
+    }
+
+    enum ChangePassword {
+        @Test static func givenRightPassword_whenChangePassword_thenSendsItAndRecordsPasswordChangedOnce() async throws {
+            let service = UserNetworkServiceMock()
+            let sut = DefaultUserRepository(networkService: service, storage: SessionStorageMock(session: UserRepositoryTests.stored))
+
+            try await sut.changePassword(currentPassword: "old-secret", newPassword: .fixture("new-secret1"))
+
+            #expect(await service.calls == [.changePassword(currentPassword: "old-secret", newPassword: .fixture("new-secret1"))])
+            #expect(await sut.consumeChangeStatus() == .passwordChanged)
+            #expect(await sut.consumeChangeStatus() == nil)
+        }
+
+        @Test static func givenIncorrectPassword_whenChangePassword_thenThrowsKeepsSessionAndRecordsNothing() async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.incorrectPassword))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.incorrectPassword) {
+                try await sut.changePassword(currentPassword: "nope", newPassword: .fixture("new-secret1"))
+            }
+            #expect(await storage.session == UserRepositoryTests.stored)
+            #expect(await sut.consumeChangeStatus() == nil)
+        }
+
+        @Test static func givenTransportError_whenChangePassword_thenThrowsKeepsSessionAndRecordsNothing() async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.transport))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.transport) {
+                try await sut.changePassword(currentPassword: "old-secret", newPassword: .fixture("new-secret1"))
+            }
+            #expect(await storage.session == UserRepositoryTests.stored)
+            #expect(await sut.consumeChangeStatus() == nil)
+        }
+    }
+
+    enum EmailChange {
+        @Test static func givenRequestSucceeds_whenRequestEmailChange_thenKeepsPendingInMemoryAndWritesNoStorage() async throws {
+            let service = UserNetworkServiceMock()
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+            #expect(await service.calls == [.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")])
+            #expect(await sut.pendingEmailChange() == "new@example.com")
+            #expect(await storage.session == UserRepositoryTests.stored)
+            #expect(await storage.clearCount == 0)
+        }
+
+        @Test static func givenPending_whenSecondRequest_thenReplacesIt() async throws {
+            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: SessionStorageMock(session: UserRepositoryTests.stored))
+            try await sut.requestEmailChange(newEmail: .fixture("first@example.com"), currentPassword: "old-secret")
+
+            try await sut.requestEmailChange(newEmail: .fixture("second@example.com"), currentPassword: "old-secret")
+
+            #expect(await sut.pendingEmailChange() == "second@example.com")
+        }
+
+        @Test static func givenNewRepositoryInstance_whenPendingEmailChange_thenNone() async throws {
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let first = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage)
+            try await first.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+            let relaunched = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage)
+
+            #expect(await relaunched.pendingEmailChange() == nil)
+        }
+
+        @Test static func givenRequestFails_whenRequestEmailChange_thenThrowsAndKeepsNoPending() async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.emailTaken))
+            let sut = DefaultUserRepository(networkService: service, storage: SessionStorageMock(session: UserRepositoryTests.stored))
+
+            await #expect(throws: AuthError.emailTaken) {
+                try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+            }
+            #expect(await sut.pendingEmailChange() == nil)
+        }
+
+        @Test static func givenPending_whenCancelEmailChange_thenPendingIsCleared() async throws {
+            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: SessionStorageMock(session: UserRepositoryTests.stored))
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+            await sut.cancelEmailChange()
+
+            #expect(await sut.pendingEmailChange() == nil)
+        }
+
+        @Test static func givenRightCode_whenConfirmEmailChange_thenSavesSessionWithSameTokenAndNewEmail() async throws {
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage)
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+            try await sut.confirmEmailChange(code: try #require(VerificationCode("482971")))
+
+            #expect(await storage.session == Session(token: "tok_abc123", email: "new@example.com"))
+            #expect(await sut.pendingEmailChange() == nil)
+            #expect(await sut.consumeChangeStatus() == .emailChanged)
+            #expect(await sut.consumeChangeStatus() == nil)
+        }
+
+        @Test static func givenRightCode_whenConfirmEmailChange_thenSessionStatesEmitSignedInWithNewEmail() async throws {
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage)
+            var states = await sut.sessionStates().makeAsyncIterator()
+            #expect(await states.next() == .signedIn(User(email: "ada@example.com")))
+
+            try await sut.confirmEmailChange(code: try #require(VerificationCode("482971")))
+
+            #expect(await states.next() == .signedIn(User(email: "new@example.com")))
+        }
+
+        @Test(arguments: [AuthError.incorrectCode, .codeExpired, .emailTaken, .transport])
+        static func givenFailure_whenConfirmEmailChange_thenThrowsKeepsSessionAndEmail(error: AuthError) async throws {
+            let service = UserNetworkServiceMock(confirmResult: .failure(error))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+            await #expect(throws: error) { try await sut.confirmEmailChange(code: try #require(VerificationCode("482971"))) }
+            #expect(await storage.session == UserRepositoryTests.stored)
+            #expect(await sut.consumeChangeStatus() == nil)
+        }
+
+        @Test static func givenNoSession_whenConfirmEmailChange_thenThrowsSignedOutWithoutCall() async throws {
+            let service = UserNetworkServiceMock()
+            let sut = DefaultUserRepository(networkService: service, storage: SessionStorageMock())
+
+            await #expect(throws: AuthError.signedOut) { try await sut.confirmEmailChange(code: try #require(VerificationCode("482971"))) }
+            #expect(await service.calls.isEmpty)
+        }
+
+        @Test static func givenNoContent_whenResendEmailChange_thenSendsIt() async throws {
+            let service = UserNetworkServiceMock()
+            let sut = DefaultUserRepository(networkService: service, storage: SessionStorageMock(session: UserRepositoryTests.stored))
+
+            try await sut.resendEmailChange()
+
+            #expect(await service.calls == [.resendEmailChange])
+        }
+    }
+
+    enum SessionEnded {
+        @Test(arguments: Action.allCases)
+        static func givenSessionExpired_whenAnyAccountAction_thenClearsSessionAndRecordsReason(action: Action) async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.sessionExpired), confirmResult: .failure(.sessionExpired))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.sessionExpired) { try await action.run(sut) }
+
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == .sessionExpired)
+        }
+
+        @Test static func givenPending_whenConfirmFindsSessionExpired_thenPendingIsCleared() async throws {
+            let service = UserNetworkServiceMock(confirmResult: .failure(.sessionExpired))
+            let sut = DefaultUserRepository(networkService: service, storage: SessionStorageMock(session: UserRepositoryTests.stored))
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+            await #expect(throws: AuthError.sessionExpired) { try await sut.confirmEmailChange(code: try #require(VerificationCode("482971"))) }
+
+            #expect(await sut.pendingEmailChange() == nil)
+        }
+
+        @Test(arguments: Action.allCases)
+        static func givenSignedOut_whenAnyAccountAction_thenClearsSessionWithoutReason(action: Action) async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.signedOut), confirmResult: .failure(.signedOut))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.signedOut) { try await action.run(sut) }
+
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == nil)
+        }
+
+        @Test static func givenNewerSession_whenLateExpiredArrives_thenNewerSessionIsKept() async throws {
+            let bob = Session(token: "tok_bob", email: "bob@example.com")
+            let service = UserNetworkServiceMock(changeResult: .failure(.sessionExpired), holds: true)
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            let change = Task { try await sut.changePassword(currentPassword: "old-secret", newPassword: .fixture("new-secret1")) }
+            var started = service.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            await storage.clear()
+            try await storage.save(bob)
+            await service.release()
+            _ = await change.result
+
+            #expect(await storage.session == bob)
+            #expect(await sut.consumeSignOutReason() == nil)
+        }
+    }
 }

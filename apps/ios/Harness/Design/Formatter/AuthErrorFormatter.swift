@@ -13,6 +13,10 @@ struct AuthErrorFormatter {
         case logIn
         case signUp
         case verify
+        case changePassword
+        case changeEmail
+        /// The code step of an email change.
+        case confirmEmail
     }
 
     /// Errors that cannot happen on the screen (an expired session while signing up) read as unexpected.
@@ -28,7 +32,25 @@ struct AuthErrorFormatter {
         case (.verify, .incorrectCode): localized("auth.error.incorrectCode")
         case (.verify, .codeExpired): localized("auth.error.codeExpired")
         case (.verify, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.changePassword, .incorrectPassword): localized("auth.error.incorrectPassword")
+        case (.changePassword, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.changeEmail, .incorrectPassword): localized("auth.error.incorrectPassword")
+        case (.changeEmail, .emailUnchanged): localized("auth.error.emailUnchanged")
+        case (.changeEmail, .emailTaken): localized("auth.error.emailTaken")
+        case (.changeEmail, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.confirmEmail, .incorrectCode): localized("auth.error.incorrectCode")
+        case (.confirmEmail, .codeExpired): localized("auth.error.codeExpired")
+        case (.confirmEmail, .emailTaken): localized("auth.error.emailTaken")
+        case (.confirmEmail, .tooManyAttempts): localized("auth.error.tooManyAttempts")
         default: localized("auth.error.unexpected")
+        }
+    }
+
+    /// The one-shot line under the email card after a change.
+    func string(for status: ChangeStatus) -> String {
+        switch status {
+        case .passwordChanged: localized("account.status.passwordChanged")
+        case .emailChanged: localized("account.status.emailChanged")
         }
     }
 

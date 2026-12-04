@@ -3,6 +3,14 @@ import Foundation
 /// Reports failures as `AuthError`; a rejected token means the session is over (D56).
 protocol UserNetworkService: Sendable {
     func me() async throws(AuthError) -> User
+    /// `204`. A wrong current password is `.incorrectPassword`, never a `401`.
+    func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError)
+    /// `204`: a code was emailed to the new address.
+    func requestEmailChange(newEmail: Email, currentPassword: String) async throws(AuthError)
+    /// `200`: the user with the new email.
+    func confirmEmailChange(code: VerificationCode) async throws(AuthError) -> User
+    /// `204`: a new code was emailed.
+    func resendEmailChange() async throws(AuthError)
 }
 
 struct DefaultUserNetworkService: UserNetworkService {
@@ -22,6 +30,39 @@ struct DefaultUserNetworkService: UserNetworkService {
             throw AuthError(sessionError: error)
         } catch {
             throw .unexpected
+        }
+    }
+
+    func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError) {
+        try await send(.changePassword(currentPassword: currentPassword, newPassword: newPassword))
+    }
+
+    func requestEmailChange(newEmail: Email, currentPassword: String) async throws(AuthError) {
+        try await send(.requestEmailChange(newEmail: newEmail, currentPassword: currentPassword))
+    }
+
+    func confirmEmailChange(code: VerificationCode) async throws(AuthError) -> User {
+        do {
+            let data = try await apiClient.send(UserEndpoint.confirmEmailChange(code: code))
+            return try decoder.decode(UserAPIModel.self, from: data).toModel()
+        } catch let error as APIError {
+            throw AuthError(sessionError: error)
+        } catch {
+            throw .unexpected
+        }
+    }
+
+    func resendEmailChange() async throws(AuthError) {
+        try await send(.resendEmailChange)
+    }
+}
+
+private extension DefaultUserNetworkService {
+    func send(_ endpoint: UserEndpoint) async throws(AuthError) {
+        do {
+            _ = try await apiClient.send(endpoint)
+        } catch {
+            throw AuthError(sessionError: error)
         }
     }
 }

@@ -60,4 +60,50 @@ struct AuthErrorFormatterTests {
         #expect(english.string(for: error) == en)
         #expect(french.string(for: error) == fr)
     }
+
+    @Test(arguments: [
+        (AuthError.incorrectPassword, "Incorrect password", "Mot de passe incorrect"),
+        (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),
+        (.transport, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+        (.unexpected, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+        (.sessionExpired, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+    ] as [(AuthError, String, String)])
+    func givenAuthErrorInChangePassword_whenString_thenReturnsEnglishAndFrenchCopy(error: AuthError, en: String, fr: String) {
+        #expect(english.string(for: error, context: .changePassword) == en)
+        #expect(french.string(for: error, context: .changePassword) == fr)
+    }
+
+    @Test(arguments: [
+        (AuthError.incorrectPassword, "Incorrect password", "Mot de passe incorrect"),
+        (.emailUnchanged, "This is already your email", "C'est déjà votre e-mail"),
+        (.emailTaken, "An account already exists with this email", "Un compte existe déjà avec cet e-mail"),
+        (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),
+        (.transport, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+        (.unexpected, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+    ] as [(AuthError, String, String)])
+    func givenAuthErrorInChangeEmail_whenString_thenReturnsEnglishAndFrenchCopy(error: AuthError, en: String, fr: String) {
+        #expect(english.string(for: error, context: .changeEmail) == en)
+        #expect(french.string(for: error, context: .changeEmail) == fr)
+    }
+
+    @Test(arguments: [
+        (AuthError.incorrectCode, "Incorrect code", "Code incorrect"),
+        (.codeExpired, "This code has expired, send a new one", "Ce code a expiré, envoyez-en un nouveau"),
+        (.emailTaken, "An account already exists with this email", "Un compte existe déjà avec cet e-mail"),
+        (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),
+        (.transport, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+    ] as [(AuthError, String, String)])
+    func givenAuthErrorInConfirmEmail_whenString_thenReturnsEnglishAndFrenchCopy(error: AuthError, en: String, fr: String) {
+        #expect(english.string(for: error, context: .confirmEmail) == en)
+        #expect(french.string(for: error, context: .confirmEmail) == fr)
+    }
+
+    @Test(arguments: [
+        (ChangeStatus.passwordChanged, "Password changed", "Mot de passe modifié"),
+        (.emailChanged, "Email changed", "E-mail modifié"),
+    ] as [(ChangeStatus, String, String)])
+    func givenChangeStatus_whenString_thenReturnsEnglishAndFrenchCopy(status: ChangeStatus, en: String, fr: String) {
+        #expect(english.string(for: status) == en)
+        #expect(french.string(for: status) == fr)
+    }
 }

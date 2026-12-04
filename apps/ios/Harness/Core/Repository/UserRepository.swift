@@ -9,6 +9,21 @@ protocol UserRepository: Sendable {
     func consumeSignOutReason() async -> SignOutReason?
     /// The session state first, then every change: signed in on save, signed out on clear (D59).
     func sessionStates() async -> AsyncStream<SessionState>
+
+    /// Records `.passwordChanged` on success. Other sessions of the user are revoked by the API; this one stays.
+    func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError)
+    /// On success a code went to `newEmail`: it is kept in memory as the pending change, replacing any earlier one (D18).
+    func requestEmailChange(newEmail: Email, currentPassword: String) async throws(AuthError)
+    /// The email the pending code went to; `nil` when there is none (never requested, left the screen, or the app was relaunched).
+    func pendingEmailChange() async -> String?
+    /// On the right code, saves the session with the same token and the new email, so the session state carries it,
+    /// clears the pending change and records `.emailChanged` (D14, D27).
+    func confirmEmailChange(code: VerificationCode) async throws(AuthError)
+    func resendEmailChange() async throws(AuthError)
+    /// Drops the pending change on this device (D18); the API row expires by itself.
+    func cancelEmailChange() async
+    /// What the last change came to, once: the next call returns `nil`.
+    func consumeChangeStatus() async -> ChangeStatus?
 }
 
 actor DefaultUserRepository: UserRepository {
@@ -16,6 +31,10 @@ actor DefaultUserRepository: UserRepository {
     private let storage: any SessionStorage
     /// Kept in memory only: it is not a stored fact, just a message for the next Log in screen.
     private var signOutReason: SignOutReason?
+    /// In memory only, like the sign-out reason: a one-shot message for the signed-in screen (D27).
+    private var changeStatus: ChangeStatus?
+    /// In memory only: a refresh, relaunch or leaving the code screen cancels the change (D18).
+    private var pendingEmail: String?
 
     init(networkService: any UserNetworkService, storage: any SessionStorage) {
         self.networkService = networkService
@@ -25,30 +44,64 @@ actor DefaultUserRepository: UserRepository {
     func refreshCurrentUser() async throws(AuthError) -> User {
         // Read before the first load, so a log out and log in during the call make this refresh stale (D16).
         let startedAt = await storage.generation()
-        do {
-            guard try await storage.load() != nil else {
-                throw AuthError.signedOut
-            }
-        } catch let error as AuthError {
-            throw error
-        } catch {
-            // Like a transport error: the session stays and the user stays signed in.
-            throw .transport
+        _ = try await storedSession()
+        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.me()
         }
-        do {
-            return try await networkService.me()
-        } catch {
-            switch error {
-            case .sessionExpired:
-                await endSession(ifGenerationIs: startedAt, reason: .sessionExpired)
-            case .signedOut:
-                // A silent sign-out records nothing.
-                await endSession(ifGenerationIs: startedAt, reason: nil)
-            default:
-                break
-            }
-            throw error
+    }
+
+    func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError) {
+        let startedAt = await storage.generation()
+        try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.changePassword(currentPassword: currentPassword, newPassword: newPassword)
         }
+        changeStatus = .passwordChanged
+    }
+
+    func requestEmailChange(newEmail: Email, currentPassword: String) async throws(AuthError) {
+        let startedAt = await storage.generation()
+        try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.requestEmailChange(newEmail: newEmail, currentPassword: currentPassword)
+        }
+        pendingEmail = newEmail.rawValue
+    }
+
+    func pendingEmailChange() async -> String? {
+        pendingEmail
+    }
+
+    func confirmEmailChange(code: VerificationCode) async throws(AuthError) {
+        let startedAt = await storage.generation()
+        let session = try await storedSession()
+        let user = try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.confirmEmailChange(code: code)
+        }
+        let saved: Bool
+        do {
+            saved = try await storage.save(Session(token: session.token, email: user.email), ifGenerationIs: startedAt)
+        } catch {
+            throw .unexpected
+        }
+        // A session replaced meanwhile is not this change's to report.
+        guard saved else { return }
+        pendingEmail = nil
+        changeStatus = .emailChanged
+    }
+
+    func resendEmailChange() async throws(AuthError) {
+        let startedAt = await storage.generation()
+        try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.resendEmailChange()
+        }
+    }
+
+    func cancelEmailChange() async {
+        pendingEmail = nil
+    }
+
+    func consumeChangeStatus() async -> ChangeStatus? {
+        defer { changeStatus = nil }
+        return changeStatus
     }
 
     func sessionStates() async -> AsyncStream<SessionState> {
@@ -62,6 +115,42 @@ actor DefaultUserRepository: UserRepository {
 }
 
 private extension DefaultUserRepository {
+    /// Runs a call that needs the session: a rejected session is ended, as on refresh, and a pending email change goes with it.
+    /// Any other failure keeps the session.
+    func endingSessionOnRejection<Result>(
+        startedAt generation: Int,
+        _ operation: () async throws(AuthError) -> Result
+    ) async throws(AuthError) -> Result {
+        do {
+            return try await operation()
+        } catch {
+            switch error {
+            case .sessionExpired:
+                pendingEmail = nil
+                await endSession(ifGenerationIs: generation, reason: .sessionExpired)
+            case .signedOut:
+                // A silent sign-out records nothing.
+                pendingEmail = nil
+                await endSession(ifGenerationIs: generation, reason: nil)
+            default:
+                break
+            }
+            throw error
+        }
+    }
+
+    /// The stored session; a store that cannot be read is like a transport error and keeps the user signed in.
+    func storedSession() async throws(AuthError) -> Session {
+        do {
+            guard let session = try await storage.load() else { throw AuthError.signedOut }
+            return session
+        } catch let error as AuthError {
+            throw error
+        } catch {
+            throw .transport
+        }
+    }
+
     /// The reason is recorded before the clear publishes signed out, so Log in finds it whenever it asks (D58),
     /// and is rolled back when the session changed meanwhile: only a refresh that really ended the session explains it.
     func endSession(ifGenerationIs generation: Int, reason: SignOutReason?) async {

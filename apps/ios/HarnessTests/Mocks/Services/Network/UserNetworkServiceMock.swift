@@ -6,19 +6,33 @@ import Foundation
 actor UserNetworkServiceMock: UserNetworkService {
     enum Call: Equatable {
         case me
+        case changePassword(currentPassword: String, newPassword: Password)
+        case requestEmailChange(newEmail: Email, currentPassword: String)
+        case confirmEmailChange(code: VerificationCode)
+        case resendEmailChange
     }
 
     private(set) var calls: [Call] = []
     /// Yields once each time a held call starts waiting.
     nonisolated let heldCallStarted: AsyncStream<Void>
     private let meResult: Result<User, AuthError>
+    private let changeResult: Result<Void, AuthError>
+    private let confirmResult: Result<User, AuthError>
     private let holds: Bool
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
 
-    init(meResult: Result<User, AuthError> = .success(User(email: "ada@example.com")), holds: Bool = false) {
+    /// `changeResult` answers the three calls that return nothing; `confirmResult` the one that returns the user.
+    init(
+        meResult: Result<User, AuthError> = .success(User(email: "ada@example.com")),
+        changeResult: Result<Void, AuthError> = .success(()),
+        confirmResult: Result<User, AuthError> = .success(User(email: "new@example.com")),
+        holds: Bool = false
+    ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.meResult = meResult
+        self.changeResult = changeResult
+        self.confirmResult = confirmResult
         self.holds = holds
     }
 
@@ -26,6 +40,27 @@ actor UserNetworkServiceMock: UserNetworkService {
         calls.append(.me)
         if holds { await hold() }
         return try meResult.get()
+    }
+
+    func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError) {
+        calls.append(.changePassword(currentPassword: currentPassword, newPassword: newPassword))
+        if holds { await hold() }
+        try changeResult.get()
+    }
+
+    func requestEmailChange(newEmail: Email, currentPassword: String) async throws(AuthError) {
+        calls.append(.requestEmailChange(newEmail: newEmail, currentPassword: currentPassword))
+        try changeResult.get()
+    }
+
+    func confirmEmailChange(code: VerificationCode) async throws(AuthError) -> User {
+        calls.append(.confirmEmailChange(code: code))
+        return try confirmResult.get()
+    }
+
+    func resendEmailChange() async throws(AuthError) {
+        calls.append(.resendEmailChange)
+        try changeResult.get()
     }
 
     /// Resumes the held call.
