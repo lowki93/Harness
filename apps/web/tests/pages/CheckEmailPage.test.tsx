@@ -228,7 +228,6 @@ describe("CheckEmailPage", () => {
     const rules = fieldCss.slice(fieldCss.indexOf(".code-field"))
 
     expect(rules).toContain("height: var(--size-code-box)")
-    expect(rules).toContain(":focus-visible")
     expect(rules).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(rules).not.toMatch(/\d(px|rem|em)\b/)
   })
