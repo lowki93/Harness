@@ -1,16 +1,18 @@
-# Users: sign up, log in, log out, edit email and password
+# Users: sign up, log in, log out, edit email and password, reset password
 
-Available on web, iOS and Android, backed by the API. Decisions: [ADR-0023](../tech/adr/0023-edit-email-and-password.md) (editing email and password), [ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md) (email verification by code), [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md) (form validation timing), [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0014](../tech/adr/0014-auth-mechanism-and-contract.md) (routes: `POST /v1/auth/sign-up`, `POST /v1/auth/log-in`, `POST /v1/auth/log-out`, `GET /v1/users/me`), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
+Available on web, iOS and Android, backed by the API. Decisions: [ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md) (password reset by emailed code), [ADR-0023](../tech/adr/0023-edit-email-and-password.md) (editing email and password), [ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md) (email verification by code), [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md) (form validation timing), [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0014](../tech/adr/0014-auth-mechanism-and-contract.md) (routes: `POST /v1/auth/sign-up`, `POST /v1/auth/log-in`, `POST /v1/auth/log-out`, `GET /v1/users/me`), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
 
 ## Screens
 
 - **Startup** (native only): while the session loads, the `H_` monogram with a small spinner.
-- **Log in** (opening screen when signed out): brand header (monogram + "Harness"), labelled email and password fields, password with an eye icon button ("Show password" / "Hide password"), error banner, submit, footer "No account yet? Sign up".
+- **Log in** (opening screen when signed out): brand header (monogram + "Harness"), labelled email and password fields, password with an eye icon button ("Show password" / "Hide password"), "Forgot password?" link right below the password field (target of at least 44 px / 44 pt / 48 dp), error banner, submit, footer "No account yet? Sign up".
 - **Sign up**: brand header, email, password (hint "8 to 128 characters"), confirm password, submit, footer "Already have an account? Log in" (also on iOS). Success does not sign the person in: it shows the Check your email screen.
 - **Check your email**: shown after sign up, and after a log in or a sign up that needs a code. Brand header, "We sent a 6-digit code to" with the email, six single-digit boxes (one field named "Verification code" for screen readers, focus on the first box), hint "Valid for 15 minutes", error banner, Verify, "Resend code", footer "Wrong email? Back to log in". Digits fill the next box, backspace goes back one box, pasting or autofilling a 6-digit code fills all boxes. Verify is disabled until all six digits are present and never submits by itself. Resend code sends a new code and is disabled for 60 seconds, showing "Resend code in m:ss"; screen readers hear when the countdown starts and ends, not every second. "Back to log in" shows Log in and sends nothing. Leaving the screen any other way (web refresh, killing the app, going back) also lands on Log in. Mockups: `docs/design/mockups/CheckEmail*.dc.html` (light and dark).
 - **Signed-in screen**: brand header, "Signed in as" with the email in monospace in a card, a status line ("Password changed" or "Email changed") after a successful change, and secondary (outlined) buttons Change email, Change password and Log out. Nothing else is protected yet.
 - **Change password**: current password, new password (hint "8 to 128 characters"), confirm new password, error banner, submit, Cancel back to the signed-in screen. Validation timing as sign-up ([ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md)).
 - **Change email**: new email, current password, error banner, submit, Cancel. Submit opens the Check your email screen for the new address (same screen and rules as sign-up verification); the old email stays shown and valid until the code is confirmed. A right code returns to the signed-in screen with the new email and "Email changed".
+- **Reset your password**: opened by "Forgot password?" on Log in, with the email typed there prefilled. Brand header, email field (log-in rules), error banner, "Send code" (disabled until the email is valid), "Back to log in". Send code always moves on to Choose a new password, whatever the email.
+- **Choose a new password**: text saying a code was sent if an account exists for that email, the six-box code field (same behaviour as on Check your email), new password (hint "8 to 128 characters", eye icon "Show password" / "Hide password"), error banner, "Reset password" (disabled until the code has 6 digits and the password is 8 to 128 characters), "Resend code" with the 60 second countdown, "Back to log in". Success lands on the signed-in screen.
 - The mobile "Hello World" is gone. On web the API status shows as a discreet footer indicator on every screen, see [health-and-skeleton.md](health-and-skeleton.md).
 - Look: tech dark with a teal accent and monospace details, light and dark following the system setting on all three apps ([ADR-0019](../tech/adr/0019-cross-platform-design-system.md)). The web form sits in a centred card up to 400 px wide, full width on small screens.
 - Web redirects: a signed-in user opening Log in or Sign up goes to the signed-in screen; a signed-out user opening the signed-in screen goes to Log in.
@@ -41,6 +43,19 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0023](../t
 - A code submitted for an already verified user is answered like an incorrect code.
 - Users created before this feature count as verified and log in as before.
 
+## Password reset
+
+A signed-out user who forgot their password sets a new one by proving control of their email, and is then signed in ([ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md)). The reset uses a Verification code, typed, never a link.
+
+- Entry: "Forgot password?" on Log in, then the email, then the code with a new password on one screen. Back to log in on both screens drops the pending reset and sends nothing.
+- No account disclosure: Send code always shows Choose a new password, and the screen only says a code was sent if an account exists. A code is emailed only when the user exists; an unknown email sends nothing and looks the same to the person.
+- The code is the Verification code: 6 digits, valid 15 minutes, 5 wrong attempts burn it, one active code per user (a reset request voids any earlier code, a pending sign-up code included). Resend has a 60 second countdown; the 5 sends per address per hour cap is shared with sign-up, log-in and email-change sends. The same password as before is allowed.
+- A correct code and a valid password change the password and sign the person in on this device. Every other session of the user ends (those devices land on Log in on their next request) and the plain-text notice "Your Harness password was changed" goes to the user's email; a send failure is only logged, without the recipient.
+- A reset verifies an unverified user (no second code), clears the log-in lockout for that email so the new password works at once, and voids any pending email change.
+- A wrong code shows "Incorrect code" and keeps the password; an expired or burnt code shows "This code has expired. Send a new one."; the cap or a throttle shows "Too many attempts, try again later". An email failure is only logged and the person sees the normal flow.
+- A web refresh, killing the app or going back drops the pending reset and lands on Log in.
+- Mockups: none yet; the screens follow the Check your email and Change password designs.
+
 ## Editing email and password
 
 Both need a signed-in user and the current password ([ADR-0023](../tech/adr/0023-edit-email-and-password.md)). A wrong current password shows "Incorrect password" under the field; 5 failures in 15 minutes for that user answer "Too many attempts, try again later".
@@ -65,6 +80,7 @@ Both need a signed-in user and the current password ([ADR-0023](../tech/adr/0023
 | Server or network failure | Something went wrong, try again later (input kept) |
 | Wrong code (under the six boxes, all boxes marked invalid) | Incorrect code |
 | Code expired or burnt by 5 wrong attempts (under the boxes) | This code has expired, send a new one |
+| Code expired or burnt, password reset (under the boxes) | This code has expired. Send a new one. |
 | Throttled | Too many attempts, try again later |
 | Session expired (30 days unused) | Your session has expired, please log in again |
 | Wrong current password on Change email or Change password (under the field) | Incorrect password |
@@ -72,13 +88,13 @@ Both need a signed-in user and the current password ([ADR-0023](../tech/adr/0023
 | Password changed (status on the signed-in screen) | Password changed |
 | Email changed (status on the signed-in screen) | Email changed |
 
-On the Check your email screen, "Too many attempts, try again later" and "Something went wrong, try again later" (network error on verify or resend, screen stays) reuse the banner.
+On the Check your email and Choose a new password screens, "Too many attempts, try again later" and "Something went wrong, try again later" (network error on verify or resend, screen stays) reuse the banner.
 
 Placement: field errors show under their field with an error border; every other error (incorrect credentials, throttled, session expired, unexpected failure, email taken, server-rejected sign up) shows in an error banner with an icon above the submit button. "Incorrect password" and "This is already your email" show under their field; "Password changed" and "Email changed" are statuses, not errors. All are announced to screen readers.
 
 ## Throttling
 
-5 failed log ins for one email within 15 minutes block that email for 15 minutes, even with the right password. Sign up is limited to 10 per IP address per hour. At most 5 code sends per email per hour, across sign up, log in and resend (the 6th shows "Too many attempts, try again later" and sends nothing). Resend has a 60 second cooldown. 5 wrong attempts burn a code.
+5 failed log ins for one email within 15 minutes block that email for 15 minutes, even with the right password. Sign up is limited to 10 per IP address per hour. At most 5 code sends per email per hour, across sign up, log in, password reset and resend (the 6th shows "Too many attempts, try again later" and sends nothing). Resend has a 60 second cooldown. 5 wrong attempts burn a code.
 
 ## Accessibility and UX
 
@@ -88,9 +104,9 @@ Also: WCAG AA contrast in light and dark, visible teal focus ring, interactive t
 
 ## Out of scope
 
-Password reset (forgot password), SSO or social log in, MFA, roles and permissions, profile management beyond email and password, user deletion, log out from all devices as a user feature, analytics. Email and password change exist, see Editing email and password.
+SSO or social log in, MFA, roles and permissions, profile management beyond email and password, user deletion, log out from all devices as a user feature, analytics. Email and password change and password reset exist, see Editing email and password and Password reset. Known limits of password reset: no reset links, SMS or second factor, no security questions, no recovery for a user who lost access to their email, no persistent or distributed throttles, no analytics.
 
 ## Known risks
 
 - A stolen session stays valid until it expires (30 days without use) or its device logs out; a log out whose server call failed leaves that session valid server-side until it expires.
-- Code send and attempt counters live in memory per API instance and reset on restart; revisit when the API runs on several instances. Sign up and Change email still disclose that a verified email exists. Wrong-current-password counters for the edit forms are in memory like the others.
+- Code send and attempt counters live in memory per API instance and reset on restart; revisit when the API runs on several instances. Password reset counters live in memory like the others. Sign up and Change email still disclose that a verified email exists. Wrong-current-password counters for the edit forms are in memory like the others.

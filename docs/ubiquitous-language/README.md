@@ -23,6 +23,7 @@
 | Verification code | The 6-digit code emailed to a User, valid 15 minutes, one active at a time, voided after 5 wrong attempts; it is typed into the check-your-email screen, never followed as a link. |
 | Email change | A signed-in User replacing their email: a Verification code is sent to the new email and the old one stays the login until it is confirmed ([ADR-0023](../tech/adr/0023-edit-email-and-password.md)). |
 | Password change | A signed-in User setting a new password after giving the current one; every other User session is revoked, this device stays signed in. |
+| Password reset | A signed-out User who forgot their password setting a new one with a Verification code emailed to them, no link; it signs them in, revokes every other User session and verifies an Unverified user ([ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md)). |
 | Log in | Starting a User session with an email and password. |
 | Log out | Ending this device's User session on the server and clearing local state, even if the server call fails. |
 | Signed-in screen | The screen shown while a User session is active: the User email and a Log out button. |
