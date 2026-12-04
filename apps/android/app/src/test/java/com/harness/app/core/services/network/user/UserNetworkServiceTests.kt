@@ -1,7 +1,10 @@
 package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.Email
+import com.harness.app.core.model.Password
 import com.harness.app.core.model.User
+import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.ApiError
 import com.harness.app.mock.fixtures.fixture
 import com.harness.app.mock.services.network.ApiClientMock
@@ -75,6 +78,132 @@ class UserNetworkServiceTests {
             val error = runCatching { service.me() }.exceptionOrNull()
 
             assertEquals(AuthError.Transport, error)
+        }
+    }
+
+    class Actions {
+        private val newPassword = Password.new("new-secret1")!!
+        private val newEmail = Email.parse("new@example.com")!!
+        private val code = VerificationCode.parse("123456")!!
+
+        @Test
+        fun givenSuccess_whenChangingThePassword_thenSendsTheEndpoint() = runTest {
+            val apiClient = ApiClientMock(ByteArray(0), statusCode = 204)
+
+            DefaultUserNetworkService(apiClient, json).changePassword("old-secret1", newPassword)
+
+            val endpoint = apiClient.endpoints.single() as UserEndpoint.ChangePassword
+            assertEquals("/v1/users/me/password", endpoint.path)
+        }
+
+        @Test
+        fun givenSuccess_whenRequestingAnEmailChangeAndResending_thenSendsEachEndpoint() = runTest {
+            val apiClient = ApiClientMock(ByteArray(0), statusCode = 204)
+            val service = DefaultUserNetworkService(apiClient, json)
+
+            service.requestEmailChange(newEmail, "old-secret1")
+            service.resendEmailChange()
+
+            assertEquals(listOf("/v1/users/me/email", "/v1/users/me/email/resend"), apiClient.endpoints.map { it.path })
+        }
+
+        @Test
+        fun givenEmailBody_whenConfirming_thenReturnsTheNewUser() = runTest {
+            val apiClient = ApiClientMock("""{"email":"new@example.com"}""".toByteArray())
+
+            val user = DefaultUserNetworkService(apiClient, json).confirmEmailChange(code)
+
+            assertEquals(User("new@example.com"), user)
+            assertEquals("/v1/users/me/email/verify", apiClient.endpoints.single().path)
+        }
+
+        @Test
+        fun givenMalformedBody_whenConfirming_thenThrowsUnexpected() = runTest {
+            val service = DefaultUserNetworkService(ApiClientMock("not json".toByteArray()), json)
+
+            assertEquals(AuthError.Unexpected, runCatching { service.confirmEmailChange(code) }.exceptionOrNull())
+        }
+
+        @Test
+        fun givenEachErrorFixture_whenChangingThePassword_thenMapsItToItsDomainError() = runTest {
+            val expectations = mapOf(
+                ApiError.HttpStatus(403, errorCode("error-incorrect-password.json")) to AuthError.IncorrectPassword,
+                ApiError.HttpStatus(429, errorCode("error-too-many-attempts.json")) to AuthError.TooManyAttempts,
+                ApiError.HttpStatus(400, errorCode("error-invalid-input.json")) to AuthError.InvalidInput,
+                ApiError.HttpStatus(500, null) to AuthError.Unexpected,
+            )
+            for ((apiError, expected) in expectations) {
+                val service = DefaultUserNetworkService(ApiClientMock(Result.failure(apiError)), json)
+
+                val error = runCatching { service.changePassword("old-secret1", newPassword) }.exceptionOrNull()
+
+                assertEquals("$apiError", expected, error)
+            }
+        }
+
+        @Test
+        fun givenEachErrorFixture_whenRequestingAnEmailChange_thenMapsItToItsDomainError() = runTest {
+            val expectations = mapOf(
+                ApiError.HttpStatus(400, errorCode("error-email-unchanged.json")) to AuthError.EmailUnchanged,
+                ApiError.HttpStatus(409, errorCode("error-email-taken.json")) to AuthError.EmailTaken,
+                ApiError.HttpStatus(403, errorCode("error-incorrect-password.json")) to AuthError.IncorrectPassword,
+                ApiError.HttpStatus(429, errorCode("error-too-many-attempts.json")) to AuthError.TooManyAttempts,
+            )
+            for ((apiError, expected) in expectations) {
+                val service = DefaultUserNetworkService(ApiClientMock(Result.failure(apiError)), json)
+
+                val error = runCatching { service.requestEmailChange(newEmail, "old-secret1") }.exceptionOrNull()
+
+                assertEquals("$apiError", expected, error)
+            }
+        }
+
+        @Test
+        fun givenEachErrorFixture_whenConfirming_thenMapsItToItsDomainError() = runTest {
+            val expectations = mapOf(
+                ApiError.HttpStatus(400, errorCode("error-incorrect-code.json")) to AuthError.IncorrectCode,
+                ApiError.HttpStatus(400, errorCode("error-code-expired.json")) to AuthError.CodeExpired,
+                ApiError.HttpStatus(409, errorCode("error-email-taken.json")) to AuthError.EmailTaken,
+            )
+            for ((apiError, expected) in expectations) {
+                val service = DefaultUserNetworkService(ApiClientMock(Result.failure(apiError)), json)
+
+                val error = runCatching { service.confirmEmailChange(code) }.exceptionOrNull()
+
+                assertEquals("$apiError", expected, error)
+            }
+        }
+
+        @Test
+        fun givenResendLimit_whenResending_thenThrowsTooManyAttempts() = runTest {
+            val apiError = ApiError.HttpStatus(429, errorCode("error-too-many-attempts.json"))
+            val service = DefaultUserNetworkService(ApiClientMock(Result.failure(apiError)), json)
+
+            assertEquals(AuthError.TooManyAttempts, runCatching { service.resendEmailChange() }.exceptionOrNull())
+        }
+
+        @Test
+        fun givenEach401_whenAnyAction_thenOnlySessionExpiredShowsAsExpired() = runTest {
+            val expectations = mapOf(
+                ApiError.HttpStatus(401, errorCode("error-session-expired.json")) to AuthError.SessionExpired,
+                ApiError.HttpStatus(401, errorCode("error-unauthenticated.json")) to AuthError.SignedOut,
+            )
+            for ((apiError, expected) in expectations) {
+                val service = DefaultUserNetworkService(ApiClientMock(Result.failure(apiError)), json)
+
+                assertEquals("$apiError", expected, runCatching { service.changePassword("old-secret1", newPassword) }.exceptionOrNull())
+                assertEquals("$apiError", expected, runCatching { service.requestEmailChange(newEmail, "old-secret1") }.exceptionOrNull())
+                assertEquals("$apiError", expected, runCatching { service.confirmEmailChange(code) }.exceptionOrNull())
+                assertEquals("$apiError", expected, runCatching { service.resendEmailChange() }.exceptionOrNull())
+            }
+        }
+
+        @Test
+        fun givenTransportFailure_whenAnyAction_thenThrowsTransport() = runTest {
+            val service = DefaultUserNetworkService(ApiClientMock(Result.failure(ApiError.Transport(IOException("offline")))), json)
+
+            assertEquals(AuthError.Transport, runCatching { service.changePassword("old-secret1", newPassword) }.exceptionOrNull())
+            assertEquals(AuthError.Transport, runCatching { service.confirmEmailChange(code) }.exceptionOrNull())
         }
     }
 }

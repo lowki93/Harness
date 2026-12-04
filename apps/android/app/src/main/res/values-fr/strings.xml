@@ -40,4 +40,22 @@
     <string name="check_email_countdown_ended">Vous pouvez renvoyer le code maintenant</string>
     <string name="check_email_back_prompt">Mauvais e-mail ? </string>
     <string name="check_email_back_action">Retour à la connexion</string>
+
+    <string name="auth_cancel">Annuler</string>
+    <string name="auth_current_password">Mot de passe actuel</string>
+    <string name="auth_new_password">Nouveau mot de passe</string>
+    <string name="auth_confirm_new_password">Confirmez le nouveau mot de passe</string>
+    <string name="auth_new_email">Nouvel e-mail</string>
+    <string name="signed_in_change_email">Changer d\'e-mail</string>
+    <string name="signed_in_change_password">Changer le mot de passe</string>
+    <string name="change_password_title">Changer le mot de passe</string>
+    <string name="change_password_submit">Changer le mot de passe</string>
+    <string name="change_email_title">Changer d\'e-mail</string>
+    <string name="change_email_submit">Envoyer le code</string>
+    <string name="confirm_email_title">Vérifiez votre e-mail</string>
+    <string name="confirm_email_message">Nous avons envoyé un code à 6 chiffres à votre nouvel e-mail</string>
+    <string name="change_status_password_changed">Mot de passe modifié</string>
+    <string name="change_status_email_changed">E-mail modifié</string>
+    <string name="auth_error_incorrect_password">Mot de passe incorrect</string>
+    <string name="auth_error_email_unchanged">C\'est déjà votre e-mail</string>
 </resources>

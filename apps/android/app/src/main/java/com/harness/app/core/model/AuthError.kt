@@ -16,6 +16,12 @@ internal sealed class AuthError : Exception() {
     /** The code is expired or burnt by wrong attempts: a new one must be sent. */
     data object CodeExpired : AuthError()
 
+    /** The current password typed to confirm a change is wrong (shown under that field). */
+    data object IncorrectPassword : AuthError()
+
+    /** The new email is the one the account already has (shown under the email field). */
+    data object EmailUnchanged : AuthError()
+
     /** The stored session expired on the server (shows the expired message). */
     data object SessionExpired : AuthError()
 

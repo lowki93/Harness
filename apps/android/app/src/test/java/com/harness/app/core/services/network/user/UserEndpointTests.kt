@@ -1,12 +1,21 @@
 package com.harness.app.core.services.network.user
 
+import com.harness.app.core.model.Email
+import com.harness.app.core.model.Password
+import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.HttpMethod
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
+
+private fun UserEndpoint.jsonBody(): JsonObject = Json.decodeFromString(requireNotNull(body).decodeToString())
 
 @RunWith(Enclosed::class)
 class UserEndpointTests {
@@ -20,6 +29,76 @@ class UserEndpointTests {
             assertEquals(HttpMethod.GET, endpoint.method)
             assertNull(endpoint.body)
             assertTrue(endpoint.requiresAuthentication)
+        }
+    }
+
+    class ChangePassword {
+        private val endpoint = UserEndpoint.ChangePassword("old-secret1", Password.new("new-secret1")!!)
+
+        @Test
+        fun givenChangePassword_thenPostsBothPasswordsAuthenticated() {
+            assertEquals("/v1/users/me/password", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals(
+                JsonObject(mapOf("currentPassword" to JsonPrimitive("old-secret1"), "newPassword" to JsonPrimitive("new-secret1"))),
+                endpoint.jsonBody(),
+            )
+        }
+
+        @Test
+        fun givenChangePassword_whenPrinted_thenHidesBothPasswords() {
+            assertFalse(endpoint.toString().contains("old-secret1"))
+            assertFalse(endpoint.toString().contains("new-secret1"))
+        }
+    }
+
+    class RequestEmailChange {
+        private val endpoint = UserEndpoint.RequestEmailChange(Email.parse("new@example.com")!!, "old-secret1")
+
+        @Test
+        fun givenRequestEmailChange_thenPostsTheNewEmailAndThePasswordAuthenticated() {
+            assertEquals("/v1/users/me/email", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals(
+                JsonObject(mapOf("newEmail" to JsonPrimitive("new@example.com"), "currentPassword" to JsonPrimitive("old-secret1"))),
+                endpoint.jsonBody(),
+            )
+        }
+
+        @Test
+        fun givenRequestEmailChange_whenPrinted_thenHidesThePassword() {
+            assertFalse(endpoint.toString().contains("old-secret1"))
+        }
+    }
+
+    class ConfirmEmailChange {
+        private val endpoint = UserEndpoint.ConfirmEmailChange(VerificationCode.parse("123456")!!)
+
+        @Test
+        fun givenConfirmEmailChange_thenPostsTheCodeAuthenticated() {
+            assertEquals("/v1/users/me/email/verify", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals(JsonObject(mapOf("code" to JsonPrimitive("123456"))), endpoint.jsonBody())
+        }
+
+        @Test
+        fun givenConfirmEmailChange_whenPrinted_thenHidesTheCode() {
+            assertFalse(endpoint.toString().contains("123456"))
+        }
+    }
+
+    class ResendEmailChange {
+        @Test
+        fun givenResendEmailChange_thenPostsWithNoBodyAuthenticated() {
+            val endpoint = UserEndpoint.ResendEmailChange
+
+            assertEquals("/v1/users/me/email/resend", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertNull(endpoint.body)
         }
     }
 }

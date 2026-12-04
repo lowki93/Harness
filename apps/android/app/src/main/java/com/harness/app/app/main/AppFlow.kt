@@ -6,6 +6,9 @@ import com.harness.app.app.LocalAppDependencies
 import com.harness.app.app.Router
 import com.harness.app.app.RoutingHost
 import com.harness.app.core.model.User
+import com.harness.app.screens.changeemail.ChangeEmailScreen
+import com.harness.app.screens.changepassword.ChangePasswordScreen
+import com.harness.app.screens.confirmemail.ConfirmEmailScreen
 import com.harness.app.screens.signedin.SignedInScreen
 
 /**
@@ -18,7 +21,10 @@ internal fun AppFlow(user: User) {
     val router = viewModel { Router(AppRoute.Home) }
     RoutingHost(router) { route ->
         when (route) {
-            AppRoute.Home -> SignedInScreen(viewModel { dependencies.makeSignedInViewModel(user) })
+            AppRoute.Home -> SignedInScreen(viewModel { dependencies.makeSignedInViewModel(user, router) })
+            AppRoute.ChangePassword -> ChangePasswordScreen(viewModel { dependencies.makeChangePasswordViewModel(router) })
+            AppRoute.ChangeEmail -> ChangeEmailScreen(viewModel { dependencies.makeChangeEmailViewModel(router) })
+            AppRoute.ConfirmEmail -> ConfirmEmailScreen(viewModel { dependencies.makeConfirmEmailViewModel(router) })
         }
     }
 }
