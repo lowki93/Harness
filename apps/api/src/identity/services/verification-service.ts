@@ -103,7 +103,7 @@ export const createVerificationService = ({
       const user = await verifications.consumeAndVerify({ tokenHash, codeHash: verification.codeHash, now: now() })
       if (user === undefined) return { ok: false, code: "unauthenticated" } as const
       logInfo("auth_verification_succeeded", { user_id: user.userId })
-      return { ok: true, userId: user.userId, email: user.email } as const
+      return { ok: true, userId: user.userId, email: user.email, passwordHash: user.passwordHash } as const
     },
   }
 }

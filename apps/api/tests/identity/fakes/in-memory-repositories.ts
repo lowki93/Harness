@@ -137,7 +137,7 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
         return undefined
       verifications.delete(row.userId)
       users.set(user.id, { ...user, verified: true })
-      return { userId: user.id, email: user.email }
+      return { userId: user.id, email: user.email, passwordHash: user.passwordHash }
     },
     delete: async (userId) => {
       verifications.delete(userId)

@@ -92,8 +92,8 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
     verify: async (input: { readonly verificationToken: string; readonly code: string }) => {
       const result = await verification.verify(input)
       if (!result.ok) return result
-      const user = await users.findById(result.userId)
-      const token = user === undefined ? undefined : await open(user.id, user.passwordHash)
+      // The hash the verification row was bound to: a reset after the code was consumed makes the session insert fail.
+      const token = await open(result.userId, result.passwordHash)
       if (token === undefined) return { ok: false, code: "unauthenticated" } as const
       return { ok: true, token, email: result.email } as const
     },

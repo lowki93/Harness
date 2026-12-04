@@ -7,11 +7,12 @@ import type { SessionRepository } from "../repositories/session-repository"
 
 export const createSessionDatabase = (database: Kysely<Database>): SessionRepository => ({
   create: async ({ userId, tokenHash, now, expectedPasswordHash }) => {
-    // One statement: the session exists only if the user still holds the checked password hash.
+    // One statement: the session exists only if the user still holds the checked password hash. `for share` locks the
+    // user row, so the insert waits for an in-flight password change and re-checks the hash once it commits.
     const result = await sql`
       insert into user_sessions (id, user_id, token_hash, created_at, last_used_at)
       select ${randomUUID()}, ${userId}, ${tokenHash}, ${now}, ${now}
-      where exists (select 1 from users where id = ${userId} and password_hash = ${expectedPasswordHash})
+      where exists (select 1 from users where id = ${userId} and password_hash = ${expectedPasswordHash} for share)
     `.execute(database)
     return Number(result.numAffectedRows ?? 0) > 0
   },
