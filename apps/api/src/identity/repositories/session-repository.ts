@@ -2,12 +2,17 @@ import type { StoredSession } from "../domain/session"
 
 // Port between the session rules and persistence. The token is stored only as its hash.
 export interface SessionRepository {
-  readonly create: (input: { readonly userId: string; readonly tokenHash: string; readonly now: Date }) => Promise<void>
+  // Inserts only while the user still has `expectedPasswordHash`, so a password change that commits after the
+  // credentials were checked cannot be followed by a new session. Answers false when nothing was inserted.
+  readonly create: (input: {
+    readonly userId: string
+    readonly tokenHash: string
+    readonly now: Date
+    readonly expectedPasswordHash: string
+  }) => Promise<boolean>
   readonly findByTokenHash: (tokenHash: string) => Promise<StoredSession | undefined>
   readonly touch: (sessionId: string, now: Date) => Promise<void>
   readonly delete: (sessionId: string) => Promise<void>
   // Revokes every session of the user except the one the caller keeps (D9).
-  // Revokes every session of the user (password reset).
-  readonly deleteAllForUser: (userId: string) => Promise<void>
   readonly deleteOthers: (userId: string, keepSessionId: string) => Promise<void>
 }

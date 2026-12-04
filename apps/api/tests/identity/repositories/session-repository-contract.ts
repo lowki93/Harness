@@ -21,7 +21,7 @@ export const describeSessionRepositoryContract = (name: string, createRepositori
       const user = await userRepository.create({ email, passwordHash: "hash", now: lastUsedAt })
       if (user === "email_taken") throw new Error("unexpected email_taken")
       const tokenHash = uniqueTokenHash()
-      await sessionRepository.create({ userId: user.id, tokenHash, now: lastUsedAt })
+      await sessionRepository.create({ userId: user.id, tokenHash, now: lastUsedAt, expectedPasswordHash: "hash" })
       return { user, email, tokenHash }
     }
 
@@ -58,7 +58,12 @@ export const describeSessionRepositoryContract = (name: string, createRepositori
       const now = new Date("2026-01-01T10:00:00.000Z")
       const { user, tokenHash: firstHash } = await createUserWithSession(repositories, now)
       const secondHash = uniqueTokenHash()
-      await repositories.sessionRepository.create({ userId: user.id, tokenHash: secondHash, now })
+      await repositories.sessionRepository.create({
+        userId: user.id,
+        tokenHash: secondHash,
+        now,
+        expectedPasswordHash: "hash",
+      })
       const first = await repositories.sessionRepository.findByTokenHash(firstHash)
 
       await repositories.sessionRepository.delete(first?.sessionId ?? "")
@@ -67,19 +72,31 @@ export const describeSessionRepositoryContract = (name: string, createRepositori
       expect(await repositories.sessionRepository.findByTokenHash(secondHash)).toBeDefined()
     })
 
-    test("deleteAllForUser removes every session of the user and leaves other users alone", async () => {
-      const repositories = createRepositories()
+    test("create inserts the session while the user still has the expected password hash", async () => {
+      const { userRepository, sessionRepository } = createRepositories()
       const now = new Date("2026-01-01T10:00:00.000Z")
-      const { user, tokenHash: firstHash } = await createUserWithSession(repositories, now)
-      const secondHash = uniqueTokenHash()
-      await repositories.sessionRepository.create({ userId: user.id, tokenHash: secondHash, now })
-      const { tokenHash: strangerHash } = await createUserWithSession(repositories, now)
+      const user = await userRepository.create({ email: uniqueEmail(), passwordHash: "hash", now })
+      if (user === "email_taken") throw new Error("unexpected email_taken")
+      const tokenHash = uniqueTokenHash()
 
-      await repositories.sessionRepository.deleteAllForUser(user.id)
+      const created = await sessionRepository.create({ userId: user.id, tokenHash, now, expectedPasswordHash: "hash" })
 
-      expect(await repositories.sessionRepository.findByTokenHash(firstHash)).toBeUndefined()
-      expect(await repositories.sessionRepository.findByTokenHash(secondHash)).toBeUndefined()
-      expect(await repositories.sessionRepository.findByTokenHash(strangerHash)).toBeDefined()
+      expect(created).toBe(true)
+      expect(await sessionRepository.findByTokenHash(tokenHash)).toBeDefined()
+    })
+
+    test("create inserts nothing when the password hash changed since it was checked", async () => {
+      const { userRepository, sessionRepository } = createRepositories()
+      const now = new Date("2026-01-01T10:00:00.000Z")
+      const user = await userRepository.create({ email: uniqueEmail(), passwordHash: "hash", now })
+      if (user === "email_taken") throw new Error("unexpected email_taken")
+      await userRepository.updatePassword({ id: user.id, currentHash: "hash", newHash: "replaced" })
+      const tokenHash = uniqueTokenHash()
+
+      const created = await sessionRepository.create({ userId: user.id, tokenHash, now, expectedPasswordHash: "hash" })
+
+      expect(created).toBe(false)
+      expect(await sessionRepository.findByTokenHash(tokenHash)).toBeUndefined()
     })
 
     test("deleteOthers removes every session of the user except the kept one and leaves other users alone", async () => {
@@ -88,8 +105,18 @@ export const describeSessionRepositoryContract = (name: string, createRepositori
       const { user, tokenHash: keptHash } = await createUserWithSession(repositories, now)
       const otherHash = uniqueTokenHash()
       const anotherHash = uniqueTokenHash()
-      await repositories.sessionRepository.create({ userId: user.id, tokenHash: otherHash, now })
-      await repositories.sessionRepository.create({ userId: user.id, tokenHash: anotherHash, now })
+      await repositories.sessionRepository.create({
+        userId: user.id,
+        tokenHash: otherHash,
+        now,
+        expectedPasswordHash: "hash",
+      })
+      await repositories.sessionRepository.create({
+        userId: user.id,
+        tokenHash: anotherHash,
+        now,
+        expectedPasswordHash: "hash",
+      })
       const { tokenHash: strangerHash } = await createUserWithSession(repositories, now)
       const kept = await repositories.sessionRepository.findByTokenHash(keptHash)
 

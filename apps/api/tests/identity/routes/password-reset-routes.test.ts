@@ -28,6 +28,13 @@ const setup = (wrapMailer: (inner: Mailer) => Mailer = (inner) => inner) => {
     now: () => current,
     cookieSecure: true,
   })
+  // `ip` is the connection IP Bun reports; without one the caller falls into the shared "unknown" bucket.
+  const post = (path: string, body: unknown, ip?: string) =>
+    app.request(
+      path,
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+      ip === undefined ? undefined : { requestIP: () => ({ address: ip, family: "IPv4", port: 5000 }) },
+    )
   return {
     app,
     recording,
@@ -36,8 +43,8 @@ const setup = (wrapMailer: (inner: Mailer) => Mailer = (inner) => inner) => {
     // last message sent to the address.
     latestCode: (to = email) => codeFrom(recording.sentTo(to).at(-1)),
     signUpVerified: (to = email) => signUpVerified(app, recording, to, password),
-    request: (to = email) => postJson(app, "/v1/auth/password-reset", { email: to }),
-    confirm: (body: unknown) => postJson(app, "/v1/auth/password-reset/confirm", body),
+    request: (to = email, ip?: string) => post("/v1/auth/password-reset", { email: to }, ip),
+    confirm: (body: unknown, ip?: string) => post("/v1/auth/password-reset/confirm", body, ip),
     logIn: (pw: string, to = email) => postJson(app, "/v1/auth/log-in", { email: to, password: pw }),
     me: (token: string) => app.request("/v1/users/me", { headers: { authorization: `Bearer ${token}` } }),
     advance: (milliseconds: number) => {
@@ -125,6 +132,23 @@ describe("POST /v1/auth/password-reset", () => {
 
     expect(response.status).toBe(400)
     expect(ErrorResponse.parse(await response.json())).toEqual({ code: "invalid_input" })
+  })
+
+  test("a failing reset-code send still answers 202 with a token and nothing logged carries the address", async () => {
+    const flaky = (inner: Mailer): Mailer => ({
+      send: async (message) =>
+        message.subject === "Your Harness password reset code"
+          ? { ok: false, reason: "unreachable" }
+          : inner.send(message),
+    })
+    const { signUpVerified, request } = setup(flaky)
+    await signUpVerified()
+
+    const response = await request()
+
+    expect(response.status).toBe(202)
+    PasswordResetResponse.parse(await response.json())
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(email)
   })
 
   test("voids the earlier reset code and the active verification code of the user", async () => {
@@ -338,5 +362,89 @@ describe("POST /v1/auth/password-reset/confirm", () => {
 
     expect(confirmChange.status).toBe(400)
     expect(ErrorResponse.parse(await confirmChange.json())).toEqual({ code: "code_expired" })
+  })
+})
+
+describe("password reset across users", () => {
+  test("one user's token with another user's code answers 400 and changes nothing for either", async () => {
+    const { signUpVerified, request, confirm, latestCode, logIn, me } = setup()
+    const bob = "bob@example.com"
+    const adaSession = await signUpVerified(email)
+    const bobSession = await signUpVerified(bob)
+    const adaToken = await requestToken(await request(email))
+    const bobToken = await requestToken(await request(bob))
+
+    const crossed = await confirm({ resetToken: adaToken, code: latestCode(bob), newPassword })
+
+    expect(crossed.status).toBe(400)
+    expect(ErrorResponse.parse(await crossed.json())).toEqual({ code: "incorrect_code" })
+    expect((await logIn(password, email)).status).toBe(200)
+    expect((await logIn(password, bob)).status).toBe(200)
+    expect((await me(bobSession.token)).status).toBe(200)
+
+    const own = await confirm({ resetToken: bobToken, code: latestCode(bob), newPassword })
+
+    expect(own.status).toBe(200)
+    expect((await logIn(newPassword, bob)).status).toBe(200)
+    expect((await me(bobSession.token)).status).toBe(401)
+    expect((await me(adaSession.token)).status).toBe(200)
+    expect((await logIn(password, email)).status).toBe(200)
+  })
+})
+
+describe("password reset throttling", () => {
+  const ipA = "203.0.113.7"
+  const ipB = "203.0.113.8"
+  const tooMany = async (response: Response) => {
+    expect(response.status).toBe(429)
+    expect(ErrorResponse.parse(await response.json())).toEqual({ code: "too_many_attempts" })
+  }
+
+  test("answers 429 on the 11th reset request in an hour from one connection IP, and not for another IP", async () => {
+    const { request, advance } = setup()
+    for (let sent = 0; sent < 10; sent++) expect((await request(`user${sent}@example.com`, ipA)).status).toBe(202)
+
+    await tooMany(await request("user10@example.com", ipA))
+    expect((await request("user10@example.com", ipB)).status).toBe(202)
+    advance(HOUR + 1000)
+    expect((await request("user10@example.com", ipA)).status).toBe(202)
+  })
+
+  test("answers 429 on the 21st confirm in an hour from one connection IP, and not for another IP", async () => {
+    const { request, confirm, advance } = setup()
+    const decoy = await requestToken(await request("nobody@example.com", ipB))
+    for (let tries = 0; tries < 20; tries++) {
+      expect((await confirm({ resetToken: decoy, code: "123456", newPassword }, ipA)).status).toBe(400)
+    }
+
+    await tooMany(await confirm({ resetToken: decoy, code: "123456", newPassword }, ipA))
+    expect((await confirm({ resetToken: decoy, code: "123456", newPassword }, ipB)).status).toBe(400)
+    advance(HOUR + 1000)
+    expect((await confirm({ resetToken: decoy, code: "123456", newPassword }, ipA)).status).toBe(400)
+  })
+
+  test("answers 429 for a user after 10 wrong codes spread over two tokens, even for the right code, and lifts after an hour", async () => {
+    const { signUpVerified, request, confirm, latestCode, advance } = setup()
+    await signUpVerified()
+    await signUpVerified("bob@example.com")
+    const wrongFive = async (resetToken: string, ip: string) => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const response = await confirm({ resetToken, code: wrongCodeOf(latestCode()), newPassword }, ip)
+        expect(ErrorResponse.parse(await response.json())).toEqual({ code: "incorrect_code" })
+      }
+    }
+    await wrongFive(await requestToken(await request(email, ipA)), ipA)
+    await wrongFive(await requestToken(await request(email, ipA)), ipB)
+    const third = await requestToken(await request(email, ipA))
+
+    await tooMany(await confirm({ resetToken: third, code: latestCode(), newPassword }, ipB))
+
+    const bobToken = await requestToken(await request("bob@example.com", ipA))
+    expect(
+      (await confirm({ resetToken: bobToken, code: latestCode("bob@example.com"), newPassword }, ipA)).status,
+    ).toBe(200)
+    advance(HOUR + 1000)
+    const fresh = await requestToken(await request(email, ipA))
+    expect((await confirm({ resetToken: fresh, code: latestCode(), newPassword }, ipA)).status).toBe(200)
   })
 })

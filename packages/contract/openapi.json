@@ -598,7 +598,7 @@
             }
           },
           "429": {
-            "description": "Too many codes sent to this email",
+            "description": "Too many codes sent to this email, or too many reset requests from this connection",
             "content": {
               "application/json": {
                 "schema": {
@@ -635,6 +635,16 @@
           },
           "400": {
             "description": "The request body is invalid, the code or the token is wrong, or the code expired or ran out of attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many confirms from this connection, or too many wrong reset codes for this user in the last hour",
             "content": {
               "application/json": {
                 "schema": {

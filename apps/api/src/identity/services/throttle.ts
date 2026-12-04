@@ -134,6 +134,12 @@ const SIGN_UP_WINDOW_MS = 60 * MINUTE_MS
 // D21: at most 5 verification emails per address per hour, across sign-up, log in and resend.
 const VERIFICATION_SEND_LIMIT = 5
 const VERIFICATION_SEND_WINDOW_MS = 60 * MINUTE_MS
+// D23: password reset is capped per connection IP (10 requests and 20 confirms per hour) and per User (10 wrong codes
+// per hour across tokens).
+const RESET_REQUEST_LIMIT = 10
+const RESET_CONFIRM_LIMIT = 20
+const RESET_WRONG_CODE_LIMIT = 10
+const RESET_WINDOW_MS = 60 * MINUTE_MS
 // Shared bucket for a caller whose connection IP is unknown: stricter, never open.
 export const UNKNOWN_SOURCE = "unknown"
 
@@ -149,3 +155,12 @@ export const createVerificationSendThrottle = (now: () => Date) =>
 // D23: wrong current passwords are throttled like log in, per User: 5 in 15 minutes.
 export const createPasswordCheckThrottle = (now: () => Date) =>
   createLogInThrottle({ limit: LOG_IN_FAILURE_LIMIT, windowMs: LOG_IN_WINDOW_MS, blockMs: LOG_IN_WINDOW_MS, now })
+
+export const createResetRequestThrottle = (now: () => Date) =>
+  createThrottle({ limit: RESET_REQUEST_LIMIT, windowMs: RESET_WINDOW_MS, now })
+
+export const createResetConfirmThrottle = (now: () => Date) =>
+  createThrottle({ limit: RESET_CONFIRM_LIMIT, windowMs: RESET_WINDOW_MS, now })
+
+export const createResetWrongCodeThrottle = (now: () => Date) =>
+  createThrottle({ limit: RESET_WRONG_CODE_LIMIT, windowMs: RESET_WINDOW_MS, now })
