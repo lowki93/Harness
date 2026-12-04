@@ -24,3 +24,4 @@
 | [0020](0020-auth-form-validation-timing-and-button-gating.md) | Auth forms: submit button disabled until valid, errors on focus change and cleared live, keyboard submit on invalid form shows all errors, same on web/iOS/Android |
 | [0021](0021-email-sending-via-smtp-and-mailpit.md) | Email sending: generic SMTP, Mailjet relay in production, Mailpit in dev, in-memory fake in tests, TLS required, fail-fast config, no retry |
 | [0022](0022-signup-email-verification-by-code.md) | Sign-up email verification: 6-digit emailed code, unverified users hold no session, 15 min / 5 attempts, 60 s and 5-per-hour send limits, replace unverified on re-sign-up |
+| [0023](0023-edit-email-and-password.md) | Edit email and password: current password required, new email verified by code, other sessions revoked on password change, security notice emailed |

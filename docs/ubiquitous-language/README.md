@@ -21,6 +21,8 @@
 | Verified user | A User whose email ownership was proven with a Verification code; only a Verified user can hold a User session ([ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md)). |
 | Unverified user | A User who signed up but has not yet entered a correct Verification code; holds no User session and can reach nothing. |
 | Verification code | The 6-digit code emailed to a User, valid 15 minutes, one active at a time, voided after 5 wrong attempts; it is typed into the check-your-email screen, never followed as a link. |
+| Email change | A signed-in User replacing their email: a Verification code is sent to the new email and the old one stays the login until it is confirmed ([ADR-0023](../tech/adr/0023-edit-email-and-password.md)). |
+| Password change | A signed-in User setting a new password after giving the current one; every other User session is revoked, this device stays signed in. |
 | Log in | Starting a User session with an email and password. |
 | Log out | Ending this device's User session on the server and clearing local state, even if the server call fails. |
 | Signed-in screen | The screen shown while a User session is active: the User email and a Log out button. |
