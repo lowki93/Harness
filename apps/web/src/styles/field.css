@@ -82,6 +82,7 @@
 
 .code-boxes {
   display: flex;
+  justify-content: center;
   gap: var(--space-xs);
 }
 
