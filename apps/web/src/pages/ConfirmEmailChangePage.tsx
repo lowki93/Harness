@@ -1,0 +1,107 @@
+import { useMutation } from "@tanstack/react-query"
+import { type FormEvent, useEffect, useState } from "react"
+import { Button } from "../components/control/Button"
+import { ErrorBanner } from "../components/feedback/ErrorBanner"
+import { CodeField, codeLength } from "../components/field/CodeField"
+import { apiErrorMessage } from "../services/messages"
+import { HttpError } from "../services/requests/errors"
+import { confirmEmailChange, resendEmailChange } from "../services/requests/users"
+import { navigate } from "../services/router"
+import { useSession } from "../services/session"
+
+const cooldownSeconds = 60
+
+const formatCountdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+
+// Wrong or expired codes belong under the boxes; everything else goes in the banner (D13).
+const isCodeError = (error: unknown) => error instanceof HttpError && (error.code === "incorrect_code" || error.code === "code_expired")
+
+export const ConfirmEmailChangePage = () => {
+  const { pendingEmailChange, clearEmailChange, confirmEmailChange: storeEmail, dropIfUnauthenticated } = useSession()
+  const [code, setCode] = useState("")
+  const [endsAt, setEndsAt] = useState(() => Date.now() + cooldownSeconds * 1000)
+  const [remaining, setRemaining] = useState(cooldownSeconds)
+
+  const confirmation = useMutation({
+    mutationFn: confirmEmailChange,
+    onSuccess: ({ email }) => {
+      storeEmail(email)
+      navigate("/")
+    },
+    onError: dropIfUnauthenticated,
+  })
+  const resend = useMutation({
+    mutationFn: resendEmailChange,
+    onSuccess: () => {
+      confirmation.reset()
+      setCode("")
+      setEndsAt(Date.now() + cooldownSeconds * 1000)
+      setRemaining(cooldownSeconds)
+    },
+    onError: dropIfUnauthenticated,
+  })
+
+  // Derived from the deadline, not from counted ticks, so a throttled background tab catches up.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000))
+      setRemaining(left)
+      if (left === 0) clearInterval(timer)
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [endsAt])
+
+  if (!pendingEmailChange) return null
+  const { email } = pendingEmailChange
+
+  const change = (value: string) => {
+    confirmation.reset()
+    setCode(value)
+  }
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (confirmation.isPending || code.length < codeLength) return
+    resend.reset()
+    confirmation.mutate({ code })
+  }
+
+  const sendAgain = () => {
+    confirmation.reset()
+    resend.mutate()
+  }
+
+  const cancel = () => {
+    clearEmailChange()
+    navigate("/")
+  }
+
+  const fieldError = confirmation.isError && isCodeError(confirmation.error) ? apiErrorMessage(confirmation.error, "confirmEmail") : undefined
+  const bannerError = [confirmation, resend].find((mutation) => mutation.isError && !isCodeError(mutation.error))
+  const counting = remaining > 0
+
+  return (
+    <section className="page">
+      <h1 className="page-title">Check your email</h1>
+      <p className="page-lead">
+        We sent a 6-digit code to <span className="page-email">{email}</span>
+      </p>
+      <form className="page-form" onSubmit={submit} noValidate>
+        <CodeField id="code" value={code} onChange={change} hint="Valid for 15 minutes" error={fieldError} autoFocus />
+        {bannerError ? <ErrorBanner>{apiErrorMessage(bannerError.error, "confirmEmail")}</ErrorBanner> : null}
+        <Button type="submit" loading={confirmation.isPending} incomplete={code.length < codeLength}>
+          Verify
+        </Button>
+        <Button variant="secondary" disabled={counting} loading={resend.isPending} onClick={sendAgain}>
+          {counting ? `Resend code in ${formatCountdown(remaining)}` : "Resend code"}
+        </Button>
+        <Button variant="secondary" onClick={cancel}>
+          Cancel
+        </Button>
+        <p className="sr-only" role="status">
+          {counting ? `You can request a new code in ${cooldownSeconds} seconds` : "You can request a new code now"}
+        </p>
+      </form>
+    </section>
+  )
+}

@@ -1,6 +1,9 @@
 import { useEffect } from "react"
 import { ApiStatus } from "./components/feedback/ApiStatus"
 import { BrandHeader } from "./components/brand/BrandHeader"
+import { ChangeEmailPage } from "./pages/ChangeEmailPage"
+import { ConfirmEmailChangePage } from "./pages/ConfirmEmailChangePage"
+import { ChangePasswordPage } from "./pages/ChangePasswordPage"
 import { CheckEmailPage } from "./pages/CheckEmailPage"
 import { LogInPage } from "./pages/LogInPage"
 import { SignedInPage } from "./pages/SignedInPage"
@@ -9,13 +12,19 @@ import { navigate, resolveRoute, usePathname } from "./services/router"
 import { SessionProvider, useSession } from "./services/session"
 
 const Pages = () => {
-  const { email, pending } = useSession()
+  const { email, pending, pendingEmailChange, clearEmailChange } = useSession()
   const pathname = usePathname()
-  const route = resolveRoute(pathname, email !== undefined, pending !== undefined)
+  const route = resolveRoute(pathname, email !== undefined, pending !== undefined, pendingEmailChange !== undefined)
 
   useEffect(() => {
     if (pathname !== route) navigate(route, { replace: true })
   }, [pathname, route])
+
+  // Leaving the code page by any route cancels the pending email change (D18).
+  const leftCodePage = pendingEmailChange !== undefined && pathname !== "/account/email/verify"
+  useEffect(() => {
+    if (leftCodePage) clearEmailChange()
+  }, [leftCodePage, clearEmailChange])
 
   switch (route) {
     case "/login":
@@ -26,6 +35,12 @@ const Pages = () => {
       return <CheckEmailPage />
     case "/":
       return <SignedInPage />
+    case "/account/password":
+      return <ChangePasswordPage />
+    case "/account/email":
+      return <ChangeEmailPage />
+    case "/account/email/verify":
+      return <ConfirmEmailChangePage />
     default:
       return route satisfies never
   }

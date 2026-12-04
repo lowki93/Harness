@@ -3,46 +3,70 @@ import { navigate, resolveRoute } from "../../src/services/router"
 
 describe("resolveRoute", () => {
   test("sends a signed-out visitor of the signed-in page to /login", () => {
-    expect(resolveRoute("/", false, false)).toBe("/login")
+    expect(resolveRoute("/", false, false, false)).toBe("/login")
   })
 
   test("sends a signed-out visitor of an unknown path to /login", () => {
-    expect(resolveRoute("/anything/else", false, false)).toBe("/login")
+    expect(resolveRoute("/anything/else", false, false, false)).toBe("/login")
   })
 
   test("keeps a signed-out visitor on /login and on /signup", () => {
-    expect(resolveRoute("/login", false, false)).toBe("/login")
-    expect(resolveRoute("/signup", false, false)).toBe("/signup")
+    expect(resolveRoute("/login", false, false, false)).toBe("/login")
+    expect(resolveRoute("/signup", false, false, false)).toBe("/signup")
   })
 
   test("keeps a signed-in user on /", () => {
-    expect(resolveRoute("/", true, false)).toBe("/")
+    expect(resolveRoute("/", true, false, false)).toBe("/")
   })
 
   test("sends a signed-in user on /login, /signup or an unknown path to /", () => {
-    expect(resolveRoute("/login", true, false)).toBe("/")
-    expect(resolveRoute("/signup", true, false)).toBe("/")
-    expect(resolveRoute("/nope", true, false)).toBe("/")
+    expect(resolveRoute("/login", true, false, false)).toBe("/")
+    expect(resolveRoute("/signup", true, false, false)).toBe("/")
+    expect(resolveRoute("/nope", true, false, false)).toBe("/")
   })
 })
 
 describe("resolveRoute with a pending verification", () => {
   test("keeps a signed-out visitor with a pending verification on /verify", () => {
-    expect(resolveRoute("/verify", false, true)).toBe("/verify")
+    expect(resolveRoute("/verify", false, true, false)).toBe("/verify")
   })
 
   test("sends a signed-out visitor without a pending verification (refresh) from /verify to /login", () => {
-    expect(resolveRoute("/verify", false, false)).toBe("/login")
+    expect(resolveRoute("/verify", false, false, false)).toBe("/login")
   })
 
   test("lets a visitor with a pending verification go back to /login or /signup", () => {
-    expect(resolveRoute("/login", false, true)).toBe("/login")
-    expect(resolveRoute("/signup", false, true)).toBe("/signup")
+    expect(resolveRoute("/login", false, true, false)).toBe("/login")
+    expect(resolveRoute("/signup", false, true, false)).toBe("/signup")
   })
 
   test("sends a signed-in user on /verify to /", () => {
-    expect(resolveRoute("/verify", true, true)).toBe("/")
-    expect(resolveRoute("/verify", true, false)).toBe("/")
+    expect(resolveRoute("/verify", true, true, false)).toBe("/")
+    expect(resolveRoute("/verify", true, false, false)).toBe("/")
+  })
+})
+
+describe("resolveRoute for the account pages", () => {
+  test.each(["/account/password", "/account/email"] as const)("keeps a signed-in user on %s", (path) => {
+    expect(resolveRoute(path, true, false, false)).toBe(path)
+  })
+
+  test.each(["/account/password", "/account/email", "/account/email/verify"])("sends a signed-out visitor of %s to /login", (path) => {
+    expect(resolveRoute(path, false, false, false)).toBe("/login")
+    expect(resolveRoute(path, false, false, true)).toBe("/login")
+  })
+
+  test("keeps a signed-in user with a pending email change on /account/email/verify", () => {
+    expect(resolveRoute("/account/email/verify", true, false, true)).toBe("/account/email/verify")
+  })
+
+  test("sends a signed-in user without a pending email change (refresh) from /account/email/verify to /", () => {
+    expect(resolveRoute("/account/email/verify", true, false, false)).toBe("/")
+  })
+
+  test("sends a signed-in user on /account or an unknown account path to /", () => {
+    expect(resolveRoute("/account", true, false, false)).toBe("/")
+    expect(resolveRoute("/account/other", true, false, true)).toBe("/")
   })
 })
 
