@@ -32,4 +32,12 @@ export const createSessionDatabase = (database: Kysely<Database>): SessionReposi
   delete: async (sessionId) => {
     await database.deleteFrom("user_sessions").where("id", "=", sessionId).execute()
   },
+
+  deleteOthers: async (userId, keepSessionId) => {
+    await database
+      .deleteFrom("user_sessions")
+      .where("user_id", "=", userId)
+      .where("id", "!=", keepSessionId)
+      .execute()
+  },
 })

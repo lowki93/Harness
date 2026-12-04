@@ -1,5 +1,6 @@
 import type { OpenAPIHono } from "@hono/zod-openapi"
 
+import { createAccountController } from "./controllers/account-controller"
 import { createAuthController } from "./controllers/auth-controller"
 import { createSessionMiddleware, type SessionEnv } from "./controllers/session-middleware"
 import { createUserController } from "./controllers/user-controller"
@@ -7,8 +8,10 @@ import type { Mailer } from "../shared/mailer"
 import type { EmailVerificationRepository } from "./repositories/email-verification-repository"
 import type { SessionRepository } from "./repositories/session-repository"
 import type { UserRepository } from "./repositories/user-repository"
+import { changePasswordRoute } from "./routes/account-routes"
 import { logInRoute, logOutRoute, resendVerificationRoute, signUpRoute, verifyRoute } from "./routes/auth-routes"
 import { meRoute } from "./routes/user-routes"
+import { createAccountService } from "./services/account-service"
 import { createSessionService } from "./services/session-service"
 import { createVerificationService } from "./services/verification-service"
 import { createUserService } from "./services/user-service"
@@ -42,6 +45,8 @@ export const registerIdentity = (
   const userService = createUserService({ users: userRepository, verification, now })
   const authController = createAuthController({ userService, sessionService, verification, cookieSecure })
   const userController = createUserController(userService)
+  const accountService = createAccountService({ users: userRepository, sessions: sessionRepository, mailer, now })
+  const accountController = createAccountController(accountService)
 
   app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
     type: "http",
@@ -54,7 +59,8 @@ export const registerIdentity = (
   })
 
   const requireSession = createSessionMiddleware(sessionService, cookieSecure)
-  app.use("/v1/users/me", requireSession)
+  // The wildcard also covers /v1/users/me itself.
+  app.use("/v1/users/me/*", requireSession)
   app.use("/v1/auth/log-out", requireSession)
 
   app.openapi(signUpRoute, authController.signUp)
@@ -63,4 +69,5 @@ export const registerIdentity = (
   app.openapi(resendVerificationRoute, authController.resendVerification)
   app.openapi(logOutRoute, authController.logOut)
   app.openapi(meRoute, userController.me)
+  app.openapi(changePasswordRoute, accountController.changePassword)
 }

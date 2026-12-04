@@ -1,6 +1,7 @@
 import { SessionResponse, VerificationRequiredResponse } from "../../../src/identity/routes/auth-routes"
 import type { Mailer, MailMessage } from "../../../src/shared/mailer"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
+import { createAccountService } from "../../../src/identity/services/account-service"
 import { createSessionService } from "../../../src/identity/services/session-service"
 import { createUserService } from "../../../src/identity/services/user-service"
 import { createVerificationService } from "../../../src/identity/services/verification-service"
@@ -27,8 +28,17 @@ export const setup = () => {
     now,
   })
   const userService = createUserService({ users: repositories.userRepository, verification, now })
+  const accountService = createAccountService({
+    users: repositories.userRepository,
+    sessions: repositories.sessionRepository,
+    mailer: recording.mailer,
+    now,
+  })
   return {
     ...repositories,
+    now,
+    mailer: recording.mailer,
+    accountService,
     sessionService,
     userService,
     verification,

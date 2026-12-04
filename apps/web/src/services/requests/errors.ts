@@ -11,6 +11,7 @@ const knownErrorCodes = {
   too_many_attempts: true,
   incorrect_code: true,
   code_expired: true,
+  incorrect_password: true,
   internal_error: true,
 } satisfies Record<ErrorCode, true>
 
