@@ -34,3 +34,4 @@ Email plus password is standard, unique and reusable for a later password reset.
 | 2026-11-29 | Domain term Account replaced by User (D38); the "An account already exists with this email" message is unchanged |
 | 2026-12-03 | Email sending infrastructure now exists ([ADR-0021](0021-email-sending-via-smtp-and-mailpit.md)) but sign-up is still not verified; the revisit trigger stays |
 | 2026-12-03 | Email verification at sign-up decided in [ADR-0022](0022-signup-email-verification-by-code.md): title, the D6 and D9 lines point to it; the revisit trigger is met |
+| 2026-12-04 | Email and password change now exist ([ADR-0023](0023-edit-email-and-password.md)): the "password reset or change, profile management" out-of-scope line no longer holds for those two; reset and other profile fields stay out; the revisit trigger is met |

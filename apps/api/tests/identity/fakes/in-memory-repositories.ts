@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto"
 
 import type { SessionRepository } from "../../../src/identity/repositories/session-repository"
+import type { EmailChangeRepository } from "../../../src/identity/repositories/email-change-repository"
 import type { EmailVerificationRepository } from "../../../src/identity/repositories/email-verification-repository"
+import type { StoredEmailChange } from "../../../src/identity/domain/account"
 import { isUsable, MAX_CODE_ATTEMPTS, type StoredVerification } from "../../../src/identity/domain/verification"
 import type { UserRepository } from "../../../src/identity/repositories/user-repository"
 import type { UserWithPasswordHash } from "../../../src/identity/domain/user"
@@ -17,6 +19,7 @@ export interface InMemoryRepositories {
   readonly userRepository: UserRepository
   readonly sessionRepository: SessionRepository
   readonly emailVerificationRepository: EmailVerificationRepository
+  readonly emailChangeRepository: EmailChangeRepository
 }
 
 // The two repositories share one state, like tables of one database: a session lookup joins its user.
@@ -24,6 +27,7 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
   const users = new Map<string, UserWithPasswordHash>()
   const sessions = new Map<string, SessionRecord>()
   const verifications = new Map<string, StoredVerification>()
+  const emailChanges = new Map<string, StoredEmailChange>()
 
   const userRepository: UserRepository = {
     create: async ({ email, passwordHash }) => {
@@ -39,6 +43,27 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       if (user === undefined || user.verified) return false
       users.set(id, { ...user, passwordHash })
       return true
+    },
+    updatePassword: async ({ id, currentHash, newHash }) => {
+      const user = users.get(id)
+      if (user === undefined || user.passwordHash !== currentHash) return false
+      users.set(id, { ...user, passwordHash: newHash })
+      return true
+    },
+    updateEmail: async ({ id, email }) => {
+      if ([...users.values()].some((user) => user.id !== id && user.email === email)) return "email_taken"
+      const user = users.get(id)
+      if (user !== undefined) users.set(id, { ...user, email })
+      return { id, email }
+    },
+    deleteUnverifiedByEmail: async (email) => {
+      const holder = [...users.values()].find((user) => user.email === email && !user.verified)
+      if (holder === undefined) return
+      // Cascades like the foreign keys of the tables.
+      users.delete(holder.id)
+      verifications.delete(holder.id)
+      emailChanges.delete(holder.id)
+      for (const [sessionId, session] of sessions) if (session.userId === holder.id) sessions.delete(sessionId)
     },
   }
 
@@ -59,6 +84,11 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     },
     delete: async (sessionId) => {
       sessions.delete(sessionId)
+    },
+    deleteOthers: async (userId, keepSessionId) => {
+      for (const [id, session] of sessions) {
+        if (session.userId === userId && id !== keepSessionId) sessions.delete(id)
+      }
     },
   }
 
@@ -107,5 +137,29 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     },
   }
 
-  return { userRepository, sessionRepository, emailVerificationRepository }
+  const emailChangeRepository: EmailChangeRepository = {
+    // No await inside any step below: each is atomic, like the single SQL statement of the Kysely adapter.
+    save: async ({ userId, newEmail, codeHash, expiresAt }) => {
+      emailChanges.set(userId, { userId, newEmail, codeHash, expiresAt, attempts: 0 })
+    },
+    replaceCode: async ({ userId, codeHash, expiresAt }) => {
+      const row = emailChanges.get(userId)
+      if (row === undefined) return false
+      emailChanges.set(userId, { ...row, codeHash, expiresAt, attempts: 0 })
+      return true
+    },
+    find: async (userId) => emailChanges.get(userId),
+    consumeAttempt: async (userId, now) => {
+      const row = emailChanges.get(userId)
+      if (row === undefined || row.attempts >= MAX_CODE_ATTEMPTS || now.getTime() >= row.expiresAt.getTime()) return undefined
+      const reserved = { ...row, attempts: row.attempts + 1 }
+      emailChanges.set(userId, reserved)
+      return reserved
+    },
+    delete: async (userId) => {
+      emailChanges.delete(userId)
+    },
+  }
+
+  return { userRepository, sessionRepository, emailVerificationRepository, emailChangeRepository }
 }

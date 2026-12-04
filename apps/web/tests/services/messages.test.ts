@@ -26,6 +26,8 @@ describe("apiErrorMessage", () => {
     ["email_taken", "An account already exists with this email"],
     ["unauthenticated", "Incorrect email or password"],
     ["too_many_attempts", "Too many attempts, try again later"],
+    ["incorrect_password", "Incorrect password"],
+    ["email_unchanged", "This is already your email"],
     ["internal_error", "Something went wrong, try again later"],
   ] as const)("%s reads %s in both contexts", (code, message) => {
     const error = new HttpError(400, code)
@@ -51,5 +53,27 @@ describe("apiErrorMessage", () => {
   test("an unknown code or a transport failure reads as generic", () => {
     expect(apiErrorMessage(new HttpError(500), "logIn")).toBe("Something went wrong, try again later")
     expect(apiErrorMessage(new TransportError(new Error("down")), "signUp")).toBe("Something went wrong, try again later")
+  })
+})
+
+describe("apiErrorMessage in the account contexts", () => {
+  const accountContexts = ["changePassword", "changeEmail", "confirmEmail"] as const
+
+  test.each(accountContexts)("%s keeps the copy of each account error code", (context) => {
+    expect(apiErrorMessage(new HttpError(403, "incorrect_password"), context)).toBe("Incorrect password")
+    expect(apiErrorMessage(new HttpError(400, "email_unchanged"), context)).toBe("This is already your email")
+    expect(apiErrorMessage(new HttpError(409, "email_taken"), context)).toBe("An account already exists with this email")
+    expect(apiErrorMessage(new HttpError(400, "incorrect_code"), context)).toBe("Incorrect code")
+    expect(apiErrorMessage(new HttpError(400, "code_expired"), context)).toBe("This code has expired, send a new one")
+    expect(apiErrorMessage(new HttpError(429, "too_many_attempts"), context)).toBe("Too many attempts, try again later")
+  })
+
+  test.each(accountContexts)("%s reads invalid_input and a session 401 as generic", (context) => {
+    expect(apiErrorMessage(new HttpError(400, "invalid_input"), context)).toBe("Something went wrong, try again later")
+    expect(apiErrorMessage(new HttpError(401, "unauthenticated"), context)).toBe("Something went wrong, try again later")
+  })
+
+  test.each(accountContexts)("%s reads a transport failure as generic", (context) => {
+    expect(apiErrorMessage(new TransportError(new Error("down")), context)).toBe("Something went wrong, try again later")
   })
 })

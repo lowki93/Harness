@@ -3,10 +3,15 @@
 package com.harness.app.core.repository
 
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.ChangeStatus
+import com.harness.app.core.model.Email
+import com.harness.app.core.model.Password
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.User
+import com.harness.app.core.model.VerificationCode
+import com.harness.app.mock.services.network.UserNetworkServiceMock.Call
 import com.harness.app.mock.services.network.UserNetworkServiceMock
 import com.harness.app.mock.services.storage.SessionStorageMock
 import java.io.IOException
@@ -30,6 +35,15 @@ import org.junit.runner.RunWith
 private val storedSession = Session("tok_abc123", "ada@example.com")
 
 private fun failing(error: AuthError) = UserNetworkServiceMock(Result.failure(error))
+
+private fun failingActions(error: AuthError) = UserNetworkServiceMock(
+    actionResult = Result.failure(error),
+    confirmResult = Result.failure(error),
+)
+
+private val newPassword = Password.new("new-secret1")!!
+private val newEmail = Email.parse("new@example.com")!!
+private val code = VerificationCode.parse("123456")!!
 
 @RunWith(Enclosed::class)
 class UserRepositoryTests {
@@ -183,6 +197,220 @@ class UserRepositoryTests {
             repository.claimLaunchCheck()
 
             assertFalse(repository.claimLaunchCheck())
+        }
+    }
+
+    class ChangePassword {
+        private val storage = SessionStorageMock(storedSession)
+        private val network = UserNetworkServiceMock()
+        private val repository = DefaultUserRepository(network, storage)
+
+        @Test
+        fun givenSuccess_whenChangingThePassword_thenSendsItAndRecordsTheStatusOnce() = runTest {
+            repository.changePassword("old-secret1", newPassword)
+
+            assertEquals(listOf<Call>(Call.ChangePassword("old-secret1", "new-secret1")), network.calls)
+            assertEquals(ChangeStatus.PasswordChanged, repository.consumeChangeStatus())
+            assertNull(repository.consumeChangeStatus())
+        }
+
+        @Test
+        fun givenIncorrectPassword_whenChangingThePassword_thenThrowsAndRecordsNoStatus() = runTest {
+            val repository = DefaultUserRepository(failingActions(AuthError.IncorrectPassword), storage)
+
+            val error = runCatching { repository.changePassword("wrong", newPassword) }.exceptionOrNull()
+
+            assertEquals(AuthError.IncorrectPassword, error)
+            assertNull(repository.consumeChangeStatus())
+            assertEquals(storedSession, storage.session)
+        }
+
+        @Test
+        fun givenTransportError_whenChangingThePassword_thenKeepsTheSession() = runTest {
+            val repository = DefaultUserRepository(failingActions(AuthError.Transport), storage)
+
+            val error = runCatching { repository.changePassword("old-secret1", newPassword) }.exceptionOrNull()
+
+            assertEquals(AuthError.Transport, error)
+            assertEquals(storedSession, storage.session)
+        }
+    }
+
+    class PendingEmailChange {
+        private val storage = SessionStorageMock(storedSession)
+        private val network = UserNetworkServiceMock()
+        private val repository = DefaultUserRepository(network, storage)
+
+        @Test
+        fun givenNewRepository_thenThereIsNoPendingChange() {
+            assertNull(repository.pendingEmailChange)
+        }
+
+        @Test
+        fun givenSuccess_whenRequestingAChange_thenSendsItAndKeepsTheNewEmailPending() = runTest {
+            repository.requestEmailChange(newEmail, "old-secret1")
+
+            assertEquals(listOf<Call>(Call.RequestEmailChange("new@example.com", "old-secret1")), network.calls)
+            assertEquals("new@example.com", repository.pendingEmailChange)
+        }
+
+        @Test
+        fun givenAPendingChange_whenRequestingAnother_thenItReplacesTheFirst() = runTest {
+            repository.requestEmailChange(newEmail, "old-secret1")
+
+            repository.requestEmailChange(Email.parse("other@example.com")!!, "old-secret1")
+
+            assertEquals("other@example.com", repository.pendingEmailChange)
+        }
+
+        @Test
+        fun givenAFailedRequest_whenRequestingAChange_thenNothingIsPending() = runTest {
+            val repository = DefaultUserRepository(failingActions(AuthError.EmailTaken), storage)
+
+            val error = runCatching { repository.requestEmailChange(newEmail, "old-secret1") }.exceptionOrNull()
+
+            assertEquals(AuthError.EmailTaken, error)
+            assertNull(repository.pendingEmailChange)
+        }
+
+        @Test
+        fun givenAPendingChange_whenCancelling_thenItIsDroppedAndNothingIsSent() = runTest {
+            repository.requestEmailChange(newEmail, "old-secret1")
+
+            repository.cancelEmailChange()
+
+            assertNull(repository.pendingEmailChange)
+            assertEquals(1, network.calls.size)
+        }
+
+        @Test
+        fun givenAPendingChange_whenResending_thenSendsAndKeepsIt() = runTest {
+            repository.requestEmailChange(newEmail, "old-secret1")
+
+            repository.resendEmailChange()
+
+            assertEquals(Call.ResendEmailChange, network.calls.last())
+            assertEquals("new@example.com", repository.pendingEmailChange)
+        }
+    }
+
+    class ConfirmEmailChange {
+        private val storage = SessionStorageMock(storedSession)
+        private val network = UserNetworkServiceMock()
+        private val repository = DefaultUserRepository(network, storage)
+
+        @Test
+        fun givenARightCode_whenConfirming_thenSavesTheSameTokenWithTheNewEmail() = runTest {
+            repository.requestEmailChange(newEmail, "old-secret1")
+
+            repository.confirmEmailChange(code)
+
+            assertEquals(Call.ConfirmEmailChange("123456"), network.calls.last())
+            assertEquals(Session("tok_abc123", "new@example.com"), storage.session)
+        }
+
+        @Test
+        fun givenARightCode_whenConfirming_thenSessionStatesEmitTheNewEmail() = runTest {
+            val states = repository.sessionStates()
+            repository.requestEmailChange(newEmail, "old-secret1")
+
+            repository.confirmEmailChange(code)
+
+            assertEquals(SessionState.SignedIn(User("new@example.com")), states.value)
+        }
+
+        @Test
+        fun givenARightCode_whenConfirming_thenClearsThePendingChangeAndRecordsTheStatusOnce() = runTest {
+            repository.requestEmailChange(newEmail, "old-secret1")
+
+            repository.confirmEmailChange(code)
+
+            assertNull(repository.pendingEmailChange)
+            assertEquals(ChangeStatus.EmailChanged, repository.consumeChangeStatus())
+            assertNull(repository.consumeChangeStatus())
+        }
+
+        @Test
+        fun givenAWrongCode_whenConfirming_thenKeepsEverythingAsIs() = runTest {
+            val repository = DefaultUserRepository(UserNetworkServiceMock(confirmResult = Result.failure(AuthError.IncorrectCode)), storage)
+            repository.requestEmailChange(newEmail, "old-secret1")
+
+            val error = runCatching { repository.confirmEmailChange(code) }.exceptionOrNull()
+
+            assertEquals(AuthError.IncorrectCode, error)
+            assertEquals(storedSession, storage.session)
+            assertEquals("new@example.com", repository.pendingEmailChange)
+            assertNull(repository.consumeChangeStatus())
+        }
+
+        @Test
+        fun givenASessionReplacedMeanwhile_whenAConfirmArrivesLate_thenTheNewerSessionIsKept() = runTest {
+            val network = UserNetworkServiceMock().apply { gate = CompletableDeferred() }
+            val repository = DefaultUserRepository(network, storage)
+            val newer = Session("tok_newer", "bob@example.com")
+            val confirm = async { runCatching { repository.confirmEmailChange(code) } }
+            runCurrent()
+
+            storage.clear()
+            storage.save(newer)
+            network.gate!!.complete(Unit)
+            confirm.await()
+
+            assertEquals(newer, storage.session)
+            assertNull(repository.consumeChangeStatus())
+        }
+    }
+
+    class EndedSession {
+        private val storage = SessionStorageMock(storedSession)
+
+        private suspend fun DefaultUserRepository.everyAction(): List<Throwable?> = listOf(
+            runCatching { changePassword("old-secret1", newPassword) }.exceptionOrNull(),
+            runCatching { requestEmailChange(newEmail, "old-secret1") }.exceptionOrNull(),
+            runCatching { confirmEmailChange(code) }.exceptionOrNull(),
+            runCatching { resendEmailChange() }.exceptionOrNull(),
+        )
+
+        @Test
+        fun givenSessionExpired_whenAnActionRuns_thenClearsTheSessionAndRecordsTheReason() = runTest {
+            val repository = DefaultUserRepository(failingActions(AuthError.SessionExpired), storage)
+
+            val error = runCatching { repository.changePassword("old-secret1", newPassword) }.exceptionOrNull()
+
+            assertEquals(AuthError.SessionExpired, error)
+            assertNull(storage.session)
+            assertEquals(SignOutReason.SessionExpired, repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenSessionExpired_whenEachActionRuns_thenEachThrowsExpired() = runTest {
+            val repository = DefaultUserRepository(failingActions(AuthError.SessionExpired), storage)
+
+            assertEquals(List(4) { AuthError.SessionExpired }, repository.everyAction())
+        }
+
+        @Test
+        fun givenSignedOut_whenAnActionRuns_thenClearsTheSessionWithoutAReason() = runTest {
+            val repository = DefaultUserRepository(failingActions(AuthError.SignedOut), storage)
+
+            val error = runCatching { repository.changePassword("old-secret1", newPassword) }.exceptionOrNull()
+
+            assertEquals(AuthError.SignedOut, error)
+            assertNull(storage.session)
+            assertNull(repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenAPendingChange_whenTheSessionEnds_thenThePendingChangeIsDropped() = runTest {
+            val repository = DefaultUserRepository(
+                UserNetworkServiceMock(actionResult = Result.success(Unit), confirmResult = Result.failure(AuthError.SignedOut)),
+                storage,
+            )
+            repository.requestEmailChange(newEmail, "old-secret1")
+
+            runCatching { repository.confirmEmailChange(code) }
+
+            assertNull(repository.pendingEmailChange)
         }
     }
 }

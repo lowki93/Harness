@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test"
 
-import { createLogInThrottle, createThrottle, createVerificationSendThrottle } from "../../../src/identity/services/throttle"
+import {
+  createLogInThrottle,
+  createPasswordCheckThrottle,
+  createThrottle,
+  createVerificationSendThrottle,
+} from "../../../src/identity/services/throttle"
 
 const MINUTE = 60 * 1000
 
@@ -297,5 +302,28 @@ describe("createVerificationSendThrottle", () => {
     clock.advance(2000)
 
     expect(throttle.isBlocked("ada@example.com")).toBe(false)
+  })
+})
+
+describe("createPasswordCheckThrottle", () => {
+  test("blocks a key after 5 failures in 15 minutes and lets it in once they are over", () => {
+    const clock = createClock()
+    const throttle = createPasswordCheckThrottle(clock.now)
+    for (let index = 0; index < 5; index++) throttle.acquire("user")?.fail()
+
+    expect(throttle.acquire("user")).toBeUndefined()
+    expect(throttle.acquire("another")).toBeDefined()
+
+    clock.advance(15 * MINUTE)
+
+    expect(throttle.acquire("user")).toBeDefined()
+  })
+
+  test("a success does not count as a failure", () => {
+    const throttle = createPasswordCheckThrottle(createClock().now)
+
+    for (let index = 0; index < 10; index++) throttle.acquire("user")?.succeed()
+
+    expect(throttle.acquire("user")).toBeDefined()
   })
 })

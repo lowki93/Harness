@@ -5,6 +5,7 @@ import { HTTPException } from "hono/http-exception"
 import { healthRoute } from "./health"
 import { registerIdentity } from "./identity"
 import type { SessionEnv } from "./identity/controllers/session-middleware"
+import type { EmailChangeRepository } from "./identity/repositories/email-change-repository"
 import type { EmailVerificationRepository } from "./identity/repositories/email-verification-repository"
 import type { SessionRepository } from "./identity/repositories/session-repository"
 import type { UserRepository } from "./identity/repositories/user-repository"
@@ -16,6 +17,7 @@ export interface AppDependencies {
   readonly userRepository: UserRepository
   readonly sessionRepository: SessionRepository
   readonly emailVerificationRepository: EmailVerificationRepository
+  readonly emailChangeRepository: EmailChangeRepository
   readonly mailer: Mailer
   readonly now: () => Date
   readonly cookieSecure: boolean
@@ -28,6 +30,7 @@ export const createApp = ({
   userRepository,
   sessionRepository,
   emailVerificationRepository,
+  emailChangeRepository,
   mailer,
   now,
   cookieSecure,
@@ -63,6 +66,7 @@ export const createApp = ({
     userRepository,
     sessionRepository,
     emailVerificationRepository,
+    emailChangeRepository,
     mailer,
     now,
     cookieSecure,

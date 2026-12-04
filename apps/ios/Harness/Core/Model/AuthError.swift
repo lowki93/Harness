@@ -5,6 +5,10 @@ enum AuthError: Error, Equatable {
     case invalidInput
     case emailTaken
     case invalidCredentials
+    /// The current password typed to confirm a change is wrong (`403`, never `401`, so the session stays).
+    case incorrectPassword
+    /// The new email is the one the account already has.
+    case emailUnchanged
     case tooManyAttempts
     /// The verification code does not match.
     case incorrectCode

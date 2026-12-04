@@ -46,4 +46,95 @@ struct UserNetworkServiceTests {
             _ = try await sut.me()
         }
     }
+
+    /// The four account calls, so each mapping is checked on every one of them.
+    enum Action: CaseIterable {
+        case changePassword, requestEmailChange, confirmEmailChange, resendEmailChange
+
+        var endpoint: UserEndpoint {
+            switch self {
+            case .changePassword: .changePassword(currentPassword: "old-secret", newPassword: .fixture("new-secret1"))
+            case .requestEmailChange: .requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+            case .confirmEmailChange: .confirmEmailChange(code: VerificationCode("482971")!)
+            case .resendEmailChange: .resendEmailChange
+            }
+        }
+
+        func run(_ sut: DefaultUserNetworkService) async throws(AuthError) {
+            switch self {
+            case .changePassword: try await sut.changePassword(currentPassword: "old-secret", newPassword: .fixture("new-secret1"))
+            case .requestEmailChange: try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+            case .confirmEmailChange: _ = try await sut.confirmEmailChange(code: VerificationCode("482971")!)
+            case .resendEmailChange: try await sut.resendEmailChange()
+            }
+        }
+    }
+
+    @Test(arguments: [Action.changePassword, .requestEmailChange, .resendEmailChange])
+    func givenNoContent_whenAccountCall_thenSucceedsAndSendsItsEndpoint(action: Action) async throws {
+        let client = APIClientMock(result: .success(Data()), statusCode: 204)
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        try await action.run(sut)
+
+        #expect(await client.endpoints as? [UserEndpoint] == [action.endpoint])
+    }
+
+    @Test func givenNewEmailBody_whenConfirmEmailChange_thenReturnsUserWithTheNewEmail() async throws {
+        let client = APIClientMock(result: .success(Data(#"{"email":"new@example.com"}"#.utf8)))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        let user = try await sut.confirmEmailChange(code: try #require(VerificationCode("482971")))
+
+        #expect(user == User(email: "new@example.com"))
+        #expect(await client.endpoints as? [UserEndpoint] == [Action.confirmEmailChange.endpoint])
+    }
+
+    @Test func givenMalformedBody_whenConfirmEmailChange_thenThrowsUnexpected() async throws {
+        let client = APIClientMock(result: .success(Data("{}".utf8)))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.unexpected) {
+            _ = try await sut.confirmEmailChange(code: try #require(VerificationCode("482971")))
+        }
+    }
+
+    @Test(arguments: [
+        (403, "error-incorrect-password", AuthError.incorrectPassword),
+        (400, "error-email-unchanged", .emailUnchanged),
+        (409, "error-email-taken", .emailTaken),
+        (400, "error-incorrect-code", .incorrectCode),
+        (400, "error-code-expired", .codeExpired),
+        (429, "error-too-many-attempts", .tooManyAttempts),
+        (401, "error-session-expired", .sessionExpired),
+        (401, "error-unauthenticated", .signedOut),
+        (400, "error-invalid-input", .invalidInput),
+    ] as [(Int, String, AuthError)])
+    func givenErrorFixture_whenAnyAccountCall_thenMapsItsCode(status: Int, fixture: String, expected: AuthError) async throws {
+        let code = try JSONDecoder().decode(ErrorAPIModel.self, from: Fixture.data(fixture)).code
+        for action in Action.allCases {
+            let client = APIClientMock(result: .failure(.httpStatus(status, code: code)))
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            await #expect(throws: expected) { try await action.run(sut) }
+        }
+    }
+
+    @Test func givenUnknownFailure_whenAnyAccountCall_thenThrowsUnexpected() async {
+        for action in Action.allCases {
+            let client = APIClientMock(result: .failure(.httpStatus(500, code: nil)))
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            await #expect(throws: AuthError.unexpected) { try await action.run(sut) }
+        }
+    }
+
+    @Test func givenTransportFailure_whenAnyAccountCall_thenThrowsTransport() async {
+        for action in Action.allCases {
+            let client = APIClientMock(result: .failure(.transport(URLError(.notConnectedToInternet))))
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            await #expect(throws: AuthError.transport) { try await action.run(sut) }
+        }
+    }
 }

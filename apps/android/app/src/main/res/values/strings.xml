@@ -43,4 +43,22 @@
     <string name="check_email_countdown_ended">You can resend the code now</string>
     <string name="check_email_back_prompt">Wrong email? </string>
     <string name="check_email_back_action">Back to log in</string>
+
+    <string name="auth_cancel">Cancel</string>
+    <string name="auth_current_password">Current password</string>
+    <string name="auth_new_password">New password</string>
+    <string name="auth_confirm_new_password">Confirm new password</string>
+    <string name="auth_new_email">New email</string>
+    <string name="signed_in_change_email">Change email</string>
+    <string name="signed_in_change_password">Change password</string>
+    <string name="change_password_title">Change password</string>
+    <string name="change_password_submit">Change password</string>
+    <string name="change_email_title">Change email</string>
+    <string name="change_email_submit">Send code</string>
+    <string name="confirm_email_title">Check your email</string>
+    <string name="confirm_email_message">We sent a 6-digit code to your new email</string>
+    <string name="change_status_password_changed">Password changed</string>
+    <string name="change_status_email_changed">Email changed</string>
+    <string name="auth_error_incorrect_password">Incorrect password</string>
+    <string name="auth_error_email_unchanged">This is already your email</string>
 </resources>

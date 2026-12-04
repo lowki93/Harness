@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi"
 import { createApp } from "./app"
 import { createSessionDatabase } from "./identity/database/session-database"
+import { createEmailChangeDatabase } from "./identity/database/email-change-database"
 import { createEmailVerificationDatabase } from "./identity/database/email-verification-database"
 import { createUserDatabase } from "./identity/database/user-database"
 import { parseConfig, parseMailConfig } from "./shared/config"
@@ -21,6 +22,7 @@ const app = createApp({
   userRepository: createUserDatabase(database),
   sessionRepository: createSessionDatabase(database),
   emailVerificationRepository: createEmailVerificationDatabase(database),
+  emailChangeRepository: createEmailChangeDatabase(database),
   mailer: createSmtpMailer(mailConfig),
   now: () => new Date(),
   cookieSecure: config.cookieSecure,

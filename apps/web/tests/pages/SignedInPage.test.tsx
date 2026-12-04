@@ -284,4 +284,75 @@ describe("SignedInPage", () => {
     expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument()
     expect(window.location.pathname).toBe("/login")
   })
+
+  test("offers Change email and Change password as secondary buttons", () => {
+    stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
+
+    renderAt("/")
+
+    expect(screen.getByRole("button", { name: "Change email" })).toHaveAttribute("data-variant", "secondary")
+    expect(screen.getByRole("button", { name: "Change password" })).toHaveAttribute("data-variant", "secondary")
+  })
+
+  test("opens the Change password page and Cancel returns to the signed-in page without a request", async () => {
+    const fetch = stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
+    renderAt("/")
+
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }))
+    expect(await screen.findByRole("heading", { name: "Change password" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/password")
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+
+    expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/")
+    expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(0)
+  })
+
+  test("opens the Change email page and Cancel returns to the signed-in page without a request", async () => {
+    const fetch = stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
+    renderAt("/")
+
+    fireEvent.click(screen.getByRole("button", { name: "Change email" }))
+    expect(await screen.findByRole("heading", { name: "Change email" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/email")
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+
+    expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
+    expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(0)
+  })
+
+  test("shows no status text when nothing was changed", () => {
+    stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
+
+    renderAt("/")
+
+    expect(screen.queryByText(/changed$/)).not.toBeInTheDocument()
+  })
+
+  test("mounts the status region empty and fills it afterwards so it is announced", async () => {
+    stubApi({
+      [mePath]: () => new Promise<Response>(() => {}),
+      "/api/v1/users/me/password": () => new Response(null, { status: 204 }),
+    })
+    renderAt("/account/password")
+    const textsOnInsert: string[] = []
+    const observer = new MutationObserver((records) => {
+      for (const node of records.flatMap((record) => [...record.addedNodes])) {
+        if (!(node instanceof Element)) continue
+        for (const region of [node, ...node.querySelectorAll(".account-status")]) {
+          if (region.classList.contains("account-status")) textsOnInsert.push(region.textContent ?? "")
+        }
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "old password" } })
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "new password" } })
+    fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "new password" } })
+
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }))
+
+    expect(await screen.findByText("Password changed")).toHaveAttribute("role", "status")
+    observer.disconnect()
+    expect(textsOnInsert).toEqual([""])
+  })
 })

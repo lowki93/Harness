@@ -2,6 +2,7 @@ package com.harness.app.design.formatter
 
 import com.harness.app.R
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.ChangeStatus
 import com.harness.app.core.model.CredentialsError
 import com.harness.app.core.model.Password
 
@@ -9,7 +10,7 @@ import com.harness.app.core.model.Password
 internal object AuthErrorFormatter {
 
     /** Screen the error is shown on; `InvalidInput` reads differently on each. */
-    enum class Context { LogIn, SignUp, Verify }
+    enum class Context { LogIn, SignUp, Verify, ChangePassword, ChangeEmail, ConfirmEmail }
 
     /** Errors that cannot happen on the screen (an expired session while signing up) read as unexpected. */
     fun message(error: AuthError, context: Context): StringMessage = StringMessage(
@@ -20,23 +21,51 @@ internal object AuthErrorFormatter {
                 AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
                 AuthError.SessionExpired -> R.string.auth_error_session_expired
                 AuthError.EmailTaken, AuthError.SignedOut, AuthError.Transport, AuthError.Unexpected,
-                AuthError.IncorrectCode, AuthError.CodeExpired -> R.string.auth_error_unexpected
+                AuthError.IncorrectCode, AuthError.CodeExpired, AuthError.IncorrectPassword, AuthError.EmailUnchanged ->
+                    R.string.auth_error_unexpected
             }
             Context.SignUp -> when (error) {
                 AuthError.InvalidInput -> R.string.auth_error_sign_up_invalid_input
                 AuthError.EmailTaken -> R.string.auth_error_email_taken
                 AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
                 AuthError.InvalidCredentials, AuthError.SessionExpired, AuthError.SignedOut,
-                AuthError.Transport, AuthError.Unexpected, AuthError.IncorrectCode, AuthError.CodeExpired ->
-                    R.string.auth_error_unexpected
+                AuthError.Transport, AuthError.Unexpected, AuthError.IncorrectCode, AuthError.CodeExpired,
+                AuthError.IncorrectPassword, AuthError.EmailUnchanged -> R.string.auth_error_unexpected
             }
             Context.Verify -> when (error) {
                 AuthError.IncorrectCode -> R.string.auth_error_incorrect_code
                 AuthError.CodeExpired -> R.string.auth_error_code_expired
                 AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
                 AuthError.InvalidInput, AuthError.EmailTaken, AuthError.InvalidCredentials, AuthError.SessionExpired,
-                AuthError.SignedOut, AuthError.Transport, AuthError.Unexpected -> R.string.auth_error_unexpected
+                AuthError.SignedOut, AuthError.Transport, AuthError.Unexpected, AuthError.IncorrectPassword,
+                AuthError.EmailUnchanged -> R.string.auth_error_unexpected
             }
+            Context.ChangePassword -> when (error) {
+                AuthError.IncorrectPassword -> R.string.auth_error_incorrect_password
+                AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
+                else -> R.string.auth_error_unexpected
+            }
+            Context.ChangeEmail -> when (error) {
+                AuthError.IncorrectPassword -> R.string.auth_error_incorrect_password
+                AuthError.EmailUnchanged -> R.string.auth_error_email_unchanged
+                AuthError.EmailTaken -> R.string.auth_error_email_taken
+                AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
+                else -> R.string.auth_error_unexpected
+            }
+            Context.ConfirmEmail -> when (error) {
+                AuthError.IncorrectCode -> R.string.auth_error_incorrect_code
+                AuthError.CodeExpired -> R.string.auth_error_code_expired
+                AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
+                AuthError.EmailTaken -> R.string.auth_error_email_taken
+                else -> R.string.auth_error_unexpected
+            }
+        },
+    )
+
+    fun message(status: ChangeStatus): StringMessage = StringMessage(
+        when (status) {
+            ChangeStatus.PasswordChanged -> R.string.change_status_password_changed
+            ChangeStatus.EmailChanged -> R.string.change_status_email_changed
         },
     )
 

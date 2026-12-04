@@ -11,9 +11,25 @@ export interface PendingVerification {
   readonly verificationToken: string
 }
 
+// An email change waiting for its code. In memory only: a refresh drops it (D18, D26).
+export interface PendingEmailChange {
+  readonly email: string
+}
+
 interface Session {
   readonly email: string | undefined
   readonly pending: PendingVerification | undefined
+  readonly pendingEmailChange: PendingEmailChange | undefined
+  readonly startEmailChange: (email: string) => void
+  readonly clearEmailChange: () => void
+  // The confirmed new email becomes the session email and closes the pending change (D14, D26).
+  readonly confirmEmailChange: (email: string) => void
+  // "Password changed" / "Email changed", announced by the signed-in page (D17).
+  readonly status: string | undefined
+  readonly announce: (message: string) => void
+  readonly clearStatus: () => void
+  // A 401 from a signed-in call drops the session; returns whether it did (D16).
+  readonly dropIfUnauthenticated: (error: unknown) => boolean
   readonly startVerification: (pending: PendingVerification) => void
   readonly clearVerification: () => void
   // Shown on Log in after the session was dropped by the server.
@@ -35,6 +51,8 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const [email, setEmail] = useState(readStoredEmail)
   const [notice, setNotice] = useState<string>()
   const [pending, setPending] = useState<PendingVerification>()
+  const [pendingEmailChange, setPendingEmailChange] = useState<PendingEmailChange>()
+  const [status, setStatus] = useState<string>()
   const queryClient = useQueryClient()
   const [checkAtLaunch, setCheckAtLaunch] = useState(() => email !== undefined)
 
@@ -52,6 +70,8 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       saveStoredEmail(signedInEmail)
       setNotice(undefined)
       setPending(undefined)
+      setPendingEmailChange(undefined)
+      setStatus(undefined)
       setEmail(signedInEmail)
     },
     [dropLaunchCheck],
@@ -62,10 +82,32 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       dropLaunchCheck()
       clearStoredEmail()
       setNotice(message)
+      setPendingEmailChange(undefined)
+      setStatus(undefined)
       setEmail(undefined)
     },
     [dropLaunchCheck],
   )
+
+  const dropIfUnauthenticated = useCallback(
+    (error: unknown) => {
+      if (!(error instanceof HttpError) || error.status !== 401) return false
+      signOut(error.code === "session_expired" ? sessionExpiredMessage : undefined)
+      return true
+    },
+    [signOut],
+  )
+
+  const startEmailChange = useCallback((next: string) => setPendingEmailChange({ email: next }), [])
+  const clearEmailChange = useCallback(() => setPendingEmailChange(undefined), [])
+  const confirmEmailChange = useCallback((confirmedEmail: string) => {
+    saveStoredEmail(confirmedEmail)
+    setEmail(confirmedEmail)
+    setPendingEmailChange(undefined)
+    setStatus("Email changed")
+  }, [])
+  const announce = useCallback((message: string) => setStatus(message), [])
+  const clearStatus = useCallback(() => setStatus(undefined), [])
 
   const startVerification = useCallback((next: PendingVerification) => setPending(next), [])
   const clearVerification = useCallback(() => setPending(undefined), [])
@@ -92,8 +134,40 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   }, [check.error, signOut])
 
   const session = useMemo(
-    () => ({ email, pending, startVerification, clearVerification, notice, signIn, signOut }),
-    [email, pending, startVerification, clearVerification, notice, signIn, signOut],
+    () => ({
+      email,
+      pending,
+      pendingEmailChange,
+      startEmailChange,
+      clearEmailChange,
+      confirmEmailChange,
+      status,
+      announce,
+      clearStatus,
+      dropIfUnauthenticated,
+      startVerification,
+      clearVerification,
+      notice,
+      signIn,
+      signOut,
+    }),
+    [
+      email,
+      pending,
+      pendingEmailChange,
+      startEmailChange,
+      clearEmailChange,
+      confirmEmailChange,
+      status,
+      announce,
+      clearStatus,
+      dropIfUnauthenticated,
+      startVerification,
+      clearVerification,
+      notice,
+      signIn,
+      signOut,
+    ],
   )
   return <SessionContext value={session}>{children}</SessionContext>
 }

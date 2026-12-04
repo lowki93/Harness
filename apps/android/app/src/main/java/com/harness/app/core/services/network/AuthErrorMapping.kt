@@ -10,6 +10,8 @@ internal fun ApiError.toAuthError(): AuthError = when (this) {
     is ApiError.HttpStatus if errorCode == "too_many_attempts" -> AuthError.TooManyAttempts
     is ApiError.HttpStatus if errorCode == "incorrect_code" -> AuthError.IncorrectCode
     is ApiError.HttpStatus if errorCode == "code_expired" -> AuthError.CodeExpired
+    is ApiError.HttpStatus if errorCode == "incorrect_password" -> AuthError.IncorrectPassword
+    is ApiError.HttpStatus if errorCode == "email_unchanged" -> AuthError.EmailUnchanged
     is ApiError.HttpStatus if errorCode == "unauthenticated" -> AuthError.InvalidCredentials
     is ApiError.HttpStatus if errorCode == "session_expired" -> AuthError.SessionExpired
     is ApiError.HttpStatus, ApiError.InvalidUrl -> AuthError.Unexpected

@@ -7,6 +7,13 @@ actor UserRepositoryMock: UserRepository {
         case refreshCurrentUser
         case consumeSignOutReason
         case sessionStates
+        case changePassword(currentPassword: String, newPassword: Password)
+        case requestEmailChange(newEmail: Email, currentPassword: String)
+        case pendingEmailChange
+        case confirmEmailChange(code: VerificationCode)
+        case resendEmailChange
+        case cancelEmailChange
+        case consumeChangeStatus
     }
 
     private(set) var calls: [Call] = []
@@ -14,14 +21,35 @@ actor UserRepositoryMock: UserRepository {
     private let statesContinuation: AsyncStream<SessionState>.Continuation
     private let refreshResult: Result<User, AuthError>
     private let signOutReason: SignOutReason?
+    private let changeResult: Result<Void, AuthError>
+    private let confirmResult: Result<Void, AuthError>?
+    private let pendingEmail: String?
+    private let changeStatus: ChangeStatus?
+    /// Yields once each time a held change call starts waiting.
+    nonisolated let heldCallStarted: AsyncStream<Void>
+    private let holdsChanges: Bool
+    private let startedContinuation: AsyncStream<Void>.Continuation
+    private var heldContinuation: CheckedContinuation<Void, Never>?
 
+    /// `changeResult` answers every account action, except confirm when `confirmResult` is set. With `holdsChanges`, an account action suspends until `release()`.
     init(
         refreshResult: Result<User, AuthError> = .success(User(email: "ada@example.com")),
-        signOutReason: SignOutReason? = nil
+        signOutReason: SignOutReason? = nil,
+        changeResult: Result<Void, AuthError> = .success(()),
+        confirmResult: Result<Void, AuthError>? = nil,
+        pendingEmail: String? = nil,
+        changeStatus: ChangeStatus? = nil,
+        holdsChanges: Bool = false
     ) {
         (states, statesContinuation) = AsyncStream.makeStream()
+        (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.refreshResult = refreshResult
         self.signOutReason = signOutReason
+        self.changeResult = changeResult
+        self.confirmResult = confirmResult
+        self.pendingEmail = pendingEmail
+        self.changeStatus = changeStatus
+        self.holdsChanges = holdsChanges
     }
 
     func refreshCurrentUser() async throws(AuthError) -> User {
@@ -47,5 +75,59 @@ actor UserRepositoryMock: UserRepository {
     func consumeSignOutReason() async -> SignOutReason? {
         calls.append(.consumeSignOutReason)
         return signOutReason
+    }
+}
+
+extension UserRepositoryMock {
+    func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError) {
+        calls.append(.changePassword(currentPassword: currentPassword, newPassword: newPassword))
+        try await answerChange()
+    }
+
+    func requestEmailChange(newEmail: Email, currentPassword: String) async throws(AuthError) {
+        calls.append(.requestEmailChange(newEmail: newEmail, currentPassword: currentPassword))
+        try await answerChange()
+    }
+
+    func pendingEmailChange() async -> String? {
+        calls.append(.pendingEmailChange)
+        return pendingEmail
+    }
+
+    func confirmEmailChange(code: VerificationCode) async throws(AuthError) {
+        calls.append(.confirmEmailChange(code: code))
+        try await answerChange(confirmResult)
+    }
+
+    func resendEmailChange() async throws(AuthError) {
+        calls.append(.resendEmailChange)
+        try await answerChange()
+    }
+
+    func cancelEmailChange() async {
+        calls.append(.cancelEmailChange)
+    }
+
+    func consumeChangeStatus() async -> ChangeStatus? {
+        calls.append(.consumeChangeStatus)
+        return changeStatus
+    }
+
+    /// Resumes the held change call.
+    func release() {
+        heldContinuation?.resume()
+        heldContinuation = nil
+    }
+}
+
+private extension UserRepositoryMock {
+    func answerChange(_ override: Result<Void, AuthError>? = nil) async throws(AuthError) {
+        if holdsChanges {
+            await withCheckedContinuation { continuation in
+                heldContinuation = continuation
+                startedContinuation.yield()
+            }
+        }
+        try (override ?? changeResult).get()
     }
 }

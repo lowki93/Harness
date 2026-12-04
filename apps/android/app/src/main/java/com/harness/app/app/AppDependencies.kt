@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.harness.app.BuildConfig
 import com.harness.app.app.auth.AuthRoute
+import com.harness.app.app.main.AppRoute
 import com.harness.app.core.model.User
 import com.harness.app.core.repository.AuthRepository
 import com.harness.app.core.repository.DefaultAuthRepository
@@ -22,7 +23,10 @@ import com.harness.app.core.services.storage.AesGcmTokenCipher
 import com.harness.app.core.services.storage.KeystoreSecretKeyProvider
 import com.harness.app.core.services.storage.KeystoreSessionStorage
 import com.harness.app.core.services.storage.SharedPreferencesKeyValueStore
+import com.harness.app.screens.changeemail.ChangeEmailViewModel
+import com.harness.app.screens.changepassword.ChangePasswordViewModel
 import com.harness.app.screens.checkemail.CheckEmailViewModel
+import com.harness.app.screens.confirmemail.ConfirmEmailViewModel
 import com.harness.app.screens.login.LogInViewModel
 import com.harness.app.screens.signedin.SignedInViewModel
 import com.harness.app.screens.signup.SignUpViewModel
@@ -74,7 +78,17 @@ internal class AppDependencies(context: Context) {
     fun makeCheckEmailViewModel(navigator: Navigator<AuthRoute>): CheckEmailViewModel =
         CheckEmailViewModel(makeAuthRepository(), navigator)
 
-    fun makeSignedInViewModel(user: User): SignedInViewModel = SignedInViewModel(user, makeAuthRepository())
+    fun makeSignedInViewModel(user: User, navigator: Navigator<AppRoute>): SignedInViewModel =
+        SignedInViewModel(user, makeAuthRepository(), makeUserRepository(), navigator)
+
+    fun makeChangePasswordViewModel(navigator: Navigator<AppRoute>): ChangePasswordViewModel =
+        ChangePasswordViewModel(makeUserRepository(), navigator)
+
+    fun makeChangeEmailViewModel(navigator: Navigator<AppRoute>): ChangeEmailViewModel =
+        ChangeEmailViewModel(makeUserRepository(), navigator)
+
+    fun makeConfirmEmailViewModel(navigator: Navigator<AppRoute>): ConfirmEmailViewModel =
+        ConfirmEmailViewModel(makeUserRepository(), navigator)
 
     // Repositories
 

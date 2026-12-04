@@ -2,24 +2,63 @@ package com.harness.app.screens.signedin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.harness.app.app.Navigator
+import com.harness.app.app.main.AppRoute
+import com.harness.app.core.model.ChangeStatus
+import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.User
 import com.harness.app.core.repository.AuthRepository
+import com.harness.app.core.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** [email] comes from the signed-in state that shows the screen, so it is there on the first frame (D60). */
-internal data class SignedInUiState(val email: String, val isLoggingOut: Boolean = false)
+/**
+ * [email] starts from the signed-in state that shows the screen, so it is there on the first frame (D60).
+ * [status] is the last change that succeeded, announced under the email card (D27).
+ */
+internal data class SignedInUiState(
+    val email: String,
+    val isLoggingOut: Boolean = false,
+    val status: ChangeStatus? = null,
+)
 
 internal class SignedInViewModel(
     user: User,
     private val authRepository: AuthRepository,
+    private val userRepository: UserRepository,
+    private val navigator: Navigator<AppRoute>,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(SignedInUiState(email = user.email))
     val state: StateFlow<SignedInUiState> = mutableState.asStateFlow()
+
+    // A confirmed email change saves a new session state: follow it, since this model outlives the screens above it (D27).
+    init {
+        viewModelScope.launch {
+            userRepository.sessionStates().collect { sessionState ->
+                if (sessionState is SessionState.SignedIn) mutableState.update { it.copy(email = sessionState.user.email) }
+            }
+        }
+    }
+
+    fun changePassword() = open(AppRoute.ChangePassword)
+
+    fun changeEmail() = open(AppRoute.ChangeEmail)
+
+    /** Called each time the screen shows: reads the one-shot status a change screen left (D27). */
+    fun onShown() {
+        viewModelScope.launch {
+            userRepository.consumeChangeStatus()?.let { status -> mutableState.update { it.copy(status = status) } }
+        }
+    }
+
+    private fun open(route: AppRoute) {
+        mutableState.update { it.copy(status = null) }
+        navigator.push(route)
+    }
 
     /**
      * The repository always clears the local session, even when the API call fails (AC11);
