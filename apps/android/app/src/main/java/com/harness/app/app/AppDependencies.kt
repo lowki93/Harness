@@ -27,7 +27,9 @@ import com.harness.app.screens.changeemail.ChangeEmailViewModel
 import com.harness.app.screens.changepassword.ChangePasswordViewModel
 import com.harness.app.screens.checkemail.CheckEmailViewModel
 import com.harness.app.screens.confirmemail.ConfirmEmailViewModel
+import com.harness.app.screens.forgotpassword.ForgotPasswordViewModel
 import com.harness.app.screens.login.LogInViewModel
+import com.harness.app.screens.resetpassword.ResetPasswordViewModel
 import com.harness.app.screens.signedin.SignedInViewModel
 import com.harness.app.screens.signup.SignUpViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -77,6 +79,12 @@ internal class AppDependencies(context: Context) {
 
     fun makeCheckEmailViewModel(navigator: Navigator<AuthRoute>): CheckEmailViewModel =
         CheckEmailViewModel(makeAuthRepository(), navigator)
+
+    fun makeForgotPasswordViewModel(navigator: Navigator<AuthRoute>): ForgotPasswordViewModel =
+        ForgotPasswordViewModel(makeAuthRepository(), navigator)
+
+    fun makeResetPasswordViewModel(navigator: Navigator<AuthRoute>): ResetPasswordViewModel =
+        ResetPasswordViewModel(makeAuthRepository(), navigator)
 
     fun makeSignedInViewModel(user: User, navigator: Navigator<AppRoute>): SignedInViewModel =
         SignedInViewModel(user, makeAuthRepository(), makeUserRepository(), navigator)

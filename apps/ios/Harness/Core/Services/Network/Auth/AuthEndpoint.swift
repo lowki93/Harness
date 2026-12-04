@@ -1,12 +1,14 @@
 import Foundation
 
-/// The `/v1/auth` routes. `signUp`, `logIn`, `verify` and `resendVerification` are public; the client adds the Bearer token to `logOut` (D48).
+/// The `/v1/auth` routes. `signUp`, `logIn`, `verify`, `resendVerification` and the two password-reset calls are public; the client adds the Bearer token to `logOut` (D48).
 enum AuthEndpoint: Endpoint, Equatable {
     case signUp(email: Email, password: Password)
     case logIn(email: Email, password: String)
     case logOut
     case verify(token: String, code: VerificationCode)
     case resendVerification(token: String)
+    case requestPasswordReset(email: Email)
+    case confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password)
 
     var path: String {
         switch self {
@@ -15,18 +17,20 @@ enum AuthEndpoint: Endpoint, Equatable {
         case .logOut: "/v1/auth/log-out"
         case .verify: "/v1/auth/verify"
         case .resendVerification: "/v1/auth/verification/resend"
+        case .requestPasswordReset: "/v1/auth/password-reset"
+        case .confirmPasswordReset: "/v1/auth/password-reset/confirm"
         }
     }
 
     var method: HTTPMethod {
         switch self {
-        case .signUp, .logIn, .logOut, .verify, .resendVerification: .post
+        case .signUp, .logIn, .logOut, .verify, .resendVerification, .requestPasswordReset, .confirmPasswordReset: .post
         }
     }
 
     var requiresAuthentication: Bool {
         switch self {
-        case .signUp, .logIn, .verify, .resendVerification: false
+        case .signUp, .logIn, .verify, .resendVerification, .requestPasswordReset, .confirmPasswordReset: false
         case .logOut: true
         }
     }
@@ -41,6 +45,10 @@ enum AuthEndpoint: Endpoint, Equatable {
             try? JSONEncoder().encode(Verification(verificationToken: token, code: code.rawValue))
         case .resendVerification(let token):
             try? JSONEncoder().encode(Resend(verificationToken: token))
+        case .requestPasswordReset(let email):
+            try? JSONEncoder().encode(PasswordResetRequest(email: email.rawValue))
+        case .confirmPasswordReset(let token, let code, let newPassword):
+            try? JSONEncoder().encode(PasswordResetConfirmation(resetToken: token, code: code.rawValue, newPassword: newPassword.rawValue))
         case .logOut:
             nil
         }
@@ -58,5 +66,15 @@ enum AuthEndpoint: Endpoint, Equatable {
 
     private struct Resend: Encodable {
         let verificationToken: String
+    }
+
+    private struct PasswordResetRequest: Encodable {
+        let email: String
+    }
+
+    private struct PasswordResetConfirmation: Encodable {
+        let resetToken: String
+        let code: String
+        let newPassword: String
     }
 }

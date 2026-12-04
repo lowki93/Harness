@@ -37,11 +37,20 @@ interface EmailChangesTable {
   attempts: Generated<number>
 }
 
+interface PasswordResetsTable {
+  user_id: string
+  token_hash: string
+  code_hash: string
+  expires_at: Date
+  attempts: Generated<number>
+}
+
 export interface Database {
   users: UsersTable
   user_sessions: UserSessionsTable
   email_verifications: EmailVerificationsTable
   email_changes: EmailChangesTable
+  password_resets: PasswordResetsTable
 }
 
 // Only the connect timeout is set here: migrations and feature queries are not capped.

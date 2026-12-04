@@ -1,16 +1,20 @@
 import { randomUUID } from "node:crypto"
 
-import type { Kysely } from "kysely"
+import { sql, type Kysely } from "kysely"
 
 import type { Database } from "../../shared/database"
 import type { SessionRepository } from "../repositories/session-repository"
 
 export const createSessionDatabase = (database: Kysely<Database>): SessionRepository => ({
-  create: async ({ userId, tokenHash, now }) => {
-    await database
-      .insertInto("user_sessions")
-      .values({ id: randomUUID(), user_id: userId, token_hash: tokenHash, created_at: now, last_used_at: now })
-      .execute()
+  create: async ({ userId, tokenHash, now, expectedPasswordHash }) => {
+    // One statement: the session exists only if the user still holds the checked password hash. `for share` locks the
+    // user row, so the insert waits for an in-flight password change and re-checks the hash once it commits.
+    const result = await sql`
+      insert into user_sessions (id, user_id, token_hash, created_at, last_used_at)
+      select ${randomUUID()}, ${userId}, ${tokenHash}, ${now}, ${now}
+      where exists (select 1 from users where id = ${userId} and password_hash = ${expectedPasswordHash} for share)
+    `.execute(database)
+    return Number(result.numAffectedRows ?? 0) > 0
   },
 
   findByTokenHash: async (tokenHash) => {
@@ -33,6 +37,7 @@ export const createSessionDatabase = (database: Kysely<Database>): SessionReposi
     await database.deleteFrom("user_sessions").where("id", "=", sessionId).execute()
   },
 
+  // Revokes every session of the user except the one the caller keeps (D9).
   deleteOthers: async (userId, keepSessionId) => {
     await database
       .deleteFrom("user_sessions")

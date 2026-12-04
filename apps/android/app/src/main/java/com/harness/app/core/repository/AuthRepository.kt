@@ -4,6 +4,7 @@ import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.PendingPasswordReset
 import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.VerificationCode
@@ -22,6 +23,12 @@ internal interface AuthRepository {
     /** The verification the Check your email screen completes: in memory only, so a new process has none (D26, AC19). */
     val pendingVerification: PendingVerification?
 
+    /** The reset the Choose a new password screen completes: in memory only, so a new process has none (D20, AC19). */
+    val pendingPasswordReset: PendingPasswordReset?
+
+    /** The email typed on Log in, to prefill Reset your password; empty when none was handed over (D9). */
+    val resetEmailSuggestion: String
+
     suspend fun signUp(email: Email, password: Password): AuthOutcome
     suspend fun logIn(email: Email, password: String): AuthOutcome
 
@@ -30,6 +37,20 @@ internal interface AuthRepository {
 
     /** Sends a new code; the pending verification is kept. A stale token throws `SignedOut` (D25). */
     suspend fun resendVerification()
+
+    fun suggestResetEmail(email: String)
+
+    /**
+     * Asks for a code by email and keeps the answer as the pending reset, replacing an earlier one (resend uses it too).
+     * The answer is the same for an unknown email (D6). A failure keeps the earlier pending reset.
+     */
+    suspend fun requestPasswordReset(email: Email)
+
+    /** Saves the session on a right code, so the root swaps to signed in (D20). No pending reset throws `SignedOut`. */
+    suspend fun resetPassword(code: VerificationCode, newPassword: Password)
+
+    /** Back to log in: forgets the pending reset and the suggested email (AC12). */
+    fun dropPasswordReset()
 
     /** Always clears the local session, even when the API call fails or the caller is cancelled (AC11). */
     suspend fun logOut()
@@ -42,6 +63,14 @@ internal class DefaultAuthRepository(
 
     @Volatile
     override var pendingVerification: PendingVerification? = null
+        private set
+
+    @Volatile
+    override var pendingPasswordReset: PendingPasswordReset? = null
+        private set
+
+    @Volatile
+    override var resetEmailSuggestion: String = ""
         private set
 
     override suspend fun signUp(email: Email, password: Password): AuthOutcome = authenticate { networkService.signUp(email, password) }
@@ -57,6 +86,25 @@ internal class DefaultAuthRepository(
     override suspend fun resendVerification() {
         val pending = pendingVerification ?: throw AuthError.SignedOut
         staleAsSignedOut { networkService.resendVerification(pending.token) }
+    }
+
+    override fun suggestResetEmail(email: String) {
+        resetEmailSuggestion = email
+    }
+
+    override suspend fun requestPasswordReset(email: Email) {
+        pendingPasswordReset = networkService.requestPasswordReset(email)
+    }
+
+    override suspend fun resetPassword(code: VerificationCode, newPassword: Password) {
+        val pending = pendingPasswordReset ?: throw AuthError.SignedOut
+        save { networkService.resetPassword(pending.token, code, newPassword) }
+        pendingPasswordReset = null
+    }
+
+    override fun dropPasswordReset() {
+        pendingPasswordReset = null
+        resetEmailSuggestion = ""
     }
 
     override suspend fun logOut() {

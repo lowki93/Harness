@@ -34,4 +34,14 @@ export const verify = async (input: { readonly verificationToken: string; readon
 export const resendVerification = (input: { readonly verificationToken: string }) =>
   unwrapNoContent(apiClient.POST("/v1/auth/verification/resend", { body: input }))
 
+export const requestPasswordReset = async (input: { readonly email: string }) => {
+  const { resetToken } = await unwrap(apiClient.POST("/v1/auth/password-reset", { body: input }))
+  return { resetToken }
+}
+
+export const resetPassword = async (input: { readonly resetToken: string; readonly code: string; readonly newPassword: string }) => {
+  const { email } = await unwrap(apiClient.POST("/v1/auth/password-reset/confirm", { body: input }))
+  return { email }
+}
+
 export const logOut = () => unwrapNoContent(apiClient.POST("/v1/auth/log-out"))

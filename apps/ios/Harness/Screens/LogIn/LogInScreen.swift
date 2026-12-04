@@ -40,6 +40,11 @@ struct LogInScreen: View {
                         }
                         fieldError(viewModel.passwordError)
                     }
+                    Button("Forgot password?", action: showForgotPassword)
+                        .buttonStyle(.link)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.accent)
+                        .frame(minHeight: .lg)
                 }
 
                 if let message = bannerMessage {
@@ -95,6 +100,10 @@ private extension LogInScreen {
         if let error {
             FieldError(message: formatter.string(for: error))
         }
+    }
+
+    func showForgotPassword() {
+        Task { await viewModel.showForgotPassword() }
     }
 
     func submit() {

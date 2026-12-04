@@ -5,16 +5,24 @@ import { ChangeEmailPage } from "./pages/ChangeEmailPage"
 import { ConfirmEmailChangePage } from "./pages/ConfirmEmailChangePage"
 import { ChangePasswordPage } from "./pages/ChangePasswordPage"
 import { CheckEmailPage } from "./pages/CheckEmailPage"
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage"
 import { LogInPage } from "./pages/LogInPage"
+import { ResetPasswordPage } from "./pages/ResetPasswordPage"
 import { SignedInPage } from "./pages/SignedInPage"
 import { SignUpPage } from "./pages/SignUpPage"
 import { navigate, resolveRoute, usePathname } from "./services/router"
 import { SessionProvider, useSession } from "./services/session"
 
 const Pages = () => {
-  const { email, pending, pendingEmailChange, clearEmailChange } = useSession()
+  const { email, pending, pendingEmailChange, clearEmailChange, pendingReset } = useSession()
   const pathname = usePathname()
-  const route = resolveRoute(pathname, email !== undefined, pending !== undefined, pendingEmailChange !== undefined)
+  const route = resolveRoute(
+    pathname,
+    email !== undefined,
+    pending !== undefined,
+    pendingEmailChange !== undefined,
+    pendingReset !== undefined,
+  )
 
   useEffect(() => {
     if (pathname !== route) navigate(route, { replace: true })
@@ -33,6 +41,10 @@ const Pages = () => {
       return <SignUpPage />
     case "/verify":
       return <CheckEmailPage />
+    case "/password-reset":
+      return <ForgotPasswordPage />
+    case "/password-reset/confirm":
+      return <ResetPasswordPage />
     case "/":
       return <SignedInPage />
     case "/account/password":

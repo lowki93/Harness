@@ -92,6 +92,66 @@ struct AuthNetworkServiceTests {
         }
     }
 
+    @Test func givenPasswordResetFixture_whenRequestPasswordReset_thenReturnsTheTokenAndSendsEndpoint() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("password-reset")), statusCode: 202)
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        let token = try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+        #expect(token == "rt_abc123")
+        #expect(await client.endpoints as? [AuthEndpoint] == [.requestPasswordReset(email: .fixture("a@b.co"))])
+    }
+
+    @Test(arguments: [
+        (400, "invalid_input", AuthError.invalidInput),
+        (429, "too_many_attempts", AuthError.tooManyAttempts),
+        (500, nil, AuthError.unexpected),
+    ] as [(Int, String?, AuthError)])
+    func givenHTTPFailure_whenRequestPasswordReset_thenMapsToAuthError(status: Int, code: String?, expected: AuthError) async {
+        let client = APIClientMock(result: .failure(.httpStatus(status, code: code)))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: expected) {
+            _ = try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+        }
+    }
+
+    @Test func givenTransportFailure_whenRequestPasswordReset_thenThrowsTransport() async {
+        let client = APIClientMock(result: .failure(.transport(URLError(.notConnectedToInternet))))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.transport) {
+            _ = try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+        }
+    }
+
+    @Test func givenSessionFixture_whenConfirmPasswordReset_thenReturnsTheSessionAndSendsEndpoint() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("session")))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+        let code = try #require(VerificationCode("482971"))
+
+        let session = try await sut.confirmPasswordReset(token: "rt_abc123", code: code, newPassword: .fixture("secret123"))
+
+        #expect(session == Session(token: "tok_abc123", email: "ada@example.com"))
+        #expect(await client.endpoints as? [AuthEndpoint] == [.confirmPasswordReset(token: "rt_abc123", code: code, newPassword: .fixture("secret123"))])
+    }
+
+    @Test(arguments: [
+        (400, "incorrect_code", AuthError.incorrectCode),
+        (400, "code_expired", AuthError.codeExpired),
+        (400, "invalid_input", AuthError.invalidInput),
+        (429, "too_many_attempts", AuthError.tooManyAttempts),
+        (500, nil, AuthError.unexpected),
+    ] as [(Int, String?, AuthError)])
+    func givenHTTPFailure_whenConfirmPasswordReset_thenMapsToAuthError(status: Int, code: String?, expected: AuthError) async throws {
+        let client = APIClientMock(result: .failure(.httpStatus(status, code: code)))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: expected) {
+            _ = try await sut.confirmPasswordReset(token: "rt_abc123", code: try #require(VerificationCode("482971")), newPassword: .fixture("secret123"))
+        }
+    }
+
     @Test func givenNoContent_whenResendVerification_thenSendsTheEndpoint() async throws {
         let client = APIClientMock(result: .success(Data()), statusCode: 204)
         let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())

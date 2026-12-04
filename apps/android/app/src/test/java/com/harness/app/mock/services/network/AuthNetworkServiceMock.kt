@@ -2,6 +2,7 @@ package com.harness.app.mock.services.network
 
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.PendingPasswordReset
 import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.VerificationCode
@@ -19,6 +20,7 @@ internal class AuthNetworkServiceMock(
     private val logOutResult: Result<Unit> = Result.success(Unit),
     private val result: Result<AuthNetworkResult> = sessionResult.map { AuthNetworkResult.SignedIn(it) },
     private val resendResult: Result<Unit> = Result.success(Unit),
+    var requestResetResult: Result<PendingPasswordReset> = Result.success(pendingReset),
 ) : AuthNetworkService {
     private val recordedCalls = mutableListOf<Call>()
     val calls: List<Call> get() = recordedCalls
@@ -29,6 +31,8 @@ internal class AuthNetworkServiceMock(
         data class LogIn(val email: String, val password: String) : Call
         data class Verify(val token: String, val code: String) : Call
         data class ResendVerification(val token: String) : Call
+        data class RequestPasswordReset(val email: String) : Call
+        data class ResetPassword(val token: String, val code: String, val newPassword: String) : Call
         data object LogOut : Call
     }
 
@@ -56,6 +60,18 @@ internal class AuthNetworkServiceMock(
         resendResult.getOrThrow()
     }
 
+    override suspend fun requestPasswordReset(email: Email): PendingPasswordReset {
+        recordedCalls += Call.RequestPasswordReset(email.value)
+        gate?.await()
+        return requestResetResult.getOrThrow()
+    }
+
+    override suspend fun resetPassword(resetToken: String, code: VerificationCode, newPassword: Password): Session {
+        recordedCalls += Call.ResetPassword(resetToken, code.value, newPassword.value)
+        gate?.await()
+        return sessionResult.getOrThrow()
+    }
+
     override suspend fun logOut() {
         recordedCalls += Call.LogOut
         gate?.await()
@@ -64,5 +80,6 @@ internal class AuthNetworkServiceMock(
 
     companion object {
         val pending = PendingVerification(email = "ada@example.com", token = "vtok_abc123")
+        val pendingReset = PendingPasswordReset(email = "ada@example.com", token = "rtok_abc123")
     }
 }

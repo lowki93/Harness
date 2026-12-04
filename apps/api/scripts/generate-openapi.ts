@@ -18,6 +18,7 @@ const app = createApp({
   sessionRepository: { create: unused, findByTokenHash: unused, touch: unused, delete: unused, deleteOthers: unused },
   emailVerificationRepository: { save: unused, replaceCode: unused, findByTokenHash: unused, consumeAttempt: unused, consumeAndVerify: unused, delete: unused },
   emailChangeRepository: { save: unused, replaceCode: unused, find: unused, consumeAttempt: unused, delete: unused },
+  passwordResetRepository: { save: unused, consumeAttempt: unused, consume: unused },
   mailer: { send: unused },
   now: () => new Date(),
   cookieSecure: true,

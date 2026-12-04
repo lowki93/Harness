@@ -300,6 +300,28 @@ class LogInViewModelTests {
         }
 
         @Test
+        fun givenATypedEmail_whenShowingForgotPassword_thenHandsItToTheRepositoryAndPushesTheRoute() = runTest {
+            val navigator = NavigatorMock<AuthRoute>()
+            val repository = AuthRepositoryMock()
+            val viewModel = LogInViewModel(repository, UserRepositoryMock(), navigator)
+            viewModel.onEmailChange("ada@example.com")
+
+            viewModel.showForgotPassword()
+
+            assertEquals(listOf<Call>(Call.SuggestResetEmail("ada@example.com")), repository.calls)
+            assertEquals(listOf(AuthRoute.ForgotPassword), navigator.pushes)
+        }
+
+        @Test
+        fun givenNoTypedEmail_whenShowingForgotPassword_thenHandsOverAnEmptyEmail() = runTest {
+            val repository = AuthRepositoryMock()
+
+            LogInViewModel(repository, UserRepositoryMock(), NavigatorMock()).showForgotPassword()
+
+            assertEquals(listOf<Call>(Call.SuggestResetEmail("")), repository.calls)
+        }
+
+        @Test
         fun givenSuccess_whenSubmitting_thenDoesNotNavigate() = runTest {
             val navigator = NavigatorMock<AuthRoute>()
             val viewModel = LogInViewModel(AuthRepositoryMock(), UserRepositoryMock(), navigator)

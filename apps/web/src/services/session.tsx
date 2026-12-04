@@ -11,6 +11,12 @@ export interface PendingVerification {
   readonly verificationToken: string
 }
 
+// A password reset waiting for its code. In memory only: a refresh drops it (D12, D20).
+export interface PendingReset {
+  readonly email: string
+  readonly resetToken: string
+}
+
 // An email change waiting for its code. In memory only: a refresh drops it (D18, D26).
 export interface PendingEmailChange {
   readonly email: string
@@ -30,6 +36,12 @@ interface Session {
   readonly clearStatus: () => void
   // A 401 from a signed-in call drops the session; returns whether it did (D16).
   readonly dropIfUnauthenticated: (error: unknown) => boolean
+  readonly pendingReset: PendingReset | undefined
+  // The email typed on Log in, carried to "Reset your password" (D9, D20); empty when none.
+  readonly resetEmail: string
+  readonly prepareReset: (email: string) => void
+  readonly startReset: (pending: PendingReset) => void
+  readonly clearReset: () => void
   readonly startVerification: (pending: PendingVerification) => void
   readonly clearVerification: () => void
   // Shown on Log in after the session was dropped by the server.
@@ -52,6 +64,8 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const [notice, setNotice] = useState<string>()
   const [pending, setPending] = useState<PendingVerification>()
   const [pendingEmailChange, setPendingEmailChange] = useState<PendingEmailChange>()
+  const [pendingReset, setPendingReset] = useState<PendingReset>()
+  const [resetEmail, setResetEmail] = useState("")
   const [status, setStatus] = useState<string>()
   const queryClient = useQueryClient()
   const [checkAtLaunch, setCheckAtLaunch] = useState(() => email !== undefined)
@@ -70,6 +84,8 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       saveStoredEmail(signedInEmail)
       setNotice(undefined)
       setPending(undefined)
+      setPendingReset(undefined)
+      setResetEmail("")
       setPendingEmailChange(undefined)
       setStatus(undefined)
       setEmail(signedInEmail)
@@ -112,6 +128,16 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const startVerification = useCallback((next: PendingVerification) => setPending(next), [])
   const clearVerification = useCallback(() => setPending(undefined), [])
 
+  const prepareReset = useCallback((next: string) => setResetEmail(next), [])
+  const startReset = useCallback((next: PendingReset) => {
+    setResetEmail(next.email)
+    setPendingReset(next)
+  }, [])
+  const clearReset = useCallback(() => {
+    setPendingReset(undefined)
+    setResetEmail("")
+  }, [])
+
   const check = useQuery({
     queryKey: ["session"],
     queryFn: fetchCurrentUser,
@@ -145,6 +171,11 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       announce,
       clearStatus,
       dropIfUnauthenticated,
+      pendingReset,
+      resetEmail,
+      prepareReset,
+      startReset,
+      clearReset,
       startVerification,
       clearVerification,
       notice,
@@ -162,6 +193,11 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       announce,
       clearStatus,
       dropIfUnauthenticated,
+      pendingReset,
+      resetEmail,
+      prepareReset,
+      startReset,
+      clearReset,
       startVerification,
       clearVerification,
       notice,

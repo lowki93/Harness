@@ -97,7 +97,7 @@ describe("SignedInPage", () => {
     expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(localStorage.getItem("harness.email")).toBeNull()
-    expect(window.location.pathname).toBe("/login")
+    await waitFor(() => expect(window.location.pathname).toBe("/login"))
   })
 
   test("checks the session once when the launch check answers 401", async () => {

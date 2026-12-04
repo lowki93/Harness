@@ -1,7 +1,11 @@
 package com.harness.app.screens.login
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,6 +32,8 @@ import com.harness.app.design.components.field.PasswordField
 import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.formatter.AuthErrorFormatter
 import com.harness.app.design.formatter.stringResource
+import com.harness.app.design.style.focus.harnessFocusRing
+import com.harness.app.design.tokens.Size
 
 @Composable
 internal fun LogInScreen(viewModel: LogInViewModel) {
@@ -61,6 +67,12 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
             onBlur = { viewModel.onFieldBlur(LogInViewModel.Field.Password) },
             modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus),
         )
+        val forgotInteraction = remember { MutableInteractionSource() }
+        TextButton(
+            onClick = viewModel::showForgotPassword,
+            interactionSource = forgotInteraction,
+            modifier = Modifier.defaultMinSize(minHeight = Size.Xl).harnessFocusRing(forgotInteraction),
+        ) { Text(stringResource(R.string.auth_forgot_password)) }
         state.error?.let {
             ErrorBanner(
                 stringResource(AuthErrorFormatter.message(it, AuthErrorFormatter.Context.LogIn)),

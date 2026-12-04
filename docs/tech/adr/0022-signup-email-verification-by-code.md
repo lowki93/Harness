@@ -104,3 +104,4 @@ A flag or banner alone leaves the email-squatting risk open, and a grace period 
 | 2026-12-03 | Added Technical design (D19-D31): verification token, data model, contract, throttling, code split, logs; stale token answers 401 per D25 (supersedes D17) |
 | 2026-12-03 | Verification avoids transactions through single-statement guards: rows bound to the code and to the issuing password (`password_hash`), consume-and-verify checks both, resend replaces the code in place by token, issue writes only while the password is current; D29 deviation noted |
 | 2026-12-04 | Email change is now covered by [ADR-0023](0023-edit-email-and-password.md); the paused work item named in Out of scope is no longer paused |
+| 2026-12-04 | Password reset is now decided in [ADR-0024](0024-password-reset-by-emailed-code.md); the "password reset" out-of-scope mention no longer holds. A reset request replaces the active code of the User |

@@ -25,3 +25,4 @@
 | [0021](0021-email-sending-via-smtp-and-mailpit.md) | Email sending: generic SMTP, Mailjet relay in production, Mailpit in dev, in-memory fake in tests, TLS required, fail-fast config, no retry |
 | [0022](0022-signup-email-verification-by-code.md) | Sign-up email verification: 6-digit emailed code, unverified users hold no session, 15 min / 5 attempts, 60 s and 5-per-hour send limits, replace unverified on re-sign-up |
 | [0023](0023-edit-email-and-password.md) | Edit email and password: current password required, new email verified by code, other sessions revoked on password change, security notice emailed |
+| [0024](0024-password-reset-by-emailed-code.md) | Password reset: emailed 6-digit code (no link), no account disclosure, all sessions revoked and signed in, verifies unverified users, one active code, known limits; tech design pending |

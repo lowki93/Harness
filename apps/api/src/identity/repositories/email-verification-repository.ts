@@ -24,11 +24,12 @@ export interface EmailVerificationRepository {
   readonly consumeAttempt: (tokenHash: string, now: Date) => Promise<AttemptReservation>
   // Atomically deletes a usable row and marks its user verified: only one caller gets the user back (AC5, D23), and
   // a re-sign-up cannot slip between the two writes. The row must still hold the compared code and the user's current
-  // password; otherwise it is stale and nothing changes.
+  // password; otherwise it is stale and nothing changes. Returns that password hash, so the caller opens its session
+  // bound to it.
   readonly consumeAndVerify: (input: {
     readonly tokenHash: string
     readonly codeHash: string
     readonly now: Date
-  }) => Promise<{ readonly userId: string; readonly email: string } | undefined>
+  }) => Promise<{ readonly userId: string; readonly email: string; readonly passwordHash: string } | undefined>
   readonly delete: (userId: string) => Promise<void>
 }

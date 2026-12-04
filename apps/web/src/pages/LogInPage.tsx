@@ -20,7 +20,7 @@ const validate = (email: string, password: string): FieldErrors => ({
 })
 
 export const LogInPage = () => {
-  const { signIn, startVerification, notice } = useSession()
+  const { signIn, startVerification, notice, prepareReset } = useSession()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [edited, setEdited] = useState<ReadonlySet<Field>>(new Set())
@@ -89,6 +89,17 @@ export const LogInPage = () => {
           onBlur={() => blur("password")}
           error={errorText("password")}
         />
+        <p className="page-footer">
+          <a
+            href="/password-reset"
+            onClick={(event) => {
+              prepareReset(email.trim())
+              followLink("/password-reset")(event)
+            }}
+          >
+            Forgot password?
+          </a>
+        </p>
         {message ? <ErrorBanner>{message}</ErrorBanner> : null}
         <Button type="submit" loading={mutation.isPending} incomplete={!valid}>
           Log in

@@ -111,3 +111,4 @@ Both changes are the smallest credential edits that need no reset flow. Asking f
 |---|---|
 | 2026-12-04 | Created |
 | 2026-12-04 | Added Technical design (D21-D28): contract, email_changes table, throttling, API code split, concurrency, clients, observability, tests |
+| 2026-12-04 | Forgot-password and reset are now decided in [ADR-0024](0024-password-reset-by-emailed-code.md); the "forgot-password and reset" out-of-scope mention no longer holds |

@@ -2,12 +2,15 @@ import type { RouteHandler } from "@hono/zod-openapi"
 import { getConnInfo } from "hono/bun"
 
 import type {
+  confirmPasswordResetRoute,
   logInRoute,
   logOutRoute,
+  passwordResetRoute,
   resendVerificationRoute,
   signUpRoute,
   verifyRoute,
 } from "../routes/auth-routes"
+import type { PasswordResetService } from "../services/password-reset-service"
 import type { SessionService } from "../services/session-service"
 import { UNKNOWN_SOURCE } from "../services/throttle"
 import type { VerificationService } from "../services/verification-service"
@@ -18,6 +21,7 @@ export interface AuthControllerDependencies {
   readonly userService: UserService
   readonly sessionService: SessionService
   readonly verification: VerificationService
+  readonly passwordReset: PasswordResetService
   readonly cookieSecure: boolean
 }
 
@@ -30,7 +34,13 @@ const connectionSource = (context: Parameters<typeof getConnInfo>[0]) => {
   }
 }
 
-export const createAuthController = ({ userService, sessionService, verification, cookieSecure }: AuthControllerDependencies) => {
+export const createAuthController = ({
+  userService,
+  sessionService,
+  verification,
+  passwordReset,
+  cookieSecure,
+}: AuthControllerDependencies) => {
   const signUp: RouteHandler<typeof signUpRoute, SessionEnv> = async (context) => {
     const result = await userService.signUp({ ...context.req.valid("json"), source: connectionSource(context) })
     if (!result.ok) {
@@ -108,5 +118,31 @@ export const createAuthController = ({ userService, sessionService, verification
     return context.body(null, 204)
   }
 
-  return { signUp, logIn, verify, resendVerification, logOut }
+  const requestPasswordReset: RouteHandler<typeof passwordResetRoute, SessionEnv> = async (context) => {
+    const result = await passwordReset.request({
+      email: context.req.valid("json").email,
+      source: connectionSource(context),
+    })
+    if (!result.ok) return context.json({ code: result.code }, 429)
+    return context.json({ resetToken: result.resetToken }, 202)
+  }
+
+  const confirmPasswordReset: RouteHandler<typeof confirmPasswordResetRoute, SessionEnv> = async (context) => {
+    const result = await passwordReset.confirm({ ...context.req.valid("json"), source: connectionSource(context) })
+    if (!result.ok) {
+      switch (result.code) {
+        case "incorrect_code":
+        case "code_expired":
+          return context.json({ code: result.code }, 400)
+        case "too_many_attempts":
+          return context.json({ code: result.code }, 429)
+        default:
+          return result satisfies never
+      }
+    }
+    setSessionCookie(context, result.token, cookieSecure)
+    return context.json({ token: result.token, email: result.email }, 200)
+  }
+
+  return { signUp, logIn, verify, resendVerification, logOut, requestPasswordReset, confirmPasswordReset }
 }
