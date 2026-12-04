@@ -58,4 +58,12 @@
     <string name="change_status_email_changed">E-mail modifié</string>
     <string name="auth_error_incorrect_password">Mot de passe incorrect</string>
     <string name="auth_error_email_unchanged">C\'est déjà votre e-mail</string>
+
+    <string name="auth_forgot_password">Mot de passe oublié ?</string>
+    <string name="forgot_password_title">Réinitialisez votre mot de passe</string>
+    <string name="forgot_password_message">Saisissez votre e-mail et nous vous enverrons un code</string>
+    <string name="forgot_password_send">Envoyer le code</string>
+    <string name="reset_password_title">Choisissez un nouveau mot de passe</string>
+    <string name="reset_password_message">Si un compte existe pour %1$s, nous avons envoyé un code à 6 chiffres</string>
+    <string name="reset_password_submit">Réinitialiser le mot de passe</string>
 </resources>

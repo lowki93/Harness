@@ -3,6 +3,7 @@ package com.harness.app.core.services.network.auth
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.PendingPasswordReset
 import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.VerificationCode
@@ -27,6 +28,12 @@ internal interface AuthNetworkService {
     suspend fun logIn(email: Email, password: String): AuthNetworkResult
     suspend fun verify(verificationToken: String, code: VerificationCode): Session
     suspend fun resendVerification(verificationToken: String)
+
+    /** `202` for every valid email, known or not (D6): the token of the reset, with the email it was sent for. */
+    suspend fun requestPasswordReset(email: Email): PendingPasswordReset
+
+    /** `200` is a session. A wrong code is `IncorrectCode` (an unknown token too), an expired or burnt one `CodeExpired`. */
+    suspend fun resetPassword(resetToken: String, code: VerificationCode, newPassword: Password): Session
     suspend fun logOut()
 }
 
@@ -53,6 +60,12 @@ internal class DefaultAuthNetworkService(
     override suspend fun resendVerification(verificationToken: String) {
         send(AuthEndpoint.ResendVerification(verificationToken))
     }
+
+    override suspend fun requestPasswordReset(email: Email): PendingPasswordReset =
+        decode<PasswordResetApiModel>(send(AuthEndpoint.RequestPasswordReset(email)).body).toModel(email.value)
+
+    override suspend fun resetPassword(resetToken: String, code: VerificationCode, newPassword: Password): Session =
+        decode<SessionApiModel>(send(AuthEndpoint.ConfirmPasswordReset(resetToken, code, newPassword)).body).toModel()
 
     override suspend fun logOut() {
         send(AuthEndpoint.LogOut)

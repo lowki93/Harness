@@ -6,6 +6,7 @@ import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.PendingPasswordReset
 import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.VerificationCode
@@ -35,8 +36,128 @@ private val pending = PendingVerification(email = "ada@example.com", token = "vt
 private val code = VerificationCode.parse("123456")!!
 private val verificationRequired = Result.success<AuthNetworkResult>(AuthNetworkResult.VerificationRequired(pending))
 
+private val pendingReset = PendingPasswordReset(email = "ada@example.com", token = "rtok_abc123")
+private val newPassword = Password.new("newsecret1")!!
+
 @RunWith(Enclosed::class)
 class AuthRepositoryTests {
+
+    class PasswordReset {
+        private val storage = SessionStorageMock()
+
+        @Test
+        fun givenNothingRequested_thenThereIsNoPendingReset() {
+            assertNull(DefaultAuthRepository(AuthNetworkServiceMock(), storage).pendingPasswordReset)
+        }
+
+        @Test
+        fun givenARequest_thenKeepsThePendingResetInMemoryAndSendsTheEmail() = runTest {
+            val network = AuthNetworkServiceMock()
+            val repository = DefaultAuthRepository(network, storage)
+
+            repository.requestPasswordReset(email)
+
+            assertEquals(pendingReset, repository.pendingPasswordReset)
+            assertEquals(listOf(Call.RequestPasswordReset("ada@example.com")), network.calls)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenAPendingReset_whenRequestingAgain_thenTheNewTokenReplacesTheOldOne() = runTest {
+            val second = PendingPasswordReset("ada@example.com", "rtok_second")
+            val network = AuthNetworkServiceMock()
+            val repository = DefaultAuthRepository(network, storage)
+            repository.requestPasswordReset(email)
+            network.requestResetResult = Result.success(second)
+
+            repository.requestPasswordReset(email)
+
+            assertEquals(second, repository.pendingPasswordReset)
+        }
+
+        @Test
+        fun givenAPendingReset_whenARequestFails_thenKeepsThePendingResetAndRethrows() = runTest {
+            val network = AuthNetworkServiceMock()
+            val repository = DefaultAuthRepository(network, storage)
+            repository.requestPasswordReset(email)
+            network.requestResetResult = Result.failure(AuthError.TooManyAttempts)
+
+            val error = runCatching { repository.requestPasswordReset(email) }.exceptionOrNull()
+
+            assertEquals(AuthError.TooManyAttempts, error)
+            assertEquals(pendingReset, repository.pendingPasswordReset)
+        }
+
+        @Test
+        fun givenAPendingReset_whenResetting_thenStoresTheSessionAndDropsThePendingReset() = runTest {
+            val network = AuthNetworkServiceMock()
+            val repository = DefaultAuthRepository(network, storage)
+            repository.requestPasswordReset(email)
+
+            repository.resetPassword(code, newPassword)
+
+            assertEquals(expectedSession, storage.session)
+            assertNull(repository.pendingPasswordReset)
+            assertEquals(Call.ResetPassword("rtok_abc123", "123456", "newsecret1"), network.calls.last())
+        }
+
+        @Test
+        fun givenAWrongCode_whenResetting_thenRethrowsKeepsThePendingResetAndStoresNothing() = runTest {
+            val repository = DefaultAuthRepository(
+                AuthNetworkServiceMock(sessionResult = Result.failure(AuthError.IncorrectCode)),
+                storage,
+            )
+            repository.requestPasswordReset(email)
+
+            val error = runCatching { repository.resetPassword(code, newPassword) }.exceptionOrNull()
+
+            assertEquals(AuthError.IncorrectCode, error)
+            assertEquals(pendingReset, repository.pendingPasswordReset)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenNoPendingReset_whenResetting_thenThrowsSignedOutAndSendsNothing() = runTest {
+            val network = AuthNetworkServiceMock()
+
+            val error = runCatching { DefaultAuthRepository(network, storage).resetPassword(code, newPassword) }.exceptionOrNull()
+
+            assertEquals(AuthError.SignedOut, error)
+            assertTrue(network.calls.isEmpty())
+        }
+
+        @Test
+        fun givenStorageFailure_whenResetting_thenThrowsUnexpected() = runTest {
+            storage.saveError = IOException("disk full")
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(), storage)
+            repository.requestPasswordReset(email)
+
+            val error = runCatching { repository.resetPassword(code, newPassword) }.exceptionOrNull()
+
+            assertEquals(AuthError.Unexpected, error)
+        }
+
+        @Test
+        fun givenASuggestedEmail_thenItIsHandedToTheResetScreen() {
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(), storage)
+
+            repository.suggestResetEmail("ada@example.com")
+
+            assertEquals("ada@example.com", repository.resetEmailSuggestion)
+        }
+
+        @Test
+        fun givenAPendingResetAndASuggestion_whenDropping_thenBothGo() = runTest {
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(), storage)
+            repository.suggestResetEmail("ada@example.com")
+            repository.requestPasswordReset(email)
+
+            repository.dropPasswordReset()
+
+            assertNull(repository.pendingPasswordReset)
+            assertEquals("", repository.resetEmailSuggestion)
+        }
+    }
 
     class SignUp {
         private val storage = SessionStorageMock()

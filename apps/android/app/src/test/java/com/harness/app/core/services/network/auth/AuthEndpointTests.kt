@@ -128,4 +128,54 @@ class AuthEndpointTests {
             assertFalse(endpoint.toString().contains("vtok_abc123"))
         }
     }
+
+    class RequestPasswordReset {
+        private val endpoint = AuthEndpoint.RequestPasswordReset(email)
+
+        @Test
+        fun givenRequest_thenPostsTheEmailToV1() {
+            assertEquals("/v1/auth/password-reset", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertEquals(JsonObject(mapOf("email" to JsonPrimitive("a@b.co"))), endpoint.jsonBody())
+        }
+
+        @Test
+        fun givenRequest_thenIsPublic() {
+            assertFalse(endpoint.requiresAuthentication)
+            assertTrue(endpoint.headers.isEmpty())
+        }
+    }
+
+    class ConfirmPasswordReset {
+        private val endpoint = AuthEndpoint.ConfirmPasswordReset("rtok_abc123", VerificationCode.parse("123456")!!, Password.new("newsecret1")!!)
+
+        @Test
+        fun givenConfirm_thenPostsTheTokenTheCodeAndTheNewPasswordToV1() {
+            assertEquals("/v1/auth/password-reset/confirm", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertEquals(
+                JsonObject(
+                    mapOf(
+                        "resetToken" to JsonPrimitive("rtok_abc123"),
+                        "code" to JsonPrimitive("123456"),
+                        "newPassword" to JsonPrimitive("newsecret1"),
+                    ),
+                ),
+                endpoint.jsonBody(),
+            )
+        }
+
+        @Test
+        fun givenConfirm_thenIsPublic() {
+            assertFalse(endpoint.requiresAuthentication)
+            assertTrue(endpoint.headers.isEmpty())
+        }
+
+        @Test
+        fun givenConfirm_whenPrinted_thenHidesTheTokenTheCodeAndThePassword() {
+            for (secret in listOf("rtok_abc123", "123456", "newsecret1")) {
+                assertFalse(secret, endpoint.toString().contains(secret))
+            }
+        }
+    }
 }

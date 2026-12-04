@@ -123,4 +123,10 @@ internal class LogInViewModel(
     }
 
     fun showSignUp() = navigator.push(AuthRoute.SignUp)
+
+    /** Hands the typed email to the next screen through the repository: routes carry no data (D9, D20). */
+    fun showForgotPassword() {
+        authRepository.suggestResetEmail(mutableState.value.email)
+        navigator.push(AuthRoute.ForgotPassword)
+    }
 }
