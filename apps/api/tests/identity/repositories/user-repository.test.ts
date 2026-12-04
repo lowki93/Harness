@@ -1,11 +1,15 @@
 import { afterAll, describe, test } from "bun:test"
 
+import { createEmailVerificationDatabase } from "../../../src/identity/database/email-verification-database"
 import { createUserDatabase } from "../../../src/identity/database/user-database"
 import { createDatabase, createPool } from "../../../src/shared/database"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { describeUserRepositoryContract } from "./user-repository-contract"
 
-describeUserRepositoryContract("in-memory", () => createInMemoryRepositories().userRepository)
+describeUserRepositoryContract("in-memory", () => {
+  const repositories = createInMemoryRepositories()
+  return { users: repositories.userRepository, verifications: repositories.emailVerificationRepository }
+})
 
 // The Kysely suite runs against a migrated Postgres only; `bun run test` skips it without DATABASE_URL.
 const databaseUrl = process.env["DATABASE_URL"]
@@ -19,5 +23,8 @@ if (databaseUrl === undefined) {
   afterAll(async () => {
     await database.destroy()
   })
-  describeUserRepositoryContract("Kysely", () => createUserDatabase(database))
+  describeUserRepositoryContract("Kysely", () => ({
+    users: createUserDatabase(database),
+    verifications: createEmailVerificationDatabase(database),
+  }))
 }

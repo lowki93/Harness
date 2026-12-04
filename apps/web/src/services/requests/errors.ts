@@ -12,6 +12,7 @@ const knownErrorCodes = {
   incorrect_code: true,
   code_expired: true,
   incorrect_password: true,
+  email_unchanged: true,
   internal_error: true,
 } satisfies Record<ErrorCode, true>
 

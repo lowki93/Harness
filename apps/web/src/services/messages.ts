@@ -35,6 +35,8 @@ export const apiErrorMessage = (error: unknown, context: AuthContext) => {
       return "This code has expired, send a new one"
     case "incorrect_password":
       return "Incorrect password"
+    case "email_unchanged":
+      return "This is already your email"
     case "too_many_attempts":
       return "Too many attempts, try again later"
     case "invalid_input":

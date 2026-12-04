@@ -4,6 +4,7 @@ import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { createAccountService } from "../../../src/identity/services/account-service"
 import { createSessionService } from "../../../src/identity/services/session-service"
 import { createUserService } from "../../../src/identity/services/user-service"
+import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
 import { createVerificationService } from "../../../src/identity/services/verification-service"
 
 export const DAY = 24 * 60 * 60 * 1000
@@ -15,11 +16,13 @@ export const setup = () => {
   const repositories = createInMemoryRepositories()
   const recording = createRecordingMailer()
   const now = () => current
+  const sendThrottle = createVerificationSendThrottle(now)
   const verification = createVerificationService({
     users: repositories.userRepository,
     verifications: repositories.emailVerificationRepository,
     mailer: recording.mailer,
     now,
+    sendThrottle,
   })
   const sessionService = createSessionService({
     users: repositories.userRepository,
@@ -31,8 +34,10 @@ export const setup = () => {
   const accountService = createAccountService({
     users: repositories.userRepository,
     sessions: repositories.sessionRepository,
+    emailChanges: repositories.emailChangeRepository,
     mailer: recording.mailer,
     now,
+    sendThrottle,
   })
   return {
     ...repositories,

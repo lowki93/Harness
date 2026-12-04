@@ -75,4 +75,19 @@ export const createUserDatabase = (database: Kysely<Database>): UserRepository =
       .executeTakeFirst()
     return result.numUpdatedRows > 0n
   },
+
+  updateEmail: async ({ id, email }) => {
+    try {
+      await database.updateTable("users").set({ email }).where("id", "=", id).execute()
+    } catch (error) {
+      if (isUniqueViolation(error)) return "email_taken"
+      throw error
+    }
+    return { id, email }
+  },
+
+  deleteUnverifiedByEmail: async (email) => {
+    // One statement; the foreign keys cascade to the sessions and the pending rows.
+    await database.deleteFrom("users").where("email", "=", email).where("email_verified_at", "is", null).execute()
+  },
 })
