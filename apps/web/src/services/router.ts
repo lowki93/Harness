@@ -1,17 +1,35 @@
 import type { MouseEvent } from "react"
 import { useSyncExternalStore } from "react"
 
-export type Route = "/login" | "/signup" | "/verify" | "/" | "/account/password" | "/account/email" | "/account/email/verify"
+export type Route =
+  | "/login"
+  | "/signup"
+  | "/verify"
+  | "/password-reset"
+  | "/password-reset/confirm"
+  | "/"
+  | "/account/password"
+  | "/account/email"
+  | "/account/email/verify"
 
 // Hand-rolled pathname routing (D19). Signed in: "/", "/account/password" and "/account/email", plus
 // "/account/email/verify" while an email change is pending in memory (D18, D26); signed out: "/login" and
-// "/signup", plus "/verify" while a verification is pending in memory (D16, D26, D30).
-export const resolveRoute = (pathname: string, signedIn: boolean, verifying: boolean, changingEmail: boolean): Route => {
+// "/signup" and "/password-reset", plus "/verify" while a verification is pending and "/password-reset/confirm"
+// while a reset is pending in memory (D16, D20, D26, D30).
+export const resolveRoute = (
+  pathname: string,
+  signedIn: boolean,
+  verifying: boolean,
+  changingEmail: boolean,
+  resetting = false,
+): Route => {
   if (signedIn) {
     if (pathname === "/account/password" || pathname === "/account/email") return pathname
     return pathname === "/account/email/verify" && changingEmail ? "/account/email/verify" : "/"
   }
   if (pathname === "/verify" && verifying) return "/verify"
+  if (pathname === "/password-reset") return "/password-reset"
+  if (pathname === "/password-reset/confirm" && resetting) return "/password-reset/confirm"
   return pathname === "/signup" ? "/signup" : "/login"
 }
 

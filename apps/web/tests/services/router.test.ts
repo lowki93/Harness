@@ -70,6 +70,25 @@ describe("resolveRoute for the account pages", () => {
   })
 })
 
+describe("resolveRoute for the password reset pages", () => {
+  test("keeps a signed-out visitor on /password-reset, pending reset or not", () => {
+    expect(resolveRoute("/password-reset", false, false, false, false)).toBe("/password-reset")
+    expect(resolveRoute("/password-reset", false, false, false, true)).toBe("/password-reset")
+  })
+
+  test("keeps a signed-out visitor with a pending reset on /password-reset/confirm", () => {
+    expect(resolveRoute("/password-reset/confirm", false, false, false, true)).toBe("/password-reset/confirm")
+  })
+
+  test("sends a signed-out visitor without a pending reset (refresh) from /password-reset/confirm to /login", () => {
+    expect(resolveRoute("/password-reset/confirm", false, false, false, false)).toBe("/login")
+  })
+
+  test.each(["/password-reset", "/password-reset/confirm"])("sends a signed-in user on %s to /", (path) => {
+    expect(resolveRoute(path, true, false, false, true)).toBe("/")
+  })
+})
+
 describe("navigate", () => {
   test("pushes a new history entry for the path", () => {
     window.history.replaceState(null, "", "/login")

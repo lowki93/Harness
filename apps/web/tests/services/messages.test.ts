@@ -77,3 +77,18 @@ describe("apiErrorMessage in the account contexts", () => {
     expect(apiErrorMessage(new TransportError(new Error("down")), context)).toBe("Something went wrong, try again later")
   })
 })
+
+describe("apiErrorMessage in the password reset contexts", () => {
+  const resetContexts = ["forgotPassword", "resetPassword"] as const
+
+  test.each(resetContexts)("%s keeps the copy of the code and throttle errors", (context) => {
+    expect(apiErrorMessage(new HttpError(400, "incorrect_code"), context)).toBe("Incorrect code")
+    expect(apiErrorMessage(new HttpError(400, "code_expired"), context)).toBe("This code has expired, send a new one")
+    expect(apiErrorMessage(new HttpError(429, "too_many_attempts"), context)).toBe("Too many attempts, try again later")
+  })
+
+  test.each(resetContexts)("%s reads invalid_input and a transport failure as generic", (context) => {
+    expect(apiErrorMessage(new HttpError(400, "invalid_input"), context)).toBe("Something went wrong, try again later")
+    expect(apiErrorMessage(new TransportError(new Error("down")), context)).toBe("Something went wrong, try again later")
+  })
+})

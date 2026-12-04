@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest"
 import { DecodingError, HttpError, TransportError } from "../../../src/services/requests/errors"
-import { logIn, logOut, resendVerification, signUp, verify } from "../../../src/services/requests/auth"
+import { logIn, logOut, requestPasswordReset, resendVerification, resetPassword, signUp, verify } from "../../../src/services/requests/auth"
 
 const credentials = { email: "ada@example.com", password: "correct horse" }
 
@@ -156,5 +156,71 @@ describe("logOut", () => {
     stubFetch(brokenJson)
 
     await expect(logOut()).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
+describe("requestPasswordReset", () => {
+  const input = { email: "ada@example.com" }
+
+  test("posts the email to /api/v1/auth/password-reset and resolves to the reset token", async () => {
+    const fetchStub = stubFetch(() => Response.json({ resetToken: "reset-123" }, { status: 202 }))
+
+    await expect(requestPasswordReset(input)).resolves.toEqual({ resetToken: "reset-123" })
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(request?.method).toBe("POST")
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/auth/password-reset")
+    expect(await request?.json()).toEqual(input)
+  })
+
+  test("throws a TransportError when the fetch rejects", async () => {
+    rejectFetch()
+
+    await expect(requestPasswordReset(input)).rejects.toBeInstanceOf(TransportError)
+  })
+
+  test("throws an HttpError carrying the status and the decoded code", async () => {
+    stubFetch(() => Response.json({ code: "too_many_attempts" }, { status: 429 }))
+
+    await expect(requestPasswordReset(input)).rejects.toMatchObject({ name: "HttpError", status: 429, code: "too_many_attempts" })
+  })
+
+  test("throws a DecodingError when a 2xx body is not valid JSON", async () => {
+    stubFetch(() => new Response("not json", { status: 202, headers: { "content-type": "application/json" } }))
+
+    await expect(requestPasswordReset(input)).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
+describe("resetPassword", () => {
+  const input = { resetToken: "reset-123", code: "482971", newPassword: "correct horse" }
+
+  test("posts the token, the code and the new password and resolves to the email only, never the session token", async () => {
+    const fetchStub = stubFetch(() => Response.json({ token: "secret-token", email: "ada@example.com" }))
+
+    await expect(resetPassword(input)).resolves.toEqual({ email: "ada@example.com" })
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(request?.method).toBe("POST")
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/auth/password-reset/confirm")
+    expect(await request?.json()).toEqual(input)
+  })
+
+  test("throws a TransportError when the fetch rejects", async () => {
+    rejectFetch()
+
+    await expect(resetPassword(input)).rejects.toBeInstanceOf(TransportError)
+  })
+
+  test("throws an HttpError carrying the status and the decoded code", async () => {
+    stubFetch(() => Response.json({ code: "incorrect_code" }, { status: 400 }))
+
+    await expect(resetPassword(input)).rejects.toMatchObject({ name: "HttpError", status: 400, code: "incorrect_code" })
+  })
+
+  test("throws a DecodingError when a 2xx body is not valid JSON", async () => {
+    stubFetch(brokenJson)
+
+    await expect(resetPassword(input)).rejects.toBeInstanceOf(DecodingError)
   })
 })
