@@ -12,4 +12,48 @@ struct UserEndpointTests {
         #expect(sut.headers.isEmpty)
         #expect(sut.requiresAuthentication)
     }
+
+    @Test func givenChangePassword_thenPostsAuthenticatedWithBothPasswords() throws {
+        let sut = UserEndpoint.changePassword(currentPassword: "old-secret", newPassword: .fixture("new-secret1"))
+
+        #expect(sut.path == "/v1/users/me/password")
+        #expect(sut.method == .post)
+        #expect(sut.requiresAuthentication)
+        #expect(try Self.json(sut) == ["currentPassword": "old-secret", "newPassword": "new-secret1"])
+    }
+
+    @Test func givenRequestEmailChange_thenPostsAuthenticatedWithEmailAndPassword() throws {
+        let sut = UserEndpoint.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+        #expect(sut.path == "/v1/users/me/email")
+        #expect(sut.method == .post)
+        #expect(sut.requiresAuthentication)
+        #expect(try Self.json(sut) == ["newEmail": "new@example.com", "currentPassword": "old-secret"])
+    }
+
+    @Test func givenConfirmEmailChange_thenPostsAuthenticatedWithCode() throws {
+        let code = try #require(VerificationCode("482971"))
+        let sut = UserEndpoint.confirmEmailChange(code: code)
+
+        #expect(sut.path == "/v1/users/me/email/verify")
+        #expect(sut.method == .post)
+        #expect(sut.requiresAuthentication)
+        #expect(try Self.json(sut) == ["code": "482971"])
+    }
+
+    @Test func givenResendEmailChange_thenPostsAuthenticatedWithoutBody() {
+        let sut = UserEndpoint.resendEmailChange
+
+        #expect(sut.path == "/v1/users/me/email/resend")
+        #expect(sut.method == .post)
+        #expect(sut.requiresAuthentication)
+        #expect(sut.body == nil)
+    }
+}
+
+private extension UserEndpointTests {
+    static func json(_ endpoint: UserEndpoint) throws -> [String: String] {
+        let body = try #require(endpoint.body)
+        return try JSONDecoder().decode([String: String].self, from: body)
+    }
 }

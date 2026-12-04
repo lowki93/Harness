@@ -8,18 +8,26 @@ extension AppRoute: RouteDestination {
     }
 }
 
-/// Reads the signed-in user from the flow, so Signed in shows it without reading storage again.
+/// Reads the signed-in user from the flow, so Signed in shows it without reading storage again,
+/// and the router of the stack, which every screen needs to push or pop.
 private struct AppRouteDestination: View {
     @Environment(\.signedInUser) private var user
+    @Environment(\.router) private var router
     let route: AppRoute
 
     var body: some View {
         switch (route, user) {
         case (.home, let user?):
-            SignedInScreen(viewModel: appDependencies.makeSignedInViewModel(user: user))
+            SignedInScreen(viewModel: appDependencies.makeSignedInViewModel(user: user, router: router))
         case (.home, nil):
             // Unreachable: AppFlowScreen is only shown while signed in, with the user set.
             EmptyView()
+        case (.changePassword, _):
+            ChangePasswordScreen(viewModel: appDependencies.makeChangePasswordViewModel(router: router))
+        case (.changeEmail, _):
+            ChangeEmailScreen(viewModel: appDependencies.makeChangeEmailViewModel(router: router))
+        case (.confirmEmail, _):
+            ConfirmEmailScreen(viewModel: appDependencies.makeConfirmEmailViewModel(router: router))
         }
     }
 }

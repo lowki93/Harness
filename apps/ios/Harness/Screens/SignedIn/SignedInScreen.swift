@@ -2,33 +2,56 @@ import SwiftUI
 
 struct SignedInScreen: View {
     @State var viewModel: SignedInViewModel
+    private let formatter = AuthErrorFormatter()
 
     var body: some View {
         VStack(alignment: .leading, spacing: .lg) {
             BrandHeader()
 
-            InfoCard(label: "Signed in as", value: viewModel.email)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .cardBackground()
+            VStack(alignment: .leading, spacing: .xs) {
+                InfoCard(label: "Signed in as", value: viewModel.email)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .cardBackground()
+
+                if let status = viewModel.status {
+                    Text(formatter.string(for: status))
+                        .font(.label)
+                        .foregroundStyle(.textSecondary)
+                }
+            }
 
             Spacer()
 
-            Button {
-                Task { await viewModel.logOut() }
-            } label: {
-                HStack(spacing: .xs) {
-                    Text("Log out")
-                    if viewModel.isLoggingOut {
-                        ProgressView().tint(.textPrimary)
+            VStack(spacing: .md) {
+                Button("Change email", action: viewModel.showChangeEmail)
+                    .buttonStyle(.secondary)
+                Button("Change password", action: viewModel.showChangePassword)
+                    .buttonStyle(.secondary)
+
+                Button {
+                    Task { await viewModel.logOut() }
+                } label: {
+                    HStack(spacing: .xs) {
+                        Text("Log out")
+                        if viewModel.isLoggingOut {
+                            ProgressView().tint(.textPrimary)
+                        }
                     }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
+                .buttonStyle(.secondary)
+                .disabled(viewModel.isLoggingOut)
             }
-            .buttonStyle(.secondary)
-            .disabled(viewModel.isLoggingOut)
         }
         .padding(.lg)
         .background(Color.background)
         .toolbar(.hidden, for: .navigationBar)
+        .task { await viewModel.observeSession() }
+        // Shows again after a screen popped back: read the status of the change that just ended.
+        .onAppear { Task { await viewModel.refreshStatus() } }
+        .onChange(of: viewModel.status) { _, status in
+            // Announced once, when it arrives (D17).
+            if let status { AccessibilityNotification.Announcement(formatter.string(for: status)).post() }
+        }
     }
 }
