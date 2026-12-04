@@ -392,7 +392,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Too many codes sent to this email */
+                /** @description Too many codes sent to this email, or too many reset requests from this connection */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -442,6 +442,15 @@ export interface paths {
                 };
                 /** @description The request body is invalid, the code or the token is wrong, or the code expired or ran out of attempts */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Too many confirms from this connection, or too many wrong reset codes for this user in the last hour */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };

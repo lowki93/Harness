@@ -119,14 +119,27 @@ export const createAuthController = ({
   }
 
   const requestPasswordReset: RouteHandler<typeof passwordResetRoute, SessionEnv> = async (context) => {
-    const result = await passwordReset.request(context.req.valid("json").email)
+    const result = await passwordReset.request({
+      email: context.req.valid("json").email,
+      source: connectionSource(context),
+    })
     if (!result.ok) return context.json({ code: result.code }, 429)
     return context.json({ resetToken: result.resetToken }, 202)
   }
 
   const confirmPasswordReset: RouteHandler<typeof confirmPasswordResetRoute, SessionEnv> = async (context) => {
-    const result = await passwordReset.confirm(context.req.valid("json"))
-    if (!result.ok) return context.json({ code: result.code }, 400)
+    const result = await passwordReset.confirm({ ...context.req.valid("json"), source: connectionSource(context) })
+    if (!result.ok) {
+      switch (result.code) {
+        case "incorrect_code":
+        case "code_expired":
+          return context.json({ code: result.code }, 400)
+        case "too_many_attempts":
+          return context.json({ code: result.code }, 429)
+        default:
+          return result satisfies never
+      }
+    }
     setSessionCookie(context, result.token, cookieSecure)
     return context.json({ token: result.token, email: result.email }, 200)
   }

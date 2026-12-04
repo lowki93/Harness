@@ -73,9 +73,11 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
   }
 
   const sessionRepository: SessionRepository = {
-    create: async ({ userId, tokenHash, now }) => {
+    create: async ({ userId, tokenHash, now, expectedPasswordHash }) => {
+      if (users.get(userId)?.passwordHash !== expectedPasswordHash) return false
       const id = randomUUID()
       sessions.set(id, { id, userId, tokenHash, lastUsedAt: now })
+      return true
     },
     findByTokenHash: async (tokenHash) => {
       const session = [...sessions.values()].find((candidate) => candidate.tokenHash === tokenHash)
@@ -89,9 +91,6 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     },
     delete: async (sessionId) => {
       sessions.delete(sessionId)
-    },
-    deleteAllForUser: async (userId) => {
-      for (const [id, session] of sessions) if (session.userId === userId) sessions.delete(id)
     },
     deleteOthers: async (userId, keepSessionId) => {
       for (const [id, session] of sessions) {

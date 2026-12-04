@@ -84,6 +84,42 @@ describe("SessionService.logIn", () => {
   })
 })
 
+describe("SessionService.logIn racing a password change", () => {
+  test("answers unauthenticated and opens no session when the password was replaced after it was checked", async () => {
+    const { signUpAndVerify, userRepository, sessionRepository, verification } = setup()
+    await signUpAndVerify()
+    const attempted: string[] = []
+    const racing = createSessionService({
+      users: {
+        ...userRepository,
+        // The reset commits right after log in read the user: the hash it verifies against is already stale.
+        findByEmail: async (email) => {
+          const user = await userRepository.findByEmail(email)
+          if (user !== undefined) {
+            await userRepository.updatePassword({ id: user.id, currentHash: user.passwordHash, newHash: "replaced" })
+          }
+          return user
+        },
+      },
+      sessions: {
+        ...sessionRepository,
+        create: (input) => {
+          attempted.push(input.tokenHash)
+          return sessionRepository.create(input)
+        },
+      },
+      verification,
+      now: () => start,
+    })
+
+    const result = await racing.logIn(credentials)
+
+    expect(result).toEqual({ ok: false, code: "unauthenticated" })
+    expect(attempted).toHaveLength(1)
+    expect(await sessionRepository.findByTokenHash(attempted[0] ?? "")).toBeUndefined()
+  })
+})
+
 describe("SessionService.authenticate", () => {
   test("returns unauthenticated for a missing or unknown token", async () => {
     const { sessionService } = setup()

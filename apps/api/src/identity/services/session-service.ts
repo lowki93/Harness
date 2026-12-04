@@ -27,15 +27,16 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
   let decoyHash: Promise<string> | undefined
   const getDecoyHash = () => (decoyHash ??= Bun.password.hash(randomBytes(16).toString("hex"), "argon2id"))
 
-  // Only the SHA-256 hash of the token is stored.
-  const open = async (userId: string) => {
+  // Only the SHA-256 hash of the token is stored. Answers undefined when the user's password hash is no longer
+  // `expectedPasswordHash`: a password change landed after the credentials were checked, so no session is opened.
+  const open = async (userId: string, expectedPasswordHash: string) => {
     const token = randomBytes(32).toString("base64url")
-    await sessions.create({ userId, tokenHash: hashToken(token), now: now() })
-    return token
+    const created = await sessions.create({ userId, tokenHash: hashToken(token), now: now(), expectedPasswordHash })
+    return created ? token : undefined
   }
 
   return {
-    // Opens a session for a user and returns its token.
+    // Opens a session for a user who proved `expectedPasswordHash`; returns its token, or undefined when it changed.
     open,
 
     logIn: async (credentials: { email: string; password: string }) => {
@@ -65,7 +66,13 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
           attempt.succeed()
           return { ok: true, status: "verification_required", verificationToken, email: user.email } as const
         }
-        const token = await open(user.id)
+        const token = await open(user.id, user.passwordHash)
+        if (token === undefined) {
+          // The password changed between the check and the session: the checked one no longer holds.
+          attempt.fail()
+          logInfo("auth_log_in_failed", { user_id: user.id })
+          return { ok: false, code: "unauthenticated" } as const
+        }
         attempt.succeed()
         logInfo("auth_log_in_succeeded", { user_id: user.id })
         return { ok: true, status: "signed_in", token, email: user.email } as const
@@ -85,7 +92,10 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
     verify: async (input: { readonly verificationToken: string; readonly code: string }) => {
       const result = await verification.verify(input)
       if (!result.ok) return result
-      return { ok: true, token: await open(result.userId), email: result.email } as const
+      const user = await users.findById(result.userId)
+      const token = user === undefined ? undefined : await open(user.id, user.passwordHash)
+      if (token === undefined) return { ok: false, code: "unauthenticated" } as const
+      return { ok: true, token, email: result.email } as const
     },
 
     authenticate: async (token: string | undefined) => {

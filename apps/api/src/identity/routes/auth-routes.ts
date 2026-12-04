@@ -135,7 +135,7 @@ export const passwordResetRoute = createRoute({
       content: { "application/json": { schema: PasswordResetResponse } },
     },
     400: errorContent("The email is invalid"),
-    429: errorContent("Too many codes sent to this email"),
+    429: errorContent("Too many codes sent to this email, or too many reset requests from this connection"),
   },
 })
 
@@ -150,6 +150,9 @@ export const confirmPasswordResetRoute = createRoute({
     },
     400: errorContent(
       "The request body is invalid, the code or the token is wrong, or the code expired or ran out of attempts",
+    ),
+    429: errorContent(
+      "Too many confirms from this connection, or too many wrong reset codes for this user in the last hour",
     ),
   },
 })
