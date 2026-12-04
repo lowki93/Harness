@@ -15,5 +15,5 @@ The web side of the cross-platform design system. Tokens, type, components and r
 - Screens compose the components in `src/components/` (`brand/`: `BrandHeader`, `Monogram`; `control/`: `Button`, `Spinner`; `field/`: `TextField`, `PasswordField`, `FieldError`, `FieldHint`; `feedback/`: `ErrorBanner`, `ApiStatus`; `content/`: anything else) and never restyle them.
 - Styles live in `src/styles/` split by type (`tokens`, `button`, `field`, `card`, `feedback`, `layout`), keyed on component class names and `data-*` attributes.
 - Components never size themselves: no `width: 100%` or `flex` on a component class. Page and layout classes (`layout.css`) size them; a component's own internal grid or flex arrangement is fine.
-- Accessibility: visible `:focus-visible` accent ring on every interactive element, targets at least 44 px, field 48 px, primary button 52 px, errors linked with `aria-describedby`, form-level errors in `ErrorBanner` (`role="alert"`).
+- Accessibility: visible `:focus-visible` accent ring on every interactive element (exception: the CodeField's focus cue is its active box, no group ring, none when full; ADR-0019), targets at least 44 px, field 48 px, primary button 52 px, errors linked with `aria-describedby`, form-level errors in `ErrorBanner` (`role="alert"`).
 - Fonts: system sans and `ui-monospace` only, no downloaded fonts.
