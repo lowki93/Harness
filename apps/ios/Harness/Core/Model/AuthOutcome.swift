@@ -22,3 +22,15 @@ enum LogInResult: Sendable, Equatable {
     case session(Session)
     case verificationRequired(PendingVerification)
 }
+
+/// The answer of the password-reset request: the address the code went to (or would have, for an unknown one) and the token for the confirm call.
+/// Held in memory only; never prints the token.
+struct PendingPasswordReset: Sendable, Hashable {
+    let email: String
+    let token: String
+}
+
+extension PendingPasswordReset: CustomStringConvertible, CustomDebugStringConvertible {
+    var description: String { "PendingPasswordReset(email: \(email), token: redacted)" }
+    var debugDescription: String { description }
+}

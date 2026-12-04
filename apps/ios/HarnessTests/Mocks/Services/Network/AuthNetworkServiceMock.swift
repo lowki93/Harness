@@ -10,6 +10,8 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         case logOut
         case verify(token: String, code: VerificationCode)
         case resendVerification(token: String)
+        case requestPasswordReset(email: Email)
+        case confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password)
     }
 
     enum Held {
@@ -25,6 +27,7 @@ actor AuthNetworkServiceMock: AuthNetworkService {
     private let verifyResult: Result<Session, AuthError>
     private let resendResult: Result<Void, AuthError>
     private let logOutResult: Result<Void, AuthError>
+    private let requestResetResult: Result<[String], AuthError>
     private let held: Held?
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
@@ -35,6 +38,7 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         logInResult: Result<LogInResult, AuthError>? = nil,
         resendResult: Result<Void, AuthError> = .success(()),
         logOutResult: Result<Void, AuthError> = .success(()),
+        resetTokens: Result<[String], AuthError> = .success(["rt_abc123"]),
         holds held: Held? = nil
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
@@ -45,6 +49,7 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         self.verifyResult = sessionResult
         self.resendResult = resendResult
         self.logOutResult = logOutResult
+        requestResetResult = resetTokens
     }
 
     func signUp(email: Email, password: Password) async throws(AuthError) -> PendingVerification {
@@ -66,6 +71,19 @@ actor AuthNetworkServiceMock: AuthNetworkService {
     func resendVerification(token: String) async throws(AuthError) {
         calls.append(.resendVerification(token: token))
         try resendResult.get()
+    }
+
+    /// Each request answers the next token of the list, then keeps answering the last one.
+    func requestPasswordReset(email: Email) async throws(AuthError) -> String {
+        let previousRequests = calls.filter { if case .requestPasswordReset = $0 { true } else { false } }.count
+        calls.append(.requestPasswordReset(email: email))
+        let tokens = try requestResetResult.get()
+        return tokens[min(previousRequests, tokens.count - 1)]
+    }
+
+    func confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password) async throws(AuthError) -> Session {
+        calls.append(.confirmPasswordReset(token: token, code: code, newPassword: newPassword))
+        return try verifyResult.get()
     }
 
     func logOut() async throws(AuthError) {

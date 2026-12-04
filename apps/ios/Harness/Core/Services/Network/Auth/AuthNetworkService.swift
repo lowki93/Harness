@@ -11,6 +11,10 @@ protocol AuthNetworkService: Sendable {
     func verify(token: String, code: VerificationCode) async throws(AuthError) -> Session
     /// A stale token answers `401`, reported as `.signedOut` (D25).
     func resendVerification(token: String) async throws(AuthError)
+    /// `202` for every valid email, known or not: the reset token to confirm with. A throttled address answers `429`.
+    func requestPasswordReset(email: Email) async throws(AuthError) -> String
+    /// `200` is a new session; a wrong or unknown token answers `incorrect_code`, an expired or burnt code `code_expired`.
+    func confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password) async throws(AuthError) -> Session
 }
 
 struct DefaultAuthNetworkService: AuthNetworkService {
@@ -71,6 +75,28 @@ struct DefaultAuthNetworkService: AuthNetworkService {
             _ = try await apiClient.send(AuthEndpoint.resendVerification(token: token))
         } catch {
             throw verificationError(error)
+        }
+    }
+
+    func requestPasswordReset(email: Email) async throws(AuthError) -> String {
+        do {
+            let data = try await apiClient.send(AuthEndpoint.requestPasswordReset(email: email))
+            return try decoder.decode(PasswordResetAPIModel.self, from: data).toModel()
+        } catch let error as APIError {
+            throw AuthError(error)
+        } catch {
+            throw .unexpected
+        }
+    }
+
+    func confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password) async throws(AuthError) -> Session {
+        do {
+            let data = try await apiClient.send(AuthEndpoint.confirmPasswordReset(token: token, code: code, newPassword: newPassword))
+            return try decoder.decode(SessionAPIModel.self, from: data).toModel()
+        } catch let error as APIError {
+            throw AuthError(error)
+        } catch {
+            throw .unexpected
         }
     }
 }

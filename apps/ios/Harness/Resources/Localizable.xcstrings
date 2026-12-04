@@ -630,6 +630,76 @@
           }
         }
       }
+    },
+    "Forgot password?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mot de passe oublié ?"
+          }
+        }
+      }
+    },
+    "Reset your password": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinitialisez votre mot de passe"
+          }
+        }
+      }
+    },
+    "Enter your email and we will send you a code.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saisissez votre e-mail et nous vous enverrons un code."
+          }
+        }
+      }
+    },
+    "Remembered it?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous vous en souvenez ?"
+          }
+        }
+      }
+    },
+    "Choose a new password": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez un nouveau mot de passe"
+          }
+        }
+      }
+    },
+    "If an account exists for %@, we sent a code to it.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si un compte existe pour %@, nous lui avons envoyé un code."
+          }
+        }
+      }
+    },
+    "Reset password": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réinitialiser le mot de passe"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

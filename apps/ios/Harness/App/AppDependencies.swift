@@ -47,6 +47,14 @@ final class AppDependencies {
         CheckEmailViewModel(repository: makeAuthRepository(), clock: ContinuousClock(), router: router)
     }
 
+    func makeForgotPasswordViewModel(router: any RouterModel) -> ForgotPasswordViewModel {
+        ForgotPasswordViewModel(repository: makeAuthRepository(), router: router)
+    }
+
+    func makeResetPasswordViewModel(router: any RouterModel) -> ResetPasswordViewModel {
+        ResetPasswordViewModel(repository: makeAuthRepository(), clock: ContinuousClock(), router: router)
+    }
+
     func makeSignedInViewModel(user: User, router: any RouterModel) -> SignedInViewModel {
         SignedInViewModel(user: user, authRepository: makeAuthRepository(), userRepository: makeUserRepository(), router: router)
     }

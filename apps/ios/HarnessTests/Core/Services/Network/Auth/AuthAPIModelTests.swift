@@ -15,6 +15,12 @@ struct AuthAPIModelTests {
         #expect(try dto.toModel() == PendingVerification(email: "ada@example.com", token: "vt_abc123"))
     }
 
+    @Test func givenPasswordResetFixture_whenToModel_thenReturnsTheResetToken() throws {
+        let dto = try JSONDecoder().decode(PasswordResetAPIModel.self, from: Fixture.data("password-reset"))
+
+        #expect(try dto.toModel() == "rt_abc123")
+    }
+
     @Test func givenArrayWithFailingElement_whenDropFailing_thenKeepsOthers() throws {
         let values = [1, -1, 2].map(ThrowingDTO.init)
 
