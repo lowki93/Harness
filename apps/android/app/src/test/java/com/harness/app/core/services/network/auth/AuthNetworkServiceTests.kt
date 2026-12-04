@@ -3,6 +3,7 @@ package com.harness.app.core.services.network.auth
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.PendingPasswordReset
 import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.VerificationCode
@@ -32,8 +33,73 @@ private val code = VerificationCode.parse("123456")!!
 
 private fun failingClient(error: Exception) = ApiClientMock(Result.failure(error))
 
+private val expectedPendingReset = PendingPasswordReset(email = "ada@example.com", token = "rtok_abc123")
+
 @RunWith(Enclosed::class)
 class AuthNetworkServiceTests {
+
+    class PasswordReset {
+        @Test
+        fun givenResetFixtureWith202_whenRequesting_thenReturnsThePendingResetWithTheEmailAndSendsTheRequest() = runTest {
+            val apiClient = ApiClientMock(fixture("password-reset.json"), statusCode = 202)
+
+            val pending = DefaultAuthNetworkService(apiClient, json).requestPasswordReset(email)
+
+            assertEquals(expectedPendingReset, pending)
+            assertEquals("/v1/auth/password-reset", apiClient.endpoints.single().path)
+        }
+
+        @Test
+        fun givenSessionFixture_whenConfirming_thenReturnsTheSessionAndSendsConfirm() = runTest {
+            val apiClient = ApiClientMock(fixture("session.json"))
+
+            val session = DefaultAuthNetworkService(apiClient, json).resetPassword("rtok_abc123", code, password)
+
+            assertEquals(expectedSession, session)
+            assertEquals("/v1/auth/password-reset/confirm", apiClient.endpoints.single().path)
+        }
+
+        @Test
+        fun givenCodeErrorFixtures_whenConfirming_thenThrowsIncorrectCodeAndCodeExpired() = runTest {
+            val expectations = mapOf(
+                "error-incorrect-code.json" to AuthError.IncorrectCode,
+                "error-code-expired.json" to AuthError.CodeExpired,
+            )
+            for ((name, expected) in expectations) {
+                val client = DefaultApiClient(
+                    ApiConfiguration("http://10.0.2.2:3000"),
+                    HttpSessionMock(statusCode = 400, body = fixture(name)),
+                    TokenProviderMock(),
+                )
+
+                val error = runCatching { DefaultAuthNetworkService(client, json).resetPassword("rtok_abc123", code, password) }
+                    .exceptionOrNull()
+
+                assertEquals(name, expected, error)
+            }
+        }
+
+        @Test
+        fun givenSendCap_whenRequesting_thenThrowsTooManyAttempts() = runTest {
+            val service = DefaultAuthNetworkService(failingClient(ApiError.HttpStatus(429, "too_many_attempts")), json)
+
+            assertEquals(AuthError.TooManyAttempts, runCatching { service.requestPasswordReset(email) }.exceptionOrNull())
+        }
+
+        @Test
+        fun givenTransportFailure_whenConfirming_thenThrowsTransport() = runTest {
+            val service = DefaultAuthNetworkService(failingClient(ApiError.Transport(IOException("offline"))), json)
+
+            assertEquals(AuthError.Transport, runCatching { service.resetPassword("t", code, password) }.exceptionOrNull())
+        }
+
+        @Test
+        fun givenMalformedBody_whenRequesting_thenThrowsUnexpected() = runTest {
+            val service = DefaultAuthNetworkService(ApiClientMock("""{"resetToken":1}""".toByteArray(), statusCode = 202), json)
+
+            assertEquals(AuthError.Unexpected, runCatching { service.requestPasswordReset(email) }.exceptionOrNull())
+        }
+    }
 
     class Success {
         private val apiClient = ApiClientMock(fixture("session.json"))

@@ -8,6 +8,14 @@ internal data class PendingVerification(val email: String, val token: String) {
     override fun toString(): String = "PendingVerification(email=$email, token=redacted)"
 }
 
+/**
+ * A password reset was requested (D20): the email to show and the secret that binds the code screen to that request.
+ * Kept in memory only, so a new process has none (AC19); never prints the token.
+ */
+internal data class PendingPasswordReset(val email: String, val token: String) {
+    override fun toString(): String = "PendingPasswordReset(email=$email, token=redacted)"
+}
+
 /** What sign up and log in lead to: a saved session, or a code to type first (D30). */
 internal sealed interface AuthOutcome {
     /** The session is saved; the session state swaps the root, so no navigation is needed. */

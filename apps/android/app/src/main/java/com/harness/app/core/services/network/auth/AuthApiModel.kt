@@ -1,5 +1,6 @@
 package com.harness.app.core.services.network.auth
 
+import com.harness.app.core.model.PendingPasswordReset
 import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
 import kotlinx.serialization.Serializable
@@ -35,4 +36,22 @@ internal class VerifyApiModel(val verificationToken: String, val code: String) {
 @Serializable
 internal class ResendVerificationApiModel(val verificationToken: String) {
     override fun toString(): String = "ResendVerificationApiModel(verificationToken=redacted)"
+}
+
+/** Request body of the password reset request. */
+@Serializable
+internal class PasswordResetRequestApiModel(val email: String)
+
+/** `PasswordResetResponse` (202): the token binds the code screen to this request; the email is the one that was sent. */
+@Serializable
+internal data class PasswordResetApiModel(val resetToken: String) {
+    override fun toString(): String = "PasswordResetApiModel(resetToken=redacted)"
+}
+
+internal fun PasswordResetApiModel.toModel(email: String): PendingPasswordReset = PendingPasswordReset(email = email, token = resetToken)
+
+/** Request body of the password reset confirmation. */
+@Serializable
+internal class PasswordResetConfirmApiModel(val resetToken: String, val code: String, val newPassword: String) {
+    override fun toString(): String = "PasswordResetConfirmApiModel(resetToken=redacted, code=redacted, newPassword=redacted)"
 }

@@ -61,4 +61,12 @@
     <string name="change_status_email_changed">Email changed</string>
     <string name="auth_error_incorrect_password">Incorrect password</string>
     <string name="auth_error_email_unchanged">This is already your email</string>
+
+    <string name="auth_forgot_password">Forgot password?</string>
+    <string name="forgot_password_title">Reset your password</string>
+    <string name="forgot_password_message">Enter your email and we will send you a code</string>
+    <string name="forgot_password_send">Send code</string>
+    <string name="reset_password_title">Choose a new password</string>
+    <string name="reset_password_message">If an account exists for %1$s, we sent a 6-digit code</string>
+    <string name="reset_password_submit">Reset password</string>
 </resources>
