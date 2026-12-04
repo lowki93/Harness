@@ -266,13 +266,10 @@ describe("ConfirmEmailChangePage resend", () => {
     typeCode("482971")
 
     fireEvent.click(resendButton())
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0)
-    })
 
+    await waitFor(() => expect(codeInput()).toHaveValue(""))
     expect(callsTo(fetch, resendPath)).toHaveLength(1)
     expect(resendButton()).toHaveTextContent("Resend code in 1:00")
-    expect(codeInput()).toHaveValue("")
   })
 
   test("shows the throttle message in the error banner when the resend answers 429", async () => {
@@ -283,10 +280,7 @@ describe("ConfirmEmailChangePage resend", () => {
     })
 
     fireEvent.click(resendButton())
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0)
-    })
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Too many attempts, try again later")
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many attempts, try again later")
   })
 })
