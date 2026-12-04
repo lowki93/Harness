@@ -85,7 +85,7 @@ describe("App", () => {
 
     renderApp("/")
 
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("API: ok"))
+    expect((await screen.findByText("API: ok")).closest("[role=status]")).not.toBeNull()
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
   })
 

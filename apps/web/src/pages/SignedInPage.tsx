@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
 import { Button } from "../components/control/Button"
 import { logOut } from "../services/requests/auth"
 import { navigate } from "../services/router"
@@ -8,6 +9,12 @@ export const SignedInPage = () => {
   const { email, signOut, status, clearStatus } = useSession()
   // Local state is cleared whether or not the request succeeds (AC11).
   const mutation = useMutation({ mutationFn: logOut, onSettled: () => signOut() })
+
+  // The live region is always mounted and filled after mount, so screen readers announce the change.
+  const [shown, setShown] = useState<string>()
+  useEffect(() => {
+    if (status) setShown(status)
+  }, [status])
 
   const open = (path: "/account/email" | "/account/password") => {
     clearStatus()
@@ -20,11 +27,9 @@ export const SignedInPage = () => {
       <div className="account-card">
         <p className="account-label">Signed in as</p>
         <p className="mono">{email}</p>
-        {status ? (
-          <p className="account-status" role="status">
-            {status}
-          </p>
-        ) : null}
+        <p className="account-status" role="status">
+          {shown}
+        </p>
       </div>
       <Button variant="secondary" onClick={() => open("/account/email")}>
         Change email
