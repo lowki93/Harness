@@ -241,6 +241,28 @@ describe("POST /v1/users/me/email/verify", () => {
     expect((await logIn(context, email)).status).toBe(401)
   })
 
+  test("another signed-in User cannot confirm or resend a pending change, and burns none of its attempts", async () => {
+    const { context, token } = await pending()
+    const other = await signUpVerified(context.app, context.recording, "grace@example.com")
+    const original = latestCode(context)
+
+    const stolen = await confirm(context, other.token, original)
+    expect(stolen.status).toBe(400)
+    expect(await codeOf(stolen)).toBe("code_expired")
+    expect(CurrentUserResponse.parse(await (await me(context, other.token)).json()).email).toBe("grace@example.com")
+    expect(CurrentUserResponse.parse(await (await me(context, token)).json()).email).toBe(email)
+
+    const sentBefore = context.recording.sentTo(newEmail).length
+    const resent = await resend(context, other.token)
+    expect(resent.status).toBe(400)
+    expect(await codeOf(resent)).toBe("code_expired")
+    expect(context.recording.sentTo(newEmail)).toHaveLength(sentBefore)
+
+    const confirmed = await confirm(context, token, original)
+    expect(confirmed.status).toBe(200)
+    expect(CurrentUserResponse.parse(await confirmed.json()).email).toBe(newEmail)
+  })
+
   test("returns 400 invalid_input for a code that is not exactly 6 digits", async () => {
     const { context, token } = await pending()
 
