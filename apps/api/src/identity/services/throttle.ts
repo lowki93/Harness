@@ -111,6 +111,16 @@ export const createLogInThrottle = ({ limit, windowMs, blockMs, now }: LogInThro
       }
     },
 
+    // Clears the failures and the block of a key, e.g. after a password reset proved control of the address. Tickets
+    // in flight stay and settle normally.
+    forget: (key: string) => {
+      const entry = entries.get(key)
+      if (entry === undefined) return
+      entry.failures = []
+      entry.blockedUntil = undefined
+      forgetIdle(key, entry)
+    },
+
     trackedKeys: () => [...entries.keys()],
   }
 }

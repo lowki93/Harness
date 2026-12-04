@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto"
 
 import type { SessionRepository } from "../../../src/identity/repositories/session-repository"
+import type { PasswordResetRepository } from "../../../src/identity/repositories/password-reset-repository"
+import type { StoredPasswordReset } from "../../../src/identity/domain/password-reset"
 import type { EmailChangeRepository } from "../../../src/identity/repositories/email-change-repository"
 import type { EmailVerificationRepository } from "../../../src/identity/repositories/email-verification-repository"
 import type { StoredEmailChange } from "../../../src/identity/domain/account"
@@ -20,6 +22,7 @@ export interface InMemoryRepositories {
   readonly sessionRepository: SessionRepository
   readonly emailVerificationRepository: EmailVerificationRepository
   readonly emailChangeRepository: EmailChangeRepository
+  readonly passwordResetRepository: PasswordResetRepository
 }
 
 // The two repositories share one state, like tables of one database: a session lookup joins its user.
@@ -28,6 +31,7 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
   const sessions = new Map<string, SessionRecord>()
   const verifications = new Map<string, StoredVerification>()
   const emailChanges = new Map<string, StoredEmailChange>()
+  const passwordResets = new Map<string, StoredPasswordReset>()
 
   const userRepository: UserRepository = {
     create: async ({ email, passwordHash }) => {
@@ -63,6 +67,7 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       users.delete(holder.id)
       verifications.delete(holder.id)
       emailChanges.delete(holder.id)
+      passwordResets.delete(holder.id)
       for (const [sessionId, session] of sessions) if (session.userId === holder.id) sessions.delete(sessionId)
     },
   }
@@ -84,6 +89,9 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     },
     delete: async (sessionId) => {
       sessions.delete(sessionId)
+    },
+    deleteAllForUser: async (userId) => {
+      for (const [id, session] of sessions) if (session.userId === userId) sessions.delete(id)
     },
     deleteOthers: async (userId, keepSessionId) => {
       for (const [id, session] of sessions) {
@@ -161,5 +169,42 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     },
   }
 
-  return { userRepository, sessionRepository, emailVerificationRepository, emailChangeRepository }
+  const passwordResetRepository: PasswordResetRepository = {
+    // No await inside any step below: each is atomic, like the single statement or transaction of the Kysely adapter.
+    save: async ({ userId, tokenHash, codeHash, expiresAt }) => {
+      const clash = [...passwordResets.values()].some((row) => row.tokenHash === tokenHash && row.userId !== userId)
+      if (clash) throw new Error("duplicate key value violates unique constraint on token_hash")
+      passwordResets.set(userId, { userId, tokenHash, codeHash, expiresAt, attempts: 0 })
+    },
+    consumeAttempt: async (tokenHash, now) => {
+      const row = [...passwordResets.values()].find((candidate) => candidate.tokenHash === tokenHash)
+      if (row === undefined) return { status: "unknown" }
+      if (row.attempts >= MAX_CODE_ATTEMPTS || now.getTime() >= row.expiresAt.getTime()) {
+        return { status: "unusable", userId: row.userId }
+      }
+      const reset = { ...row, attempts: row.attempts + 1 }
+      passwordResets.set(row.userId, reset)
+      return { status: "reserved", reset }
+    },
+    consume: async ({ tokenHash, codeHash, newPasswordHash, now }) => {
+      const row = [...passwordResets.values()].find((candidate) => candidate.tokenHash === tokenHash)
+      const user = row === undefined ? undefined : users.get(row.userId)
+      if (
+        row === undefined ||
+        user === undefined ||
+        row.codeHash !== codeHash ||
+        row.attempts > MAX_CODE_ATTEMPTS ||
+        now.getTime() >= row.expiresAt.getTime()
+      )
+        return undefined
+      passwordResets.delete(user.id)
+      users.set(user.id, { ...user, passwordHash: newPasswordHash, verified: true })
+      verifications.delete(user.id)
+      emailChanges.delete(user.id)
+      for (const [id, session] of sessions) if (session.userId === user.id) sessions.delete(id)
+      return { userId: user.id, email: user.email }
+    },
+  }
+
+  return { userRepository, sessionRepository, emailVerificationRepository, emailChangeRepository, passwordResetRepository }
 }

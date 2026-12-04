@@ -67,6 +67,21 @@ export const describeSessionRepositoryContract = (name: string, createRepositori
       expect(await repositories.sessionRepository.findByTokenHash(secondHash)).toBeDefined()
     })
 
+    test("deleteAllForUser removes every session of the user and leaves other users alone", async () => {
+      const repositories = createRepositories()
+      const now = new Date("2026-01-01T10:00:00.000Z")
+      const { user, tokenHash: firstHash } = await createUserWithSession(repositories, now)
+      const secondHash = uniqueTokenHash()
+      await repositories.sessionRepository.create({ userId: user.id, tokenHash: secondHash, now })
+      const { tokenHash: strangerHash } = await createUserWithSession(repositories, now)
+
+      await repositories.sessionRepository.deleteAllForUser(user.id)
+
+      expect(await repositories.sessionRepository.findByTokenHash(firstHash)).toBeUndefined()
+      expect(await repositories.sessionRepository.findByTokenHash(secondHash)).toBeUndefined()
+      expect(await repositories.sessionRepository.findByTokenHash(strangerHash)).toBeDefined()
+    })
+
     test("deleteOthers removes every session of the user except the kept one and leaves other users alone", async () => {
       const repositories = createRepositories()
       const now = new Date("2026-01-01T10:00:00.000Z")

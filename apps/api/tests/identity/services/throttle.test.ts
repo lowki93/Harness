@@ -86,6 +86,18 @@ describe("createLogInThrottle", () => {
     for (let index = 0; index < count; index++) throttle.acquire("a")?.fail()
   }
 
+  test("forget lifts a block and clears the failures of the key, leaving other keys alone", () => {
+    const { throttle } = build()
+    failTimes(throttle, LIMIT)
+    throttle.acquire("b")?.fail()
+    expect(throttle.acquire("a")).toBeUndefined()
+
+    throttle.forget("a")
+
+    expect(throttle.acquire("a")).toBeDefined()
+    expect(throttle.trackedKeys()).toContain("b")
+  })
+
   test("blocks the key after 5 failures", () => {
     const { throttle } = build()
 

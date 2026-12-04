@@ -7,5 +7,7 @@ export interface SessionRepository {
   readonly touch: (sessionId: string, now: Date) => Promise<void>
   readonly delete: (sessionId: string) => Promise<void>
   // Revokes every session of the user except the one the caller keeps (D9).
+  // Revokes every session of the user (password reset).
+  readonly deleteAllForUser: (userId: string) => Promise<void>
   readonly deleteOthers: (userId: string, keepSessionId: string) => Promise<void>
 }

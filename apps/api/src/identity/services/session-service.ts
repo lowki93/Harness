@@ -76,6 +76,11 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
       }
     },
 
+    // Lifts the log-in lock of an email, e.g. after a password reset proved control of the address (D19).
+    forget: (email: string) => {
+      logInThrottle.forget(normaliseEmail(email))
+    },
+
     // Confirms the emailed code, then opens a session exactly like log in.
     verify: async (input: { readonly verificationToken: string; readonly code: string }) => {
       const result = await verification.verify(input)

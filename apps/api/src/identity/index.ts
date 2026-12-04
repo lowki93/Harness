@@ -7,6 +7,7 @@ import { createUserController } from "./controllers/user-controller"
 import type { Mailer } from "../shared/mailer"
 import type { EmailChangeRepository } from "./repositories/email-change-repository"
 import type { EmailVerificationRepository } from "./repositories/email-verification-repository"
+import type { PasswordResetRepository } from "./repositories/password-reset-repository"
 import type { SessionRepository } from "./repositories/session-repository"
 import type { UserRepository } from "./repositories/user-repository"
 import {
@@ -15,9 +16,18 @@ import {
   confirmEmailChangeRoute,
   resendEmailChangeRoute,
 } from "./routes/account-routes"
-import { logInRoute, logOutRoute, resendVerificationRoute, signUpRoute, verifyRoute } from "./routes/auth-routes"
+import {
+  confirmPasswordResetRoute,
+  logInRoute,
+  logOutRoute,
+  passwordResetRoute,
+  resendVerificationRoute,
+  signUpRoute,
+  verifyRoute,
+} from "./routes/auth-routes"
 import { meRoute } from "./routes/user-routes"
 import { createAccountService } from "./services/account-service"
+import { createPasswordResetService } from "./services/password-reset-service"
 import { createSessionService } from "./services/session-service"
 import { createVerificationSendThrottle } from "./services/throttle"
 import { createVerificationService } from "./services/verification-service"
@@ -28,6 +38,7 @@ export interface IdentityDependencies {
   readonly sessionRepository: SessionRepository
   readonly emailVerificationRepository: EmailVerificationRepository
   readonly emailChangeRepository: EmailChangeRepository
+  readonly passwordResetRepository: PasswordResetRepository
   readonly mailer: Mailer
   readonly now: () => Date
   readonly cookieSecure: boolean
@@ -41,6 +52,7 @@ export const registerIdentity = (
     sessionRepository,
     emailVerificationRepository,
     emailChangeRepository,
+    passwordResetRepository,
     mailer,
     now,
     cookieSecure,
@@ -62,7 +74,15 @@ export const registerIdentity = (
     now,
   })
   const userService = createUserService({ users: userRepository, verification, now })
-  const authController = createAuthController({ userService, sessionService, verification, cookieSecure })
+  const passwordReset = createPasswordResetService({
+    users: userRepository,
+    resets: passwordResetRepository,
+    sessionService,
+    verification,
+    mailer,
+    now,
+  })
+  const authController = createAuthController({ userService, sessionService, verification, passwordReset, cookieSecure })
   const userController = createUserController(userService)
   const accountService = createAccountService({
     users: userRepository,
@@ -94,6 +114,8 @@ export const registerIdentity = (
   app.openapi(verifyRoute, authController.verify)
   app.openapi(resendVerificationRoute, authController.resendVerification)
   app.openapi(logOutRoute, authController.logOut)
+  app.openapi(passwordResetRoute, authController.requestPasswordReset)
+  app.openapi(confirmPasswordResetRoute, authController.confirmPasswordReset)
   app.openapi(meRoute, userController.me)
   app.openapi(changePasswordRoute, accountController.changePassword)
   app.openapi(changeEmailRoute, accountController.changeEmail)

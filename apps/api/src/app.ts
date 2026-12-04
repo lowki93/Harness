@@ -7,6 +7,7 @@ import { registerIdentity } from "./identity"
 import type { SessionEnv } from "./identity/controllers/session-middleware"
 import type { EmailChangeRepository } from "./identity/repositories/email-change-repository"
 import type { EmailVerificationRepository } from "./identity/repositories/email-verification-repository"
+import type { PasswordResetRepository } from "./identity/repositories/password-reset-repository"
 import type { SessionRepository } from "./identity/repositories/session-repository"
 import type { UserRepository } from "./identity/repositories/user-repository"
 import { logError } from "./shared/log"
@@ -18,6 +19,7 @@ export interface AppDependencies {
   readonly sessionRepository: SessionRepository
   readonly emailVerificationRepository: EmailVerificationRepository
   readonly emailChangeRepository: EmailChangeRepository
+  readonly passwordResetRepository: PasswordResetRepository
   readonly mailer: Mailer
   readonly now: () => Date
   readonly cookieSecure: boolean
@@ -31,6 +33,7 @@ export const createApp = ({
   sessionRepository,
   emailVerificationRepository,
   emailChangeRepository,
+  passwordResetRepository,
   mailer,
   now,
   cookieSecure,
@@ -67,6 +70,7 @@ export const createApp = ({
     sessionRepository,
     emailVerificationRepository,
     emailChangeRepository,
+    passwordResetRepository,
     mailer,
     now,
     cookieSecure,

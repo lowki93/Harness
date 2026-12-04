@@ -38,6 +38,21 @@ export const ResendVerificationRequest = z
   .object({ verificationToken: z.string().min(1).max(128) })
   .openapi("ResendVerificationRequest")
 
+export const PasswordResetRequest = z
+  .object({ email: z.string().overwrite(normaliseEmail).max(254).email() })
+  .openapi("PasswordResetRequest")
+
+export const PasswordResetResponse = z.object({ resetToken: z.string() }).openapi("PasswordResetResponse")
+
+// Trust boundary: exactly six digits, a token of a bounded size, and the sign-up password rule.
+export const PasswordResetConfirmRequest = z
+  .object({
+    resetToken: z.string().min(1).max(128),
+    code: z.string().regex(/^\d{6}$/),
+    newPassword: z.string().min(8).max(128),
+  })
+  .openapi("PasswordResetConfirmRequest")
+
 export const sessionSecurity = [{ bearerAuth: [] }, { cookieAuth: [] }]
 
 export const signUpRoute = createRoute({
@@ -107,5 +122,34 @@ export const resendVerificationRoute = createRoute({
     400: errorContent("The request body is invalid"),
     401: errorContent("The verification token is unknown or stale"),
     429: errorContent("Too many codes sent to this email"),
+  },
+})
+
+export const passwordResetRoute = createRoute({
+  method: "post",
+  path: "/v1/auth/password-reset",
+  request: { body: { required: true, content: { "application/json": { schema: PasswordResetRequest } } } },
+  responses: {
+    202: {
+      description: "A reset token; a code was emailed if an account exists for the address",
+      content: { "application/json": { schema: PasswordResetResponse } },
+    },
+    400: errorContent("The email is invalid"),
+    429: errorContent("Too many codes sent to this email"),
+  },
+})
+
+export const confirmPasswordResetRoute = createRoute({
+  method: "post",
+  path: "/v1/auth/password-reset/confirm",
+  request: { body: { required: true, content: { "application/json": { schema: PasswordResetConfirmRequest } } } },
+  responses: {
+    200: {
+      description: "The password was replaced, the other sessions were revoked and the caller is signed in",
+      content: { "application/json": { schema: SessionResponse } },
+    },
+    400: errorContent(
+      "The request body is invalid, the code or the token is wrong, or the code expired or ran out of attempts",
+    ),
   },
 })
