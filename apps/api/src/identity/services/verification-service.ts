@@ -10,17 +10,24 @@ import {
 } from "../domain/verification"
 import type { EmailVerificationRepository } from "../repositories/email-verification-repository"
 import type { UserRepository } from "../repositories/user-repository"
-import { createVerificationSendThrottle } from "./throttle"
+import type { createVerificationSendThrottle } from "./throttle"
 
 export interface VerificationServiceDependencies {
   readonly users: UserRepository
   readonly verifications: EmailVerificationRepository
   readonly mailer: Mailer
   readonly now: () => Date
+  // One send cap per address, shared with the email change (D23).
+  readonly sendThrottle: ReturnType<typeof createVerificationSendThrottle>
 }
 
-export const createVerificationService = ({ users, verifications, mailer, now }: VerificationServiceDependencies) => {
-  const sendThrottle = createVerificationSendThrottle(now)
+export const createVerificationService = ({
+  users,
+  verifications,
+  mailer,
+  now,
+  sendThrottle,
+}: VerificationServiceDependencies) => {
 
   // Starts the send without awaiting it (D20): the mailer never throws and logs its own failures.
   const sendCode = (user: { readonly id: string; readonly email: string }, code: string) => {

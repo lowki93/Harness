@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto"
+
 import { describe, expect, test } from "bun:test"
 
 import { createAccountService } from "../../../src/identity/services/account-service"
+import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
 import { credentials, setup } from "./support"
 
 const MINUTE = 60 * 1000
@@ -54,8 +57,10 @@ describe("accountService.changePassword", () => {
     const racing = createAccountService({
       users: { ...context.userRepository, updatePassword: async () => false },
       sessions: context.sessionRepository,
+      emailChanges: context.emailChangeRepository,
       mailer: context.mailer,
       now: context.now,
+      sendThrottle: createVerificationSendThrottle(context.now),
     })
     const sentBefore = context.sent.length
 
@@ -84,5 +89,39 @@ describe("accountService.changePassword", () => {
     expect(await attempt(credentials.password)).toEqual({ ok: false, code: "too_many_attempts" })
     context.advance(15 * MINUTE)
     expect(await attempt(credentials.password)).toEqual({ ok: true })
+  })
+})
+
+describe("accountService.requestEmailChange", () => {
+  test("stores the sha256 of the code, never the code, and confirms it by constant-time comparison", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const newEmail = "ada.new@example.com"
+
+    await context.accountService.requestEmailChange({ session, newEmail, currentPassword: credentials.password })
+
+    const code = /\b(\d{6})\b/.exec(context.sentTo(newEmail)[0]?.text ?? "")?.[1] ?? ""
+    const stored = await context.emailChangeRepository.find(session.userId)
+    expect(code).toMatch(/^\d{6}$/)
+    expect(stored?.codeHash).toBe(createHash("sha256").update(code).digest("hex"))
+    expect(stored?.codeHash).not.toContain(code)
+    expect(stored?.newEmail).toBe(newEmail)
+    const result = await context.accountService.confirmEmailChange({ session, code })
+    expect(result).toEqual({ ok: true, email: newEmail })
+  })
+
+  test("answers incorrect_code for a wrong code of the right length without throwing", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    await context.accountService.requestEmailChange({
+      session,
+      newEmail: "ada.new@example.com",
+      currentPassword: credentials.password,
+    })
+    const code = /\b(\d{6})\b/.exec(context.sentTo("ada.new@example.com")[0]?.text ?? "")?.[1] ?? ""
+
+    const result = await context.accountService.confirmEmailChange({ session, code: code === "000000" ? "111111" : "000000" })
+
+    expect(result).toEqual({ ok: false, code: "incorrect_code" })
   })
 })

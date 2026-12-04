@@ -9,6 +9,7 @@ export const ErrorCode = z.enum([
   "incorrect_code",
   "code_expired",
   "incorrect_password",
+  "email_unchanged",
   "internal_error",
 ])
 

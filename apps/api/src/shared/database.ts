@@ -29,10 +29,19 @@ interface EmailVerificationsTable {
   attempts: Generated<number>
 }
 
+interface EmailChangesTable {
+  user_id: string
+  new_email: string
+  code_hash: string
+  expires_at: Date
+  attempts: Generated<number>
+}
+
 export interface Database {
   users: UsersTable
   user_sessions: UserSessionsTable
   email_verifications: EmailVerificationsTable
+  email_changes: EmailChangesTable
 }
 
 // Only the connect timeout is set here: migrations and feature queries are not capped.

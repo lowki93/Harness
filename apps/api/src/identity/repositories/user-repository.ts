@@ -18,4 +18,8 @@ export interface UserRepository {
     readonly currentHash: string
     readonly newHash: string
   }) => Promise<boolean>
+  // Changes the email of the user; the unique index is the final arbiter (D25): a violation answers email_taken.
+  readonly updateEmail: (input: { readonly id: string; readonly email: string }) => Promise<User | "email_taken">
+  // Removes the holder of the email only while it is unverified (D15), with its pending rows. Never a verified one.
+  readonly deleteUnverifiedByEmail: (email: string) => Promise<void>
 }

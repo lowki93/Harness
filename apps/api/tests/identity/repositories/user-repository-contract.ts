@@ -2,12 +2,20 @@ import { randomUUID } from "node:crypto"
 
 import { describe, expect, test } from "bun:test"
 
+import type { EmailVerificationRepository } from "../../../src/identity/repositories/email-verification-repository"
 import type { UserRepository } from "../../../src/identity/repositories/user-repository"
+
+export interface UserHarness {
+  readonly users: UserRepository
+  // A user becomes verified through the code flow only.
+  readonly verifications: EmailVerificationRepository
+}
 
 // Every test builds its own unique email, so a shared database needs no cleanup.
 const uniqueEmail = () => `${randomUUID()}@example.com`
 
-export const describeUserRepositoryContract = (name: string, createRepository: () => UserRepository) => {
+export const describeUserRepositoryContract = (name: string, createHarness: () => UserHarness) => {
+  const createRepository = () => createHarness().users
   describe(`${name} UserRepository`, () => {
     describe("create", () => {
       test("returns the new user with the email as given", async () => {
@@ -106,6 +114,62 @@ export const describeUserRepositoryContract = (name: string, createRepository: (
 
         expect(updated).toBe(false)
         expect((await repository.findById(id))?.passwordHash).toBe("other-hash")
+      })
+    })
+    describe("updateEmail", () => {
+      test("changes the email of the user and returns the user", async () => {
+        const repository = createRepository()
+        const email = uniqueEmail()
+        const next = uniqueEmail()
+        const created = await repository.create({ email, passwordHash: "hash", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+
+        const result = await repository.updateEmail({ id, email: next })
+
+        expect(result).toEqual({ id, email: next })
+        expect(await repository.findByEmail(email)).toBeUndefined()
+        expect((await repository.findById(id))?.email).toBe(next)
+      })
+
+      test("returns email_taken and changes nothing when another user holds the email", async () => {
+        const repository = createRepository()
+        const email = uniqueEmail()
+        const taken = uniqueEmail()
+        const created = await repository.create({ email, passwordHash: "hash", now: new Date() })
+        await repository.create({ email: taken, passwordHash: "other", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+
+        const result = await repository.updateEmail({ id, email: taken })
+
+        expect(result).toBe("email_taken")
+        expect((await repository.findById(id))?.email).toBe(email)
+      })
+    })
+
+    describe("deleteUnverifiedByEmail", () => {
+      test("removes the unverified holder of the email", async () => {
+        const repository = createRepository()
+        const email = uniqueEmail()
+        await repository.create({ email, passwordHash: "hash", now: new Date() })
+
+        await repository.deleteUnverifiedByEmail(email)
+
+        expect(await repository.findByEmail(email)).toBeUndefined()
+      })
+
+      test("never removes a verified holder", async () => {
+        const { users: repository, verifications } = createHarness()
+        const email = uniqueEmail()
+        const created = await repository.create({ email, passwordHash: "hash", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+        const tokenHash = randomUUID()
+        const expiresAt = new Date("2026-01-01T00:15:00Z")
+        await verifications.save({ userId: id, tokenHash, codeHash: "code", passwordHash: "hash", expiresAt })
+        await verifications.consumeAndVerify({ tokenHash, codeHash: "code", now: new Date("2026-01-01T00:05:00Z") })
+
+        await repository.deleteUnverifiedByEmail(email)
+
+        expect(await repository.findByEmail(email)).toMatchObject({ id, verified: true })
       })
     })
   })
