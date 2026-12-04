@@ -2,17 +2,23 @@ package com.harness.app.mock.services.network
 
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
+import com.harness.app.core.model.VerificationCode
+import com.harness.app.core.services.network.auth.AuthNetworkResult
 import com.harness.app.core.services.network.auth.AuthNetworkService
 import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Replays fixed results and records each call. When [gate] is set, calls wait for it,
- * so a test can act while a request is in flight.
+ * so a test can act while a request is in flight. Sign up and log in answer with [result]
+ * (a session by default); verify answers with [sessionResult].
  */
 internal class AuthNetworkServiceMock(
     private val sessionResult: Result<Session> = Result.success(Session("tok_abc123", "ada@example.com")),
     private val logOutResult: Result<Unit> = Result.success(Unit),
+    private val result: Result<AuthNetworkResult> = sessionResult.map { AuthNetworkResult.SignedIn(it) },
+    private val resendResult: Result<Unit> = Result.success(Unit),
 ) : AuthNetworkService {
     private val recordedCalls = mutableListOf<Call>()
     val calls: List<Call> get() = recordedCalls
@@ -21,24 +27,42 @@ internal class AuthNetworkServiceMock(
     sealed interface Call {
         data class SignUp(val email: String, val password: String) : Call
         data class LogIn(val email: String, val password: String) : Call
+        data class Verify(val token: String, val code: String) : Call
+        data class ResendVerification(val token: String) : Call
         data object LogOut : Call
     }
 
-    override suspend fun signUp(email: Email, password: Password): Session {
+    override suspend fun signUp(email: Email, password: Password): AuthNetworkResult {
         recordedCalls += Call.SignUp(email.value, password.value)
+        gate?.await()
+        return result.getOrThrow()
+    }
+
+    override suspend fun logIn(email: Email, password: String): AuthNetworkResult {
+        recordedCalls += Call.LogIn(email.value, password)
+        gate?.await()
+        return result.getOrThrow()
+    }
+
+    override suspend fun verify(verificationToken: String, code: VerificationCode): Session {
+        recordedCalls += Call.Verify(verificationToken, code.value)
         gate?.await()
         return sessionResult.getOrThrow()
     }
 
-    override suspend fun logIn(email: Email, password: String): Session {
-        recordedCalls += Call.LogIn(email.value, password)
+    override suspend fun resendVerification(verificationToken: String) {
+        recordedCalls += Call.ResendVerification(verificationToken)
         gate?.await()
-        return sessionResult.getOrThrow()
+        resendResult.getOrThrow()
     }
 
     override suspend fun logOut() {
         recordedCalls += Call.LogOut
         gate?.await()
         logOutResult.getOrThrow()
+    }
+
+    companion object {
+        val pending = PendingVerification(email = "ada@example.com", token = "vtok_abc123")
     }
 }

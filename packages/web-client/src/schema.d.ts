@@ -70,13 +70,13 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The user was created and the caller is signed in */
+                /** @description The user was created unverified and a code was emailed; no session is opened */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["SessionResponse"];
+                        "application/json": components["schemas"]["VerificationRequiredResponse"];
                     };
                 };
                 /** @description The email or the password is invalid */
@@ -88,7 +88,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description A user already exists with this email */
+                /** @description A verified user already exists with this email */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -97,7 +97,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Too many sign-ups from this connection */
+                /** @description Too many sign-ups from this connection, or too many codes sent to this email */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -145,6 +145,15 @@ export interface paths {
                         "application/json": components["schemas"]["SessionResponse"];
                     };
                 };
+                /** @description The password is right but the email is not verified; a new code was emailed */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VerificationRequiredResponse"];
+                    };
+                };
                 /** @description The request body is invalid */
                 400: {
                     headers: {
@@ -163,7 +172,128 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
-                /** @description Too many failed attempts for this email */
+                /** @description Too many failed attempts for this email, or too many codes sent to it */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VerifyRequest"];
+                };
+            };
+            responses: {
+                /** @description The email is verified and the caller is signed in */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionResponse"];
+                    };
+                };
+                /** @description The request body is invalid, the code is wrong, or the code expired or ran out of attempts */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The verification token is unknown or stale */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/verification/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ResendVerificationRequest"];
+                };
+            };
+            responses: {
+                /** @description A new code was emailed; the token stays valid */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The request body is invalid */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The verification token is unknown or stale */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Too many codes sent to this email */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -282,22 +412,33 @@ export interface components {
             /** @enum {string} */
             database: "unreachable";
         };
-        SessionResponse: {
-            token: string;
+        VerificationRequiredResponse: {
+            verificationToken: string;
             email: string;
         };
         ErrorResponse: {
             /** @enum {string} */
-            code: "invalid_input" | "unauthenticated" | "session_expired" | "email_taken" | "too_many_attempts" | "internal_error";
+            code: "invalid_input" | "unauthenticated" | "session_expired" | "email_taken" | "too_many_attempts" | "incorrect_code" | "code_expired" | "internal_error";
         };
         SignUpRequest: {
             /** Format: email */
             email: string;
             password: string;
         };
+        SessionResponse: {
+            token: string;
+            email: string;
+        };
         LogInRequest: {
             email: string;
             password: string;
+        };
+        VerifyRequest: {
+            verificationToken: string;
+            code: string;
+        };
+        ResendVerificationRequest: {
+            verificationToken: string;
         };
         CurrentUserResponse: {
             email: string;

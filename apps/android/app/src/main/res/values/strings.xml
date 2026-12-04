@@ -28,4 +28,19 @@
     <string name="auth_error_too_many_attempts">Too many attempts, try again later</string>
     <string name="auth_error_session_expired">Your session has expired, please log in again</string>
     <string name="auth_error_unexpected">Something went wrong, try again later</string>
+
+    <string name="auth_error_incorrect_code">Incorrect code</string>
+    <string name="auth_error_code_expired">This code has expired, send a new one</string>
+
+    <string name="check_email_title">Check your email</string>
+    <string name="check_email_message">We sent a 6-digit code to</string>
+    <string name="check_email_code_label">Verification code</string>
+    <string name="check_email_hint">Valid for 15 minutes</string>
+    <string name="check_email_verify">Verify</string>
+    <string name="check_email_resend">Resend code</string>
+    <string name="check_email_resend_countdown">Resend code in %1$s</string>
+    <string name="check_email_countdown_started">New code sent. You can resend it in 1 minute</string>
+    <string name="check_email_countdown_ended">You can resend the code now</string>
+    <string name="check_email_back_prompt">Wrong email? </string>
+    <string name="check_email_back_action">Back to log in</string>
 </resources>

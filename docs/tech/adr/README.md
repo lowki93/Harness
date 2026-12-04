@@ -11,7 +11,7 @@
 | [0007](0007-path-scoped-platform-coding-rules.md) | Path-scoped coding rules per app (iOS, Android, web, API); SwiftRouting for iOS navigation; Swift skills vendored |
 | [0008](0008-api-database-foundation-via-kysely.md) | API database foundation: Kysely, migrate command, database check in `/health`; PostgreSQL via `pg` |
 | [0009](0009-front-request-layers.md) | Request layers: web request modules, hand-written iOS and Android layers (Endpoint, APIClient, HTTPSession seam) with a shared error taxonomy |
-| [0010](0010-accounts-email-password-self-sign-up.md) | Users: email and password, self sign-up, no email verification, generic log in error |
+| [0010](0010-accounts-email-password-self-sign-up.md) | Users: email and password, self sign-up, generic log in error; email verification added by ADR-0022 |
 | [0011](0011-account-sessions-no-expiry-per-device-revocation.md) | Superseded by 0013. User sessions never expire; log out revokes per device |
 | [0012](0012-login-and-sign-up-throttling.md) | Throttling: 5 failed log ins per email per 15 min, 10 sign-ups per IP per hour; in-memory, connection IP, known limits |
 | [0013](0013-account-sessions-sliding-30-day-expiry.md) | User sessions: sliding 30-day expiry, `session_expired` 401, no refresh token; per-device log out; launch behaviour |
@@ -23,3 +23,4 @@
 | [0019](0019-cross-platform-design-system.md) | Cross-platform design system: tech dark + teal tokens per platform, named primary/secondary variants, `H_` monogram, WCAG AA, mockup sources in `docs/design/` |
 | [0020](0020-auth-form-validation-timing-and-button-gating.md) | Auth forms: submit button disabled until valid, errors on focus change and cleared live, keyboard submit on invalid form shows all errors, same on web/iOS/Android |
 | [0021](0021-email-sending-via-smtp-and-mailpit.md) | Email sending: generic SMTP, Mailjet relay in production, Mailpit in dev, in-memory fake in tests, TLS required, fail-fast config, no retry |
+| [0022](0022-signup-email-verification-by-code.md) | Sign-up email verification: 6-digit emailed code, unverified users hold no session, 15 min / 5 attempts, 60 s and 5-per-hour send limits, replace unverified on re-sign-up |

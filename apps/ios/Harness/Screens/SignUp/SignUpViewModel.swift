@@ -64,8 +64,10 @@ final class SignUpViewModel {
         isSending = true
         defer { isSending = false }
         do {
-            // The saved session changes the session state, which swaps the root (D59).
-            try await repository.signUp(email: validEmail, password: validPassword)
+            // Sign up opens no session: the code screen takes over (D26).
+            if case .verificationRequired = try await repository.signUp(email: validEmail, password: validPassword) {
+                router.push(AuthRoute.checkEmail)
+            }
         } catch {
             self.error = error
         }

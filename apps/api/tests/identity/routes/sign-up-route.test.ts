@@ -2,17 +2,18 @@ import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from 
 
 import { createApp } from "../../../src/app"
 import { ErrorResponse } from "../../../src/shared/errors"
-import { SignUpRequest, SessionResponse } from "../../../src/identity/routes/auth-routes"
+import { SignUpRequest, VerificationRequiredResponse } from "../../../src/identity/routes/auth-routes"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
+import { codeFrom, createRecordingMailer, postJson, signUpVerified } from "../services/support"
 
 const now = new Date("2026-01-01T00:00:00Z")
-const buildApp = (cookieSecure = true) =>
-  createApp({
-    checkDatabase: async () => {},
-    ...createInMemoryRepositories(),
-    now: () => now,
-    cookieSecure,
-  })
+const buildApp = (cookieSecure = true) => {
+  const recording = createRecordingMailer()
+  const { mailer, sent } = recording
+  const repositories = createInMemoryRepositories()
+  const app = createApp({ checkDatabase: async () => {}, ...repositories, mailer, now: () => now, cookieSecure })
+  return Object.assign(app, { sent, repositories, recording })
+}
 
 const post = (app: ReturnType<typeof buildApp>, body: unknown) =>
   app.request("/v1/auth/sign-up", {
@@ -30,42 +31,91 @@ afterEach(() => {
 })
 
 describe("POST /v1/auth/sign-up", () => {
-  test("creates the user returns 201 with the token and the normalised email", async () => {
-    const response = await post(buildApp(), { email: "  Ada@Example.COM ", password: "correct horse" })
+  test("returns 201 with a verification token and the normalised email, and opens no session", async () => {
+    const app = buildApp()
+
+    const response = await post(app, { email: "  Ada@Example.COM ", password: "correct horse" })
 
     expect(response.status).toBe(201)
-    const body = SessionResponse.parse(await response.json())
+    const body = VerificationRequiredResponse.parse(await response.json())
     expect(body.email).toBe("ada@example.com")
-    expect(body.token.length).toBeGreaterThan(20)
+    expect(body.verificationToken.length).toBeGreaterThan(20)
+    expect(Object.keys(body).sort()).toEqual(["email", "verificationToken"])
+    expect(response.headers.get("set-cookie")).toBeNull()
   })
 
-  test("sets the session cookie with the security attributes", async () => {
-    const response = await post(buildApp(), { email: "ada@example.com", password: "correct horse" })
-
-    const body = SessionResponse.parse(await response.json())
-    const cookie = response.headers.get("set-cookie") ?? ""
-    expect(cookie).toContain(`harness_session=${body.token}`)
-    expect(cookie).toContain("HttpOnly")
-    expect(cookie).toContain("SameSite=Strict")
-    expect(cookie).toContain("Path=/")
-    expect(cookie).toContain("Max-Age=2592000")
-    expect(cookie).toContain("Secure")
-  })
-
-  test("omits Secure when cookieSecure is off", async () => {
-    const response = await post(buildApp(false), { email: "ada@example.com", password: "correct horse" })
-
-    expect(response.headers.get("set-cookie")).not.toContain("Secure")
-  })
-
-  test("returns 409 email_taken for an existing email in any case", async () => {
+  test("creates the user unverified", async () => {
     const app = buildApp()
+
     await post(app, { email: "ada@example.com", password: "correct horse" })
+
+    expect((await app.repositories.userRepository.findByEmail("ada@example.com"))?.verified).toBe(false)
+  })
+
+  test("sends exactly one email to the address", async () => {
+    const app = buildApp()
+
+    await post(app, { email: "Ada@Example.COM", password: "correct horse" })
+
+    expect(app.sent.map((message) => message.to)).toEqual(["ada@example.com"])
+  })
+
+  test("sends a plain text email with the 6-digit code, the lifetime and no link", async () => {
+    const app = buildApp()
+
+    await post(app, { email: "ada@example.com", password: "correct horse" })
+
+    const message = app.sent[0]
+    expect(message?.subject).toBe("Your Harness verification code")
+    expect(message?.text).toMatch(/\b\d{6}\b/)
+    expect(message?.text).toContain("15 minutes")
+    expect(message?.text).toContain("If you did not sign up, ignore this email")
+    expect(message?.text).not.toContain("http")
+  })
+
+  test("returns 409 email_taken for a verified email in any case", async () => {
+    const app = buildApp()
+    await signUpVerified(app, app.recording)
 
     const response = await post(app, { email: "ADA@example.com", password: "another one1" })
 
     expect(response.status).toBe(409)
     expect(ErrorResponse.parse(await response.json())).toEqual({ code: "email_taken" })
+  })
+
+  test("signing up again with an unverified email keeps the user id: the new password logs in, the old one does not", async () => {
+    const app = buildApp()
+    await post(app, { email: "ada@example.com", password: "correct horse" })
+    const before = await app.repositories.userRepository.findByEmail("ada@example.com")
+
+    const response = await post(app, { email: "ada@example.com", password: "another one1" })
+
+    expect(response.status).toBe(201)
+    expect((await app.repositories.userRepository.findByEmail("ada@example.com"))?.id).toBe(before?.id)
+    const logIn = (password: string) => postJson(app, "/v1/auth/log-in", { email: "ada@example.com", password })
+    expect((await logIn("another one1")).status).toBe(202)
+    expect((await logIn("correct horse")).status).toBe(401)
+  })
+
+  test("signing up again voids the earlier token and code", async () => {
+    const app = buildApp()
+    const first = VerificationRequiredResponse.parse(
+      await (await post(app, { email: "ada@example.com", password: "correct horse" })).json(),
+    )
+    const firstCode = codeFrom(app.sent[0])
+    const second = VerificationRequiredResponse.parse(
+      await (await post(app, { email: "ada@example.com", password: "another one1" })).json(),
+    )
+
+    const oldToken = await postJson(app, "/v1/auth/verify", { verificationToken: first.verificationToken, code: firstCode })
+    const oldCode = await postJson(app, "/v1/auth/verify", {
+      verificationToken: second.verificationToken,
+      code: firstCode === codeFrom(app.sent[1]) ? "000000" : firstCode,
+    })
+
+    expect(oldToken.status).toBe(401)
+    expect(oldCode.status).toBe(400)
+    expect(ErrorResponse.parse(await oldCode.json())).toEqual({ code: "incorrect_code" })
   })
 
   const invalidBodies: ReadonlyArray<readonly [string, unknown]> = [
@@ -109,6 +159,7 @@ describe("POST /v1/auth/sign-up throttling", () => {
     createApp({
       checkDatabase: async () => {},
       ...createInMemoryRepositories(),
+      mailer: createRecordingMailer().mailer,
       now: () => new Date(current),
       cookieSecure: true,
     })

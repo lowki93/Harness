@@ -17,7 +17,10 @@
 | Network service | A mobile class that sends an Endpoint through the API client, decodes the raw body into an API model and maps it to a domain model. |
 | Repository | A mobile class that exposes domain models to view models by calling network services, hiding where the data comes from. |
 | User | A person's identity in Harness, identified by a unique email and a password. The term Account is retired (D38): use User in code, API and docs. |
-| Sign up | Creating a User with an email and a password typed twice; the person is signed in right after. |
+| Sign up | Creating an Unverified user with an email and a password typed twice; the person then verifies their email with a Verification code and is signed in. |
+| Verified user | A User whose email ownership was proven with a Verification code; only a Verified user can hold a User session ([ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md)). |
+| Unverified user | A User who signed up but has not yet entered a correct Verification code; holds no User session and can reach nothing. |
+| Verification code | The 6-digit code emailed to a User, valid 15 minutes, one active at a time, voided after 5 wrong attempts; it is typed into the check-your-email screen, never followed as a link. |
 | Log in | Starting a User session with an email and password. |
 | Log out | Ending this device's User session on the server and clearing local state, even if the server call fails. |
 | Signed-in screen | The screen shown while a User session is active: the User email and a Log out button. |

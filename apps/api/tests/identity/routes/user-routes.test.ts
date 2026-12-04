@@ -2,36 +2,32 @@ import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from 
 
 import { createApp } from "../../../src/app"
 import { ErrorResponse } from "../../../src/shared/errors"
-import { SessionResponse } from "../../../src/identity/routes/auth-routes"
 import { CurrentUserResponse } from "../../../src/identity/routes/user-routes"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
+import { createRecordingMailer, signUpVerified } from "../services/support"
 
 const DAY = 24 * 60 * 60 * 1000
 
 const setup = () => {
   let current = new Date("2026-01-01T00:00:00Z")
+  const recording = createRecordingMailer()
   const app = createApp({
     checkDatabase: async () => {},
     ...createInMemoryRepositories(),
+    mailer: recording.mailer,
     now: () => current,
     cookieSecure: true,
   })
   return {
     app,
+    recording,
     advance: (milliseconds: number) => {
       current = new Date(current.getTime() + milliseconds)
     },
   }
 }
 
-const signUp = async (app: ReturnType<typeof setup>["app"]) => {
-  const response = await app.request("/v1/auth/sign-up", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email: "ada@example.com", password: "correct horse" }),
-  })
-  return SessionResponse.parse(await response.json())
-}
+const signUp = (context: ReturnType<typeof setup>) => signUpVerified(context.app, context.recording)
 
 let logged: Mock<typeof console.log>
 beforeEach(() => {
@@ -43,8 +39,9 @@ afterEach(() => {
 
 describe("GET /v1/users/me", () => {
   test("returns 200 with the email for a Bearer token", async () => {
-    const { app } = setup()
-    const { token } = await signUp(app)
+    const context = setup()
+    const { app } = context
+    const { token } = await signUp(context)
 
     const response = await app.request("/v1/users/me", { headers: { authorization: `Bearer ${token}` } })
 
@@ -53,8 +50,9 @@ describe("GET /v1/users/me", () => {
   })
 
   test("returns 200 with the email for the session cookie", async () => {
-    const { app } = setup()
-    const { token } = await signUp(app)
+    const context = setup()
+    const { app } = context
+    const { token } = await signUp(context)
 
     const response = await app.request("/v1/users/me", { headers: { cookie: `harness_session=${token}` } })
 
@@ -75,8 +73,9 @@ describe("GET /v1/users/me", () => {
   })
 
   test("renews the cookie once a day and not in between", async () => {
-    const { app, advance } = setup()
-    const { token } = await signUp(app)
+    const context = setup()
+    const { app, advance } = context
+    const { token } = await signUp(context)
     const headers = { cookie: `harness_session=${token}` }
 
     advance(DAY / 2)
@@ -91,8 +90,9 @@ describe("GET /v1/users/me", () => {
   })
 
   test("stays valid when used within 30 days of the last use", async () => {
-    const { app, advance } = setup()
-    const { token } = await signUp(app)
+    const context = setup()
+    const { app, advance } = context
+    const { token } = await signUp(context)
 
     advance(29 * DAY)
     expect((await app.request("/v1/users/me", { headers: { authorization: `Bearer ${token}` } })).status).toBe(200)
@@ -101,8 +101,9 @@ describe("GET /v1/users/me", () => {
   })
 
   test("returns 401 session_expired after more than 30 days without use", async () => {
-    const { app, advance } = setup()
-    const { token } = await signUp(app)
+    const context = setup()
+    const { app, advance } = context
+    const { token } = await signUp(context)
 
     advance(31 * DAY)
     const response = await app.request("/v1/users/me", { headers: { authorization: `Bearer ${token}` } })
@@ -113,19 +114,14 @@ describe("GET /v1/users/me", () => {
 })
 
 describe("GET /v1/users/me with two users", () => {
-  const signUpAs = async (app: ReturnType<typeof setup>["app"], email: string) => {
-    const response = await app.request("/v1/auth/sign-up", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, password: "correct horse" }),
-    })
-    return SessionResponse.parse(await response.json())
-  }
+  const signUpAs = (context: ReturnType<typeof setup>, email: string) =>
+    signUpVerified(context.app, context.recording, email)
 
   test("returns each user's own email for its own token", async () => {
-    const { app } = setup()
-    const userA = await signUpAs(app, "ada@example.com")
-    const userB = await signUpAs(app, "grace@example.com")
+    const context = setup()
+    const { app } = context
+    const userA = await signUpAs(context, "ada@example.com")
+    const userB = await signUpAs(context, "grace@example.com")
 
     const forB = await app.request("/v1/users/me", { headers: { authorization: `Bearer ${userB.token}` } })
     const forA = await app.request("/v1/users/me", { headers: { cookie: `harness_session=${userA.token}` } })

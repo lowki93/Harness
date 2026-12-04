@@ -5,11 +5,13 @@ import { z } from "@hono/zod-openapi"
 import { createApp } from "../src/app"
 import { HealthDegradedResponse, HealthResponse } from "../src/health"
 import { createInMemoryRepositories } from "./identity/fakes/in-memory-repositories"
+import { createInMemoryMailer } from "./shared/fakes/in-memory-mailer"
 
 const buildApp = (checkDatabase: () => Promise<void>) =>
   createApp({
     checkDatabase,
     ...createInMemoryRepositories(),
+    mailer: createInMemoryMailer("Harness <no-reply@harness.local>").mailer,
     now: () => new Date("2026-01-01T00:00:00Z"),
     cookieSecure: true,
   })
@@ -77,7 +79,14 @@ describe("GET /openapi.json", () => {
       })
       .parse(await response.json())
     expect(Object.keys(document.paths)).toEqual(
-      expect.arrayContaining(["/v1/auth/sign-up", "/v1/auth/log-in", "/v1/auth/log-out", "/v1/users/me"]),
+      expect.arrayContaining([
+        "/v1/auth/sign-up",
+        "/v1/auth/log-in",
+        "/v1/auth/verify",
+        "/v1/auth/verification/resend",
+        "/v1/auth/log-out",
+        "/v1/users/me",
+      ]),
     )
     expect(Object.keys(document.components.securitySchemes)).toEqual(["bearerAuth", "cookieAuth"])
   })

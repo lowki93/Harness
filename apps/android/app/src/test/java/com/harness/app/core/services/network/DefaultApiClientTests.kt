@@ -54,6 +54,16 @@ class DefaultApiClientTests {
 
             assertArrayEquals(body, created.send(TestEndpoint("/items")))
         }
+
+        @Test
+        fun givenAnyStatusIn2xx_whenSendingForResponse_thenExposesTheStatusAndTheBody() = runTest {
+            val accepted = apiClient(ApiConfiguration(BASE_URL), HttpSessionMock(statusCode = 202, body = body))
+
+            val response = accepted.sendForResponse(TestEndpoint("/log-in"))
+
+            assertEquals(202, response.statusCode)
+            assertArrayEquals(body, response.body)
+        }
     }
 
     class RequestBuilding {

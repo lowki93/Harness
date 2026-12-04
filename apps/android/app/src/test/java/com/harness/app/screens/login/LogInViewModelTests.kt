@@ -2,6 +2,7 @@ package com.harness.app.screens.login
 
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.CredentialsError
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.mock.app.NavigatorMock
@@ -308,6 +309,49 @@ class LogInViewModelTests {
 
             assertTrue(navigator.pushes.isEmpty())
             assertEquals(0, navigator.popCount)
+        }
+    }
+
+    class Verification {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+
+        @Test
+        fun givenVerificationRequired_whenSubmitting_thenPushesCheckEmail() = runTest {
+            val navigator = NavigatorMock<AuthRoute>()
+            val repository = AuthRepositoryMock(outcome = AuthOutcome.VerificationRequired("ada@example.com"))
+            val viewModel = LogInViewModel(repository, UserRepositoryMock(), navigator)
+            viewModel.fill("ada@example.com", "secret123")
+
+            viewModel.submit()
+
+            assertEquals(listOf(AuthRoute.CheckEmail), navigator.pushes)
+            assertFalse(viewModel.state.value.isSending)
+            assertNull(viewModel.state.value.error)
+        }
+
+        @Test
+        fun givenInvalidCredentials_whenSubmitting_thenShowsTheErrorWithoutNavigating() = runTest {
+            val navigator = NavigatorMock<AuthRoute>()
+            val viewModel = LogInViewModel(AuthRepositoryMock(Result.failure(AuthError.InvalidCredentials)), UserRepositoryMock(), navigator)
+            viewModel.fill("ada@example.com", "wrong")
+
+            viewModel.submit()
+
+            assertEquals(AuthError.InvalidCredentials, viewModel.state.value.error)
+            assertTrue(navigator.pushes.isEmpty())
+        }
+
+        @Test
+        fun givenTooManyAttempts_whenSubmitting_thenShowsTheBannerWithoutNavigating() = runTest {
+            val navigator = NavigatorMock<AuthRoute>()
+            val viewModel = LogInViewModel(AuthRepositoryMock(Result.failure(AuthError.TooManyAttempts)), UserRepositoryMock(), navigator)
+            viewModel.fill("ada@example.com", "secret123")
+
+            viewModel.submit()
+
+            assertEquals(AuthError.TooManyAttempts, viewModel.state.value.error)
+            assertTrue(navigator.pushes.isEmpty())
         }
     }
 

@@ -31,3 +31,6 @@ internal val MonogramHeaderTextStyle = TextStyle(fontFamily = FontFamily.Monospa
 
 /** Monogram glyph in the startup tile: mono 38 semibold. */
 internal val MonogramStartupTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 38.sp, fontWeight = FontWeight.SemiBold)
+
+/** Code 24: the digits of a verification code in CodeField. */
+internal val CodeTextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 24.sp, lineHeight = 32.sp)

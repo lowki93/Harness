@@ -5,6 +5,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.harness.app.app.LocalAppDependencies
 import com.harness.app.app.Router
 import com.harness.app.app.RoutingHost
+import com.harness.app.screens.checkemail.CheckEmailScreen
 import com.harness.app.screens.login.LogInScreen
 import com.harness.app.screens.signup.SignUpScreen
 
@@ -17,6 +18,7 @@ internal fun AuthFlow() {
         when (route) {
             AuthRoute.LogIn -> LogInScreen(viewModel { dependencies.makeLogInViewModel(router) })
             AuthRoute.SignUp -> SignUpScreen(viewModel { dependencies.makeSignUpViewModel(router) })
+            AuthRoute.CheckEmail -> CheckEmailScreen(viewModel { dependencies.makeCheckEmailViewModel(router) })
         }
     }
 }

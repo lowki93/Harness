@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from 
 
 import { createSessionService } from "../../../src/identity/services/session-service"
 import { createHash } from "node:crypto"
-import { credentials, DAY, setup, source, start } from "./support"
+import { codeFrom, credentials, DAY, setup, source, start } from "./support"
 
 let logged: Mock<typeof console.log>
 beforeEach(() => {
@@ -16,19 +16,19 @@ const loggedLines = () => logged.mock.calls.map((call) => String(call[0]))
 
 describe("SessionService.logIn", () => {
   test("opens a second session for the right password", async () => {
-    const { userService, sessionService } = setup()
-    await userService.signUp({ ...credentials, source })
+    const { signUpAndVerify, sessionService } = setup()
+    await signUpAndVerify()
 
     const result = await sessionService.logIn(credentials)
 
-    if (!result.ok) throw new Error("unexpected")
+    if (!result.ok || result.status !== "signed_in") throw new Error("unexpected")
     expect(result.email).toBe("ada@example.com")
     expect(await sessionService.authenticate(result.token)).toMatchObject({ ok: true, session: { email: "ada@example.com" } })
   })
 
   test("returns unauthenticated for a wrong password and for an unknown email", async () => {
-    const { userService, sessionService } = setup()
-    await userService.signUp({ ...credentials, source })
+    const { signUpAndVerify, sessionService } = setup()
+    await signUpAndVerify()
 
     expect(await sessionService.logIn({ email: "ada@example.com", password: "wrong horse" })).toEqual({
       ok: false,
@@ -41,8 +41,8 @@ describe("SessionService.logIn", () => {
   })
 
   test("returns too_many_attempts after 5 failures, even with the right password", async () => {
-    const { userService, sessionService } = setup()
-    await userService.signUp({ ...credentials, source })
+    const { signUpAndVerify, sessionService } = setup()
+    await signUpAndVerify()
     for (let attempt = 0; attempt < 5; attempt++) {
       await sessionService.logIn({ email: "ada@example.com", password: "wrong horse" })
     }
@@ -53,8 +53,8 @@ describe("SessionService.logIn", () => {
   })
 
   test("counts failures per normalised email", async () => {
-    const { userService, sessionService } = setup()
-    await userService.signUp({ ...credentials, source })
+    const { signUpAndVerify, sessionService } = setup()
+    await signUpAndVerify()
     for (const email of ["ADA@example.com", " ada@example.com ", "Ada@Example.com", "ada@example.com", "ada@EXAMPLE.com"]) {
       await sessionService.logIn({ email, password: "wrong horse" })
     }
@@ -63,7 +63,7 @@ describe("SessionService.logIn", () => {
   })
 
   test("does not count a log in that throws as a failure", async () => {
-    const { userRepository, sessionRepository } = setup()
+    const { userRepository, sessionRepository, verification } = setup()
     let failing = false
     const sessionService = createSessionService({
       users: {
@@ -71,6 +71,7 @@ describe("SessionService.logIn", () => {
         findByEmail: (email) => (failing ? Promise.reject(new Error("repository down")) : userRepository.findByEmail(email)),
       },
       sessions: sessionRepository,
+      verification,
       now: () => start,
     })
     failing = true
@@ -92,10 +93,9 @@ describe("SessionService.authenticate", () => {
   })
 
   test("writes last_used_at at most once a day and reports the renewal", async () => {
-    const { userService, sessionService, sessionRepository, advance } = setup()
-    const signedUp = await userService.signUp({ ...credentials, source })
-    if (!signedUp.ok) throw new Error("unexpected")
-    const tokenHash = createHash("sha256").update(signedUp.token).digest("hex")
+    const { signUpAndVerify, sessionService, sessionRepository, advance } = setup()
+    const signedUp = await signUpAndVerify()
+        const tokenHash = createHash("sha256").update(signedUp.token).digest("hex")
 
     advance(DAY / 2)
     const sameDay = await sessionService.authenticate(signedUp.token)
@@ -108,9 +108,8 @@ describe("SessionService.authenticate", () => {
   })
 
   test("keeps a session alive while it is used within 30 days", async () => {
-    const { userService, sessionService, advance } = setup()
-    const signedUp = await userService.signUp({ ...credentials, source })
-    if (!signedUp.ok) throw new Error("unexpected")
+    const { signUpAndVerify, sessionService, advance } = setup()
+    const signedUp = await signUpAndVerify()
 
     for (let step = 0; step < 4; step += 1) {
       advance(25 * DAY)
@@ -119,9 +118,8 @@ describe("SessionService.authenticate", () => {
   })
 
   test("returns session_expired after more than 30 days without use", async () => {
-    const { userService, sessionService, advance } = setup()
-    const signedUp = await userService.signUp({ ...credentials, source })
-    if (!signedUp.ok) throw new Error("unexpected")
+    const { signUpAndVerify, sessionService, advance } = setup()
+    const signedUp = await signUpAndVerify()
 
     advance(30 * DAY + 1)
 
@@ -131,10 +129,10 @@ describe("SessionService.authenticate", () => {
 
 describe("SessionService.logOut", () => {
   test("deletes only the named session", async () => {
-    const { userService, sessionService } = setup()
-    const first = await userService.signUp({ ...credentials, source })
+    const { signUpAndVerify, sessionService } = setup()
+    const first = await signUpAndVerify()
     const second = await sessionService.logIn(credentials)
-    if (!first.ok || !second.ok) throw new Error("unexpected")
+    if (!second.ok || second.status !== "signed_in") throw new Error("unexpected")
     const session = await sessionService.authenticate(first.token)
     if (!session.ok) throw new Error("unexpected")
 
@@ -146,31 +144,108 @@ describe("SessionService.logOut", () => {
 })
 
 describe("auth events logging", () => {
-  test("logs one line per event with the user id and never the email, password or token", async () => {
-    const { userService, sessionService } = setup()
+  test("logs one line per event with the user id and never the email, password, token or code", async () => {
+    const { signUpAndVerify, sessionService } = setup()
 
-    const signedUp = await userService.signUp({ ...credentials, source })
+    const signedUp = await signUpAndVerify()
     await sessionService.logIn({ email: "ada@example.com", password: "wrong horse" })
     await sessionService.logIn({ email: "nobody@example.com", password: "wrong horse" })
     const loggedIn = await sessionService.logIn(credentials)
-    if (!signedUp.ok || !loggedIn.ok) throw new Error("unexpected")
+    if (!loggedIn.ok || loggedIn.status !== "signed_in") throw new Error("unexpected")
     const session = await sessionService.authenticate(loggedIn.token)
     if (!session.ok) throw new Error("unexpected")
     await sessionService.logOut(session.session)
 
     const entries = loggedLines().map((line) => JSON.parse(line) as Record<string, string>)
     expect(entries.map((entry) => entry["message"])).toEqual([
+      "auth_verification_sent",
       "auth_sign_up",
+      "auth_verification_succeeded",
       "auth_log_in_failed",
       "auth_log_in_failed",
       "auth_log_in_succeeded",
       "auth_log_out",
     ])
     expect(entries[0]?.["user_id"]).toBe(session.session.userId)
-    expect(entries[2]?.["user_id"]).toBeUndefined()
+    expect(entries[4]?.["user_id"]).toBeUndefined()
     const everything = loggedLines().join("\n")
     for (const secret of ["ada@example.com", "nobody@example.com", "correct horse", "wrong horse", signedUp.token, loggedIn.token]) {
       expect(everything).not.toContain(secret)
     }
+  })
+})
+
+describe("SessionService.logIn for an unverified user", () => {
+  test("returns verification_required with a new token and emails a new code, only after the right password", async () => {
+    const { userService, sessionService, sentTo } = setup()
+    await userService.signUp({ ...credentials, source })
+
+    const wrong = await sessionService.logIn({ email: "ada@example.com", password: "wrong horse" })
+    expect(wrong).toEqual({ ok: false, code: "unauthenticated" })
+    expect(sentTo("ada@example.com")).toHaveLength(1)
+
+    const result = await sessionService.logIn(credentials)
+
+    expect(result).toMatchObject({ ok: true, status: "verification_required", email: "ada@example.com" })
+    expect(sentTo("ada@example.com")).toHaveLength(2)
+  })
+
+  test("settles the throttle ticket as a success: it leaks no in-flight slot and clears earlier typos", async () => {
+    const { userService, sessionService } = setup()
+    await userService.signUp({ ...credentials, source })
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await sessionService.logIn({ email: "ada@example.com", password: "wrong horse" })
+    }
+    expect(await sessionService.logIn(credentials)).toMatchObject({ status: "verification_required" })
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await sessionService.logIn({ email: "ada@example.com", password: "wrong horse" })
+    }
+
+    // 4 failures plus a leaked slot or an uncleared typo would block this fifth attempt.
+    expect(await sessionService.logIn(credentials)).toMatchObject({ ok: true, status: "verification_required" })
+  })
+
+  test("settles the ticket as a success when the send cap answers too_many_attempts", async () => {
+    const { userService, sessionService } = setup()
+    await userService.signUp({ ...credentials, source })
+    for (let attempt = 0; attempt < 4; attempt++) await sessionService.logIn(credentials)
+
+    expect(await sessionService.logIn(credentials)).toEqual({ ok: false, code: "too_many_attempts" })
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await sessionService.logIn({ email: "ada@example.com", password: "wrong horse" })
+    }
+
+    expect(await sessionService.logIn({ email: "ada@example.com", password: "wrong horse" })).toEqual({
+      ok: false,
+      code: "unauthenticated",
+    })
+  })
+})
+
+describe("SessionService.logIn racing a re-sign-up", () => {
+  test("the token it issues for the replaced password answers unauthenticated and the re-sign-up token still verifies", async () => {
+    const harness = setup()
+    await harness.userService.signUp({ ...credentials, source })
+    const find = harness.userRepository.findByEmail
+    let resignUp: Awaited<ReturnType<typeof harness.userService.signUp>> | undefined
+    Object.assign(harness.userRepository, {
+      findByEmail: async (email: string) => {
+        const stale = await find(email)
+        Object.assign(harness.userRepository, { findByEmail: find })
+        resignUp = await harness.userService.signUp({ email, password: "another one1", source })
+        return stale
+      },
+    })
+    const sentBefore = harness.sent.length
+
+    const loggedIn = await harness.sessionService.logIn(credentials)
+
+    if (!loggedIn.ok || loggedIn.status !== "verification_required") throw new Error("unexpected")
+    if (resignUp === undefined || !resignUp.ok) throw new Error("unexpected")
+    const resignUpCode = codeFrom(harness.sent[sentBefore])
+    const stale = await harness.sessionService.verify({ verificationToken: loggedIn.verificationToken, code: resignUpCode })
+    const current = await harness.sessionService.verify({ verificationToken: resignUp.verificationToken, code: resignUpCode })
+    expect(stale).toEqual({ ok: false, code: "unauthenticated" })
+    expect(current.ok).toBe(true)
   })
 })

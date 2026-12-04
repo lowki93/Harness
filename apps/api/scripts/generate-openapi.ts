@@ -6,8 +6,15 @@ const unused = () => {
 }
 const app = createApp({
   checkDatabase: async () => {},
-  userRepository: { create: unused, findByEmail: unused },
+  userRepository: {
+    create: unused,
+    findByEmail: unused,
+    findById: unused,
+    replaceUnverifiedPassword: unused,
+  },
   sessionRepository: { create: unused, findByTokenHash: unused, touch: unused, delete: unused },
+  emailVerificationRepository: { save: unused, replaceCode: unused, findByTokenHash: unused, consumeAttempt: unused, consumeAndVerify: unused, delete: unused },
+  mailer: { send: unused },
   now: () => new Date(),
   cookieSecure: true,
 })

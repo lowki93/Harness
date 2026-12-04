@@ -2,9 +2,15 @@ import Foundation
 
 /// Calls the auth endpoints and reports failures as `AuthError`: the repository never sees `APIError` (D56).
 protocol AuthNetworkService: Sendable {
-    func signUp(email: Email, password: Password) async throws(AuthError) -> Session
-    func logIn(email: Email, password: String) async throws(AuthError) -> Session
+    /// `201`: the user exists unverified and a code was emailed.
+    func signUp(email: Email, password: Password) async throws(AuthError) -> PendingVerification
+    /// `200` is a session, `202` is a code to enter first (D30).
+    func logIn(email: Email, password: String) async throws(AuthError) -> LogInResult
     func logOut() async throws(AuthError)
+    /// A stale token answers `401`, reported as `.signedOut` (D25).
+    func verify(token: String, code: VerificationCode) async throws(AuthError) -> Session
+    /// A stale token answers `401`, reported as `.signedOut` (D25).
+    func resendVerification(token: String) async throws(AuthError)
 }
 
 struct DefaultAuthNetworkService: AuthNetworkService {
@@ -16,12 +22,29 @@ struct DefaultAuthNetworkService: AuthNetworkService {
         self.decoder = decoder
     }
 
-    func signUp(email: Email, password: Password) async throws(AuthError) -> Session {
-        try await session(for: .signUp(email: email, password: password))
+    func signUp(email: Email, password: Password) async throws(AuthError) -> PendingVerification {
+        do {
+            let data = try await apiClient.send(AuthEndpoint.signUp(email: email, password: password))
+            return try decoder.decode(VerificationRequiredAPIModel.self, from: data).toModel()
+        } catch let error as APIError {
+            throw AuthError(error)
+        } catch {
+            throw .unexpected
+        }
     }
 
-    func logIn(email: Email, password: String) async throws(AuthError) -> Session {
-        try await session(for: .logIn(email: email, password: password))
+    func logIn(email: Email, password: String) async throws(AuthError) -> LogInResult {
+        do {
+            let response = try await apiClient.response(for: AuthEndpoint.logIn(email: email, password: password))
+            if response.statusCode == 202 {
+                return .verificationRequired(try decoder.decode(VerificationRequiredAPIModel.self, from: response.data).toModel())
+            }
+            return .session(try decoder.decode(SessionAPIModel.self, from: response.data).toModel())
+        } catch let error as APIError {
+            throw AuthError(error)
+        } catch {
+            throw .unexpected
+        }
     }
 
     func logOut() async throws(AuthError) {
@@ -31,17 +54,31 @@ struct DefaultAuthNetworkService: AuthNetworkService {
             throw AuthError(error)
         }
     }
-}
 
-private extension DefaultAuthNetworkService {
-    func session(for endpoint: AuthEndpoint) async throws(AuthError) -> Session {
+    func verify(token: String, code: VerificationCode) async throws(AuthError) -> Session {
         do {
-            let data = try await apiClient.send(endpoint)
+            let data = try await apiClient.send(AuthEndpoint.verify(token: token, code: code))
             return try decoder.decode(SessionAPIModel.self, from: data).toModel()
         } catch let error as APIError {
-            throw AuthError(error)
+            throw verificationError(error)
         } catch {
             throw .unexpected
         }
+    }
+
+    func resendVerification(token: String) async throws(AuthError) {
+        do {
+            _ = try await apiClient.send(AuthEndpoint.resendVerification(token: token))
+        } catch {
+            throw verificationError(error)
+        }
+    }
+}
+
+private extension DefaultAuthNetworkService {
+    /// On verify and resend a `401` means the token is stale, not that credentials are wrong: back to Log in (D25).
+    func verificationError(_ error: APIError) -> AuthError {
+        if case .httpStatus(401, _) = error { return .signedOut }
+        return AuthError(error)
     }
 }

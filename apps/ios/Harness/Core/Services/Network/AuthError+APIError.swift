@@ -10,6 +10,8 @@ extension AuthError {
         case .httpStatus(_, "too_many_attempts"): .tooManyAttempts
         case .httpStatus(_, "unauthenticated"): .invalidCredentials
         case .httpStatus(_, "session_expired"): .sessionExpired
+        case .httpStatus(_, "incorrect_code"): .incorrectCode
+        case .httpStatus(_, "code_expired"): .codeExpired
         case .httpStatus, .invalidURL, .invalidResponse: .unexpected
         }
     }

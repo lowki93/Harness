@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { createLogInThrottle, createThrottle } from "../../../src/identity/services/throttle"
+import { createLogInThrottle, createThrottle, createVerificationSendThrottle } from "../../../src/identity/services/throttle"
 
 const MINUTE = 60 * 1000
 
@@ -269,5 +269,33 @@ describe("createLogInThrottle", () => {
       }
       expect(checked).toBeGreaterThan(0)
     })
+  })
+})
+
+describe("createVerificationSendThrottle", () => {
+  const HOUR = 60 * MINUTE
+
+  test("blocks an email after 5 sends within an hour and not another email", () => {
+    const clock = createClock()
+    const throttle = createVerificationSendThrottle(clock.now)
+
+    for (let index = 0; index < 4; index++) throttle.record("ada@example.com")
+    expect(throttle.isBlocked("ada@example.com")).toBe(false)
+    throttle.record("ada@example.com")
+
+    expect(throttle.isBlocked("ada@example.com")).toBe(true)
+    expect(throttle.isBlocked("grace@example.com")).toBe(false)
+  })
+
+  test("lets an email send again once the hour has passed", () => {
+    const clock = createClock()
+    const throttle = createVerificationSendThrottle(clock.now)
+    for (let index = 0; index < 5; index++) throttle.record("ada@example.com")
+
+    clock.advance(HOUR - 1000)
+    expect(throttle.isBlocked("ada@example.com")).toBe(true)
+    clock.advance(2000)
+
+    expect(throttle.isBlocked("ada@example.com")).toBe(false)
   })
 })

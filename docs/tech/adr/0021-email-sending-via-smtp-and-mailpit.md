@@ -58,3 +58,4 @@ SMTP keeps the vendor swappable and Mailpit shows real emails locally without a 
 | 2026-12-03 | Created |
 | 2026-12-03 | Refined with the implementation decisions of the plan |
 | 2026-12-03 | The Mailpit values moved from apps/api/.env.example to the tracked apps/api/.env.development (ADR-0008 History) |
+| 2026-12-03 | [ADR-0022](0022-signup-email-verification-by-code.md) (sign-up email verification) is the first consumer of the mailer |

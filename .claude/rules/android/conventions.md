@@ -69,13 +69,13 @@ Under `app/src/main/java/com/harness/app/`:
 - `core/services/network/`: shared infrastructure (`Endpoint`, `HttpMethod`, `ApiConfiguration`, `HttpSession`, `UrlConnectionHttpSession`, `ApiClient`, `TokenProvider`, `ApiError`, `ErrorApiModel`, `AuthErrorMapping`). `core/services/network/<resource>/`: `<Resource>Endpoint`, `<Resource>NetworkService`, `<Resource>ApiModel` DTOs.
 - `core/services/storage/`: storage services (see Storage below).
 - `design/`: `tokens/` (`Color`, `Type`, `Shape`, `Spacing`, `Size`, `Radius`, `Stroke`, `Opacity`), `theme/` (`HarnessTheme`), `style/{button,focus,textfield,card}/` (defaults, focus ring, `cardBackground` / `bannerBackground` modifiers), `components/{brand,field,feedback,content,control}/` (stateless composables such as `PasswordField`), `formatter/` (error models to string resources, such as `AuthErrorFormatter`).
-- `screens/<name>/`: `<Name>Screen` and `<Name>ViewModel`, one package per screen (`login`, `signup`, `signedin`).
+- `screens/<name>/`: `<Name>Screen` and `<Name>ViewModel`, one package per screen (`login`, `signup`, `checkemail`, `signedin`).
 - `res/values/strings.xml` (English source) and `res/values-fr/strings.xml` (French).
 
 ### Navigation
 
 - No navigation-compose (D22). `RootScreen` switches on `RootViewModel.state` (`SessionState?`, `null` until loaded) between `AuthFlow` and `AppFlow`; signed-in and signed-out routes never share an enum (D59).
-- Routes are enums that carry no data (`AuthRoute { LogIn, SignUp }`, `AppRoute { Home }`). Data a screen needs comes from the state (the `User` of `SignedIn`) or a repository, never from a route.
+- Routes are enums that carry no data (`AuthRoute { LogIn, SignUp, CheckEmail }`, `AppRoute { Home }`). Data a screen needs comes from the state (the `User` of `SignedIn`) or a repository, never from a route.
 - Each flow owns a `Router<R>`: a state-driven back stack whose entries own a `ViewModelStore`, cleared on pop; `RoutingHost` shows the top entry and pops on system back. Each flow sits in a `ViewModelStoreScope`, cleared when the flow leaves (not on rotation), so a new sign-out starts from fresh view models. `ScopedViewModelStores` keeps one flow store at a time: asking for a key clears every other one.
 - View models that navigate receive a `Navigator<R>` (`push`, `pop`). They never navigate after log in, sign up or log out: the session state change swaps the root.
 - `RootViewModel` checks the session against `/v1/users/me` only when the first loaded state is signed in (a session restored at launch), and only once per process (`UserRepository.claimLaunchCheck()`), so a re-created activity does not check again.
@@ -83,7 +83,7 @@ Under `app/src/main/java/com/harness/app/`:
 ### Screens
 
 - A screen composable takes only its ViewModel (`LogInScreen(viewModel)`). The flow builds it with `viewModel { dependencies.make<Name>ViewModel(...) }`.
-- View models expose one immutable UI state `data class` through `StateFlow` (conventions 4), exposing the error models (`AuthError?` for the banner, `CredentialsError?` per field), never text. A UI state holding a typed password overrides `toString()` to redact it. `AuthErrorFormatter` formats both (`AuthError` with a `LogIn` / `SignUp` context) and returns a `StringMessage` (resource id + format args) resolved in Compose with `stringResource(message)`.
+- View models expose one immutable UI state `data class` through `StateFlow` (conventions 4), exposing the error models (`AuthError?` for the banner, `CredentialsError?` per field), never text. A UI state holding a typed password overrides `toString()` to redact it. `AuthErrorFormatter` formats both (`AuthError` with a `LogIn` / `SignUp` / `Verify` context) and returns a `StringMessage` (resource id + format args) resolved in Compose with `stringResource(message)`.
 - Below the screen, composables are stateless (conventions 5). UI-only state (password visibility, focus) is remembered in the screen and passed down.
 - Accessibility and UX: labelled fields, IME Next/Done, autofill `ContentType` (`Username`, `Password`, `NewPassword`), show/hide password, error lines in a polite live region, submit disabled with a progress indicator while sending, edge-to-edge insets.
 
@@ -106,7 +106,7 @@ Under `app/src/main/java/com/harness/app/`:
 
 ### ApiClient
 
-- `suspend fun send(endpoint: Endpoint): ByteArray` returns the raw body on 2xx.
+- `suspend fun sendForResponse(endpoint: Endpoint): HttpResponse` (`statusCode` and `body`) is the requirement; use it when the status carries meaning (log in: `200` session, `202` verification required). `suspend fun send(endpoint: Endpoint): ByteArray` returns only the raw body on 2xx.
 - For authenticated endpoints it asks its `TokenProvider` and sets `Authorization: Bearer <token>`; no token sends the request without it (the server answers 401); an unreadable token fails with `Transport` and sends nothing. A hand-set `Authorization` header is dropped.
 - Failures are a typed `sealed class ApiError : Exception`: `InvalidUrl`, `HttpStatus(code, errorCode)` (`errorCode` decoded from the `{code}` body, `null` without one), `Transport(cause)`. `CancellationException` is always rethrown.
 - `UrlConnectionHttpSession` is the only `HttpURLConnection` user: 10 s timeouts, headers and body, `useCaches = false`, `errorStream` on non-2xx, disconnects in `finally`, runs on the injected dispatcher.
@@ -125,7 +125,7 @@ Under `app/src/main/java/com/harness/app/`:
 ### Repository
 
 - `interface <Domain>Repository` plus `Default<Domain>Repository`; business rules only.
-- `AuthRepository`: `signUp(Email, Password)`, `logIn(Email, String)` save the session with the generation read before the request (a stale response is dropped) and return `Unit`; `logOut()` calls the API when a session exists, then always clears, in a `finally` under `NonCancellable` so a cancelled caller still clears.
+- `AuthRepository`: `signUp(Email, Password)`, `logIn(Email, String)` save the session with the generation read before the request (a stale response is dropped) and return an `AuthOutcome` (`SignedIn` or `VerificationRequired(email)`; `signUp` never saves a session, `VerificationRequired` keeps the `PendingVerification` in memory, exposed as `pendingVerification`); `verify(VerificationCode)` saves the session and `resendVerification()` sends a new code, both throwing `AuthError.SignedOut` and dropping the pending verification when its token is stale; `logOut()` calls the API when a session exists, then always clears, in a `finally` under `NonCancellable` so a cancelled caller still clears.
 - `UserRepository`: `sessionStates()`, `refreshCurrentUser()` (401 `session_expired` clears and records `SignOutReason.SessionExpired` before the clear publishes, rolled back when nothing was cleared; other 401 clears silently; transport and read errors keep the session), `consumeSignOutReason()` (once).
 - Each view model receives only the repositories it needs; view models never talk to services or the `ApiClient`.
 

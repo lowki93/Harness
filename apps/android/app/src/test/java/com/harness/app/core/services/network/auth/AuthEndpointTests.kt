@@ -2,6 +2,7 @@ package com.harness.app.core.services.network.auth
 
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.HttpMethod
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -77,6 +78,54 @@ class AuthEndpointTests {
             assertNull(endpoint.body)
             assertTrue(endpoint.headers.isEmpty())
             assertTrue(endpoint.requiresAuthentication)
+        }
+    }
+
+    class Verify {
+        private val endpoint = AuthEndpoint.Verify("vtok_abc123", VerificationCode.parse("123456")!!)
+
+        @Test
+        fun givenVerify_thenPostsTheTokenAndTheCodeToV1() {
+            assertEquals("/v1/auth/verify", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertEquals(
+                JsonObject(mapOf("verificationToken" to JsonPrimitive("vtok_abc123"), "code" to JsonPrimitive("123456"))),
+                endpoint.jsonBody(),
+            )
+        }
+
+        @Test
+        fun givenVerify_thenIsPublic() {
+            assertFalse(endpoint.requiresAuthentication)
+            assertTrue(endpoint.headers.isEmpty())
+        }
+
+        @Test
+        fun givenVerify_whenPrinted_thenHidesTheTokenAndTheCode() {
+            assertFalse(endpoint.toString().contains("vtok_abc123"))
+            assertFalse(endpoint.toString().contains("123456"))
+        }
+    }
+
+    class ResendVerification {
+        private val endpoint = AuthEndpoint.ResendVerification("vtok_abc123")
+
+        @Test
+        fun givenResend_thenPostsTheTokenToV1() {
+            assertEquals("/v1/auth/verification/resend", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertEquals(JsonObject(mapOf("verificationToken" to JsonPrimitive("vtok_abc123"))), endpoint.jsonBody())
+        }
+
+        @Test
+        fun givenResend_thenIsPublic() {
+            assertFalse(endpoint.requiresAuthentication)
+            assertTrue(endpoint.headers.isEmpty())
+        }
+
+        @Test
+        fun givenResend_whenPrinted_thenHidesTheToken() {
+            assertFalse(endpoint.toString().contains("vtok_abc123"))
         }
     }
 }

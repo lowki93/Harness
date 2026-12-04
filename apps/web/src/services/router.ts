@@ -1,11 +1,13 @@
 import type { MouseEvent } from "react"
 import { useSyncExternalStore } from "react"
 
-export type Route = "/login" | "/signup" | "/"
+export type Route = "/login" | "/signup" | "/verify" | "/"
 
-// Hand-rolled pathname routing (D19). Signed in: only "/" exists; signed out: "/login" and "/signup" (D16, D30).
-export const resolveRoute = (pathname: string, signedIn: boolean): Route => {
+// Hand-rolled pathname routing (D19). Signed in: only "/" exists; signed out: "/login" and "/signup",
+// plus "/verify" while a verification is pending in memory (D16, D26, D30).
+export const resolveRoute = (pathname: string, signedIn: boolean, verifying: boolean): Route => {
   if (signedIn) return "/"
+  if (pathname === "/verify" && verifying) return "/verify"
   return pathname === "/signup" ? "/signup" : "/login"
 }
 

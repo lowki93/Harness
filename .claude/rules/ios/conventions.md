@@ -37,7 +37,7 @@ Swift and SwiftUI coding rules for the iOS app in `apps/ios/` (iOS 18, Swift 6).
 All app navigation uses the SwiftRouting library (https://github.com/lowki93/swift-routing).
 
 - Routes are `Route` enums.
-- Two flows, each with its own `RoutingView` and route enum: `AuthFlow` (`AuthRoute { logIn, signUp }`, `App/Auth/`) and `AppFlow` (`AppRoute { home }`, `App/Main/`). Signed-in and signed-out routes never share an enum (D59).
+- Two flows, each with its own `RoutingView` and route enum: `AuthFlow` (`AuthRoute { logIn, signUp, checkEmail }`, `App/Auth/`) and `AppFlow` (`AppRoute { home }`, `App/Main/`). Signed-in and signed-out routes never share an enum (D59).
 - `RootScreen` switches between the flows on `RootViewModel.state` (`SessionState`, `nil` until the first value), which follows `UserRepository.sessionStates()`. View models never navigate after log in, sign up or log out: the state change swaps the root.
 - Inside a flow, `RoutingView` sits at the root of its hierarchy.
 - `Router` performs push and present.
@@ -83,7 +83,7 @@ The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders
 
 ### APIClient
 
-- `send(_ endpoint: some Endpoint) async throws(APIError) -> Data` returns the raw body on 2xx.
+- `response(for _ endpoint: some Endpoint) async throws(APIError) -> APIResponse` (`data` and `statusCode`) is the requirement; use it when the status carries meaning (log in: `200` session, `202` verification required). `send(_ endpoint: some Endpoint) async throws(APIError) -> Data` is the extension that returns only the raw body on 2xx.
 - When `endpoint.requiresAuthentication`, the client asks its injected `TokenProvider` and sets `Authorization: Bearer <token>`; no token means the request goes without the header and the server answers 401. A token that cannot be read fails with `.transport` and sends nothing, so an unreadable store never looks like a rejected session.
 - No decoding in the client. Failures are typed `APIError`: `.invalidURL`, `.invalidResponse`, `.httpStatus(Int, code: String?)` (`code` is decoded from the `{code}` error body, nil when absent), `.transport(URLError)` (`CancellationError` maps to `.transport(URLError(.cancelled))`).
 
@@ -103,7 +103,7 @@ The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders
 
 - `protocol <Domain>Repository: Sendable` plus `Default<Domain>Repository`.
 - Never references `APIError`: it receives domain errors from the services and keeps only business logic (session save and clear, late-verification guard).
-- Auth is split in two (D57): `AuthRepository` holds the actions (`signUp` and `logIn` save the session and return nothing, `logOut` always clears); `UserRepository` owns the current user (`sessionStates()` from storage, whose first state falls back to the stored email on a Keychain read error; the Signed in view model takes the `User` of the signed-in state, passed down the environment by `AppFlowScreen`; `refreshCurrentUser()` via `GET /v1/users/me`, which clears the session on 401 unless it changed since the call started). Each view model receives only the repository it needs.
+- Auth is split in two (D57): `AuthRepository` holds the actions (`signUp` and `logIn` return an `AuthOutcome` (`signedIn` or `verificationRequired(email:)`); `logIn` saves the session on `signedIn`, `signUp` never does; `verificationRequired` keeps the `PendingVerification` in memory, read through `pendingEmail()`; `verify(code:)` saves the session and `resendVerification()` sends a new code, both throwing `.signedOut` and dropping the pending verification when its token is stale; `logOut` always clears); `UserRepository` owns the current user (`sessionStates()` from storage, whose first state falls back to the stored email on a Keychain read error; the Signed in view model takes the `User` of the signed-in state, passed down the environment by `AppFlowScreen`; `refreshCurrentUser()` via `GET /v1/users/me`, which clears the session on 401 unless it changed since the call started). Each view model receives only the repository it needs.
 - The generation guard lives in the session storage actor (`generation()`, `clear(ifGenerationIs:)`), so both repositories share it without sharing an instance. A refresh that ends the session as expired records a `SignOutReason` (in memory) that Log in reads once through `consumeSignOutReason()` (D58); `AppRoute.logIn` carries nothing.
 - Aggregates one or more network and storage services behind one facade for view models, and owns business rules (dedupe, limits, caching).
 - Make it an `actor` when it holds mutable state.

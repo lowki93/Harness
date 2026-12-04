@@ -23,6 +23,26 @@ struct DefaultAPIClientTests {
             #expect(received == body)
         }
 
+        @Test static func givenAcceptedResponse_whenResponse_thenExposesTheStatusAndTheBody() async throws {
+            let body = Data(#"{"verificationToken":"vt_abc123"}"#.utf8)
+            let session = HTTPSessionMock(statusCode: 202, body: body)
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            let response = try await sut.response(for: TestEndpoint())
+
+            #expect(response.statusCode == 202)
+            #expect(response.data == body)
+        }
+
+        @Test static func givenFailureStatus_whenResponse_thenStillThrowsHTTPStatus() async {
+            let session = HTTPSessionMock(statusCode: 400, body: try! Fixture.data("error-incorrect-code"))
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            await #expect(throws: APIError.httpStatus(400, code: "incorrect_code")) {
+                _ = try await sut.response(for: TestEndpoint())
+            }
+        }
+
         @Test static func givenEndpoint_whenSend_thenRequestHasURLAndMethod() async throws {
             let session = HTTPSessionMock(statusCode: 200)
             let sut = DefaultAPIClientTests.makeSUT(session: session)

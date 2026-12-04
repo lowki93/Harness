@@ -43,6 +43,7 @@ export const describeUserRepositoryContract = (name: string, createRepository: (
           id: created === "email_taken" ? "" : created.id,
           email,
           passwordHash: "secret-hash",
+          verified: false,
         })
       })
 
@@ -50,6 +51,35 @@ export const describeUserRepositoryContract = (name: string, createRepository: (
         const repository = createRepository()
 
         expect(await repository.findByEmail(uniqueEmail())).toBeUndefined()
+      })
+    })
+
+    describe("findById", () => {
+      test("returns the user with its password hash and unverified state", async () => {
+        const repository = createRepository()
+        const email = uniqueEmail()
+        const created = await repository.create({ email, passwordHash: "secret-hash", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+
+        expect(await repository.findById(id)).toEqual({ id, email, passwordHash: "secret-hash", verified: false })
+      })
+
+      test("returns undefined for an unknown id", async () => {
+        expect(await createRepository().findById(randomUUID())).toBeUndefined()
+      })
+    })
+
+    describe("replaceUnverifiedPassword", () => {
+      test("replaces the password of an unverified user and keeps its id", async () => {
+        const repository = createRepository()
+        const email = uniqueEmail()
+        const created = await repository.create({ email, passwordHash: "old-hash", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+
+        const updated = await repository.replaceUnverifiedPassword({ id, passwordHash: "new-hash" })
+
+        expect(updated).toBe(true)
+        expect(await repository.findByEmail(email)).toEqual({ id, email, passwordHash: "new-hash", verified: false })
       })
     })
   })

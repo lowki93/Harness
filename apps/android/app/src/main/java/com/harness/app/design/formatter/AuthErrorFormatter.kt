@@ -9,7 +9,7 @@ import com.harness.app.core.model.Password
 internal object AuthErrorFormatter {
 
     /** Screen the error is shown on; `InvalidInput` reads differently on each. */
-    enum class Context { LogIn, SignUp }
+    enum class Context { LogIn, SignUp, Verify }
 
     /** Errors that cannot happen on the screen (an expired session while signing up) read as unexpected. */
     fun message(error: AuthError, context: Context): StringMessage = StringMessage(
@@ -19,15 +19,23 @@ internal object AuthErrorFormatter {
                 AuthError.InvalidCredentials -> R.string.auth_error_incorrect_credentials
                 AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
                 AuthError.SessionExpired -> R.string.auth_error_session_expired
-                AuthError.EmailTaken, AuthError.SignedOut, AuthError.Transport, AuthError.Unexpected ->
-                    R.string.auth_error_unexpected
+                AuthError.EmailTaken, AuthError.SignedOut, AuthError.Transport, AuthError.Unexpected,
+                AuthError.IncorrectCode, AuthError.CodeExpired -> R.string.auth_error_unexpected
             }
             Context.SignUp -> when (error) {
                 AuthError.InvalidInput -> R.string.auth_error_sign_up_invalid_input
                 AuthError.EmailTaken -> R.string.auth_error_email_taken
                 AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
                 AuthError.InvalidCredentials, AuthError.SessionExpired, AuthError.SignedOut,
-                AuthError.Transport, AuthError.Unexpected -> R.string.auth_error_unexpected
+                AuthError.Transport, AuthError.Unexpected, AuthError.IncorrectCode, AuthError.CodeExpired ->
+                    R.string.auth_error_unexpected
+            }
+            Context.Verify -> when (error) {
+                AuthError.IncorrectCode -> R.string.auth_error_incorrect_code
+                AuthError.CodeExpired -> R.string.auth_error_code_expired
+                AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
+                AuthError.InvalidInput, AuthError.EmailTaken, AuthError.InvalidCredentials, AuthError.SessionExpired,
+                AuthError.SignedOut, AuthError.Transport, AuthError.Unexpected -> R.string.auth_error_unexpected
             }
         },
     )

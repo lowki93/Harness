@@ -6,19 +6,32 @@ struct AuthRepositoryTests {
     private static let stored = Session(token: "tok_abc123", email: "ada@example.com")
 
     enum SignUp {
-        @Test static func givenSuccess_whenSignUp_thenStoresTheSession() async throws {
+        @Test static func givenCodeSent_whenSignUp_thenReturnsVerificationRequiredAndStoresNoSession() async throws {
             let service = AuthNetworkServiceMock()
             let storage = SessionStorageMock()
             let sut = DefaultAuthRepository(networkService: service, storage: storage)
 
-            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+            let outcome = try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
 
-            #expect(await storage.session == AuthRepositoryTests.stored)
+            #expect(outcome == .verificationRequired(email: "ada@example.com"))
+            #expect(await storage.session == nil)
             #expect(await service.calls == [.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))])
         }
 
-        @Test static func givenServiceFailure_whenSignUp_thenRethrowsAndStoresNothing() async {
-            let service = AuthNetworkServiceMock(sessionResult: .failure(.emailTaken))
+        @Test static func givenCodeSent_whenSignUp_thenKeepsThePendingVerificationInMemoryOnly() async throws {
+            let keychain = TokenKeychainFake()
+            let storage = KeychainSessionStorage(keychain: keychain, suiteName: "harness.tests.\(UUID().uuidString)")
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            #expect(await sut.pendingEmail() == "ada@example.com")
+            #expect(try await storage.load() == nil)
+            #expect(try keychain.token() == nil)
+        }
+
+        @Test static func givenServiceFailure_whenSignUp_thenRethrowsAndKeepsNothing() async {
+            let service = AuthNetworkServiceMock(signUpResult: .failure(.emailTaken))
             let storage = SessionStorageMock()
             let sut = DefaultAuthRepository(networkService: service, storage: storage)
 
@@ -26,28 +39,52 @@ struct AuthRepositoryTests {
                 try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
             }
             #expect(await storage.session == nil)
-        }
-
-        @Test static func givenStorageFailure_whenSignUp_thenThrowsUnexpected() async {
-            let storage = SessionStorageMock(saveError: URLError(.cannotWriteToFile))
-            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
-
-            await #expect(throws: AuthError.unexpected) {
-                try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
-            }
+            #expect(await sut.pendingEmail() == nil)
         }
     }
 
     enum LogIn {
-        @Test static func givenSuccess_whenLogIn_thenStoresTheSession() async throws {
+        @Test static func givenSession_whenLogIn_thenStoresTheSessionAndReturnsSignedIn() async throws {
             let service = AuthNetworkServiceMock()
             let storage = SessionStorageMock()
             let sut = DefaultAuthRepository(networkService: service, storage: storage)
 
-            try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+            let outcome = try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
 
+            #expect(outcome == .signedIn)
             #expect(await storage.session == AuthRepositoryTests.stored)
             #expect(await service.calls == [.logIn(email: .fixture("a@b.co"), password: "secret123")])
+        }
+
+        @Test static func givenUnverifiedUser_whenLogIn_thenReturnsVerificationRequiredAndStoresNoSession() async throws {
+            let pending = PendingVerification(email: "ada@example.com", token: "vt_new")
+            let service = AuthNetworkServiceMock(logInResult: .success(.verificationRequired(pending)))
+            let storage = SessionStorageMock()
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+
+            let outcome = try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+
+            #expect(outcome == .verificationRequired(email: "ada@example.com"))
+            #expect(await storage.session == nil)
+            #expect(await sut.pendingEmail() == "ada@example.com")
+        }
+
+        @Test static func givenPendingVerification_whenLogInSucceeds_thenForgetsIt() async throws {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+
+            #expect(await sut.pendingEmail() == nil)
+        }
+
+        @Test static func givenStorageFailure_whenLogIn_thenThrowsUnexpected() async {
+            let storage = SessionStorageMock(saveError: URLError(.cannotWriteToFile))
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+
+            await #expect(throws: AuthError.unexpected) {
+                try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+            }
         }
 
         @Test static func givenWrongCredentials_whenLogIn_thenThrowsInvalidCredentialsAndStoresNothing() async {
@@ -68,6 +105,130 @@ struct AuthRepositoryTests {
             await #expect(throws: AuthError.tooManyAttempts) {
                 try await sut.logIn(email: .fixture("a@b.co"), password: "bad")
             }
+        }
+    }
+
+    enum Pending {
+        @Test static func givenNewRepository_whenAskedForThePendingEmail_thenThereIsNone() async {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+
+            #expect(await sut.pendingEmail() == nil)
+        }
+
+        @Test static func givenPendingVerificationOfAnOldInstance_whenAppIsRelaunched_thenTheNewInstanceHasNone() async throws {
+            let old = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            try await old.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            let relaunched = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+
+            #expect(await old.pendingEmail() == "ada@example.com")
+            #expect(await relaunched.pendingEmail() == nil)
+        }
+    }
+
+    enum Verify {
+        private static let code = VerificationCode("482971")!
+
+        @Test static func givenPendingVerification_whenVerify_thenSavesTheSessionAndForgetsThePending() async throws {
+            let service = AuthNetworkServiceMock()
+            let storage = SessionStorageMock()
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            try await sut.verify(code: code)
+
+            #expect(await storage.session == AuthRepositoryTests.stored)
+            #expect(await service.calls.last == .verify(token: "vt_abc123", code: code))
+            #expect(await sut.pendingEmail() == nil)
+        }
+
+        @Test static func givenNoPendingVerification_whenVerify_thenThrowsSignedOutWithoutACall() async {
+            let service = AuthNetworkServiceMock()
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+
+            await #expect(throws: AuthError.signedOut) {
+                try await sut.verify(code: code)
+            }
+            #expect(await service.calls.isEmpty)
+        }
+
+        @Test(arguments: [AuthError.incorrectCode, .codeExpired, .tooManyAttempts, .transport, .unexpected])
+        static func givenRetryableFailure_whenVerify_thenRethrowsAndKeepsThePending(error: AuthError) async throws {
+            let storage = SessionStorageMock()
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(sessionResult: .failure(error)), storage: storage)
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            await #expect(throws: error) {
+                try await sut.verify(code: code)
+            }
+            #expect(await sut.pendingEmail() == "ada@example.com")
+            #expect(await storage.session == nil)
+        }
+
+        @Test static func givenStaleToken_whenVerify_thenClearsThePendingAndRethrowsSignedOut() async throws {
+            let service = AuthNetworkServiceMock(sessionResult: .failure(.signedOut))
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            await #expect(throws: AuthError.signedOut) {
+                try await sut.verify(code: code)
+            }
+            #expect(await sut.pendingEmail() == nil)
+        }
+
+        @Test static func givenStorageFailure_whenVerify_thenThrowsUnexpected() async throws {
+            let storage = SessionStorageMock(saveError: URLError(.cannotWriteToFile))
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: storage)
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            await #expect(throws: AuthError.unexpected) {
+                try await sut.verify(code: code)
+            }
+        }
+    }
+
+    enum Resend {
+        @Test static func givenPendingVerification_whenResend_thenCallsTheServiceWithTheToken() async throws {
+            let service = AuthNetworkServiceMock()
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            try await sut.resendVerification()
+
+            #expect(await service.calls.last == .resendVerification(token: "vt_abc123"))
+            #expect(await sut.pendingEmail() == "ada@example.com")
+        }
+
+        @Test static func givenNoPendingVerification_whenResend_thenThrowsSignedOutWithoutACall() async {
+            let service = AuthNetworkServiceMock()
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+
+            await #expect(throws: AuthError.signedOut) {
+                try await sut.resendVerification()
+            }
+            #expect(await service.calls.isEmpty)
+        }
+
+        @Test static func givenStaleToken_whenResend_thenClearsThePendingAndRethrowsSignedOut() async throws {
+            let service = AuthNetworkServiceMock(resendResult: .failure(.signedOut))
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            await #expect(throws: AuthError.signedOut) {
+                try await sut.resendVerification()
+            }
+            #expect(await sut.pendingEmail() == nil)
+        }
+
+        @Test static func givenThrottled_whenResend_thenRethrowsAndKeepsThePending() async throws {
+            let service = AuthNetworkServiceMock(resendResult: .failure(.tooManyAttempts))
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            await #expect(throws: AuthError.tooManyAttempts) {
+                try await sut.resendVerification()
+            }
+            #expect(await sut.pendingEmail() == "ada@example.com")
         }
     }
 

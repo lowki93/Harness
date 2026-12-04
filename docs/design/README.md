@@ -7,7 +7,7 @@ The cross-platform design system of the web, iOS and Android apps: tokens, compo
 | What | Where |
 |---|---|
 | Reference mockup canvas | https://claude.ai/artifact/JCN2fvfmbcPzXh4cfnVVHs |
-| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (16 files) |
+| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (19 files) |
 | Icon master | [icon.svg](icon.svg): dark-tile `H_` monogram, 1024 viewBox, shapes only (no font) |
 
 To change the design, edit the files in `mockups/`, then republish them to the canvas as the canvas's `project/` files (Artifact tool, same URL). Commit the sources with the change.
@@ -41,6 +41,7 @@ Type (system sans and system mono only, no downloaded fonts):
 | Body | 16 / regular | Text, field values, buttons |
 | Label | 13 / regular | Field labels, hints, errors, links |
 | Mono | 15 / regular, system mono | Email, details, status |
+| Code | 24 / regular, system mono | Verification code digits (CodeField) |
 
 Spacing, radius, sizes:
 
@@ -49,10 +50,11 @@ Spacing, radius, sizes:
 | Spacing scale | 4 · 8 · 12 · 16 · 24 · 32 |
 | Radius | sm 8 · md 12 · lg 20 (controls and small monogram sm, cards md, large monogram lg) |
 | Field height | 48 |
+| Code box (CodeField) | 48 wide × 56 high; the 56 is the `codeBox` size |
 | Button height (primary and secondary) | 52 |
 | Minimum target | 44 pt (iOS) · 48 dp (Android) · 44 px (web) |
 | Focus ring | 2 px accent, 2 px offset, on every interactive element |
-| Web token names | Numeric groups are value-only scales, no component names: `--space-xxs…xl` (4–32), `--size-xxxs…xxxl` (8, 16, 20, 32, 40, 44, 48, 52, 88), `--radius-sm/md/lg` (8, 12, 20), `--stroke-xs/sm/md` (1, 1.5, 2), `--opacity-sm/md/lg` (0.4, 0.5, 0.85). Colours and type stay role-named. |
+| Web token names | Numeric groups are value-only scales, no component names: `--space-xxs…xl` (4–32), `--size-xxxs…xxxl` (8, 16, 20, 32, 40, 44, 48, 52, 88), `--size-code-box` (56, the CodeField box height, a named size outside the value-only scale; iOS `Size.codeBox`, Android `Size.CodeBox`), `--radius-sm/md/lg` (8, 12, 20), `--stroke-xs/sm/md` (1, 1.5, 2), `--opacity-sm/md/lg` (0.4, 0.5, 0.85). Colours and type stay role-named. |
 
 Monogram (`H_`, mono 600, accent):
 
@@ -69,6 +71,7 @@ Monogram (`H_`, mono 600, accent):
 | BrandHeader | Monogram + title (+ subtitle) | all |
 | TextField | default, focused, filled, error, disabled | all |
 | PasswordField | TextField + show/hide eye button ("Show password" / "Hide password"), masked by default | all |
+| CodeField | six 48×56 boxes, one digit each, `code` style (mono 24), no visible label; states default, active (accent border and caret), filled, error (all six danger-bordered), disabled; one hidden real input named "Verification code" with one-time-code autofill, paste of the whole code and backspace to the previous box; boxes hidden from assistive tech | all |
 | FieldError | message under a field, field marked invalid | all |
 | FieldHint | helper text under a field (password: "8 to 128 characters") | all |
 | ErrorBanner | form-level error, announced (alert / polite live region) | all |
@@ -97,5 +100,5 @@ Screens only compose components and never hard-code a colour or size.
 | Rule | Detail |
 |---|---|
 | Token sync | Tokens are mirrored by hand on each platform (ADR-0019, D23). Change this README and the mockup first, then the three places. Add a generator if they drift. |
-| Contrast | WCAG AA in light and dark: text 4.5:1, large text and UI boundaries 3:1. Verified pairs: text, text-secondary, text-muted on background / surface; on-accent on accent; danger on danger-bg; border-field on field and background; accent on background. A new pair must be checked before use. |
+| Contrast | WCAG AA in light and dark: text 4.5:1, large text and UI boundaries 3:1. Verified pairs: text, text-secondary, text-muted on background / surface; on-accent on accent; danger on danger-bg; border-field on field and background; accent on background; CodeField box borders (accent and danger on field) and `code` text on field. A new pair must be checked before use. |
 | Verification | Each redesign PR attaches light and dark screenshots of the screens it changes (D24). No UI or snapshot test infrastructure; behaviour stays in web page tests and native ViewModel tests. |
