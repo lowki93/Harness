@@ -1,9 +1,14 @@
 package com.harness.app.core.repository
 
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.ChangeStatus
+import com.harness.app.core.model.Email
+import com.harness.app.core.model.Password
+import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.User
+import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.user.UserNetworkService
 import com.harness.app.core.services.storage.SessionStorage
 import java.util.concurrent.atomic.AtomicBoolean
@@ -31,6 +36,30 @@ internal interface UserRepository {
      * (D60). A later activity in the same process gets `false`, so it never checks the session again.
      */
     suspend fun claimLaunchCheck(): Boolean
+
+    /**
+     * The new email a code was sent to, which the Confirm email screen completes: in memory only, so a new process
+     * has none (D18). One at a time: a new request replaces it.
+     */
+    val pendingEmailChange: String?
+
+    /** Throws [AuthError] only. Other sessions are revoked by the API; this one stays signed in. */
+    suspend fun changePassword(currentPassword: String, newPassword: Password)
+
+    /** Sends a code to [newEmail] and keeps it pending. */
+    suspend fun requestEmailChange(newEmail: Email, currentPassword: String)
+
+    /** Saves the session with the same token and the new email, so the session state shows it everywhere (D14, D27). */
+    suspend fun confirmEmailChange(code: VerificationCode)
+
+    /** Sends a new code to the pending email; the pending change is kept. */
+    suspend fun resendEmailChange()
+
+    /** Drops the pending change on this device only (D18). */
+    fun cancelEmailChange()
+
+    /** What the last change achieved, once: the next call returns `null` (D27). */
+    suspend fun consumeChangeStatus(): ChangeStatus?
 }
 
 internal class DefaultUserRepository(
@@ -43,6 +72,13 @@ internal class DefaultUserRepository(
 
     /** Kept in memory only: it is not a stored fact, just a message for the next Log in screen. */
     private var signOutReason: SignOutReason? = null
+
+    @Volatile
+    override var pendingEmailChange: String? = null
+        private set
+
+    /** Guarded by [mutex], like [signOutReason]. */
+    private var changeStatus: ChangeStatus? = null
 
     /** One repository per process (`AppDependencies`), so this outlives every activity. */
     private val isLaunchClaimed = AtomicBoolean(false)
@@ -76,6 +112,49 @@ internal class DefaultUserRepository(
 
     override suspend fun claimLaunchCheck(): Boolean = !isLaunchClaimed.getAndSet(true)
 
+    override suspend fun changePassword(currentPassword: String, newPassword: Password) {
+        guarded { networkService.changePassword(currentPassword, newPassword) }
+        recordStatus(ChangeStatus.PasswordChanged)
+    }
+
+    override suspend fun requestEmailChange(newEmail: Email, currentPassword: String) {
+        guarded { networkService.requestEmailChange(newEmail, currentPassword) }
+        pendingEmailChange = newEmail.value
+    }
+
+    override suspend fun confirmEmailChange(code: VerificationCode) {
+        val startedAt = storage.generation()
+        val user = guarded(startedAt) { networkService.confirmEmailChange(code) }
+        val stored = try {
+            storage.load()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw AuthError.Unexpected
+        } ?: throw AuthError.SignedOut
+        // Dropped when the session changed meanwhile (D16): a stale answer never touches another session.
+        val saved = try {
+            storage.save(Session(token = stored.token, email = user.email), ifGenerationIs = startedAt)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            throw AuthError.Unexpected
+        }
+        if (!saved) return
+        pendingEmailChange = null
+        recordStatus(ChangeStatus.EmailChanged)
+    }
+
+    override suspend fun resendEmailChange() = guarded { networkService.resendEmailChange() }
+
+    override fun cancelEmailChange() {
+        pendingEmailChange = null
+    }
+
+    override suspend fun consumeChangeStatus(): ChangeStatus? = mutex.withLock {
+        changeStatus.also { changeStatus = null }
+    }
+
     override suspend fun consumeSignOutReason(): SignOutReason? = mutex.withLock {
         signOutReason.also { signOutReason = null }
     }
@@ -88,5 +167,23 @@ internal class DefaultUserRepository(
         val previous = signOutReason
         if (reason != null) signOutReason = reason
         if (!storage.clear(ifGenerationIs = generation)) signOutReason = previous
+    }
+
+    private suspend fun recordStatus(status: ChangeStatus) = mutex.withLock { changeStatus = status }
+
+    /** A rejected session ends the session exactly like a refresh does (D16, D19); any other failure keeps it. */
+    private suspend fun <T> guarded(startedAt: Int? = null, request: suspend () -> T): T {
+        val generation = startedAt ?: storage.generation()
+        try {
+            return request()
+        } catch (error: AuthError) {
+            when (error) {
+                AuthError.SessionExpired -> endSession(generation, SignOutReason.SessionExpired)
+                AuthError.SignedOut -> endSession(generation, reason = null)
+                else -> Unit
+            }
+            if (error == AuthError.SessionExpired || error == AuthError.SignedOut) pendingEmailChange = null
+            throw error
+        }
     }
 }

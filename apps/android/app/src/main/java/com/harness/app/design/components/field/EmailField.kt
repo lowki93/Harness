@@ -30,11 +30,12 @@ internal fun EmailField(
     onValueChange: (String) -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    label: String = stringResource(R.string.auth_email),
     isError: Boolean = false,
     supportingText: (@Composable () -> Unit)? = null,
     onBlur: () -> Unit = {},
 ) {
-    LabeledField(label = stringResource(R.string.auth_email), modifier = modifier) { labelled ->
+    LabeledField(label = label, modifier = modifier) { labelled ->
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,

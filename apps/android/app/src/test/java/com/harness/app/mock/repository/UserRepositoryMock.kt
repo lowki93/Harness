@@ -1,22 +1,46 @@
 package com.harness.app.mock.repository
 
+import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.ChangeStatus
+import com.harness.app.core.model.Email
+import com.harness.app.core.model.Password
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.User
+import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.repository.UserRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** A session state the test drives through [states], a fixed refresh result, and a one-shot sign-out reason. */
+/**
+ * A session state the test drives through [states], a fixed refresh result, a one-shot sign-out reason and change status.
+ * Every change action is recorded in [calls] and fails with [actionError] when set; [gate] keeps one in flight.
+ * A request sets the pending change and a confirm clears it, like the real repository.
+ */
 internal class UserRepositoryMock(
     initial: SessionState? = SessionState.SignedOut,
     private val refreshResult: Result<User> = Result.success(User("ada@example.com")),
     private var signOutReason: SignOutReason? = null,
+    private var changeStatus: ChangeStatus? = null,
+    override var pendingEmailChange: String? = null,
+    var actionError: AuthError? = null,
 ) : UserRepository {
     val states = MutableStateFlow(initial)
     var refreshCount = 0
         private set
     private var isLaunchClaimed = false
+    private val recordedCalls = mutableListOf<Call>()
+    val calls: List<Call> get() = recordedCalls
+    var gate: CompletableDeferred<Unit>? = null
+
+    sealed interface Call {
+        data class ChangePassword(val currentPassword: String, val newPassword: String) : Call
+        data class RequestEmailChange(val newEmail: String, val currentPassword: String) : Call
+        data class ConfirmEmailChange(val code: String) : Call
+        data object ResendEmailChange : Call
+        data object CancelEmailChange : Call
+    }
 
     override suspend fun sessionStates(): StateFlow<SessionState?> = states
 
@@ -29,4 +53,36 @@ internal class UserRepositoryMock(
 
     /** The real rule: `true` once, like one process. */
     override suspend fun claimLaunchCheck(): Boolean = !isLaunchClaimed.also { isLaunchClaimed = true }
+
+    override suspend fun changePassword(currentPassword: String, newPassword: Password) {
+        recordedCalls += Call.ChangePassword(currentPassword, newPassword.value)
+        gate?.await()
+        actionError?.let { throw it }
+    }
+
+    override suspend fun requestEmailChange(newEmail: Email, currentPassword: String) {
+        recordedCalls += Call.RequestEmailChange(newEmail.value, currentPassword)
+        gate?.await()
+        actionError?.let { throw it }
+        pendingEmailChange = newEmail.value
+    }
+
+    override suspend fun confirmEmailChange(code: VerificationCode) {
+        recordedCalls += Call.ConfirmEmailChange(code.value)
+        gate?.await()
+        actionError?.let { throw it }
+    }
+
+    override suspend fun resendEmailChange() {
+        recordedCalls += Call.ResendEmailChange
+        gate?.await()
+        actionError?.let { throw it }
+    }
+
+    override fun cancelEmailChange() {
+        recordedCalls += Call.CancelEmailChange
+        pendingEmailChange = null
+    }
+
+    override suspend fun consumeChangeStatus(): ChangeStatus? = changeStatus.also { changeStatus = null }
 }
