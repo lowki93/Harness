@@ -6,4 +6,6 @@ export interface SessionRepository {
   readonly findByTokenHash: (tokenHash: string) => Promise<StoredSession | undefined>
   readonly touch: (sessionId: string, now: Date) => Promise<void>
   readonly delete: (sessionId: string) => Promise<void>
+  // Revokes every session of the user except the one the caller keeps (D9).
+  readonly deleteOthers: (userId: string, keepSessionId: string) => Promise<void>
 }

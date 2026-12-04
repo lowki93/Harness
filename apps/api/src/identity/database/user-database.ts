@@ -65,4 +65,14 @@ export const createUserDatabase = (database: Kysely<Database>): UserRepository =
       .executeTakeFirst()
     return result.numUpdatedRows > 0n
   },
+
+  updatePassword: async ({ id, currentHash, newHash }) => {
+    const result = await database
+      .updateTable("users")
+      .set({ password_hash: newHash })
+      .where("id", "=", id)
+      .where("password_hash", "=", currentHash)
+      .executeTakeFirst()
+    return result.numUpdatedRows > 0n
+  },
 })

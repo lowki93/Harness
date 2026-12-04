@@ -82,5 +82,31 @@ export const describeUserRepositoryContract = (name: string, createRepository: (
         expect(await repository.findByEmail(email)).toEqual({ id, email, passwordHash: "new-hash", verified: false })
       })
     })
+
+    describe("updatePassword", () => {
+      test("writes the new hash only where the stored hash is the current one", async () => {
+        const repository = createRepository()
+        const email = uniqueEmail()
+        const created = await repository.create({ email, passwordHash: "old-hash", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+
+        const updated = await repository.updatePassword({ id, currentHash: "old-hash", newHash: "new-hash" })
+
+        expect(updated).toBe(true)
+        expect((await repository.findById(id))?.passwordHash).toBe("new-hash")
+      })
+
+      test("returns false and writes nothing when the stored hash changed", async () => {
+        const repository = createRepository()
+        const email = uniqueEmail()
+        const created = await repository.create({ email, passwordHash: "other-hash", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+
+        const updated = await repository.updatePassword({ id, currentHash: "old-hash", newHash: "new-hash" })
+
+        expect(updated).toBe(false)
+        expect((await repository.findById(id))?.passwordHash).toBe("other-hash")
+      })
+    })
   })
 }

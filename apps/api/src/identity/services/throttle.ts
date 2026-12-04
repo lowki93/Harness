@@ -135,3 +135,7 @@ export const createLogInAttemptThrottle = (now: () => Date) =>
 
 export const createVerificationSendThrottle = (now: () => Date) =>
   createThrottle({ limit: VERIFICATION_SEND_LIMIT, windowMs: VERIFICATION_SEND_WINDOW_MS, now })
+
+// D23: wrong current passwords are throttled like log in, per User: 5 in 15 minutes.
+export const createPasswordCheckThrottle = (now: () => Date) =>
+  createLogInThrottle({ limit: LOG_IN_FAILURE_LIMIT, windowMs: LOG_IN_WINDOW_MS, blockMs: LOG_IN_WINDOW_MS, now })

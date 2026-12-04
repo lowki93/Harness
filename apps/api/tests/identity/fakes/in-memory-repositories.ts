@@ -40,6 +40,12 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       users.set(id, { ...user, passwordHash })
       return true
     },
+    updatePassword: async ({ id, currentHash, newHash }) => {
+      const user = users.get(id)
+      if (user === undefined || user.passwordHash !== currentHash) return false
+      users.set(id, { ...user, passwordHash: newHash })
+      return true
+    },
   }
 
   const sessionRepository: SessionRepository = {
@@ -59,6 +65,11 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     },
     delete: async (sessionId) => {
       sessions.delete(sessionId)
+    },
+    deleteOthers: async (userId, keepSessionId) => {
+      for (const [id, session] of sessions) {
+        if (session.userId === userId && id !== keepSessionId) sessions.delete(id)
+      }
     },
   }
 
