@@ -22,3 +22,8 @@
   font-size: var(--text-mono);
   overflow-wrap: anywhere;
 }
+
+.account-status {
+  font-size: var(--text-label);
+  color: var(--color-accent);
+}

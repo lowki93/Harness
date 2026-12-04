@@ -1,6 +1,12 @@
 import { describe, expect, test, vi } from "vitest"
 import { DecodingError, HttpError, TransportError } from "../../../src/services/requests/errors"
-import { fetchCurrentUser } from "../../../src/services/requests/users"
+import {
+  changePassword,
+  confirmEmailChange,
+  fetchCurrentUser,
+  requestEmailChange,
+  resendEmailChange,
+} from "../../../src/services/requests/users"
 
 describe("fetchCurrentUser", () => {
   test("resolves to the signed-in email and asks GET /api/v1/users/me", async () => {
@@ -49,5 +55,81 @@ describe("fetchCurrentUser", () => {
     )
 
     await expect(fetchCurrentUser()).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
+const stubFetch = (respond: () => Promise<Response>) => {
+  const fetchStub = vi.fn(async (_request: Request) => respond())
+  vi.stubGlobal("fetch", fetchStub)
+  return fetchStub
+}
+
+const sentRequest = async (fetchStub: ReturnType<typeof stubFetch>) => {
+  const request = fetchStub.mock.calls[0]?.[0]
+  return { method: request?.method, pathname: new URL(request?.url ?? "").pathname, body: await request?.clone().json().catch(() => undefined) }
+}
+
+const accountActions = [
+  {
+    name: "changePassword",
+    call: () => changePassword({ currentPassword: "old password", newPassword: "new password" }),
+    path: "/api/v1/users/me/password",
+    body: { currentPassword: "old password", newPassword: "new password" },
+    success: () => new Response(null, { status: 204 }),
+    result: undefined,
+  },
+  {
+    name: "requestEmailChange",
+    call: () => requestEmailChange({ newEmail: "new@example.com", currentPassword: "old password" }),
+    path: "/api/v1/users/me/email",
+    body: { newEmail: "new@example.com", currentPassword: "old password" },
+    success: () => new Response(null, { status: 204 }),
+    result: undefined,
+  },
+  {
+    name: "confirmEmailChange",
+    call: () => confirmEmailChange({ code: "482971" }),
+    path: "/api/v1/users/me/email/verify",
+    body: { code: "482971" },
+    success: () => Response.json({ email: "new@example.com" }),
+    result: { email: "new@example.com" },
+  },
+  {
+    name: "resendEmailChange",
+    call: () => resendEmailChange(),
+    path: "/api/v1/users/me/email/resend",
+    body: undefined,
+    success: () => new Response(null, { status: 204 }),
+    result: undefined,
+  },
+] as const
+
+describe.each(accountActions)("$name", ({ call, path, body, success, result }) => {
+  test("posts to its path with its body and resolves on success", async () => {
+    const fetchStub = stubFetch(async () => success())
+
+    await expect(call()).resolves.toEqual(result)
+
+    expect(await sentRequest(fetchStub)).toEqual({ method: "POST", pathname: path, body })
+  })
+
+  test("throws an HttpError with the status and the decoded code on a non-2xx answer", async () => {
+    stubFetch(async () => Response.json({ code: "incorrect_password" }, { status: 403 }))
+
+    await expect(call()).rejects.toMatchObject({ name: "HttpError", status: 403, code: "incorrect_password" })
+  })
+
+  test("throws a TransportError when the fetch rejects", async () => {
+    stubFetch(() => Promise.reject(new TypeError("network down")))
+
+    await expect(call()).rejects.toBeInstanceOf(TransportError)
+  })
+})
+
+describe("confirmEmailChange decoding", () => {
+  test("throws a DecodingError when a 2xx body is not valid JSON", async () => {
+    stubFetch(async () => new Response("not json", { status: 200, headers: { "content-type": "application/json" } }))
+
+    await expect(confirmEmailChange({ code: "482971" })).rejects.toBeInstanceOf(DecodingError)
   })
 })
