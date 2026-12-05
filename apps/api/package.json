@@ -8,7 +8,9 @@
     "test": "bun test",
     "typecheck": "tsc -p tsconfig.json",
     "generate": "bun scripts/generate-openapi.ts",
-    "migrate": "bun scripts/migrate.ts"
+    "migrate": "bun scripts/migrate.ts",
+    "mail-templates:push": "bun scripts/mail-templates.ts push",
+    "mail-templates:check": "bun scripts/mail-templates.ts check"
   },
   "dependencies": {
     "@hono/swagger-ui": "0.6.2",
