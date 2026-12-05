@@ -77,6 +77,15 @@ struct SignedInViewModelTests {
             #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.changePassword])
         }
 
+        @MainActor @Test static func whenShowDeleteUser_thenPushesTheRoute() {
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(router: router)
+
+            sut.showDeleteUser()
+
+            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.deleteUser])
+        }
+
         @MainActor @Test static func whenShowChangeEmail_thenPushesTheRoute() {
             let router = RouterSpy(root: AppRoute.home)
             let sut = makeSUT(router: router)

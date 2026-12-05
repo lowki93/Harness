@@ -14,6 +14,8 @@ final class LogInViewModel {
         didSet { valueDidChange(.password, from: oldValue, to: password) }
     }
     private(set) var error: AuthError?
+    /// Why the app signed the user out, other than an expired session: shown in the same banner.
+    private(set) var notice: SignOutReason?
     private(set) var emailError: CredentialsError?
     private(set) var passwordError: CredentialsError?
     private(set) var isSending = false
@@ -35,8 +37,10 @@ final class LogInViewModel {
 
     /// Shows why the session ended, once, when the screen appears.
     func load() async {
-        if await userRepository.consumeSignOutReason() == .sessionExpired {
-            error = .sessionExpired
+        switch await userRepository.consumeSignOutReason() {
+        case .sessionExpired: error = .sessionExpired
+        case .userDeleted: notice = .userDeleted
+        case nil: break
         }
     }
 
@@ -47,6 +51,7 @@ final class LogInViewModel {
         passwordError = validationError(for: .password)
         guard emailError == nil, passwordError == nil else {
             error = nil
+            notice = nil
             return
         }
         // No account can have a malformed email, so answer like the API would, without a request.
@@ -55,6 +60,7 @@ final class LogInViewModel {
             return
         }
         error = nil
+        notice = nil
         isSending = true
         defer { isSending = false }
         do {

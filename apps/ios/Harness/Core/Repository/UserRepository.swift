@@ -24,6 +24,10 @@ protocol UserRepository: Sendable {
     func cancelEmailChange() async
     /// What the last change came to, once: the next call returns `nil`.
     func consumeChangeStatus() async -> ChangeStatus?
+
+    /// On success the account is gone: clears the local session, recording `.userDeleted` for Log in.
+    /// The clear runs here, in the actor, so it completes even if the caller's task is cancelled afterwards.
+    func deleteUser(currentPassword: String) async throws(AuthError)
 }
 
 actor DefaultUserRepository: UserRepository {
@@ -102,6 +106,15 @@ actor DefaultUserRepository: UserRepository {
     func consumeChangeStatus() async -> ChangeStatus? {
         defer { changeStatus = nil }
         return changeStatus
+    }
+
+    func deleteUser(currentPassword: String) async throws(AuthError) {
+        let startedAt = await storage.generation()
+        try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.deleteUser(currentPassword: currentPassword)
+        }
+        pendingEmail = nil
+        await endSession(ifGenerationIs: startedAt, reason: .userDeleted)
     }
 
     func sessionStates() async -> AsyncStream<SessionState> {

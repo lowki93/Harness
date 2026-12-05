@@ -10,6 +10,7 @@ actor UserNetworkServiceMock: UserNetworkService {
         case requestEmailChange(newEmail: Email, currentPassword: String)
         case confirmEmailChange(code: VerificationCode)
         case resendEmailChange
+        case deleteUser(currentPassword: String)
     }
 
     private(set) var calls: [Call] = []
@@ -60,6 +61,12 @@ actor UserNetworkServiceMock: UserNetworkService {
 
     func resendEmailChange() async throws(AuthError) {
         calls.append(.resendEmailChange)
+        try changeResult.get()
+    }
+
+    func deleteUser(currentPassword: String) async throws(AuthError) {
+        calls.append(.deleteUser(currentPassword: currentPassword))
+        if holds { await hold() }
         try changeResult.get()
     }
 

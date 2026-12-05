@@ -87,7 +87,8 @@ struct LogInScreen: View {
 
 private extension LogInScreen {
     var bannerMessage: String? {
-        viewModel.error.map { formatter.string(for: $0, context: .logIn) }
+        if let error = viewModel.error { return formatter.string(for: error, context: .logIn) }
+        return viewModel.notice.map { formatter.string(for: $0) }
     }
 
     /// The first field error on screen, read out to VoiceOver when it appears; the banner announces itself.

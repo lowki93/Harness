@@ -41,6 +41,11 @@ final class SignedInViewModel {
         router.push(AppRoute.changePassword)
     }
 
+    func showDeleteUser() {
+        status = nil
+        router.push(AppRoute.deleteUser)
+    }
+
     func showChangeEmail() {
         status = nil
         router.push(AppRoute.changeEmail)

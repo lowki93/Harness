@@ -14,6 +14,7 @@ actor UserRepositoryMock: UserRepository {
         case resendEmailChange
         case cancelEmailChange
         case consumeChangeStatus
+        case deleteUser(currentPassword: String)
     }
 
     private(set) var calls: [Call] = []
@@ -111,6 +112,11 @@ extension UserRepositoryMock {
     func consumeChangeStatus() async -> ChangeStatus? {
         calls.append(.consumeChangeStatus)
         return changeStatus
+    }
+
+    func deleteUser(currentPassword: String) async throws(AuthError) {
+        calls.append(.deleteUser(currentPassword: currentPassword))
+        try await answerChange()
     }
 
     /// Resumes the held change call.

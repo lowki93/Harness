@@ -22,6 +22,15 @@ struct UserEndpointTests {
         #expect(try Self.json(sut) == ["currentPassword": "old-secret", "newPassword": "new-secret1"])
     }
 
+    @Test func givenDeleteUser_thenPostsAuthenticatedWithCurrentPassword() throws {
+        let sut = UserEndpoint.deleteUser(currentPassword: "old-secret")
+
+        #expect(sut.path == "/v1/users/me/delete")
+        #expect(sut.method == .post)
+        #expect(sut.requiresAuthentication)
+        #expect(try Self.json(sut) == ["currentPassword": "old-secret"])
+    }
+
     @Test func givenRequestEmailChange_thenPostsAuthenticatedWithEmailAndPassword() throws {
         let sut = UserEndpoint.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
 
