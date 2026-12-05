@@ -54,8 +54,9 @@ export interface Database {
 }
 
 // Only the connect timeout is set here: migrations and feature queries are not capped.
+// 10 s leaves room for a suspended Neon compute to wake up (the first staging migration timed out at 2 s).
 export const createPool = (databaseUrl: string) => {
-  const pool = new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 2000 })
+  const pool = new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 10_000 })
   // Closing sockets emits "This socket has been closed" on every Worker request: not an error once end() was called.
   let ended = false
   const end = pool.end.bind(pool)
