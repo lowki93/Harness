@@ -68,23 +68,11 @@ jobs:
           vars: |
             SERVICE_REVISION
             MAIL_FROM
-            MAILJET_TEMPLATE_SIGNUP_CODE
-            MAILJET_TEMPLATE_PASSWORD_RESET_CODE
-            MAILJET_TEMPLATE_EMAIL_CHANGE_CODE
-            MAILJET_TEMPLATE_PASSWORD_CHANGED
-            MAILJET_TEMPLATE_EMAIL_CHANGED
-            MAILJET_TEMPLATE_ACCOUNT_DELETED
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           MAILJET_API_KEY: ${{ secrets.MAILJET_API_KEY }}
           MAILJET_API_SECRET: ${{ secrets.MAILJET_SECRET_KEY }}
           SERVICE_REVISION: ${{ github.sha }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
-          MAILJET_TEMPLATE_SIGNUP_CODE: ${{ vars.MAILJET_TEMPLATE_SIGNUP_CODE }}
-          MAILJET_TEMPLATE_PASSWORD_RESET_CODE: ${{ vars.MAILJET_TEMPLATE_PASSWORD_RESET_CODE }}
-          MAILJET_TEMPLATE_EMAIL_CHANGE_CODE: ${{ vars.MAILJET_TEMPLATE_EMAIL_CHANGE_CODE }}
-          MAILJET_TEMPLATE_PASSWORD_CHANGED: ${{ vars.MAILJET_TEMPLATE_PASSWORD_CHANGED }}
-          MAILJET_TEMPLATE_EMAIL_CHANGED: ${{ vars.MAILJET_TEMPLATE_EMAIL_CHANGED }}
-          MAILJET_TEMPLATE_ACCOUNT_DELETED: ${{ vars.MAILJET_TEMPLATE_ACCOUNT_DELETED }}
       - name: Smoke test
         run: curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors https://harness-staging.kevinbudain.fr/api/health

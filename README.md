@@ -163,7 +163,9 @@ Configure the GitHub environment `staging` (Settings, Environments) and restrict
 | Kind | Name |
 |---|---|
 | Secret | `CLOUDFLARE_API_TOKEN`, `DATABASE_URL`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` |
-| Variable | `CLOUDFLARE_ACCOUNT_ID`, `MAIL_FROM`, and the six `MAILJET_TEMPLATE_*` ids from the Email section |
+| Variable | `CLOUDFLARE_ACCOUNT_ID`, `MAIL_FROM` |
+
+The six `MAILJET_TEMPLATE_*` ids are not secrets: they are hard-coded in `apps/api/wrangler.jsonc` (`env.staging.vars`). Update them there if the templates are recreated.
 
 The Cloudflare API token needs `Workers Scripts: Edit` on the account, and the permissions to attach a custom domain: `Workers Routes: Edit` and `DNS: Edit` on the zone `kevinbudain.fr`.
 
