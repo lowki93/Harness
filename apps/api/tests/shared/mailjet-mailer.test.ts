@@ -194,7 +194,7 @@ describe("createMailjetMailer failure log", () => {
 describe("createMailjetMailer success log", () => {
   let infos: ReturnType<typeof spyOn>
   beforeEach(() => {
-    infos = spyOn(console, "log").mockImplementation(() => {})
+    infos = spyOn(console, "info").mockImplementation(() => {})
   })
   afterEach(() => infos.mockRestore())
   const logged = () => infos.mock.calls.map((call: unknown[]) => String(call[0]))

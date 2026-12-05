@@ -53,7 +53,7 @@ const codeOf = async (response: Response) => ErrorResponse.parse(await response.
 
 let logged: Mock<typeof console.log>
 beforeEach(() => {
-  logged = spyOn(console, "log").mockImplementation(() => {})
+  logged = spyOn(console, "info").mockImplementation(() => {})
 })
 afterEach(() => {
   logged.mockRestore()

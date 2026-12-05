@@ -7,7 +7,7 @@ import { codeFrom, credentials, DAY, setup, source } from "./support"
 
 let logged: Mock<typeof console.log>
 beforeEach(() => {
-  logged = spyOn(console, "log").mockImplementation(() => {})
+  logged = spyOn(console, "info").mockImplementation(() => {})
 })
 afterEach(() => {
   logged.mockRestore()

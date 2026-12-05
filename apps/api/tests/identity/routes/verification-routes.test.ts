@@ -52,7 +52,7 @@ const wrongCodeOf = (code: string) => (code === "000000" ? "111111" : "000000")
 
 let logged: Mock<typeof console.log>
 beforeEach(() => {
-  logged = spyOn(console, "log").mockImplementation(() => {})
+  logged = spyOn(console, "info").mockImplementation(() => {})
 })
 afterEach(() => {
   logged.mockRestore()

@@ -10,7 +10,7 @@ const user = { id: "00000000-0000-4000-8000-000000000001", email: "ada@example.c
 
 let logged: Mock<typeof console.log>
 beforeEach(() => {
-  logged = spyOn(console, "log").mockImplementation(() => {})
+  logged = spyOn(console, "info").mockImplementation(() => {})
 })
 afterEach(() => {
   logged.mockRestore()
