@@ -105,7 +105,7 @@ The API sends email as [Mailjet](https://www.mailjet.com) template messages (see
 |---|---|
 | `MAILJET_API_KEY` | Mailjet API key |
 | `MAILJET_API_SECRET` | Mailjet API secret |
-| `MAIL_FROM` | Sender, `address` (shown as "Harness") or `Name <address>` |
+| `MAIL_FROM` | Sender address, a bare email address; the sender name is always "Harness" |
 | `MAILJET_TEMPLATE_SIGNUP_CODE` | Mailjet template id of the signup code email |
 | `MAILJET_TEMPLATE_PASSWORD_RESET_CODE` | Template id of the password reset code email |
 | `MAILJET_TEMPLATE_EMAIL_CHANGE_CODE` | Template id of the email change code email |

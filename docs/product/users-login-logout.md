@@ -45,7 +45,7 @@ Every email Harness sends is a Mailjet template ([ADR-0026](../tech/adr/0026-ema
 | Account deleted (notice) | the deleted address | moment in UTC |
 
 - The moment reads "YYYY-MM-DD HH:MM UTC". Each email carries the same information in its HTML and text parts, English only.
-- The sender address comes from configuration, not from the templates; so does the sender name, else "Harness".
+- The sender name is always "Harness"; the sender address comes from configuration, not from the templates.
 - A send failure never blocks a flow, never shows an error and never delays the request; it is only logged, without the recipient, the code or the variables.
 - In development (only when `NODE_ENV=development`) nothing is sent: the template and its variables, code included, are written to the API console. Any other or unset `NODE_ENV` sends through Mailjet and the API refuses to start if a Mailjet setting is missing or invalid.
 - Before a first deployment the owner can run an opt-in check that sends the six templates to Mailjet in sandbox mode (nothing is delivered) and reports each result. It never runs in CI.

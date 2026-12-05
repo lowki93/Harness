@@ -45,15 +45,12 @@ export type MailerConfig =
 
 const NonEmpty = z.string().min(1)
 const TemplateId = z.string().regex(/^[1-9][0-9]*$/).transform(Number).pipe(z.number().int().positive())
-const DefaultSenderName = "Harness"
-// A bare address or a blank name is sent as Harness; "Name <address>" keeps its name.
+// Every email is sent as Harness: the environment only gives the address.
+const SenderName = "Harness"
 const MailFrom = z
   .string()
-  .regex(/^(?:[^<>\s@]+@[^<>\s@]+|[^<>]+<[^<>\s@]+@[^<>\s@]+>)$/)
-  .transform((value) => {
-    const named = /^([^<>]+)<([^<>]+)>$/.exec(value)
-    return named === null ? { email: value, name: DefaultSenderName } : { email: (named[2] ?? "").trim(), name: (named[1] ?? "").trim() || DefaultSenderName }
-  })
+  .regex(/^[^<>\s@]+@[^<>\s@]+$/)
+  .transform((email) => ({ email, name: SenderName }))
 
 // Messages never include a value: the secret must not reach a log.
 const invalid = (name: string, expected: string) =>
@@ -70,7 +67,7 @@ export const parseMailjetCredentials = (env: Record<string, string | undefined>)
 export const parseMailjetConfig = (env: Record<string, string | undefined>): MailjetConfig => {
   const credentials = parseMailjetCredentials(env)
   const from = MailFrom.safeParse(env["MAIL_FROM"])
-  if (!from.success) throw invalid("MAIL_FROM", '"address" or "Name <address>"')
+  if (!from.success) throw invalid("MAIL_FROM", "an email address")
   const templateId = (name: string) => {
     const id = TemplateId.safeParse(env[name])
     if (!id.success) throw invalid(name, "an integer greater than 0")
