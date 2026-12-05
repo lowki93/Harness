@@ -48,6 +48,8 @@ internal class SignedInViewModel(
 
     fun changeEmail() = open(AppRoute.ChangeEmail)
 
+    fun deleteUser() = open(AppRoute.DeleteUser)
+
     /** Called each time the screen shows: reads the one-shot status a change screen left (D27). */
     fun onShown() {
         viewModelScope.launch {

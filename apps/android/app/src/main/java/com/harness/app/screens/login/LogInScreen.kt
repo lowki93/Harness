@@ -73,6 +73,9 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
             interactionSource = forgotInteraction,
             modifier = Modifier.defaultMinSize(minHeight = Size.Xl).harnessFocusRing(forgotInteraction),
         ) { Text(stringResource(R.string.auth_forgot_password)) }
+        state.notice?.let {
+            ErrorBanner(stringResource(R.string.auth_notice_account_deleted), Modifier.fillMaxWidth())
+        }
         state.error?.let {
             ErrorBanner(
                 stringResource(AuthErrorFormatter.message(it, AuthErrorFormatter.Context.LogIn)),

@@ -50,5 +50,13 @@ class UserApiModelTests {
             assertEquals("""{"code":"123456"}""", Json.encodeToString(model))
             assertFalse(model.toString().contains("123456"))
         }
+
+        @Test
+        fun givenDeleteUserApiModel_whenEncodingAndPrinting_thenUsesTheContractKeyAndHidesThePassword() {
+            val model = DeleteUserApiModel(currentPassword = "old-secret1")
+
+            assertEquals("""{"currentPassword":"old-secret1"}""", Json.encodeToString(model))
+            assertFalse(model.toString().contains("old-secret1"))
+        }
     }
 }
