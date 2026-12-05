@@ -493,6 +493,43 @@
         }
       }
     },
+    "Delete account": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le compte"
+          }
+        }
+      }
+    },
+    "Deleting your account is permanent and cannot be undone. Your account and everything attached to it are erased at once.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La suppression de votre compte est définitive et irréversible. Votre compte et tout ce qui lui est rattaché sont effacés immédiatement."
+          }
+        }
+      }
+    },
+    "auth.notice.userDeleted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account was deleted."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre compte a été supprimé."
+          }
+        }
+      }
+    },
     "Current password": {
       "localizations": {
         "fr": {

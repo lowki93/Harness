@@ -63,6 +63,10 @@ final class AppDependencies {
         ChangePasswordViewModel(repository: makeUserRepository(), router: router)
     }
 
+    func makeDeleteUserViewModel(router: any RouterModel) -> DeleteUserViewModel {
+        DeleteUserViewModel(repository: makeUserRepository(), router: router)
+    }
+
     func makeChangeEmailViewModel(router: any RouterModel) -> ChangeEmailViewModel {
         ChangeEmailViewModel(repository: makeUserRepository(), router: router)
     }

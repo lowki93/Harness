@@ -6,6 +6,22 @@ struct AuthErrorFormatterTests {
     let english = AuthErrorFormatter(locale: Locale(identifier: "en"))
     let french = AuthErrorFormatter(locale: Locale(identifier: "fr"))
 
+    @Test func givenUserDeletedReason_whenString_thenReturnsEnglishAndFrenchCopy() {
+        #expect(english.string(for: SignOutReason.userDeleted) == "Your account was deleted.")
+        #expect(french.string(for: SignOutReason.userDeleted) == "Votre compte a été supprimé.")
+    }
+
+    @Test(arguments: [
+        (AuthError.incorrectPassword, "Incorrect password", "Mot de passe incorrect"),
+        (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),
+        (.transport, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+        (.unexpected, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+    ] as [(AuthError, String, String)])
+    func givenAuthErrorInDeleteUser_whenString_thenReturnsEnglishAndFrenchCopy(error: AuthError, en: String, fr: String) {
+        #expect(english.string(for: error, context: .deleteUser) == en)
+        #expect(french.string(for: error, context: .deleteUser) == fr)
+    }
+
     @Test(arguments: [
         (AuthError.invalidCredentials, "Incorrect email or password", "E-mail ou mot de passe incorrect"),
         (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),

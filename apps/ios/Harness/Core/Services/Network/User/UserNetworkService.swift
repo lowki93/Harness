@@ -11,6 +11,8 @@ protocol UserNetworkService: Sendable {
     func confirmEmailChange(code: VerificationCode) async throws(AuthError) -> User
     /// `204`: a new code was emailed.
     func resendEmailChange() async throws(AuthError)
+    /// `204`: the user is erased. A wrong current password is `.incorrectPassword`, never a `401`.
+    func deleteUser(currentPassword: String) async throws(AuthError)
 }
 
 struct DefaultUserNetworkService: UserNetworkService {
@@ -54,6 +56,10 @@ struct DefaultUserNetworkService: UserNetworkService {
 
     func resendEmailChange() async throws(AuthError) {
         try await send(.resendEmailChange)
+    }
+
+    func deleteUser(currentPassword: String) async throws(AuthError) {
+        try await send(.deleteUser(currentPassword: currentPassword))
     }
 }
 

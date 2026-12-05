@@ -220,6 +220,62 @@ struct UserRepositoryTests {
         }
     }
 
+    enum DeleteUser {
+        @Test static func givenRightPassword_whenDeleteUser_thenSendsItClearsSessionAndRecordsUserDeletedOnce() async throws {
+            let service = UserNetworkServiceMock()
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            try await sut.deleteUser(currentPassword: "old-secret")
+
+            #expect(await service.calls == [.deleteUser(currentPassword: "old-secret")])
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == .userDeleted)
+            #expect(await sut.consumeSignOutReason() == nil)
+        }
+
+        @Test static func givenIncorrectPassword_whenDeleteUser_thenThrowsKeepsSessionAndRecordsNothing() async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.incorrectPassword))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.incorrectPassword) { try await sut.deleteUser(currentPassword: "nope") }
+            #expect(await storage.session == UserRepositoryTests.stored)
+            #expect(await sut.consumeSignOutReason() == nil)
+        }
+
+        @Test(arguments: [AuthError.transport, .tooManyAttempts, .unexpected])
+        static func givenOtherFailure_whenDeleteUser_thenThrowsKeepsSessionAndRecordsNothing(error: AuthError) async {
+            let service = UserNetworkServiceMock(changeResult: .failure(error))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: error) { try await sut.deleteUser(currentPassword: "old-secret") }
+            #expect(await storage.session == UserRepositoryTests.stored)
+            #expect(await sut.consumeSignOutReason() == nil)
+        }
+
+        @Test static func givenSessionExpired_whenDeleteUser_thenThrowsAndEndsSessionAsExpired() async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.sessionExpired))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.sessionExpired) { try await sut.deleteUser(currentPassword: "old-secret") }
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == .sessionExpired)
+        }
+
+        @Test static func givenSignedOut_whenDeleteUser_thenThrowsAndEndsSessionSilently() async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.signedOut))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.signedOut) { try await sut.deleteUser(currentPassword: "old-secret") }
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == nil)
+        }
+    }
+
     enum EmailChange {
         @Test static func givenRequestSucceeds_whenRequestEmailChange_thenKeepsPendingInMemoryAndWritesNoStorage() async throws {
             let service = UserNetworkServiceMock()
