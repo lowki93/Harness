@@ -14,6 +14,17 @@ export const passwordChangedEmail = ({ to, changedAt }: { readonly to: string; r
   ].join("\n"),
 })
 
+// Security notice to the deleted address (D7). It never carries the password.
+export const userDeletedEmail = ({ to, deletedAt }: { readonly to: string; readonly deletedAt: Date }) => ({
+  to,
+  subject: "Your Harness account was deleted",
+  text: [
+    `Your Harness account was deleted on ${formatUtc(deletedAt)}.`,
+    "",
+    "If this wasn't you, someone else had access to your account. Contact support.",
+  ].join("\n"),
+})
+
 // The pending email change of a User (D22): only the hash of the code is stored.
 export interface StoredEmailChange {
   readonly userId: string

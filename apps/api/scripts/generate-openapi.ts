@@ -14,6 +14,7 @@ const app = createApp({
     updatePassword: unused,
     updateEmail: unused,
     deleteUnverifiedByEmail: unused,
+    deleteById: unused,
   },
   sessionRepository: { create: unused, findByTokenHash: unused, touch: unused, delete: unused, deleteOthers: unused },
   emailVerificationRepository: { save: unused, replaceCode: unused, findByTokenHash: unused, consumeAttempt: unused, consumeAndVerify: unused, delete: unused },

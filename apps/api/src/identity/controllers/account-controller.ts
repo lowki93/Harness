@@ -4,12 +4,19 @@ import type {
   changeEmailRoute,
   changePasswordRoute,
   confirmEmailChangeRoute,
+  deleteUserRoute,
   resendEmailChangeRoute,
 } from "../routes/account-routes"
 import type { AccountService } from "../services/account-service"
-import type { SessionEnv } from "./session-middleware"
+import { clearSessionCookie, type SessionEnv } from "./session-middleware"
 
-export const createAccountController = (accountService: AccountService) => {
+export const createAccountController = ({
+  accountService,
+  cookieSecure,
+}: {
+  readonly accountService: AccountService
+  readonly cookieSecure: boolean
+}) => {
   const changePassword: RouteHandler<typeof changePasswordRoute, SessionEnv> = async (context) => {
     const result = await accountService.changePassword({
       session: context.get("session"),
@@ -25,6 +32,25 @@ export const createAccountController = (accountService: AccountService) => {
           return result satisfies never
       }
     }
+    return context.body(null, 204)
+  }
+
+  const deleteUser: RouteHandler<typeof deleteUserRoute, SessionEnv> = async (context) => {
+    const result = await accountService.deleteUser({
+      session: context.get("session"),
+      ...context.req.valid("json"),
+    })
+    if (!result.ok) {
+      switch (result.code) {
+        case "incorrect_password":
+          return context.json({ code: result.code }, 403)
+        case "too_many_attempts":
+          return context.json({ code: result.code }, 429)
+        default:
+          return result satisfies never
+      }
+    }
+    clearSessionCookie(context, cookieSecure)
     return context.body(null, 204)
   }
 
@@ -84,5 +110,5 @@ export const createAccountController = (accountService: AccountService) => {
     return context.body(null, 204)
   }
 
-  return { changePassword, changeEmail, confirmEmailChange, resendEmailChange }
+  return { changePassword, deleteUser, changeEmail, confirmEmailChange, resendEmailChange }
 }

@@ -22,4 +22,6 @@ export interface UserRepository {
   readonly updateEmail: (input: { readonly id: string; readonly email: string }) => Promise<User | "email_taken">
   // Removes the holder of the email only while it is unverified (D15), with its pending rows. Never a verified one.
   readonly deleteUnverifiedByEmail: (email: string) => Promise<void>
+  // Erases the user with every attached row (sessions, codes, pending change, reset): true when a row was removed.
+  readonly deleteById: (id: string) => Promise<boolean>
 }

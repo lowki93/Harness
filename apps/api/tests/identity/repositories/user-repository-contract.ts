@@ -172,5 +172,45 @@ export const describeUserRepositoryContract = (name: string, createHarness: () =
         expect(await repository.findByEmail(email)).toMatchObject({ id, verified: true })
       })
     })
+
+    describe("deleteById", () => {
+      test("removes the user and its attached rows and returns true", async () => {
+        const { users: repository, verifications } = createHarness()
+        const email = uniqueEmail()
+        const created = await repository.create({ email, passwordHash: "hash", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+        const tokenHash = randomUUID()
+        await verifications.save({
+          userId: id,
+          tokenHash,
+          codeHash: "code",
+          passwordHash: "hash",
+          expiresAt: new Date("2026-01-01T00:15:00Z"),
+        })
+
+        const removed = await repository.deleteById(id)
+
+        expect(removed).toBe(true)
+        expect(await repository.findById(id)).toBeUndefined()
+        expect(await repository.findByEmail(email)).toBeUndefined()
+        expect(await verifications.findByTokenHash(tokenHash)).toBeUndefined()
+      })
+
+      test("returns false for an unknown id", async () => {
+        const repository = createRepository()
+
+        expect(await repository.deleteById(randomUUID())).toBe(false)
+      })
+
+      test("returns false the second time", async () => {
+        const repository = createRepository()
+        const created = await repository.create({ email: uniqueEmail(), passwordHash: "hash", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+
+        await repository.deleteById(id)
+
+        expect(await repository.deleteById(id)).toBe(false)
+      })
+    })
   })
 }

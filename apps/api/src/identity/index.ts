@@ -14,6 +14,7 @@ import {
   changeEmailRoute,
   changePasswordRoute,
   confirmEmailChangeRoute,
+  deleteUserRoute,
   resendEmailChangeRoute,
 } from "./routes/account-routes"
 import {
@@ -92,7 +93,7 @@ export const registerIdentity = (
     now,
     sendThrottle,
   })
-  const accountController = createAccountController(accountService)
+  const accountController = createAccountController({ accountService, cookieSecure })
 
   app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
     type: "http",
@@ -118,6 +119,7 @@ export const registerIdentity = (
   app.openapi(confirmPasswordResetRoute, authController.confirmPasswordReset)
   app.openapi(meRoute, userController.me)
   app.openapi(changePasswordRoute, accountController.changePassword)
+  app.openapi(deleteUserRoute, accountController.deleteUser)
   app.openapi(changeEmailRoute, accountController.changeEmail)
   app.openapi(confirmEmailChangeRoute, accountController.confirmEmailChange)
   app.openapi(resendEmailChangeRoute, accountController.resendEmailChange)

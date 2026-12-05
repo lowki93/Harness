@@ -1,6 +1,6 @@
 import { logInfo } from "../../shared/log"
 import type { Mailer } from "../../shared/mailer"
-import { emailChangeCodeEmail, emailChangedEmail, passwordChangedEmail } from "../domain/account"
+import { emailChangeCodeEmail, emailChangedEmail, passwordChangedEmail, userDeletedEmail } from "../domain/account"
 import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
 import type { UserWithPasswordHash } from "../domain/user"
@@ -98,6 +98,26 @@ export const createAccountService = ({
         await sessions.deleteOthers(user.id, session.sessionId)
         void mailer.send(passwordChangedEmail({ to: user.email, changedAt: now() }))
         logInfo("account_password_changed", { user_id: user.id })
+        return { ok: true } as const
+      })
+    },
+
+    // Checks the current password behind the per-User throttle, then erases the User with everything attached (D14).
+    // The loser of a concurrent double submit still answers ok, but sends no notice and logs nothing.
+    deleteUser: async ({
+      session,
+      currentPassword,
+    }: {
+      readonly session: AuthenticatedSession
+      readonly currentPassword: string
+    }) => {
+      return withPasswordCheck(session.userId, currentPassword, async (user, attempt) => {
+        attempt.succeed()
+        const removed = await users.deleteById(user.id)
+        if (removed) {
+          void mailer.send(userDeletedEmail({ to: user.email, deletedAt: now() }))
+          logInfo("user_deleted", { user_id: user.id })
+        }
         return { ok: true } as const
       })
     },
