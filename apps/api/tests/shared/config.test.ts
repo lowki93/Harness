@@ -72,12 +72,6 @@ describe("parseMailerConfig", () => {
     MAILJET_API_KEY: "the-key",
     MAILJET_API_SECRET: secret,
     MAIL_FROM: "Harness <no-reply@harness.app>",
-    MAILJET_TEMPLATE_SIGNUP_CODE: "101",
-    MAILJET_TEMPLATE_PASSWORD_RESET_CODE: "102",
-    MAILJET_TEMPLATE_EMAIL_CHANGE_CODE: "103",
-    MAILJET_TEMPLATE_PASSWORD_CHANGED: "104",
-    MAILJET_TEMPLATE_EMAIL_CHANGED: "105",
-    MAILJET_TEMPLATE_ACCOUNT_DELETED: "106",
   }
 
   test("uses the console with NODE_ENV development and no mail variable", () => {
@@ -102,15 +96,21 @@ describe("parseMailerConfig", () => {
         apiSecret: secret,
         from: { email: "no-reply@harness.app", name: "Harness" },
         templateIds: {
-          "signup-code": 101,
-          "password-reset-code": 102,
-          "email-change-code": 103,
-          "password-changed": 104,
-          "email-changed": 105,
-          "account-deleted": 106,
+          "signup-code": 8596321,
+          "password-reset-code": 8596322,
+          "email-change-code": 8596323,
+          "password-changed": 8596324,
+          "email-changed": 8596325,
+          "account-deleted": 8596326,
         },
       },
     })
+  })
+
+  test("ignores any MAILJET_TEMPLATE_* variable: the ids are constants", () => {
+    const config = parseMailjetConfig({ ...valid, MAILJET_TEMPLATE_SIGNUP_CODE: "1" })
+
+    expect(config.templateIds["signup-code"]).toBe(8596321)
   })
 
   test("names a bare MAIL_FROM address Harness", () => {
@@ -139,18 +139,6 @@ describe("parseMailerConfig", () => {
     ["MAIL_FROM", { ...valid, MAIL_FROM: undefined }],
     ["MAIL_FROM", { ...valid, MAIL_FROM: "" }],
     ["MAIL_FROM", { ...valid, MAIL_FROM: "not an address" }],
-    ...[
-      "MAILJET_TEMPLATE_SIGNUP_CODE",
-      "MAILJET_TEMPLATE_PASSWORD_RESET_CODE",
-      "MAILJET_TEMPLATE_EMAIL_CHANGE_CODE",
-      "MAILJET_TEMPLATE_PASSWORD_CHANGED",
-      "MAILJET_TEMPLATE_EMAIL_CHANGED",
-      "MAILJET_TEMPLATE_ACCOUNT_DELETED",
-    ].flatMap((name) =>
-      [undefined, "", "abc", "0", "-3", "1.5", "12abc"].map(
-        (value) => [name, { ...valid, [name]: value }] as const,
-      ),
-    ),
   ]
 
   test.each(invalid)("throws naming %s when it is missing or invalid", (name, env) => {
@@ -159,7 +147,7 @@ describe("parseMailerConfig", () => {
   })
 
   test("never echoes the secret in an error", () => {
-    for (const env of [{ ...valid, MAIL_FROM: "bad" }, { ...valid, MAILJET_TEMPLATE_SIGNUP_CODE: "x" }, { ...valid, MAILJET_API_KEY: "" }]) {
+    for (const env of [{ ...valid, MAIL_FROM: "bad" }, { ...valid, MAILJET_API_KEY: "" }]) {
       try {
         parseMailerConfig(env)
         throw new Error("expected a throw")

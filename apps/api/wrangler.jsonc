@@ -20,15 +20,8 @@
     "staging": {
       "name": "harness-staging",
       "routes": [{ "pattern": "harness-staging.kevinbudain.fr", "custom_domain": true }],
-      // The template ids come from the mail-templates push output; update them if the templates are recreated (D19).
       "vars": {
-        "NODE_ENV": "staging",
-        "MAILJET_TEMPLATE_SIGNUP_CODE": "8596321",
-        "MAILJET_TEMPLATE_PASSWORD_RESET_CODE": "8596322",
-        "MAILJET_TEMPLATE_EMAIL_CHANGE_CODE": "8596323",
-        "MAILJET_TEMPLATE_PASSWORD_CHANGED": "8596324",
-        "MAILJET_TEMPLATE_EMAIL_CHANGED": "8596325",
-        "MAILJET_TEMPLATE_ACCOUNT_DELETED": "8596326"
+        "NODE_ENV": "staging"
       },
       // Environments do not inherit these either.
       "observability": { "enabled": true },

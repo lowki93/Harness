@@ -106,12 +106,6 @@ The API sends email as [Mailjet](https://www.mailjet.com) template messages (see
 | `MAILJET_API_KEY` | Mailjet API key |
 | `MAILJET_API_SECRET` | Mailjet API secret |
 | `MAIL_FROM` | Sender, `address` (shown as "Harness") or `Name <address>` |
-| `MAILJET_TEMPLATE_SIGNUP_CODE` | Mailjet template id of the signup code email |
-| `MAILJET_TEMPLATE_PASSWORD_RESET_CODE` | Template id of the password reset code email |
-| `MAILJET_TEMPLATE_EMAIL_CHANGE_CODE` | Template id of the email change code email |
-| `MAILJET_TEMPLATE_PASSWORD_CHANGED` | Template id of the password changed email |
-| `MAILJET_TEMPLATE_EMAIL_CHANGED` | Template id of the email changed email |
-| `MAILJET_TEMPLATE_ACCOUNT_DELETED` | Template id of the account deleted email |
 
 The templates live in `apps/api/mail-templates/<key>/`. The repository is the source of truth: edits made in the Mailjet editor are overwritten on the next push.
 
@@ -120,8 +114,8 @@ bun run --filter @harness/api mail-templates:push
 bun run --filter @harness/api mail-templates:check
 ```
 
-- `mail-templates:push` creates or updates the templates in Mailjet and prints `name -> id`. Copy the ids into the API environment.
-- `mail-templates:check` sends every template in Mailjet's SandboxMode: nothing is delivered. It needs all nine variables, for example in `apps/api/.env.local`.
+- `mail-templates:push` creates or updates the templates in Mailjet and prints `name -> id`. The ids are constants in `apps/api/src/shared/mailjet-template-ids.ts`: update them there if a template is recreated.
+- `mail-templates:check` sends every template in Mailjet's SandboxMode: nothing is delivered. It needs the three variables `MAILJET_API_KEY`, `MAILJET_API_SECRET` and `MAIL_FROM`, for example in `apps/api/.env.local`.
 
 The GitHub Action `.github/workflows/mail-templates.yml` pushes the templates when a change to them reaches `main` (or when you run it by hand). The job runs only on `main` and uses the `mailjet` environment. Set it up first: create the environment `mailjet` (Settings, Environments), restrict its deployment branches to `main`, and add `MAILJET_API_KEY` and `MAILJET_API_SECRET` as environment secrets.
 
@@ -164,8 +158,6 @@ Configure the GitHub environment `staging` (Settings, Environments) and restrict
 |---|---|
 | Secret | `CLOUDFLARE_API_TOKEN`, `DATABASE_URL`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` |
 | Variable | `CLOUDFLARE_ACCOUNT_ID`, `MAIL_FROM` |
-
-The six `MAILJET_TEMPLATE_*` ids are not secrets: they are hard-coded in `apps/api/wrangler.jsonc` (`env.staging.vars`). Update them there if the templates are recreated.
 
 The Cloudflare API token needs `Workers Scripts: Edit` on the account, and the permissions to attach a custom domain: `Workers Routes: Edit` and `DNS: Edit` on the zone `kevinbudain.fr`.
 

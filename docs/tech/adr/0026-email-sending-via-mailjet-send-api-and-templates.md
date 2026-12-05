@@ -34,20 +34,16 @@ New decisions (D ids from the `mailjet-email` work item `decisions.md`):
   | 429, 5xx or network error | unreachable |
   | Abort at 10 s | timeout |
 
-- **Environment variables (D15).** Required unless `NODE_ENV=development`. Each id is an integer > 0, one variable each so the start error names it. `SMTP_*` are removed and `.env.development` holds no mail variable.
+- **Environment variables (D15).** Required unless `NODE_ENV=development`. The template ids are not variables (D20). `SMTP_*` are removed and `.env.development` holds no mail variable.
 
   | Variable | Content |
   |---|---|
   | `MAILJET_API_KEY`, `MAILJET_API_SECRET` | API credentials |
   | `MAIL_FROM` | `address` (sender name defaults to "Harness") or `Name <address>`, replaces `SMTP_FROM` |
-  | `MAILJET_TEMPLATE_SIGNUP_CODE` | sign-up code |
-  | `MAILJET_TEMPLATE_PASSWORD_RESET_CODE` | password reset code |
-  | `MAILJET_TEMPLATE_EMAIL_CHANGE_CODE` | email-change code |
-  | `MAILJET_TEMPLATE_PASSWORD_CHANGED` | password changed |
-  | `MAILJET_TEMPLATE_EMAIL_CHANGED` | email changed |
-  | `MAILJET_TEMPLATE_ACCOUNT_DELETED` | account deleted |
 
-- **Fail-fast config (D7).** The API refuses to start when the Mailjet API key and secret, the sender or any of the six template ids is missing or invalid, naming the variable.
+  The six template ids are not variables: they are constants in `apps/api/src/shared/mailjet-template-ids.ts` (D20 of [ADR-0027](0027-staging-on-cloudflare-workers.md)).
+
+- **Fail-fast config (D7).** The API refuses to start when the Mailjet API key, secret or sender is missing or invalid, naming the variable.
 - **Console only in development (D8, D23).** Only with `NODE_ENV=development` (set by `bun run dev` and `make dev`) does the API skip Mailjet and log the template and its variables to the console, where the code is readable. Any other or unset `NODE_ENV` uses Mailjet, and the Mailjet settings are then required at start. This prevents a deployment without `NODE_ENV` from logging live codes, which would let anyone reading the logs take over accounts; it now fails fast at start. Mailpit is removed from `compose.yaml` and the dev config. The README states that deployments set `NODE_ENV=production`.
 - **Environment and main guard (D24).** The Mailjet secrets are environment-scoped secrets of a GitHub environment `mailjet`, restricted to the `main` branch. The workflow job has `environment: mailjet` and `if: github.ref == 'refs/heads/main'`, so a manual dispatch from another branch cannot push unreviewed templates to live Mailjet.
 - **Sender (D5).** Address and name come from an environment variable, `address` or `Name <address>` (ADR-0021); a bare address or a blank name is sent with the name "Harness" (D25). The address must be validated in Mailjet.
@@ -92,3 +88,4 @@ Templates are native to the Send API (variables, JSON error status, sandbox mode
 | 2026-12-05 | A bare `MAIL_FROM` address is sent with the sender name "Harness" (D25) |
 | 2026-12-05 | First real delivery happens on staging, see [0027](0027-staging-on-cloudflare-workers.md) |
 | 2026-12-05 | The API sends through `fetch` on the v3.1 send endpoint; `node-mailjet` remains only for the templates script, see [0027](0027-staging-on-cloudflare-workers.md) |
+| 2026-12-05 | The six template ids are code constants, not environment variables (D20, see [0027](0027-staging-on-cloudflare-workers.md)) |
