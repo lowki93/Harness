@@ -152,12 +152,14 @@ Staging is one Cloudflare Worker serving the API and the web build at <https://h
 
 It deploys from GitHub Actions only, never from a machine: `.github/workflows/deploy-staging.yml` runs on every push to `main` and on manual dispatch. Runs queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: install, migrate and test against a throwaway Postgres service container (repository suites included), build, migrate the staging database, deploy the Worker, then call `/api/health`.
 
-Configure the GitHub environment `staging` (Settings, Environments) and restrict its deployment branches to `main` (Settings, Environments, staging, Deployment branches): that is the control that guards the secrets, the `if` in the workflow is only a second guard. Then add:
+Configure the GitHub environment `staging` (Settings, Environments) and restrict its deployment branches to `main` (Settings, Environments, staging, Deployment branches): that is the control that guards the secrets, the `if` in the workflow is only a second guard. Then add these environment secrets (all of them secrets, no variables):
 
-| Kind | Name |
+| Secret | Used for |
 |---|---|
-| Secret | `CLOUDFLARE_API_TOKEN`, `DATABASE_URL`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` |
-| Variable | `CLOUDFLARE_ACCOUNT_ID`, `MAIL_FROM` |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Deploying the Worker |
+| `DATABASE_URL` | Neon connection string, with `sslmode=require` |
+| `MAILJET_API_KEY`, `MAILJET_API_SECRET` | Mailjet, same names as the API variables |
+| `MAIL_FROM` | Sender, passed to the Worker as a plain var |
 
 The Cloudflare API token needs `Workers Scripts: Edit` on the account, and the permissions to attach a custom domain: `Workers Routes: Edit` and `DNS: Edit` on the zone `kevinbudain.fr`.
 
