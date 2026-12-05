@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from "bun:test"
 
+import { hashSecret } from "../../../src/identity/domain/verification"
 import { createApp } from "../../../src/app"
 import { ErrorResponse } from "../../../src/shared/errors"
 import type { Mailer } from "../../../src/shared/mailer"
-import { SessionResponse } from "../../../src/identity/routes/auth-routes"
+import { PasswordResetResponse, SessionResponse } from "../../../src/identity/routes/auth-routes"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
-import { createRecordingMailer, postJson, signUpVerified } from "../services/support"
+import { codeFrom, createRecordingMailer, postJson, signUpVerified } from "../services/support"
 
 const MINUTE = 60 * 1000
 const DAY = 24 * 60 * 60 * 1000
@@ -17,15 +18,17 @@ const setup = () => {
   const recording = createRecordingMailer()
   // Delegates to the recording mailer until a test swaps in a stub (sign-up needs the recording one to read its code).
   let active: Mailer = recording.mailer
+  const repositories = createInMemoryRepositories()
   const app = createApp({
     checkDatabase: async () => {},
-    ...createInMemoryRepositories(),
+    ...repositories,
     mailer: { send: (message) => active.send(message) },
     now: () => current,
     cookieSecure: true,
   })
   return {
     app,
+    repositories,
     recording,
     useMailer: (mailer: Mailer) => {
       active = mailer
@@ -98,33 +101,54 @@ describe("POST /v1/users/me/delete", () => {
     expect((await me(context, stranger.token)).status).toBe(200)
   })
 
-  test("pending email-change and password-reset codes no longer work", async () => {
+  const requestPasswordReset = async (context: ReturnType<typeof setup>) => {
+    const response = await postJson(context.app, "/v1/auth/password-reset", { email })
+    const { resetToken } = PasswordResetResponse.parse(await response.json())
+    return { resetToken, code: codeFrom(context.recording.sentTo(email).at(-1)) }
+  }
+  const confirmReset = (context: ReturnType<typeof setup>, reset: { resetToken: string; code: string }) =>
+    postJson(context.app, "/v1/auth/password-reset/confirm", { ...reset, newPassword: "battery staple" })
+
+  test("control: a pending password reset code works while the User exists", async () => {
+    const context = setup()
+    await signUpVerified(context.app, context.recording)
+    const reset = await requestPasswordReset(context)
+
+    expect((await confirmReset(context, reset)).status).toBe(200)
+  })
+
+  test("a pending password reset code no longer works and only the deletion notice goes out", async () => {
     const context = setup()
     const { token } = await signUpVerified(context.app, context.recording)
+    const reset = await requestPasswordReset(context)
+    const sentBefore = context.recording.sent.length
+
+    await deleteUser(context, token, { currentPassword: password })
+
+    const response = await confirmReset(context, reset)
+    expect(response.status).toBe(400)
+    expect(await codeOf(response)).toBe("incorrect_code")
+    expect(context.recording.sent.length).toBe(sentBefore + 1)
+    // The row itself is gone, not only unusable through a missing User.
+    const row = await context.repositories.passwordResetRepository.consumeAttempt(hashSecret(reset.resetToken), new Date())
+    expect(row.status).toBe("unknown")
+  })
+
+  test("a pending email change is removed with the User", async () => {
+    const context = setup()
+    const { token } = await signUpVerified(context.app, context.recording)
+    const user = await context.repositories.userRepository.findByEmail(email)
+    const userId = user?.id ?? ""
     await context.app.request("/v1/users/me/email", {
       method: "POST",
       headers: bearer(token),
       body: JSON.stringify({ newEmail: "new@example.com", currentPassword: password }),
     })
-    await postJson(context.app, "/v1/auth/password-reset", { email })
-    const sentBefore = context.recording.sent.length
+    expect(await context.repositories.emailChangeRepository.find(userId)).toBeDefined()
 
     await deleteUser(context, token, { currentPassword: password })
 
-    const verify = await context.app.request("/v1/users/me/email/verify", {
-      method: "POST",
-      headers: bearer(token),
-      body: JSON.stringify({ code: "000000" }),
-    })
-    expect(verify.status).toBe(401)
-    const reset = await postJson(context.app, "/v1/auth/password-reset/confirm", {
-      token: "unknown-token",
-      code: "000000",
-      newPassword: "battery staple",
-    })
-    expect(reset.status).toBe(400)
-    // Only the deletion notice went out.
-    expect(context.recording.sent.length).toBe(sentBefore + 1)
+    expect(await context.repositories.emailChangeRepository.find(userId)).toBeUndefined()
   })
 
   test.each([

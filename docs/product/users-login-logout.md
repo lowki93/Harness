@@ -78,7 +78,7 @@ A signed-in user deletes their own User from the app, with no support step ([ADR
 - On other devices: they land on Log in silently, with local state cleared, on their next request to the server.
 - Notice: a plain-text email "Your Harness account was deleted" goes to the deleted address, with the UTC time and an if-this-wasn't-you line. Fire-and-forget: a send failure is only logged, without the recipient, and never changes the outcome.
 - Password check as for Change email and Change password: a wrong current password shows "Incorrect password" under the field and deletes nothing; 5 failures in 15 minutes for that user (counter shared with those two forms) show "Too many attempts, try again later".
-- Failures: a network or server error shows the usual banner, the person stays on the screen and signed in, and the User still exists. An expired or invalid session returns to Log in silently.
+- Failures: a network or server error shows the usual banner, the person stays on the screen and signed in, and the User still exists. An expired or invalid session returns to Log in with "Your session has expired, please log in again", like every other form.
 - While the request runs the button shows a spinner and is disabled and busy, so one tap sends one request.
 - Observability: the API logs `user_deleted` with the user id only, never the email, password or token.
 - Success signal: a deleted user can no longer log in, their other devices land on Log in, and `user_deleted` is logged.
@@ -103,7 +103,6 @@ A signed-in user deletes their own User from the app, with no support step ([ADR
 | Wrong current password on Delete account (under the field) | Incorrect password |
 | Too many wrong current passwords on Delete account (banner) | Too many attempts, try again later |
 | Network or server failure on Delete account (banner, stays signed in) | Something went wrong, try again later |
-| Session expired on Delete account | Back to Log in with no message |
 | User deleted (shown on Log in) | Your account was deleted. |
 | Password changed (status on the signed-in screen) | Password changed |
 | Email changed (status on the signed-in screen) | Email changed |
