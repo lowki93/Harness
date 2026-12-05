@@ -3,6 +3,7 @@ import { DecodingError, HttpError, TransportError } from "../../../src/services/
 import {
   changePassword,
   confirmEmailChange,
+  deleteUser,
   fetchCurrentUser,
   requestEmailChange,
   resendEmailChange,
@@ -75,6 +76,14 @@ const accountActions = [
     call: () => changePassword({ currentPassword: "old password", newPassword: "new password" }),
     path: "/api/v1/users/me/password",
     body: { currentPassword: "old password", newPassword: "new password" },
+    success: () => new Response(null, { status: 204 }),
+    result: undefined,
+  },
+  {
+    name: "deleteUser",
+    call: () => deleteUser({ currentPassword: "old password" }),
+    path: "/api/v1/users/me/delete",
+    body: { currentPassword: "old password" },
     success: () => new Response(null, { status: 204 }),
     result: undefined,
   },

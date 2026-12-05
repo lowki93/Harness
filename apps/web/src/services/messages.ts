@@ -1,9 +1,11 @@
 import type { CredentialsError } from "./credentials-error"
 import { HttpError } from "./requests/errors"
 
-export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "confirmEmail" | "forgotPassword" | "resetPassword"
+export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
+
+export const userDeletedMessage = "Your account was deleted."
 
 const genericMessage = "Something went wrong, try again later"
 
@@ -15,6 +17,7 @@ const invalidInputMessage = (context: AuthContext) => {
       return "Enter a valid email address and a password of 8 to 128 characters"
     case "verify":
     case "changePassword":
+    case "deleteUser":
     case "changeEmail":
     case "confirmEmail":
     case "forgotPassword":

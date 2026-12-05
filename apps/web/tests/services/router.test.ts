@@ -47,11 +47,11 @@ describe("resolveRoute with a pending verification", () => {
 })
 
 describe("resolveRoute for the account pages", () => {
-  test.each(["/account/password", "/account/email"] as const)("keeps a signed-in user on %s", (path) => {
+  test.each(["/account/password", "/account/email", "/account/delete"] as const)("keeps a signed-in user on %s", (path) => {
     expect(resolveRoute(path, true, false, false)).toBe(path)
   })
 
-  test.each(["/account/password", "/account/email", "/account/email/verify"])("sends a signed-out visitor of %s to /login", (path) => {
+  test.each(["/account/password", "/account/email", "/account/delete", "/account/email/verify"])("sends a signed-out visitor of %s to /login", (path) => {
     expect(resolveRoute(path, false, false, false)).toBe("/login")
     expect(resolveRoute(path, false, false, true)).toBe("/login")
   })
