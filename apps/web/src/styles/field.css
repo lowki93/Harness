@@ -82,6 +82,7 @@
 
 .code-boxes {
   display: flex;
+  justify-content: center;
   gap: var(--space-xs);
 }
 
@@ -116,11 +117,6 @@
 
 .code-box[data-disabled="true"] {
   opacity: var(--opacity-md);
-}
-
-.code-field:has(.code-input:focus-visible) .code-boxes {
-  outline: var(--stroke-md) solid var(--color-accent);
-  outline-offset: var(--stroke-md);
 }
 
 /* The real input covers the boxes: invisible, but it takes taps, focus, paste and autofill. */

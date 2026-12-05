@@ -228,9 +228,22 @@ describe("CheckEmailPage", () => {
     const rules = fieldCss.slice(fieldCss.indexOf(".code-field"))
 
     expect(rules).toContain("height: var(--size-code-box)")
-    expect(rules).toContain(":focus-visible")
     expect(rules).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(rules).not.toMatch(/\d(px|rem|em)\b/)
+  })
+
+  test("centres the code boxes and draws no outline around the row or the field", () => {
+    const fieldCss = readFileSync(join(import.meta.dirname, "../../src/styles/field.css"), "utf8")
+    const rules = [...fieldCss.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector = "", body = ""]) => ({
+      selector: selector.trim(),
+      body,
+    }))
+    const groupRules = rules.filter(({ selector }) => /\.code-(boxes|field)\b/.test(selector))
+
+    expect(groupRules.length).toBeGreaterThan(0)
+    expect(groupRules.filter(({ body }) => /\boutline\b/.test(body))).toEqual([])
+    const boxes = rules.find(({ selector }) => selector === ".code-boxes")
+    expect(boxes?.body).toMatch(/justify-content:\s*center/)
   })
 })
 
