@@ -1,6 +1,6 @@
-# Users: sign up, log in, log out, edit email and password, reset password
+# Users: sign up, log in, log out, edit email and password, reset password, delete
 
-Available on web, iOS and Android, backed by the API. Decisions: [ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md) (password reset by emailed code), [ADR-0023](../tech/adr/0023-edit-email-and-password.md) (editing email and password), [ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md) (email verification by code), [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md) (form validation timing), [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0014](../tech/adr/0014-auth-mechanism-and-contract.md) (routes: `POST /v1/auth/sign-up`, `POST /v1/auth/log-in`, `POST /v1/auth/log-out`, `GET /v1/users/me`), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
+Available on web, iOS and Android, backed by the API. Decisions: [ADR-0025](../tech/adr/0025-user-deletion.md) (User deletion), [ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md) (password reset by emailed code), [ADR-0023](../tech/adr/0023-edit-email-and-password.md) (editing email and password), [ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md) (email verification by code), [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md) (form validation timing), [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0014](../tech/adr/0014-auth-mechanism-and-contract.md) (routes: `POST /v1/auth/sign-up`, `POST /v1/auth/log-in`, `POST /v1/auth/log-out`, `GET /v1/users/me`), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
 
 ## Screens
 
@@ -8,9 +8,10 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0024](../t
 - **Log in** (opening screen when signed out): brand header (monogram + "Harness"), labelled email and password fields, password with an eye icon button ("Show password" / "Hide password"), "Forgot password?" link right below the password field (target of at least 44 px / 44 pt / 48 dp), error banner, submit, footer "No account yet? Sign up".
 - **Sign up**: brand header, email, password (hint "8 to 128 characters"), confirm password, submit, footer "Already have an account? Log in" (also on iOS). Success does not sign the person in: it shows the Check your email screen.
 - **Check your email**: shown after sign up, and after a log in or a sign up that needs a code. Brand header, "We sent a 6-digit code to" with the email, six single-digit boxes (one field named "Verification code" for screen readers, focus on the first box), hint "Valid for 15 minutes", error banner, Verify, "Resend code", footer "Wrong email? Back to log in". Digits fill the next box, backspace goes back one box, pasting or autofilling a 6-digit code fills all boxes. Verify is disabled until all six digits are present and never submits by itself. Resend code sends a new code and is disabled for 60 seconds, showing "Resend code in m:ss"; screen readers hear when the countdown starts and ends, not every second. "Back to log in" shows Log in and sends nothing. Leaving the screen any other way (web refresh, killing the app, going back) also lands on Log in. Mockups: `docs/design/mockups/CheckEmail*.dc.html` (light and dark).
-- **Signed-in screen**: brand header, "Signed in as" with the email in monospace in a card, a status line ("Password changed" or "Email changed") after a successful change, and secondary (outlined) buttons Change email, Change password and Log out. Nothing else is protected yet.
+- **Signed-in screen**: brand header, "Signed in as" with the email in monospace in a card, a status line ("Password changed" or "Email changed") after a successful change, and secondary (outlined) buttons Change email, Change password and Log out, and below Log out a danger "Delete account" button. Nothing else is protected yet.
 - **Change password**: current password, new password (hint "8 to 128 characters"), confirm new password, error banner, submit, Cancel back to the signed-in screen. Validation timing as sign-up ([ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md)).
 - **Change email**: new email, current password, error banner, submit, Cancel. Submit opens the Check your email screen for the new address (same screen and rules as sign-up verification); the old email stays shown and valid until the code is confirmed. A right code returns to the signed-in screen with the new email and "Email changed".
+- **Delete account**: opened by "Delete account" on the signed-in screen. A warning that the deletion is permanent and cannot be undone, a "Current password" field, error banner, a danger "Delete account" button (disabled until the password field holds text), Cancel back to the signed-in screen without any change.
 - **Reset your password**: opened by "Forgot password?" on Log in, with the email typed there prefilled. Brand header, email field (log-in rules), error banner, "Send code" (disabled until the email is valid), "Back to log in". Send code always moves on to Choose a new password, whatever the email.
 - **Choose a new password**: text saying a code was sent if an account exists for that email, the six-box code field (same behaviour as on Check your email), new password (hint "8 to 128 characters", eye icon "Show password" / "Hide password"), error banner, "Reset password" (disabled until the code has 6 digits and the password is 8 to 128 characters), "Resend code" with the 60 second countdown, "Back to log in". Success lands on the signed-in screen.
 - The mobile "Hello World" is gone. On web the API status shows as a discreet footer indicator on every screen, see [health-and-skeleton.md](health-and-skeleton.md).
@@ -67,6 +68,21 @@ Both need a signed-in user and the current password ([ADR-0023](../tech/adr/0023
 - Notices are fire-and-forget: a send failure never blocks a change and is only logged, without the recipient.
 - Network or server failures show the usual banner; an expired session returns to Log in with "Your session has expired, please log in again". Success signal: the new credentials log in and the old ones are rejected.
 
+## User deletion
+
+A signed-in user deletes their own User from the app, with no support step ([ADR-0025](../tech/adr/0025-user-deletion.md)). The UI says "Delete account"; in code, API and docs the feature is called User deletion.
+
+- Flow: Delete account on the signed-in screen, then the Delete account screen, then the current password and the danger button. There is no extra confirmation dialog: the password is the confirmation.
+- Immediate and permanent: the User and everything attached (sessions, verification codes, a pending email change, a pending password reset) are erased at once. No grace period, no restore. The email is free for a new sign up right away; the old email and password no longer log in, and any pending code stops working.
+- On this device: local state is cleared like Log out (web cookie and stored email, iOS Keychain, Android secure storage) and Log in shows "Your account was deleted."
+- On other devices: they land on Log in silently, with local state cleared, on their next request to the server.
+- Notice: a plain-text email "Your Harness account was deleted" goes to the deleted address, with the UTC time and an if-this-wasn't-you line. Fire-and-forget: a send failure is only logged, without the recipient, and never changes the outcome.
+- Password check as for Change email and Change password: a wrong current password shows "Incorrect password" under the field and deletes nothing; 5 failures in 15 minutes for that user (counter shared with those two forms) show "Too many attempts, try again later".
+- Failures: a network or server error shows the usual banner, the person stays on the screen and signed in, and the User still exists. An expired or invalid session returns to Log in silently.
+- While the request runs the button shows a spinner and is disabled and busy, so one tap sends one request.
+- Observability: the API logs `user_deleted` with the user id only, never the email, password or token.
+- Success signal: a deleted user can no longer log in, their other devices land on Log in, and `user_deleted` is logged.
+
 ## Errors and messages (English)
 
 | Case | Message |
@@ -84,6 +100,11 @@ Both need a signed-in user and the current password ([ADR-0023](../tech/adr/0023
 | Session expired (30 days unused) | Your session has expired, please log in again |
 | Wrong current password on Change email or Change password (under the field) | Incorrect password |
 | New email equals the current one (under the field) | This is already your email |
+| Wrong current password on Delete account (under the field) | Incorrect password |
+| Too many wrong current passwords on Delete account (banner) | Too many attempts, try again later |
+| Network or server failure on Delete account (banner, stays signed in) | Something went wrong, try again later |
+| Session expired on Delete account | Back to Log in with no message |
+| User deleted (shown on Log in) | Your account was deleted. |
 | Password changed (status on the signed-in screen) | Password changed |
 | Email changed (status on the signed-in screen) | Email changed |
 
@@ -97,15 +118,15 @@ Placement: field errors show under their field with an error border; every other
 
 ## Accessibility and UX
 
-Labelled fields, keyboard submit (Enter / Done), a disabled submit button announced as disabled (design-system disabled state), errors announced to screen readers, password masked by default, password-manager autofill, while a request runs the submit button (Log in, Sign up, Log out) keeps its label, shows an inline spinner and is disabled and busy.
+Labelled fields, keyboard submit (Enter / Done), a disabled submit button announced as disabled (design-system disabled state), errors announced to screen readers, password masked by default, password-manager autofill, while a request runs the submit button (Log in, Sign up, Log out, Delete account) keeps its label, shows an inline spinner and is disabled and busy.
 
 Also: WCAG AA contrast in light and dark, visible teal focus ring (exception on web and iOS: the verification code field's focus cue is its active box, none when full, no group ring; Android keeps the last box active when full), interactive targets of at least 44 pt / 48 dp / 44 px.
 
 ## Out of scope
 
-SSO or social log in, MFA, roles and permissions, profile management beyond email and password, user deletion, log out from all devices as a user feature, analytics. Email and password change and password reset exist, see Editing email and password and Password reset. Known limits of password reset: no reset links, SMS or second factor, no security questions, no recovery for a user who lost access to their email, no persistent or distributed throttles, no analytics.
+SSO or social log in, MFA, roles and permissions, profile management beyond email and password, log out from all devices as a user feature, analytics. User deletion exists, see User deletion; out of scope for it: data export before deletion, deletion by an admin or support, a leave-reason survey, a grace period, deactivation, soft delete or restore, and a confirmation dialog on top of the password. Email and password change and password reset exist, see Editing email and password and Password reset. Known limits of password reset: no reset links, SMS or second factor, no security questions, no recovery for a user who lost access to their email, no persistent or distributed throttles, no analytics.
 
 ## Known risks
 
 - A stolen session stays valid until it expires (30 days without use) or its device logs out; a log out whose server call failed leaves that session valid server-side until it expires.
-- Code send and attempt counters live in memory per API instance and reset on restart; revisit when the API runs on several instances. Password reset counters live in memory like the others. Sign up and Change email still disclose that a verified email exists. Wrong-current-password counters for the edit forms are in memory like the others.
+- Code send and attempt counters live in memory per API instance and reset on restart; revisit when the API runs on several instances. Password reset counters live in memory like the others. Sign up and Change email still disclose that a verified email exists. Wrong-current-password counters for the edit forms are in memory like the others. After User deletion the in-memory throttle counters for the old email and user id survive until the API restarts (accepted limit of in-memory throttling, [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md)).
