@@ -33,7 +33,7 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0026](../t
 
 ## Emails
 
-Every email Harness sends is a Mailjet template ([ADR-0026](../tech/adr/0026-email-sending-via-mailjet-send-api-and-templates.md)): its subject, HTML part and text part live in Mailjet, so the owner changes wording and layout there without a deploy. The app only sends the variables.
+Every email Harness sends is a Mailjet template ([ADR-0026](../tech/adr/0026-email-sending-via-mailjet-send-api-and-templates.md)): its subject, HTML part and text part are kept in the repository and pushed to Mailjet automatically on merge to main, so wording and layout changes are reviewed in PRs. The app only sends the variables. The emails share the web app's visual identity (light background, green accent, "H_" monogram).
 
 | Email | Sent to | Variables |
 |---|---|---|
