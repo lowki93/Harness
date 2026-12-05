@@ -8,7 +8,7 @@ COMPOSE ?= docker compose
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
-setup: check-tools ## Install deps, start Postgres and Mailpit, run migrations
+setup: check-tools ## Install deps, start Postgres, run migrations
 	@$(MAKE) install
 	@$(MAKE) db-up
 	@$(MAKE) migrate
@@ -20,7 +20,7 @@ check-tools:
 install: ## Install workspace dependencies
 	$(BUN) install
 
-db-up: ## Start local Postgres and Mailpit
+db-up: ## Start local Postgres
 	$(COMPOSE) up -d --wait
 
 db-down: ## Stop local Postgres (keeps data)
