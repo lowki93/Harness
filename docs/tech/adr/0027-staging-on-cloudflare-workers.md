@@ -35,13 +35,23 @@ D ids are from the work item `decisions.md`.
 - Staging sends real emails: the sender address must be validated and test accounts need real inboxes.
 - Migrations are append-only after the first deploy ([ADR-0016](0016-api-layering-by-bounded-context-and-versioned-routes.md) allowed editing 0001 only while nothing was deployed).
 - No automated rollback.
+- PBKDF2 at 100000 iterations is below OWASP's 600000: revisit before production. The Workers Paid plan is recommended for CPU time.
+- Local databases holding argon2 hashes must be reset (`make db-reset`).
+- Two runtimes to keep working: Bun locally and in tests, Workers in staging.
 
 ## Runtime adaptations
 
-To be completed by the tech plan (hashing, database driver, entry point).
+- **Password hashing (D11).** `Bun.password` is unavailable on Workers, so passwords use PBKDF2-HMAC-SHA256 through WebCrypto: 100000 iterations (the Workers maximum), a 16-byte random salt, stored as `$pbkdf2-sha256$i=<n>$<salt>$<hash>` so iterations can be raised later, with a constant-time compare. Local argon2 hashes are no longer verified: run `make db-reset` locally; staging starts empty. No dependency and no 72-byte truncation (passwords up to 128 characters).
+- **Database driver (D12).** `pg` everywhere. On Workers it connects to Neon over TLS through `nodejs_compat` TCP sockets, with a pool created per request and ended with `ctx.waitUntil`. Bun dev, tests and migrations are unchanged. `@neondatabase/serverless` is not used.
+- **Entry points (D13).** `src/index.ts` stays the Bun entry. `src/worker.ts` builds the dependencies from `env` per request, strips `/api` and delegates to `createApp`. The log environment comes from config, not `process.env` at import. The client IP is injected: `CF-Connecting-IP` on Workers, `getConnInfo` on Bun. The `Env` type is hand-written, without `@cloudflare/workers-types`.
+- **Worker config (D14).** `apps/api/wrangler.jsonc` (`wrangler` is a devDependency of `@harness/api`): `main` is `src/worker.ts`, `nodejs_compat`, observability enabled, assets from `../web/dist` with the single-page-application fallback and `run_worker_first: ["/api/*"]`. `env.staging` is named `harness-staging`, with a `custom_domain` route on `harness-staging.kevinbudain.fr` and the var `NODE_ENV=staging`. `.dev.vars` and `.wrangler/` are git-ignored; `.dev.vars.example` lists names only.
+- **Mailjet client (D15).** `fetch` `POST https://api.mailjet.com/v3.1/send` with Basic auth and `AbortSignal.timeout(10s)`, behind the existing `MailjetClient` interface. `node-mailjet` stays only for the CI mail-templates script (axios relies on Node `http`, fragile on Workers).
+- **Deploy workflow (D16).** `cloudflare/wrangler-action@v3` pinned by SHA, `workingDirectory: apps/api`, command `deploy --env staging --var SERVICE_REVISION:<sha>`. Secrets `DATABASE_URL`, `MAILJET_API_KEY`, `MAILJET_API_SECRET` (from `MAILJET_SECRET_KEY`); vars `MAIL_FROM` and the six `MAILJET_TEMPLATE_*`. No new make target; the README documents `wrangler dev`.
+- **Test seams (D17).** API: the Worker handler through an injectable factory (prefix strip, env config), hasher unit tests, the fetch Mailjet client with a fake `fetch`; existing tests use the hasher instead of `Bun.password.verify`. Mobile: environment store tests (default staging, persistence, log out on switch). Deploy: `wrangler deploy --dry-run --env staging` and a local `wrangler dev` smoke, no new CI job.
 
 ## History
 
 | Date | Change |
 |---|---|
 | 2026-12-05 | Created |
+| 2026-12-05 | Recorded the runtime adaptations (D11-D17) |

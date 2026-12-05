@@ -19,7 +19,7 @@ Thresholds are product values and can be adjusted later.
 Implementation (D18, D26):
 
 - Counted in memory in the API process, as sliding-window maps keyed by email (log in) and by IP (sign up). No rate-limit middleware exists in Hono.
-- The IP is the connection IP seen by Bun (`getConnInfo` from `hono/bun`). `X-Forwarded-For` is ignored because it is spoofable without a trusted proxy.
+- The IP is the connection IP seen by Bun (`getConnInfo` from `hono/bun`), or `CF-Connecting-IP` on Workers. `X-Forwarded-For` is ignored because it is spoofable without a trusted proxy.
 
 ## Rationale
 
@@ -43,3 +43,4 @@ A security floor that stops casual guessing and scripted mass sign-up without ex
 | 2026-12-03 | New verification-code send limits (60 s cooldown, 5 sends per email per hour) and attempt cap live in [ADR-0022](0022-signup-email-verification-by-code.md); they share this ADR in-memory storage and known limits |
 | 2026-12-04 | Password reset ([ADR-0024](0024-password-reset-by-emailed-code.md)) clears the failed log-in counter of the email on success and shares the verification send cap; same in-memory limits |
 | 2026-12-05 | Deployment revisit triggered: the per-isolate in-memory limit is accepted for staging only and a shared store is decided before production, see [0027](0027-staging-on-cloudflare-workers.md) |
+| 2026-12-05 | Client IP comes from `CF-Connecting-IP` on Workers, `getConnInfo` on Bun, see [0027](0027-staging-on-cloudflare-workers.md) |
