@@ -26,6 +26,7 @@ const setup = (mailerOverride?: Mailer) => {
     mailer: mailerOverride ?? recording.mailer,
     now: () => current,
     cookieSecure: true,
+    clientAddress: () => "unknown",
   })
   const signUp = async (email = credentials.email) => {
     const response = await postJson(app, "/v1/auth/sign-up", { email, password: credentials.password })

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { configureLog, logError, logInfo } from "../../src/shared/log"
 
 afterEach(() => {
-  configureLog({ serviceRevision: "dev" })
+  configureLog({ serviceRevision: "dev", environment: "development" })
 })
 
 describe("logError", () => {
@@ -79,7 +79,7 @@ describe("service_revision", () => {
   test("uses the revision given to configureLog", () => {
     const out = spyOn(console, "log").mockImplementation(() => {})
     const err = spyOn(console, "error").mockImplementation(() => {})
-    configureLog({ serviceRevision: "a1b2c3d" })
+    configureLog({ serviceRevision: "a1b2c3d", environment: "development" })
 
     logInfo("auth_log_out")
     logError("something_failed", "plain")
@@ -92,7 +92,7 @@ describe("service_revision", () => {
 
   test("caller fields cannot overwrite reserved keys", () => {
     const out = spyOn(console, "log").mockImplementation(() => {})
-    configureLog({ serviceRevision: "a1b2c3d" })
+    configureLog({ serviceRevision: "a1b2c3d", environment: "development" })
 
     logInfo("auth_log_out", { message: "x", service_name: "x", service_revision: "x", environment: "x", user_id: "abc" })
 
@@ -103,5 +103,30 @@ describe("service_revision", () => {
     expect(entry.environment).not.toBe("x")
     expect(entry.user_id).toBe("abc")
     out.mockRestore()
+  })
+})
+
+describe("environment", () => {
+  test("defaults to development", () => {
+    const out = spyOn(console, "log").mockImplementation(() => {})
+
+    logInfo("auth_log_out")
+
+    expect(JSON.parse(String(out.mock.calls[0]?.[0])).environment).toBe("development")
+    out.mockRestore()
+  })
+
+  test("uses the environment given to configureLog on info and error lines", () => {
+    const out = spyOn(console, "log").mockImplementation(() => {})
+    const err = spyOn(console, "error").mockImplementation(() => {})
+    configureLog({ serviceRevision: "dev", environment: "staging" })
+
+    logInfo("auth_log_out")
+    logError("something_failed", "plain")
+
+    expect(JSON.parse(String(out.mock.calls[0]?.[0])).environment).toBe("staging")
+    expect(JSON.parse(String(err.mock.calls[0]?.[0])).environment).toBe("staging")
+    out.mockRestore()
+    err.mockRestore()
   })
 })

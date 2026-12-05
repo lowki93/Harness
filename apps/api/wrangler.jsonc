@@ -1,0 +1,33 @@
+// One Worker serves the API (/api/*) and the web build (static assets).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "harness",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  // nodejs_compat provides node:net/tls/crypto, which pg needs to reach Postgres over TCP (D12).
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "../web/dist",
+    // Unknown paths get index.html so client-side routes survive a reload.
+    "not_found_handling": "single-page-application",
+    // Only /api/* runs the Worker; everything else is served from assets without a Worker invocation.
+    "run_worker_first": ["/api/*"]
+  },
+  // Local vars live in .dev.vars (git-ignored). Environments do not inherit vars, so each declares its own.
+  // Secrets (DATABASE_URL, MAILJET_*) are set at deploy time, never here.
+  "env": {
+    "staging": {
+      "name": "harness-staging",
+      "routes": [{ "pattern": "harness-staging.kevinbudain.fr", "custom_domain": true }],
+      "vars": { "NODE_ENV": "staging" },
+      // Environments do not inherit these either.
+      "observability": { "enabled": true },
+      "assets": {
+        "directory": "../web/dist",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"]
+      }
+    }
+  }
+}

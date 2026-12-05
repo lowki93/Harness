@@ -24,6 +24,7 @@ const setup = () => {
     mailer: { send: (message) => active.send(message) },
     now: () => current,
     cookieSecure: true,
+    clientAddress: () => "unknown",
   })
   return {
     app,

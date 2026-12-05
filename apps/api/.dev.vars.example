@@ -1,0 +1,4 @@
+# Copy to .dev.vars (git-ignored) for `bunx wrangler dev`. Local values only, no secrets.
+DATABASE_URL=postgres://harness:harness@localhost:5432/harness
+NODE_ENV=development
+COOKIE_SECURE=false

@@ -14,6 +14,12 @@ const ServiceRevision = z
   .optional()
   .transform((value) => (value === undefined || value === "" ? "dev" : value))
 
+// NODE_ENV names the environment in every log line; an empty value counts as unset.
+const Environment = z
+  .string()
+  .optional()
+  .transform((value) => (value === undefined || value === "" ? "development" : value))
+
 export const parseConfig = (env: Record<string, string | undefined>) => {
   const database = DatabaseUrl.safeParse(env["DATABASE_URL"])
   if (!database.success) {
@@ -29,6 +35,7 @@ export const parseConfig = (env: Record<string, string | undefined>) => {
     databaseUrl: database.data,
     cookieSecure: cookieSecure.data,
     serviceRevision: ServiceRevision.parse(env["SERVICE_REVISION"]),
+    environment: Environment.parse(env["NODE_ENV"]),
   }
 }
 

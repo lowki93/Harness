@@ -14,6 +14,14 @@ describe("parseConfig", () => {
     expect(config.databaseUrl).toBe("postgres://harness:harness@localhost:5432/harness")
   })
 
+  test("reads the environment from NODE_ENV and defaults to development", () => {
+    const url = "postgres://harness:harness@localhost:5432/harness"
+
+    expect(parseConfig({ DATABASE_URL: url, NODE_ENV: "staging" }).environment).toBe("staging")
+    expect(parseConfig({ DATABASE_URL: url }).environment).toBe("development")
+    expect(parseConfig({ DATABASE_URL: url, NODE_ENV: "" }).environment).toBe("development")
+  })
+
   test("throws naming DATABASE_URL when it is missing", () => {
     expect(() => parseConfig({})).toThrow("DATABASE_URL")
   })

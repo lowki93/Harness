@@ -17,6 +17,7 @@ const setup = () => {
     mailer: recording.mailer,
     now: () => current,
     cookieSecure: true,
+    clientAddress: () => "unknown",
   })
   return {
     app,
