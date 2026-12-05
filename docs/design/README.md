@@ -53,7 +53,7 @@ Spacing, radius, sizes:
 | Code box (CodeField) | 48 wide × 56 high; the 56 is the `codeBox` size |
 | Button height (primary and secondary) | 52 |
 | Minimum target | 44 pt (iOS) · 48 dp (Android) · 44 px (web) |
-| Focus ring | 2 px accent, 2 px offset, on every interactive element (exception: CodeField, whose focus cue is its active box, none when full, no group ring) |
+| Focus ring | 2 px accent, 2 px offset, on every interactive element (exception: CodeField on web and iOS, whose focus cue is its active box, none when full, no group ring; Android keeps the last box active when full) |
 | Web token names | Numeric groups are value-only scales, no component names: `--space-xxs…xl` (4–32), `--size-xxxs…xxxl` (8, 16, 20, 32, 40, 44, 48, 52, 88), `--size-code-box` (56, the CodeField box height, a named size outside the value-only scale; iOS `Size.codeBox`, Android `Size.CodeBox`), `--radius-sm/md/lg` (8, 12, 20), `--stroke-xs/sm/md` (1, 1.5, 2), `--opacity-sm/md/lg` (0.4, 0.5, 0.85). Colours and type stay role-named. |
 
 Monogram (`H_`, mono 600, accent):
@@ -71,7 +71,7 @@ Monogram (`H_`, mono 600, accent):
 | BrandHeader | Monogram + title (+ subtitle) | all |
 | TextField | default, focused, filled, error, disabled | all |
 | PasswordField | TextField + show/hide eye button ("Show password" / "Hide password"), masked by default | all |
-| CodeField | six 48×56 boxes, one digit each, `code` style (mono 24), no visible label; states default, active (accent border and caret), filled, error (all six danger-bordered), disabled; one hidden real input named "Verification code" with one-time-code autofill, paste of the whole code and backspace to the previous box; boxes hidden from assistive tech; row centred in the field; focus cue = active box, none when full, no group ring | all |
+| CodeField | six 48×56 boxes, one digit each, `code` style (mono 24), no visible label; states default, active (accent border and caret), filled, error (all six danger-bordered), disabled; one hidden real input named "Verification code" with one-time-code autofill, paste of the whole code and backspace to the previous box; boxes hidden from assistive tech; web: row centred in the field, focus cue = active box, none when full, no group ring; iOS: same focus cue (active box, none when full, no group ring), row sized by the caller; Android: boxes spread across the field width, the last box stays active when full | all |
 | FieldError | message under a field, field marked invalid | all |
 | FieldHint | helper text under a field (password: "8 to 128 characters") | all |
 | ErrorBanner | form-level error, announced (alert / polite live region) | all |

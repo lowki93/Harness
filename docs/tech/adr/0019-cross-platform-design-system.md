@@ -20,11 +20,11 @@ Web is unstyled HTML, iOS and Android use stock defaults, and there is no logo, 
   - Android: M3 theme + `HarnessButtonDefaults` + a thin `HarnessButton(variant, loading)` wrapping the M3 `Button`.
   - Web: native `<button data-variant>` styled in CSS from token variables; a small Button component only for loading.
 - **Icon** (D2): a minimal `H_` monogram is the iOS and Android app icon (dark tile), the web favicon, and the brand header on screens.
-- **Accessibility** (D16, never cut): WCAG AA contrast in light and dark, visible teal focus ring (one exception: the CodeField's focus cue is its active box, see the amendment below), targets of at least 44 pt / 48 dp / 44 px, existing behaviours kept (labels, keyboard submit, autofill, announced errors, masked password).
+- **Accessibility** (D16, never cut): WCAG AA contrast in light and dark, visible teal focus ring (one exception on web and iOS: the CodeField's focus cue is its active box, see the amendment below), targets of at least 44 pt / 48 dp / 44 px, existing behaviours kept (labels, keyboard submit, autofill, announced errors, masked password).
 - **Design source** (D20): the reference mockup canvas sources (`canvas.json` + `.dc.html`) are committed under `docs/design/mockups/` and stay the editable source; `docs/design/README.md` holds tokens, components, conventions and the canvas link.
 - **Rules** (D21): one path-scoped rule per platform, `.claude/rules/{ios,android,web}/design-system.md` ([ADR-0007](0007-path-scoped-platform-coding-rules.md)): tokens only, named variants, compose components, link to `docs/design`.
 
-**Amendment (2026-12-05):** the CodeField's focus cue is its active box (accent border and caret). There is no ring around the row of boxes, and a full, focused code field shows no focus cue. This is the one documented exception to the focus ring; every other interactive element keeps it (D2 of work item 20261204-web-code-field-outline).
+**Amendment (2026-12-05):** on web and iOS the CodeField's focus cue is its active box (accent border and caret). There is no ring around the row of boxes, and a full, focused code field shows no focus cue. Android keeps the last box active when the field is full (and spreads the boxes across the field); the web row is centred (D3). This is the one documented exception to the focus ring; every other interactive element keeps it (D2 of work item 20261204-web-code-field-outline).
 
 ## Rationale
 
@@ -48,4 +48,4 @@ A design system keeps the three apps consistent and makes future screens cheap. 
 |---|---|
 | 2026-12-01 | Created |
 | 2026-12-01 | Token sync (D23) and test seams (D24) settled during planning |
-| 2026-12-05 | Accessibility amended: CodeField focus cue is its active box, no group ring, none when full (D2 of 20261204-web-code-field-outline) |
+| 2026-12-05 | Accessibility amended: CodeField focus cue is its active box, no group ring, none when full, on web and iOS; Android keeps the last box active when full (D2 of 20261204-web-code-field-outline) |

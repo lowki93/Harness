@@ -99,7 +99,7 @@ Placement: field errors show under their field with an error border; every other
 
 Labelled fields, keyboard submit (Enter / Done), a disabled submit button announced as disabled (design-system disabled state), errors announced to screen readers, password masked by default, password-manager autofill, while a request runs the submit button (Log in, Sign up, Log out) keeps its label, shows an inline spinner and is disabled and busy.
 
-Also: WCAG AA contrast in light and dark, visible teal focus ring, interactive targets of at least 44 pt / 48 dp / 44 px.
+Also: WCAG AA contrast in light and dark, visible teal focus ring (exception on web and iOS: the verification code field's focus cue is its active box, none when full, no group ring; Android keeps the last box active when full), interactive targets of at least 44 pt / 48 dp / 44 px.
 
 ## Out of scope
 
