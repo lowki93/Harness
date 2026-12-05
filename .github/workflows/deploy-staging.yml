@@ -14,14 +14,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The same checks as on pull requests; the deploy waits for both.
+  # The same checks as on pull requests, in parallel; the deploy waits for all three.
   api:
     uses: ./.github/workflows/api.yml
   web:
     uses: ./.github/workflows/web.yml
+  docs:
+    uses: ./.github/workflows/docs.yml
 
   deploy:
-    needs: [api, web]
+    needs: [api, web, docs]
     # workflow_dispatch from another branch skips the job.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

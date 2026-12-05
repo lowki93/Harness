@@ -8,14 +8,8 @@ on:
       - "README.md"
       - "scripts/check-docs.ts"
       - ".github/workflows/docs.yml"
-  push:
-    branches: [main]
-    paths:
-      - "docs/**"
-      - ".claude/rules/**"
-      - "README.md"
-      - "scripts/check-docs.ts"
-      - ".github/workflows/docs.yml"
+  # On main the deploy pipeline calls this workflow before deploying staging.
+  workflow_call:
 
 permissions:
   contents: read
