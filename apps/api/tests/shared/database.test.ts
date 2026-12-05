@@ -65,4 +65,28 @@ describe("createPool", () => {
     expect(consoleError).toHaveBeenCalledTimes(1)
     expect(String(consoleError.mock.calls[0]?.[0])).toContain("Connection terminated unexpectedly")
   })
+
+  test("does not log errors emitted after end was called on the pool", async () => {
+    const consoleError = spyOn(console, "error").mockImplementation(() => {})
+    spies.push(consoleError)
+    const pool = createPool("postgres://user:pass@localhost:5432/db")
+    const client = new EventEmitter()
+    pool.emit("connect", client)
+
+    await pool.end()
+    client.emit("error", new Error("This socket has been closed"))
+    pool.emit("error", new Error("This socket has been closed"), client)
+
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
+  test("still logs a pool error raised before end", () => {
+    const consoleError = spyOn(console, "error").mockImplementation(() => {})
+    spies.push(consoleError)
+    const pool = createPool("postgres://user:pass@localhost:5432/db")
+
+    pool.emit("error", new Error("boom"), new EventEmitter())
+
+    expect(consoleError).toHaveBeenCalledTimes(1)
+  })
 })

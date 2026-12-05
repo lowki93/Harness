@@ -56,20 +56,35 @@ export interface Database {
 // Only the connect timeout is set here: migrations and feature queries are not capped.
 export const createPool = (databaseUrl: string) => {
   const pool = new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 2000 })
+  // Closing sockets emits "This socket has been closed" on every Worker request: not an error once end() was called.
+  let ended = false
+  const end = pool.end.bind(pool)
+  pool.end = ((callback?: () => void) => {
+    ended = true
+    return callback === undefined ? end() : end(callback)
+  }) as typeof pool.end
   pool.on("error", (error) => {
-    logError("database_pool_error", error)
+    if (!ended) logError("database_pool_error", error)
   })
   // pg-pool drops its idle error listener while a client is checked out, so a connection drop
   // mid-query would otherwise emit an unhandled `error` and crash the process.
   pool.on("connect", (client) => {
     client.on("error", (error) => {
-      logError("database_client_error", error)
+      if (!ended) logError("database_client_error", error)
     })
   })
   return pool
 }
 
-export const createDatabase = (pool: pg.Pool) =>
+// What Kysely's PostgresDriver and createCheckDatabase use: a request-scoped delegate implements only this.
+export interface DelegatePool {
+  readonly connect: () => Promise<pg.PoolClient>
+  readonly end: () => Promise<void>
+  // Required by Kysely's PostgresPool type, never read.
+  readonly options: object
+}
+
+export const createDatabase = (pool: DelegatePool) =>
   new Kysely<Database>({ dialect: new PostgresDialect({ pool }) })
 
 // @types/pg's QueryConfig omits the per-query `query_timeout` that pg supports.
@@ -81,7 +96,7 @@ const healthQuery: TimedQueryConfig = { text: "select 1", query_timeout: 2000 }
 
 // A timed-out query is still in flight on its client, so a failed check destroys the client
 // instead of returning it to the pool, where later checks would queue behind the dead query.
-export const createCheckDatabase = (pool: pg.Pool) => async () => {
+export const createCheckDatabase = (pool: Pick<DelegatePool, "connect">) => async () => {
   const client = await pool.connect()
   try {
     await client.query(healthQuery)

@@ -1,6 +1,7 @@
 import type { Context } from "hono"
 
-import { UNKNOWN_SOURCE } from "../identity/services/throttle"
+// Shared bucket for a caller whose connection IP is unknown: stricter, never open.
+export const UNKNOWN_SOURCE = "unknown"
 
 // Resolves the caller address that keys the auth throttles. One function per runtime, injected through createApp.
 export type ClientAddress = (context: Context) => string

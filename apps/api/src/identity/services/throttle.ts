@@ -140,8 +140,6 @@ const RESET_REQUEST_LIMIT = 10
 const RESET_CONFIRM_LIMIT = 20
 const RESET_WRONG_CODE_LIMIT = 10
 const RESET_WINDOW_MS = 60 * MINUTE_MS
-// Shared bucket for a caller whose connection IP is unknown: stricter, never open.
-export const UNKNOWN_SOURCE = "unknown"
 
 export const createSignUpThrottle = (now: () => Date) =>
   createThrottle({ limit: SIGN_UP_LIMIT, windowMs: SIGN_UP_WINDOW_MS, now })

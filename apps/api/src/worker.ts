@@ -19,7 +19,7 @@ export interface RequestPool {
 export interface WorkerRuntime {
   readonly fetch: (request: Request) => Response | Promise<Response>
   readonly openPool: () => RequestPool
-  readonly withPool: <T>(pool: RequestPool, run: () => T) => T
+  readonly withPool: <T>(pool: RequestPool, waitUntil: WorkerContext["waitUntil"], run: () => T) => T
 }
 
 const PREFIX = "/api"
@@ -50,7 +50,7 @@ export const createWorkerHandler = (build: (env: Env) => WorkerRuntime) => {
       const current = runtime
       const pool = current.openPool()
       try {
-        return await current.withPool(pool, () => current.fetch(rewritten))
+        return await current.withPool(pool, ctx.waitUntil, () => current.fetch(rewritten))
       } finally {
         // Close the request's pool once the response is sent.
         ctx.waitUntil(pool.end())
@@ -61,11 +61,14 @@ export const createWorkerHandler = (build: (env: Env) => WorkerRuntime) => {
 
 export default createWorkerHandler((env) => {
   const requestPool = createRequestPool()
-  const { app, config } = createRuntime(env, cloudflareClientAddress, () => requestPool.pool)
+  const { app, config } = createRuntime(env, cloudflareClientAddress, {
+    poolFor: () => requestPool.pool,
+    decorateMailer: requestPool.keepAlive,
+  })
   return {
     fetch: (request) => app.fetch(request),
     // The pool is created lazily by pg: no socket opens until a query runs.
     openPool: () => createPool(config.databaseUrl),
-    withPool: (pool, run) => requestPool.run(pool as ReturnType<typeof createPool>, run),
+    withPool: (pool, waitUntil, run) => requestPool.run(pool as ReturnType<typeof createPool>, waitUntil, run),
   }
 })

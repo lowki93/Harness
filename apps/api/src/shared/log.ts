@@ -1,7 +1,7 @@
 let serviceRevision = "dev"
 let environment = "development"
 
-// Called at startup (per request on the Worker) with values parsed by the config; the log module reads no env.
+// Called once when the runtime is built (per isolate on the Worker) with values parsed by the config; the log module reads no env.
 export const configureLog = (options: { readonly serviceRevision: string; readonly environment: string }) => {
   serviceRevision = options.serviceRevision
   environment = options.environment

@@ -13,6 +13,7 @@ const setup = () => {
   const builds: Env[] = []
   const waited: Promise<unknown>[] = []
   const ctx: WorkerContext = { waitUntil: (promise) => void waited.push(promise) }
+  const waitUntilSeen: WorkerContext["waitUntil"][] = []
   let current: FakePool | undefined
   const build = (env: Env): WorkerRuntime => {
     builds.push(env)
@@ -26,13 +27,14 @@ const setup = () => {
         pools.push(pool)
         return pool
       },
-      withPool: (pool, run) => {
+      withPool: (pool, waitUntil, run) => {
+        waitUntilSeen.push(waitUntil)
         current = pool as FakePool
         return run()
       },
     }
   }
-  return { seen, pools, builds, waited, ctx, handler: createWorkerHandler(build) }
+  return { seen, pools, builds, waited, waitUntilSeen, ctx, handler: createWorkerHandler(build) }
 }
 
 describe("worker fetch", () => {
@@ -95,12 +97,20 @@ describe("worker fetch", () => {
     expect(pools.map((pool) => pool.closed)).toEqual([true, true])
   })
 
+  test("runs the request with the context's waitUntil so sends outlive the response", async () => {
+    const { handler, waitUntilSeen, ctx } = setup()
+
+    await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+
+    expect(waitUntilSeen).toEqual([ctx.waitUntil])
+  })
+
   test("answers a uniform 500 when the app cannot be built and does not cache the failure", async () => {
     let attempts = 0
     const ok: WorkerRuntime = {
       fetch: async () => new Response("ok"),
       openPool: () => ({ end: async () => {} }),
-      withPool: (_pool, run) => run(),
+      withPool: (_pool, _waitUntil, run) => run(),
     }
     const handler = createWorkerHandler(() => {
       attempts += 1
