@@ -32,6 +32,6 @@
 | Session token | The opaque random token that identifies a User session; the client sends it (cookie on web, Bearer header on mobile) and the API stores only its SHA-256 hash. |
 | Design system | The per-platform set of design tokens and reusable components from which every screen is composed ([ADR-0019](../tech/adr/0019-cross-platform-design-system.md)). |
 | Design token | A named value (colour in light and dark, type, spacing, radius) mirrored on each platform from `docs/design/README.md`; screens never hard-code one. |
-| Variant | A named style of a control, `primary` or `secondary` (e.g. the Log out button is secondary). |
+| Variant | A named style of a control, `primary`, `secondary` or `danger` (e.g. the Log out button is secondary, Delete account is danger). |
 | Monogram | The `H_` mark used as app icon, favicon, brand header and startup screen. |
 | Reference mockup | The approved canvas of the four screens in light and dark; its sources under `docs/design/mockups/` are the editable visual source of truth. |
