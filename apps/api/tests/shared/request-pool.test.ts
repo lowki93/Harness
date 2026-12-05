@@ -24,8 +24,28 @@ describe("createRequestPool", () => {
 
   test("ignores end: the request's own pool is ended by the worker", async () => {
     const scope = createRequestPool()
+    let ended = 0
+    const requestPool = { connect: async () => "x", end: async () => void (ended += 1) } as never
 
-    await expect(scope.pool.end()).resolves.toBeUndefined()
+    await scope.run(requestPool, noWait, async () => {
+      await expect(scope.pool.end()).resolves.toBeUndefined()
+    })
+
+    expect(ended).toBe(0)
+  })
+
+  test("a waitUntil that throws never makes send throw", async () => {
+    const scope = createRequestPool()
+    const mailer = scope.keepAlive({ send: async () => ({ ok: true }) })
+    const throwing = () => {
+      throw new TypeError("Illegal invocation")
+    }
+
+    const result = await scope.run(fakePool("a"), throwing, () =>
+      mailer.send({ to: "a@x.test", template: "password-changed", variables: { changedAt: "now" } }),
+    )
+
+    expect(result).toEqual({ ok: true })
   })
 
   test("registers each send started during a request with that request's waitUntil", async () => {

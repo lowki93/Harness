@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks"
 
 import type { DelegatePool } from "./database"
+import { logError } from "./log"
 import type { Mailer } from "./mailer"
 
 interface RequestScope {
@@ -26,7 +27,12 @@ export const createRequestPool = () => {
   const keepAlive = (mailer: Mailer): Mailer => ({
     send: (message) => {
       const sending = mailer.send(message)
-      storage.getStore()?.waitUntil(sending)
+      try {
+        storage.getStore()?.waitUntil(sending)
+      } catch (error) {
+        // A failed registration must never fail the request: the send still runs, only unregistered.
+        logError("mail_keep_alive_failed", error)
+      }
       return sending
     },
   })

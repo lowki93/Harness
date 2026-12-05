@@ -50,7 +50,7 @@ export const createWorkerHandler = (build: (env: Env) => WorkerRuntime) => {
       const current = runtime
       const pool = current.openPool()
       try {
-        return await current.withPool(pool, ctx.waitUntil, () => current.fetch(rewritten))
+        return await current.withPool(pool, (promise) => ctx.waitUntil(promise), () => current.fetch(rewritten))
       } finally {
         // Close the request's pool once the response is sent.
         ctx.waitUntil(pool.end())

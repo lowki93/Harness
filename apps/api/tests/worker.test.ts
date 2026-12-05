@@ -97,12 +97,24 @@ describe("worker fetch", () => {
     expect(pools.map((pool) => pool.closed)).toEqual([true, true])
   })
 
-  test("runs the request with the context's waitUntil so sends outlive the response", async () => {
-    const { handler, waitUntilSeen, ctx } = setup()
+  test("registers sends through a waitUntil bound to the context, as the Workers runtime requires", async () => {
+    class StrictContext implements WorkerContext {
+      readonly registered: Promise<unknown>[] = []
+      #brand = true
+      waitUntil(promise: Promise<unknown>): void {
+        // The real runtime throws "Illegal invocation" when called with another `this`.
+        if (!(#brand in (this ?? {}))) throw new TypeError("Illegal invocation")
+        this.registered.push(promise)
+      }
+    }
+    const { handler, waitUntilSeen } = setup()
+    const ctx = new StrictContext()
 
     await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+    const registeredSend = Promise.resolve("sent")
+    waitUntilSeen[0]?.(registeredSend)
 
-    expect(waitUntilSeen).toEqual([ctx.waitUntil])
+    expect(ctx.registered).toContain(registeredSend)
   })
 
   test("answers a uniform 500 when the app cannot be built and does not cache the failure", async () => {
