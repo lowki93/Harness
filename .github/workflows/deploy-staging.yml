@@ -15,6 +15,8 @@ concurrency:
 
 jobs:
   deploy:
+    # workflow_dispatch from another branch skips the job.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: staging
@@ -36,12 +38,13 @@ jobs:
           workingDirectory: apps/api
           wranglerVersion: "4.171.0"
           environment: staging
-          command: deploy --env staging --var SERVICE_REVISION:${{ github.sha }}
+          command: deploy --env staging
           secrets: |
             DATABASE_URL
             MAILJET_API_KEY
             MAILJET_API_SECRET
           vars: |
+            SERVICE_REVISION
             MAIL_FROM
             MAILJET_TEMPLATE_SIGNUP_CODE
             MAILJET_TEMPLATE_PASSWORD_RESET_CODE
@@ -53,6 +56,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           MAILJET_API_KEY: ${{ secrets.MAILJET_API_KEY }}
           MAILJET_API_SECRET: ${{ secrets.MAILJET_SECRET_KEY }}
+          SERVICE_REVISION: ${{ github.sha }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
           MAILJET_TEMPLATE_SIGNUP_CODE: ${{ vars.MAILJET_TEMPLATE_SIGNUP_CODE }}
           MAILJET_TEMPLATE_PASSWORD_RESET_CODE: ${{ vars.MAILJET_TEMPLATE_PASSWORD_RESET_CODE }}
