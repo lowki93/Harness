@@ -39,7 +39,7 @@ New decisions (D ids from the `mailjet-email` work item `decisions.md`):
   | Variable | Content |
   |---|---|
   | `MAILJET_API_KEY`, `MAILJET_API_SECRET` | API credentials |
-  | `MAIL_FROM` | `Name <address>`, replaces `SMTP_FROM` |
+  | `MAIL_FROM` | `address` (sender name defaults to "Harness") or `Name <address>`, replaces `SMTP_FROM` |
   | `MAILJET_TEMPLATE_SIGNUP_CODE` | sign-up code |
   | `MAILJET_TEMPLATE_PASSWORD_RESET_CODE` | password reset code |
   | `MAILJET_TEMPLATE_EMAIL_CHANGE_CODE` | email-change code |
@@ -89,3 +89,4 @@ Templates are native to the Send API (variables, JSON error status, sandbox mode
 | 2026-12-05 | Templates authored in the repository and pushed to Mailjet by a command and a GitHub Action; app visual identity (D10-D12) |
 | 2026-12-05 | D13-D20 tech decisions: SDK client, port shape, response mapping, env vars, template files, commands, workflow, test seams |
 | 2026-12-05 | Review fixes: D21, D23, D24 |
+| 2026-12-05 | A bare `MAIL_FROM` address is sent with the sender name "Harness" (D25) |

@@ -45,13 +45,14 @@ export type MailerConfig =
 
 const NonEmpty = z.string().min(1)
 const TemplateId = z.string().regex(/^[1-9][0-9]*$/).transform(Number).pipe(z.number().int().positive())
-// A bare address or "Name <address>".
+// A bare address (named Harness) or "Name <address>".
+const DefaultSenderName = "Harness"
 const MailFrom = z
   .string()
   .regex(/^(?:[^<>\s@]+@[^<>\s@]+|[^<>]+<[^<>\s@]+@[^<>\s@]+>)$/)
   .transform((value) => {
     const named = /^([^<>]+)<([^<>]+)>$/.exec(value)
-    return named === null ? { email: value, name: "" } : { email: (named[2] ?? "").trim(), name: (named[1] ?? "").trim() }
+    return named === null ? { email: value, name: DefaultSenderName } : { email: (named[2] ?? "").trim(), name: (named[1] ?? "").trim() }
   })
 
 // Messages never include a value: the secret must not reach a log.

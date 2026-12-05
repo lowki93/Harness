@@ -105,10 +105,10 @@ describe("parseMailerConfig", () => {
     })
   })
 
-  test("parses a bare MAIL_FROM address with an empty name", () => {
+  test("names a bare MAIL_FROM address Harness", () => {
     const config = parseMailjetConfig({ ...valid, MAIL_FROM: "no-reply@harness.app" })
 
-    expect(config.from).toEqual({ email: "no-reply@harness.app", name: "" })
+    expect(config.from).toEqual({ email: "no-reply@harness.app", name: "Harness" })
   })
 
   const invalid: ReadonlyArray<readonly [string, Record<string, string | undefined>]> = [
