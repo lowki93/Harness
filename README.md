@@ -156,7 +156,7 @@ One GitHub Actions workflow per part, each triggered only by the paths below (pu
 
 Staging is one Cloudflare Worker serving the API and the web build at <https://harness-staging.kevinbudain.fr> (`/api/health` for a quick check).
 
-It deploys from GitHub Actions only, never from a machine: `.github/workflows/deploy-staging.yml` runs on every push to `main` and on manual dispatch. Runs queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: install, test, build, migrate the staging database, deploy the Worker, then call `/api/health`.
+It deploys from GitHub Actions only, never from a machine: `.github/workflows/deploy-staging.yml` runs on every push to `main` and on manual dispatch. Runs queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: install, migrate and test against a throwaway Postgres service container (repository suites included), build, migrate the staging database, deploy the Worker, then call `/api/health`.
 
 Configure the GitHub environment `staging` (Settings, Environments) and restrict its deployment branches to `main` (Settings, Environments, staging, Deployment branches): that is the control that guards the secrets, the `if` in the workflow is only a second guard. Then add:
 
