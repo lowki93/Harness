@@ -60,17 +60,16 @@ describe("POST /v1/auth/sign-up", () => {
     expect(app.sent.map((message) => message.to)).toEqual(["ada@example.com"])
   })
 
-  test("sends a plain text email with the 6-digit code, the lifetime and no link", async () => {
+  test("sends the signup-code template with the 6-digit code and the lifetime", async () => {
     const app = buildApp()
 
     await post(app, { email: "ada@example.com", password: "correct horse" })
 
     const message = app.sent[0]
-    expect(message?.subject).toBe("Your Harness verification code")
-    expect(message?.text).toMatch(/\b\d{6}\b/)
-    expect(message?.text).toContain("15 minutes")
-    expect(message?.text).toContain("If you did not sign up, ignore this email")
-    expect(message?.text).not.toContain("http")
+    expect(message?.template).toBe("signup-code")
+    const code = codeFrom(message)
+    expect(code).toMatch(/^\d{6}$/)
+    expect(message?.variables).toEqual({ code, expiresInMinutes: "15" })
   })
 
   test("returns 409 email_taken for a verified email in any case", async () => {

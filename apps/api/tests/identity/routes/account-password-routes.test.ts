@@ -163,11 +163,8 @@ describe("POST /v1/users/me/password", () => {
     const notices = context.recording.sentTo(email).slice(sentBefore)
     expect(notices).toHaveLength(1)
     const [notice] = notices
-    expect(notice?.subject).toBe("Your Harness password was changed")
-    expect(notice?.text).toContain("2026-01-01 00:00 UTC")
-    expect(notice?.text).toContain("If this wasn't you")
-    expect(notice?.text).not.toContain(oldPassword)
-    expect(notice?.text).not.toContain(newPassword)
+    expect(notice?.template).toBe("password-changed")
+    expect(notice?.variables).toEqual({ changedAt: "2026-01-01 00:00 UTC" })
   })
 
   test.each([

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 
 import type { MailjetConfig } from "../../src/shared/config"
-import type { TemplateMailMessage } from "../../src/shared/mailer"
+import type { MailMessage } from "../../src/shared/mailer"
 import { createMailjetMailer } from "../../src/shared/mailjet-mailer"
 import { createFakeMailjetClient, type FakeMailjetBehaviour } from "./fakes/fake-mailjet-client"
 
@@ -19,7 +19,7 @@ const config: MailjetConfig = {
   },
 }
 
-const message: TemplateMailMessage = {
+const message: MailMessage = {
   to: "private@example.com",
   template: "signup-code",
   variables: { code: "123456", expiresInMinutes: "15" },

@@ -5,13 +5,13 @@ import { z } from "@hono/zod-openapi"
 import { createApp } from "../src/app"
 import { HealthDegradedResponse, HealthResponse } from "../src/health"
 import { createInMemoryRepositories } from "./identity/fakes/in-memory-repositories"
-import { createInMemoryMailer } from "./shared/fakes/in-memory-mailer"
+import { createRecordingMailer } from "./shared/fakes/recording-mailer"
 
 const buildApp = (checkDatabase: () => Promise<void>) =>
   createApp({
     checkDatabase,
     ...createInMemoryRepositories(),
-    mailer: createInMemoryMailer("Harness <no-reply@harness.local>").mailer,
+    mailer: createRecordingMailer().mailer,
     now: () => new Date("2026-01-01T00:00:00Z"),
     cookieSecure: true,
   })

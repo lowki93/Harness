@@ -9,20 +9,13 @@ export const MailTemplateVariables = {
 
 export type MailTemplate = keyof typeof MailTemplateVariables
 
-// Becomes MailMessage when the SMTP shape is removed.
-export type TemplateMailMessage = {
+export type MailMessage = {
   [K in MailTemplate]: {
     readonly to: string
     readonly template: K
     readonly variables: Readonly<Record<(typeof MailTemplateVariables)[K][number], string>>
   }
 }[MailTemplate]
-
-export interface MailMessage {
-  readonly to: string
-  readonly subject: string
-  readonly text: string
-}
 
 export type MailFailureReason = "rejected" | "unreachable" | "timeout"
 

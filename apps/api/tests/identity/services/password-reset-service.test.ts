@@ -30,7 +30,7 @@ const build = (wrapResets: (inner: PasswordResetRepository) => PasswordResetRepo
     mailer: context.mailer,
     now: context.now,
   })
-  const resetMails = (to = email) => context.sentTo(to).filter((message) => message.subject.includes("reset code"))
+  const resetMails = (to = email) => context.sentTo(to).filter((message) => message.template === "password-reset-code")
   return { ...context, service, resets, resetMails }
 }
 
@@ -142,7 +142,7 @@ describe("PasswordResetService.confirm", () => {
     if (!result.ok) throw new Error("unexpected")
     expect(result.email).toBe(email)
     expect(await context.sessionService.authenticate(result.token)).toMatchObject({ ok: true, session: { email } })
-    expect(context.sent.at(-1)?.subject).toBe("Your Harness password was changed")
+    expect(context.sent.at(-1)?.template).toBe("password-changed")
     expect((await context.sessionService.logIn({ email, password: newPassword })).ok).toBe(true)
   })
 })

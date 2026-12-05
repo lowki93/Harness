@@ -78,8 +78,8 @@ describe("POST /v1/auth/password-reset", () => {
     const message = sent.at(-1)
     expect(message?.to).toBe(email)
     expect(latestCode()).toMatch(/^\d{6}$/)
-    expect(message?.text).toContain("15 minutes")
-    expect(message?.text).not.toContain("http")
+    expect(message?.template).toBe("password-reset-code")
+    expect(message?.variables).toEqual({ code: latestCode(), expiresInMinutes: "15" })
   })
 
   test("answers 202 with a token of the same shape and sends nothing for an unknown email", async () => {
@@ -137,7 +137,7 @@ describe("POST /v1/auth/password-reset", () => {
   test("a failing reset-code send still answers 202 with a token and nothing logged carries the address", async () => {
     const flaky = (inner: Mailer): Mailer => ({
       send: async (message) =>
-        message.subject === "Your Harness password reset code"
+        message.template === "password-reset-code"
           ? { ok: false, reason: "unreachable" }
           : inner.send(message),
     })
@@ -294,14 +294,14 @@ describe("POST /v1/auth/password-reset/confirm", () => {
 
     const notice = sent.at(-1)
     expect(notice?.to).toBe(email)
-    expect(notice?.subject).toBe("Your Harness password was changed")
-    expect(notice?.text).not.toContain(newPassword)
+    expect(notice?.template).toBe("password-changed")
+    expect(notice?.variables).toEqual({ changedAt: "2026-01-01 00:00 UTC" })
   })
 
   test("a failing notice send does not change the response and nothing logged carries the address", async () => {
     const flaky = (inner: Mailer): Mailer => ({
       send: async (message) =>
-        message.subject === "Your Harness password was changed" ? { ok: false, reason: "unreachable" } : inner.send(message),
+        message.template === "password-changed" ? { ok: false, reason: "unreachable" } : inner.send(message),
     })
     const { signUpVerified, request, confirm, latestCode } = setup(flaky)
     await signUpVerified()

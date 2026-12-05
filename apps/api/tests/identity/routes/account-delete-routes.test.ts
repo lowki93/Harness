@@ -236,10 +236,8 @@ describe("POST /v1/users/me/delete", () => {
     const notices = context.recording.sentTo(email).slice(sentBefore)
     expect(notices).toHaveLength(1)
     const [notice] = notices
-    expect(notice?.subject).toBe("Your Harness account was deleted")
-    expect(notice?.text).toContain("2026-01-01 00:00 UTC")
-    expect(notice?.text).toContain("If this wasn't you")
-    expect(notice?.text).not.toContain(password)
+    expect(notice?.template).toBe("account-deleted")
+    expect(notice?.variables).toEqual({ deletedAt: "2026-01-01 00:00 UTC" })
   })
 
   test.each([

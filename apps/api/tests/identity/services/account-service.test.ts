@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test"
 
 import { createAccountService } from "../../../src/identity/services/account-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
-import { credentials, setup } from "./support"
+import { codeFrom, credentials, setup } from "./support"
 
 const MINUTE = 60 * 1000
 
@@ -100,7 +100,7 @@ describe("accountService.requestEmailChange", () => {
 
     await context.accountService.requestEmailChange({ session, newEmail, currentPassword: credentials.password })
 
-    const code = /\b(\d{6})\b/.exec(context.sentTo(newEmail)[0]?.text ?? "")?.[1] ?? ""
+    const code = codeFrom(context.sentTo(newEmail)[0])
     const stored = await context.emailChangeRepository.find(session.userId)
     expect(code).toMatch(/^\d{6}$/)
     expect(stored?.codeHash).toBe(createHash("sha256").update(code).digest("hex"))
@@ -118,7 +118,7 @@ describe("accountService.requestEmailChange", () => {
       newEmail: "ada.new@example.com",
       currentPassword: credentials.password,
     })
-    const code = /\b(\d{6})\b/.exec(context.sentTo("ada.new@example.com")[0]?.text ?? "")?.[1] ?? ""
+    const code = codeFrom(context.sentTo("ada.new@example.com")[0])
 
     const result = await context.accountService.confirmEmailChange({ session, code: code === "000000" ? "111111" : "000000" })
 
@@ -138,7 +138,7 @@ describe("accountService.deleteUser", () => {
     expect(await context.userRepository.findById(session.userId)).toBeUndefined()
     const notices = context.sentTo(credentials.email).slice(sentBefore)
     expect(notices).toHaveLength(1)
-    expect(notices[0]?.subject).toBe("Your Harness account was deleted")
+    expect(notices[0]?.template).toBe("account-deleted")
   })
 
   test("answers incorrect_password and deletes nothing for a wrong password", async () => {

@@ -2,7 +2,7 @@ import Mailjet from "node-mailjet"
 
 import type { MailjetConfig } from "./config"
 import { logError } from "./log"
-import type { MailFailureReason, SendResult, TemplateMailMessage } from "./mailer"
+import type { MailFailureReason, Mailer, MailMessage, SendResult } from "./mailer"
 
 // The slice of node-mailjet used here; tests inject a fake (the SDK cannot target a local server).
 export interface MailjetClient {
@@ -68,13 +68,13 @@ const timeoutAfter = (ms: number) => {
   return { promise, cancel: () => clearTimeout(timer) }
 }
 
-export const createMailjetMailer = (config: MailjetConfig, options: MailjetMailerOptions = {}) => {
+export const createMailjetMailer = (config: MailjetConfig, options: MailjetMailerOptions = {}): Mailer => {
   const timeoutMs = options.timeoutMs ?? DefaultTimeoutMs
   const client: MailjetClient =
     options.client ??
     new Mailjet({ apiKey: config.apiKey, apiSecret: config.apiSecret, options: { timeout: timeoutMs } })
 
-  const attempt = async (message: TemplateMailMessage): Promise<Failure | undefined> => {
+  const attempt = async (message: MailMessage): Promise<Failure | undefined> => {
     const timer = timeoutAfter(timeoutMs)
     try {
       const request = client.post("send", { version: "v3.1" }).request({
@@ -103,7 +103,7 @@ export const createMailjetMailer = (config: MailjetConfig, options: MailjetMaile
   }
 
   return {
-    send: async (message: TemplateMailMessage): Promise<SendResult> => {
+    send: async (message: MailMessage): Promise<SendResult> => {
       const failure = await attempt(message)
       if (failure === undefined) return { ok: true }
       // A fresh error: the SDK's own message and stack may carry request data.
