@@ -42,3 +42,4 @@ A security floor that stops casual guessing and scripted mass sign-up without ex
 | 2026-11-29 | Wording: account becomes user (D38); log-in throttle lives in `SessionService` behind the identity context ([0016](0016-api-layering-by-bounded-context-and-versioned-routes.md), D39) |
 | 2026-12-03 | New verification-code send limits (60 s cooldown, 5 sends per email per hour) and attempt cap live in [ADR-0022](0022-signup-email-verification-by-code.md); they share this ADR in-memory storage and known limits |
 | 2026-12-04 | Password reset ([ADR-0024](0024-password-reset-by-emailed-code.md)) clears the failed log-in counter of the email on success and shares the verification send cap; same in-memory limits |
+| 2026-12-05 | Deployment revisit triggered: the per-isolate in-memory limit is accepted for staging only and a shared store is decided before production, see [0027](0027-staging-on-cloudflare-workers.md) |

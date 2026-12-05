@@ -43,3 +43,4 @@ Plumbing first keeps the next feature small. Failing fast on bad config while st
 | 2026-11-27 | Scoped the 2 s query timeout to the health check and made it drop failed clients (super-review-6, super-review-7) |
 | 2026-11-28 | Tracked apps/api/.env.example and added a pg_isready healthcheck, used by the root Makefile (makefile-setup D2, D3) |
 | 2026-12-03 | Replaced the copied apps/api/.env.example and `make env` with the tracked apps/api/.env.development that Bun loads in dev, overrides in .env.local |
+| 2026-12-05 | Hosting is no longer out of scope: staging runs on Cloudflare Workers with a Neon database, see [0027](0027-staging-on-cloudflare-workers.md) |

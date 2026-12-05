@@ -90,3 +90,4 @@ Templates are native to the Send API (variables, JSON error status, sandbox mode
 | 2026-12-05 | D13-D20 tech decisions: SDK client, port shape, response mapping, env vars, template files, commands, workflow, test seams |
 | 2026-12-05 | Review fixes: D21, D23, D24 |
 | 2026-12-05 | A bare `MAIL_FROM` address is sent with the sender name "Harness" (D25) |
+| 2026-12-05 | First real delivery happens on staging, see [0027](0027-staging-on-cloudflare-workers.md) |
