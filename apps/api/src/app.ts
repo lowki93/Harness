@@ -10,6 +10,7 @@ import type { EmailVerificationRepository } from "./identity/repositories/email-
 import type { PasswordResetRepository } from "./identity/repositories/password-reset-repository"
 import type { SessionRepository } from "./identity/repositories/session-repository"
 import type { UserRepository } from "./identity/repositories/user-repository"
+import type { ClientAddress } from "./shared/client-address"
 import { logError } from "./shared/log"
 import type { Mailer } from "./shared/mailer"
 
@@ -23,6 +24,7 @@ export interface AppDependencies {
   readonly mailer: Mailer
   readonly now: () => Date
   readonly cookieSecure: boolean
+  readonly clientAddress: ClientAddress
 }
 
 export const openApiInfo = { openapi: "3.1.0", info: { title: "Harness API", version: "0.0.0" } } as const
@@ -37,6 +39,7 @@ export const createApp = ({
   mailer,
   now,
   cookieSecure,
+  clientAddress,
 }: AppDependencies) => {
   const app = new OpenAPIHono<SessionEnv>({
     // Validation failures answer with the uniform {code} body (D34).
@@ -74,10 +77,12 @@ export const createApp = ({
     mailer,
     now,
     cookieSecure,
+    clientAddress,
   })
 
   app.doc31("/openapi.json", openApiInfo)
-  app.get("/docs", swaggerUI({ url: "/openapi.json" }))
+  // Relative so /docs works locally and /api/docs on the Worker (AC18).
+  app.get("/docs", swaggerUI({ url: "./openapi.json" }))
 
   return app
 }

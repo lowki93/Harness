@@ -1,6 +1,4 @@
-import type { MailjetClient } from "../../../src/shared/mailjet-mailer"
-
-// node-mailjet cannot target a local server (https is hardcoded, Bun ignores the axios proxy), so tests inject this client.
+// Fake `fetch` standing in for the Mailjet REST API; tests inject it through the mailer's `fetch` option.
 export type FakeMailjetBehaviour =
   | { readonly kind: "ok" }
   | { readonly kind: "status-error"; readonly errorCode: string }
@@ -9,44 +7,42 @@ export type FakeMailjetBehaviour =
   | { readonly kind: "slow" }
 
 export interface FakeMailjetCall {
-  readonly resource: string
-  readonly version: string
+  readonly url: string
+  readonly method: string | undefined
+  readonly headers: Record<string, string>
   readonly body: unknown
 }
 
-export const createFakeMailjetClient = (behaviour: FakeMailjetBehaviour) => {
+export const createFakeMailjetFetch = (behaviour: FakeMailjetBehaviour) => {
   const calls: FakeMailjetCall[] = []
-  const client: MailjetClient = {
-    post: (resource, options) => ({
-      request: (body) => {
-        calls.push({ resource, version: options.version, body })
-        switch (behaviour.kind) {
-          case "ok":
-            return Promise.resolve({ response: { status: 200 }, body: { Messages: [{ Status: "success" }] } })
-          case "status-error":
-            return Promise.resolve({
-              response: { status: 200 },
-              body: { Messages: [{ Status: "error", Errors: [{ ErrorCode: behaviour.errorCode, ErrorMessage: "private@example.com" }] }] },
-            })
-          case "http-error":
-            return Promise.reject(
-              Object.assign(new Error("Unsuccessful: private@example.com 123456"), {
-                statusCode: behaviour.status,
-                response: {
-                  status: behaviour.status,
-                  data: { Messages: [{ Status: "error", Errors: behaviour.errorCode ? [{ ErrorCode: behaviour.errorCode }] : [] }] },
-                },
-              }),
-            )
-          case "network-error":
-            return Promise.reject(
-              Object.assign(new Error("connect failed"), { code: behaviour.code, response: null, statusCode: null }),
-            )
-          case "slow":
-            return new Promise(() => {})
-        }
-      },
-    }),
+  const fetchFake = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    calls.push({
+      url: String(input),
+      method: init?.method,
+      headers: init?.headers as Record<string, string>,
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+    })
+    switch (behaviour.kind) {
+      case "ok":
+        return Promise.resolve(Response.json({ Messages: [{ Status: "success" }] }))
+      case "status-error":
+        return Promise.resolve(
+          Response.json({ Messages: [{ Status: "error", Errors: [{ ErrorCode: behaviour.errorCode, ErrorMessage: "private@example.com" }] }] }),
+        )
+      case "http-error":
+        return Promise.resolve(
+          Response.json(
+            { Messages: [{ Status: "error", Errors: behaviour.errorCode ? [{ ErrorCode: behaviour.errorCode, ErrorMessage: "private@example.com 123456" }] : [] }] },
+            { status: behaviour.status },
+          ),
+        )
+      case "network-error":
+        return Promise.reject(Object.assign(new TypeError("connect failed private@example.com"), { code: behaviour.code }))
+      case "slow":
+        return new Promise((_, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason))
+        })
+    }
   }
-  return { client, calls }
+  return { fetch: fetchFake as typeof fetch, calls }
 }

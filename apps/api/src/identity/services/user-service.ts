@@ -1,4 +1,5 @@
 import { logInfo } from "../../shared/log"
+import { hashPassword } from "../../shared/password"
 import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
 import type { User } from "../domain/user"
@@ -38,7 +39,7 @@ export const createUserService = ({ users, verification, now }: UserServiceDepen
       if (existing?.verified === true) return { ok: false, code: "email_taken" } as const
       // Nothing is created or replaced once the send cap is reached (D24).
       if (!verification.reserveSend(normalisedEmail)) return { ok: false, code: "too_many_attempts" } as const
-      const passwordHash = await Bun.password.hash(password, "argon2id")
+      const passwordHash = await hashPassword(password)
       const user = await signUpUser(existing, normalisedEmail, passwordHash)
       if (user === "email_taken") return { ok: false, code: "email_taken" } as const
       const verificationToken = await verification.issue({ ...user, passwordHash })

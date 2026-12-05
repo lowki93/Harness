@@ -17,6 +17,7 @@ const buildApp = () => {
     mailer: recording.mailer,
     now: () => new Date("2026-01-01T00:00:00Z"),
     cookieSecure: true,
+    clientAddress: () => "unknown",
   })
   return Object.assign(app, { recording })
 }
@@ -243,6 +244,7 @@ describe("sessions of two users", () => {
         mailer: recording.mailer,
         now: () => current,
         cookieSecure: true,
+        clientAddress: () => "unknown",
       }),
       { recording },
     )
@@ -270,6 +272,7 @@ describe("POST /v1/auth/log-in throttling", () => {
       mailer: recording.mailer,
       now: () => new Date(current),
       cookieSecure: true,
+      clientAddress: () => "unknown",
     })
     return Object.assign(app, { recording })
   }
@@ -391,6 +394,7 @@ describe("POST /v1/auth/log-in throttling", () => {
         },
         now: () => new Date(current),
         cookieSecure: true,
+        clientAddress: () => "unknown",
       }),
       { recording },
     )
@@ -453,6 +457,7 @@ describe("POST /v1/auth/log-in throttling", () => {
         },
         now: () => new Date(current),
         cookieSecure: true,
+        clientAddress: () => "unknown",
       }),
       { recording },
     )
@@ -487,6 +492,7 @@ describe("POST /v1/auth/log-in throttling", () => {
         },
         now: () => new Date(current),
         cookieSecure: true,
+        clientAddress: () => "unknown",
       }),
       { recording },
     )

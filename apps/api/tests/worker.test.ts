@@ -1,0 +1,142 @@
+import { describe, expect, test } from "bun:test"
+
+import { createWorkerHandler, type Env, type RequestPool, type WorkerContext, type WorkerRuntime } from "../src/worker"
+
+interface FakePool extends RequestPool {
+  readonly id: number
+  closed: boolean
+}
+
+const setup = () => {
+  const seen: { url: string; method: string; poolId: number | undefined }[] = []
+  const pools: FakePool[] = []
+  const builds: Env[] = []
+  const waited: Promise<unknown>[] = []
+  const ctx: WorkerContext = { waitUntil: (promise) => void waited.push(promise) }
+  const waitUntilSeen: WorkerContext["waitUntil"][] = []
+  let current: FakePool | undefined
+  const build = (env: Env): WorkerRuntime => {
+    builds.push(env)
+    return {
+      fetch: async (request) => {
+        seen.push({ url: request.url, method: request.method, poolId: current?.id })
+        return new Response("from app", { status: 201 })
+      },
+      openPool: () => {
+        const pool: FakePool = { id: pools.length + 1, closed: false, end: async () => void (pool.closed = true) }
+        pools.push(pool)
+        return pool
+      },
+      withPool: (pool, waitUntil, run) => {
+        waitUntilSeen.push(waitUntil)
+        current = pool as FakePool
+        return run()
+      },
+    }
+  }
+  return { seen, pools, builds, waited, waitUntilSeen, ctx, handler: createWorkerHandler(build) }
+}
+
+describe("worker fetch", () => {
+  test.each([
+    ["https://h.test/api/health", "https://h.test/health"],
+    ["https://h.test/api/v1/users/me?a=1&b=2", "https://h.test/v1/users/me?a=1&b=2"],
+    ["https://h.test/api", "https://h.test/"],
+    ["https://h.test/api/", "https://h.test/"],
+    ["https://h.test/api?x=1", "https://h.test/?x=1"],
+  ])("rewrites %s to %s for the app", async (incoming, expected) => {
+    const { handler, seen, ctx } = setup()
+
+    const response = await handler.fetch(new Request(incoming, { method: "POST", body: "{}" }), { A: "1" }, ctx)
+
+    expect(response.status).toBe(201)
+    expect(seen[0]?.url).toBe(expected)
+    expect(seen[0]?.method).toBe("POST")
+  })
+
+  test("builds the app from the env record", async () => {
+    const { handler, builds, ctx } = setup()
+    const env = { DATABASE_URL: "postgres://x", NODE_ENV: "staging" }
+
+    await handler.fetch(new Request("https://h.test/api/health"), env, ctx)
+
+    expect(builds[0]).toBe(env)
+  })
+
+  test.each(["https://h.test/", "https://h.test/apix/health", "https://h.test/some/route"])(
+    "answers 404 for %s without building the app",
+    async (url) => {
+      const { handler, seen, builds, ctx } = setup()
+
+      const response = await handler.fetch(new Request(url), {}, ctx)
+
+      expect(response.status).toBe(404)
+      expect(seen).toHaveLength(0)
+      expect(builds).toHaveLength(0)
+    },
+  )
+
+  test("reuses one app across requests so its state survives", async () => {
+    const { handler, builds, ctx } = setup()
+
+    await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+    await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+
+    expect(builds).toHaveLength(1)
+  })
+
+  test("gives each request its own pool and closes it through waitUntil after the response", async () => {
+    const { handler, seen, pools, waited, ctx } = setup()
+
+    await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+    await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+    await Promise.all(waited)
+
+    expect(seen.map((entry) => entry.poolId)).toEqual([1, 2])
+    expect(waited).toHaveLength(2)
+    expect(pools.map((pool) => pool.closed)).toEqual([true, true])
+  })
+
+  test("registers sends through a waitUntil bound to the context, as the Workers runtime requires", async () => {
+    class StrictContext implements WorkerContext {
+      readonly registered: Promise<unknown>[] = []
+      #brand = true
+      waitUntil(promise: Promise<unknown>): void {
+        // The real runtime throws "Illegal invocation" when called with another `this`.
+        if (!(#brand in (this ?? {}))) throw new TypeError("Illegal invocation")
+        this.registered.push(promise)
+      }
+    }
+    const { handler, waitUntilSeen } = setup()
+    const ctx = new StrictContext()
+
+    await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+    const registeredSend = Promise.resolve("sent")
+    waitUntilSeen[0]?.(registeredSend)
+
+    expect(ctx.registered).toContain(registeredSend)
+  })
+
+  test("answers a uniform 500 when the app cannot be built and does not cache the failure", async () => {
+    let attempts = 0
+    const ok: WorkerRuntime = {
+      fetch: async () => new Response("ok"),
+      openPool: () => ({ end: async () => {} }),
+      withPool: (_pool, _waitUntil, run) => run(),
+    }
+    const handler = createWorkerHandler(() => {
+      attempts += 1
+      if (attempts === 1) throw new Error("DATABASE_URL is missing")
+      return ok
+    })
+    const ctx: WorkerContext = { waitUntil: () => {} }
+
+    const failed = await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+    const retried = await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+
+    expect(failed.status).toBe(500)
+    expect(await failed.json()).toEqual({ code: "internal_error" })
+    expect(retried.status).toBe(200)
+    expect(attempts).toBe(2)
+  })
+})

@@ -1,24 +1,14 @@
-import Mailjet from "node-mailjet"
-
 import type { MailjetConfig } from "./config"
 import { logError } from "./log"
 import type { MailFailureReason, Mailer, MailMessage, SendResult } from "./mailer"
 
-// The slice of node-mailjet used here; tests inject a fake (the SDK cannot target a local server).
-export interface MailjetClient {
-  readonly post: (
-    resource: string,
-    options: { readonly version: `v${number}.${number}` },
-  ) => {
-    readonly request: (body: Record<string, unknown>) => Promise<{ readonly response: { readonly status: number }; readonly body: unknown }>
-  }
-}
-
 export interface MailjetMailerOptions {
-  readonly client?: MailjetClient
+  // Injected by tests; defaults to the runtime's fetch (Bun and Workers).
+  readonly fetch?: typeof fetch
   readonly timeoutMs?: number
 }
 
+const SendUrl = "https://api.mailjet.com/v3.1/send"
 const DefaultTimeoutMs = 10_000
 const TimeoutCodes = new Set(["ECONNABORTED", "ETIMEDOUT"])
 
@@ -48,57 +38,48 @@ const isStatusError = (body: unknown): boolean => {
 
 const failureFromError = (error: unknown): Failure => {
   const record = isRecord(error) ? error : {}
-  const status = typeof record["statusCode"] === "number" ? record["statusCode"] : undefined
+  const name = typeof record["name"] === "string" ? record["name"] : undefined
   const code = typeof record["code"] === "string" ? record["code"] : undefined
-  const body = isRecord(record["response"]) ? record["response"]["data"] : undefined
-  const errorCode = errorCodeOf(body) ?? code ?? "none"
-  if (status === undefined) {
-    return { reason: code !== undefined && TimeoutCodes.has(code) ? "timeout" : "unreachable", status: "none", errorCode }
-  }
-  // D14: 4xx other than 429 is a rejection; 429 and 5xx are retryable, so unreachable.
-  const reason = status >= 400 && status < 429 ? "rejected" : "unreachable"
-  return { reason, status: String(status), errorCode }
+  const isTimeout = name === "TimeoutError" || name === "AbortError" || (code !== undefined && TimeoutCodes.has(code))
+  return { reason: isTimeout ? "timeout" : "unreachable", status: "none", errorCode: isTimeout ? "none" : (code ?? "none") }
 }
 
-const timeoutAfter = (ms: number) => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const promise = new Promise<"timeout">((resolve) => {
-    timer = setTimeout(() => resolve("timeout"), ms)
-  })
-  return { promise, cancel: () => clearTimeout(timer) }
-}
+const failureFromStatus = (status: number, body: unknown): Failure => ({
+  // D14: 4xx other than 429 is a rejection; 429 and 5xx are retryable, so unreachable.
+  reason: status >= 400 && status < 429 ? "rejected" : "unreachable",
+  status: String(status),
+  errorCode: errorCodeOf(body) ?? "none",
+})
 
 export const createMailjetMailer = (config: MailjetConfig, options: MailjetMailerOptions = {}): Mailer => {
   const timeoutMs = options.timeoutMs ?? DefaultTimeoutMs
-  const client: MailjetClient =
-    options.client ??
-    new Mailjet({ apiKey: config.apiKey, apiSecret: config.apiSecret, options: { timeout: timeoutMs } })
+  const authorization = `Basic ${btoa(`${config.apiKey}:${config.apiSecret}`)}`
 
   const attempt = async (message: MailMessage): Promise<Failure | undefined> => {
-    const timer = timeoutAfter(timeoutMs)
     try {
-      const request = client.post("send", { version: "v3.1" }).request({
-        Messages: [
-          {
-            From: { Email: config.from.email, Name: config.from.name },
-            To: [{ Email: message.to }],
-            TemplateID: config.templateIds[message.template],
-            TemplateLanguage: true,
-            Variables: message.variables,
-          },
-        ],
+      const doFetch = options.fetch ?? globalThis.fetch
+      const response = await doFetch(SendUrl, {
+        method: "POST",
+        headers: { Authorization: authorization, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          Messages: [
+            {
+              From: { Email: config.from.email, Name: config.from.name },
+              To: [{ Email: message.to }],
+              TemplateID: config.templateIds[message.template],
+              TemplateLanguage: true,
+              Variables: message.variables,
+            },
+          ],
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
       })
-      request.catch(() => {}) // a late rejection after the timeout must not be unhandled
-      const result = await Promise.race([request, timer.promise])
-      if (result === "timeout") return { reason: "timeout", status: "none", errorCode: "none" }
-      if (isStatusError(result.body)) {
-        return { reason: "rejected", status: String(result.response.status), errorCode: errorCodeOf(result.body) ?? "none" }
-      }
+      const body: unknown = await response.json().catch(() => undefined)
+      if (!response.ok) return failureFromStatus(response.status, body)
+      if (isStatusError(body)) return { reason: "rejected", status: String(response.status), errorCode: errorCodeOf(body) ?? "none" }
       return undefined
     } catch (error) {
       return failureFromError(error)
-    } finally {
-      timer.cancel()
     }
   }
 
@@ -106,7 +87,7 @@ export const createMailjetMailer = (config: MailjetConfig, options: MailjetMaile
     send: async (message: MailMessage): Promise<SendResult> => {
       const failure = await attempt(message)
       if (failure === undefined) return { ok: true }
-      // A fresh error: the SDK's own message and stack may carry request data.
+      // A fresh error: the original error's message and stack may carry request data.
       logError("mail_send_failed", new Error(failure.reason), {
         reason: failure.reason,
         mailjet_status: failure.status,

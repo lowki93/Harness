@@ -10,10 +10,10 @@ Rules for `apps/api`, the Hono API. The OpenAPI contract is generated from this 
 ## 1) Stack
 
 - Hono through `OpenAPIHono` from `@hono/zod-openapi`. Import `z` and `createRoute` from the same package.
-- Bun is the runtime and package manager (ADR 0006). Dependency versions are pinned exactly.
+- Bun is the package manager and the local runtime; staging runs the API on Cloudflare Workers (ADR 0006, 0027). Dependency versions are pinned exactly.
 - Formatting follows the existing code: no semicolons, double quotes, 2-space indent, trailing commas in multi-line literals.
 - TypeScript is strict. Do not weaken the flags in `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `verbatimModuleSyntax`, `isolatedModules`.
-- Read env vars with bracket access (`process.env["PORT"]`), as `noUncheckedIndexedAccess` requires.
+- Read env vars with bracket access (`process.env["PORT"]`, or the same on the env record), as `noUncheckedIndexedAccess` requires.
 
 ## 2) Layout by bounded context (ADR 0016)
 
@@ -46,7 +46,7 @@ Rules for `apps/api`, the Hono API. The OpenAPI contract is generated from this 
 
 - Validate everything crossing a trust boundary with Zod.
 - Request params, query, headers and body are validated through the route definition (`request` in `createRoute`), not inside the handler.
-- Environment variables are parsed with Zod at startup (example: `PORT` in `src/index.ts`, with a default and range).
+- Config is parsed with Zod from an env record: `process.env` on Bun, the Worker `env` binding on Workers (example: `PORT` in `src/index.ts`, with a default and range).
 - Never read raw `process.env` or `request` values outside a parsed schema.
 
 ## 6) Skills to load

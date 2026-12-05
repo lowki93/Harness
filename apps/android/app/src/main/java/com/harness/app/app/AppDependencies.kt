@@ -8,6 +8,7 @@ import com.harness.app.app.main.AppRoute
 import com.harness.app.core.model.User
 import com.harness.app.core.repository.AuthRepository
 import com.harness.app.core.repository.DefaultAuthRepository
+import com.harness.app.core.repository.DefaultEnvironmentRepository
 import com.harness.app.core.repository.DefaultUserRepository
 import com.harness.app.core.repository.UserRepository
 import com.harness.app.core.services.network.ApiClient
@@ -20,6 +21,7 @@ import com.harness.app.core.services.network.auth.DefaultAuthNetworkService
 import com.harness.app.core.services.network.user.DefaultUserNetworkService
 import com.harness.app.core.services.network.user.UserNetworkService
 import com.harness.app.core.services.storage.AesGcmTokenCipher
+import com.harness.app.core.services.storage.EnvironmentStore
 import com.harness.app.core.services.storage.KeystoreSecretKeyProvider
 import com.harness.app.core.services.storage.KeystoreSessionStorage
 import com.harness.app.core.services.storage.SharedPreferencesKeyValueStore
@@ -28,6 +30,7 @@ import com.harness.app.screens.changepassword.ChangePasswordViewModel
 import com.harness.app.screens.checkemail.CheckEmailViewModel
 import com.harness.app.screens.confirmemail.ConfirmEmailViewModel
 import com.harness.app.screens.deleteuser.DeleteUserViewModel
+import com.harness.app.screens.environment.EnvironmentPickerViewModel
 import com.harness.app.screens.forgotpassword.ForgotPasswordViewModel
 import com.harness.app.screens.login.LogInViewModel
 import com.harness.app.screens.resetpassword.ResetPasswordViewModel
@@ -62,6 +65,18 @@ internal class AppDependencies(context: Context) {
         )
     }
 
+    /** One environment for the app: the API client reads it on every request, so a switch needs no rebuild. */
+    private val environmentStore by lazy {
+        EnvironmentStore(
+            store = SharedPreferencesKeyValueStore(
+                applicationContext.getSharedPreferences(ENVIRONMENT_PREFERENCES, Context.MODE_PRIVATE),
+            ),
+            isDebug = BuildConfig.DEBUG,
+            dispatcher = ioDispatcher,
+        )
+    }
+    private val environmentRepository by lazy { DefaultEnvironmentRepository(environmentStore, sessionStorage) }
+
     /** Shared, so connections are reused. */
     private val httpSession: HttpSession by lazy { UrlConnectionHttpSession(ioDispatcher) }
 
@@ -70,6 +85,8 @@ internal class AppDependencies(context: Context) {
     private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), sessionStorage) }
 
     // ViewModels
+
+    fun makeEnvironmentPickerViewModel(): EnvironmentPickerViewModel = EnvironmentPickerViewModel(environmentRepository)
 
     fun makeRootViewModel(): RootViewModel = RootViewModel(makeUserRepository())
 
@@ -116,7 +133,10 @@ internal class AppDependencies(context: Context) {
 
     // Network
 
-    fun makeApiConfiguration(): ApiConfiguration = ApiConfiguration(BuildConfig.API_BASE_URL)
+    fun makeApiConfiguration(): ApiConfiguration = ApiConfiguration {
+        environmentStore.load()
+        environmentStore.current.value.baseUrl
+    }
 
     fun makeApiClient(): ApiClient = DefaultApiClient(makeApiConfiguration(), httpSession, sessionStorage)
 
@@ -129,4 +149,5 @@ internal val LocalAppDependencies = staticCompositionLocalOf<AppDependencies> {
 }
 
 private const val SESSION_PREFERENCES = "session"
+private const val ENVIRONMENT_PREFERENCES = "environment"
 private const val SESSION_KEY_ALIAS = "com.harness.session"

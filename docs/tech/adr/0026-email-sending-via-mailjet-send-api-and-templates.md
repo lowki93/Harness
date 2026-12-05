@@ -22,7 +22,7 @@ New decisions (D ids from the `mailjet-email` work item `decisions.md`):
 - **Send API and templates (D1).** Emails go through the Mailjet Send API, with HTML templates hosted in Mailjet. This supersedes ADR-0021's SMTP choice.
 - **All six emails (D2).** All six move at once, so one sending path remains.
 - **Content (D4, D10).** One Mailjet template per email (sign-up and email-change codes stay separate), with the same English wording as today, an HTML layout and a text part. The template owns the subject. The content (subject, HTML, text part, variables) lives in the repository and is reviewed in PRs; the repository is the source of truth, so edits made in the Mailjet editor are overwritten by the next push (D10, which supersedes D4's "edited in Mailjet without a deploy"). The API sends only variables: `code` and `expiresInMinutes` for the three code emails, and the moment already formatted in UTC (`2026-01-01 00:00 UTC`) for the three notices.
-- **Client (D16).** The official `node-mailjet` SDK (latest 6.x, pinned exactly), used by the API adapter and the template commands. `nodemailer` and `@types/nodemailer` are removed. Its timeout is 10 s. The adapter takes an injected client, which is the test seam (D21): node-mailjet hardcodes https and its axios proxy is ignored under Bun, so a local fake server or configurable host is not possible. Plain `fetch` was rejected for consistency with api-sample-back. Accepted cost: `axios`, `url-join` and `json-bigint` as dependencies, and Bun support is undocumented (verified in the first task).
+- **Client (D16).** The official `node-mailjet` SDK (latest 6.x, pinned exactly), used by the template commands only; the API adapter sends through `fetch` ([0027](0027-staging-on-cloudflare-workers.md)). `nodemailer` and `@types/nodemailer` are removed. Its timeout is 10 s. The adapter takes an injected client, which is the test seam (D21): node-mailjet hardcodes https and its axios proxy is ignored under Bun, so a local fake server or configurable host is not possible. Plain `fetch` was rejected for consistency with api-sample-back. Accepted cost: `axios`, `url-join` and `json-bigint` as dependencies, and Bun support is undocumented (verified in the first task).
 - **Mailer port (D13).** `MailMessage` is `{to, template, variables}`: `template` is one of six keys, `variables` a string record. The six domain builders return that shape and services do not change. `src/index.ts` picks the adapter at API start: `createMailjetMailer` (deployed) or `createConsoleMailer` (development, logs template and variables). Logging the code in development is a deliberate dev-only exception to the rule of never logging a code. `createApp` and `generate-openapi` are unchanged.
 - **Failure mapping (D6).** A Mailjet refusal (error status, invalid template or variable, 4xx) is rejected. A 5xx or network error is unreachable. An exceeded deadline is timeout. The log never holds the recipient, the code, the variables or the API key.
 - **Response mapping (D14).** No retry. A failed send logs `mail_send_failed` with `{reason, mailjet_status (HTTP), mailjet_error_code}` only.
@@ -34,20 +34,16 @@ New decisions (D ids from the `mailjet-email` work item `decisions.md`):
   | 429, 5xx or network error | unreachable |
   | Abort at 10 s | timeout |
 
-- **Environment variables (D15).** Required unless `NODE_ENV=development`. Each id is an integer > 0, one variable each so the start error names it. `SMTP_*` are removed and `.env.development` holds no mail variable.
+- **Environment variables (D15).** Required unless `NODE_ENV=development`. The template ids are not variables (D20). `SMTP_*` are removed and `.env.development` holds no mail variable.
 
   | Variable | Content |
   |---|---|
   | `MAILJET_API_KEY`, `MAILJET_API_SECRET` | API credentials |
   | `MAIL_FROM` | `address` (sender name defaults to "Harness") or `Name <address>`, replaces `SMTP_FROM` |
-  | `MAILJET_TEMPLATE_SIGNUP_CODE` | sign-up code |
-  | `MAILJET_TEMPLATE_PASSWORD_RESET_CODE` | password reset code |
-  | `MAILJET_TEMPLATE_EMAIL_CHANGE_CODE` | email-change code |
-  | `MAILJET_TEMPLATE_PASSWORD_CHANGED` | password changed |
-  | `MAILJET_TEMPLATE_EMAIL_CHANGED` | email changed |
-  | `MAILJET_TEMPLATE_ACCOUNT_DELETED` | account deleted |
 
-- **Fail-fast config (D7).** The API refuses to start when the Mailjet API key and secret, the sender or any of the six template ids is missing or invalid, naming the variable.
+  The six template ids are not variables: they are constants in `apps/api/src/shared/mailjet-template-ids.ts` (D20 of [ADR-0027](0027-staging-on-cloudflare-workers.md)).
+
+- **Fail-fast config (D7).** The API refuses to start when the Mailjet API key, secret or sender is missing or invalid, naming the variable.
 - **Console only in development (D8, D23).** Only with `NODE_ENV=development` (set by `bun run dev` and `make dev`) does the API skip Mailjet and log the template and its variables to the console, where the code is readable. Any other or unset `NODE_ENV` uses Mailjet, and the Mailjet settings are then required at start. This prevents a deployment without `NODE_ENV` from logging live codes, which would let anyone reading the logs take over accounts; it now fails fast at start. Mailpit is removed from `compose.yaml` and the dev config. The README states that deployments set `NODE_ENV=production`.
 - **Environment and main guard (D24).** The Mailjet secrets are environment-scoped secrets of a GitHub environment `mailjet`, restricted to the `main` branch. The workflow job has `environment: mailjet` and `if: github.ref == 'refs/heads/main'`, so a manual dispatch from another branch cannot push unreviewed templates to live Mailjet.
 - **Sender (D5).** Address and name come from an environment variable, `address` or `Name <address>` (ADR-0021); a bare address or a blank name is sent with the name "Harness" (D25). The address must be validated in Mailjet.
@@ -90,3 +86,6 @@ Templates are native to the Send API (variables, JSON error status, sandbox mode
 | 2026-12-05 | D13-D20 tech decisions: SDK client, port shape, response mapping, env vars, template files, commands, workflow, test seams |
 | 2026-12-05 | Review fixes: D21, D23, D24 |
 | 2026-12-05 | A bare `MAIL_FROM` address is sent with the sender name "Harness" (D25) |
+| 2026-12-05 | First real delivery happens on staging, see [0027](0027-staging-on-cloudflare-workers.md) |
+| 2026-12-05 | The API sends through `fetch` on the v3.1 send endpoint; `node-mailjet` remains only for the templates script, see [0027](0027-staging-on-cloudflare-workers.md) |
+| 2026-12-05 | The six template ids are code constants, not environment variables (D20, see [0027](0027-staging-on-cloudflare-workers.md)) |

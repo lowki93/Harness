@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 
 import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from "bun:test"
 
+import { verifyPassword } from "../../../src/shared/password"
 import { codeFrom, credentials, DAY, setup, source } from "./support"
 
 let logged: Mock<typeof console.log>
@@ -13,14 +14,14 @@ afterEach(() => {
 })
 
 describe("UserService.signUp", () => {
-  test("stores an argon2id hash and only the SHA-256 hash of the verification token", async () => {
+  test("stores a PBKDF2 hash and only the SHA-256 hash of the verification token", async () => {
     const { userService, userRepository, emailVerificationRepository } = setup()
 
     const result = await userService.signUp({ ...credentials, source })
 
     if (!result.ok) throw new Error("unexpected")
     const user = await userRepository.findByEmail("ada@example.com")
-    expect(user?.passwordHash).toStartWith("$argon2id$")
+    expect(user?.passwordHash).toStartWith("$pbkdf2-sha256$")
     expect(user?.verified).toBe(false)
     const tokenHash = createHash("sha256").update(result.verificationToken).digest("hex")
     expect((await emailVerificationRepository.findByTokenHash(tokenHash))?.userId).toBe(user?.id)
@@ -56,7 +57,7 @@ describe("UserService.signUp", () => {
     if (!first.ok || !second.ok) throw new Error("unexpected")
     const after = await userRepository.findByEmail("ada@example.com")
     expect(after?.id).toBe(before?.id)
-    expect(await Bun.password.verify("another one1", after?.passwordHash ?? "")).toBe(true)
+    expect(await verifyPassword("another one1", after?.passwordHash ?? "")).toBe(true)
     expect(second.verificationToken).not.toBe(first.verificationToken)
   })
 
@@ -135,7 +136,7 @@ describe("UserService.signUp re-sign-up of an unverified email", () => {
     expect(interleaved).toEqual({ ok: false, code: "unauthenticated" })
     const stored = await harness.userRepository.findByEmail(credentials.email)
     expect(stored?.verified).toBe(false)
-    expect(await Bun.password.verify("another one1", stored?.passwordHash ?? "")).toBe(true)
+    expect(await verifyPassword("another one1", stored?.passwordHash ?? "")).toBe(true)
   })
 
   test("answers email_taken and sends no code when the owner verified in the middle of the request", async () => {
@@ -158,7 +159,7 @@ describe("UserService.signUp re-sign-up of an unverified email", () => {
     expect(second).toEqual({ ok: false, code: "email_taken" })
     expect(harness.sent).toHaveLength(sentBefore)
     const stored = await harness.userRepository.findByEmail(credentials.email)
-    expect(await Bun.password.verify(credentials.password, stored?.passwordHash ?? "")).toBe(true)
+    expect(await verifyPassword(credentials.password, stored?.passwordHash ?? "")).toBe(true)
   })
 })
 

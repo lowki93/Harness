@@ -23,6 +23,7 @@ const app = createApp({
   mailer: { send: unused },
   now: () => new Date(),
   cookieSecure: true,
+  clientAddress: () => "unused",
 })
 const document = app.getOpenAPI31Document(openApiInfo)
 const target = new URL("../../../packages/contract/openapi.json", import.meta.url)

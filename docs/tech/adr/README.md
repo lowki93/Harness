@@ -28,3 +28,4 @@
 | [0024](0024-password-reset-by-emailed-code.md) | Password reset: emailed 6-digit code (no link), no account disclosure, all sessions revoked and signed in, verifies unverified users, one active code, known limits; tech design pending |
 | [0025](0025-user-deletion.md) | User deletion: self-service, immediate permanent hard delete, current password re-checked (403 / 5-in-15-min 429), notice email, `user_deleted` event; API shape deferred to the plan |
 | [0026](0026-email-sending-via-mailjet-send-api-and-templates.md) | Email sending via the Mailjet Send API: six hosted templates, variables only, dev logs instead of sending (`NODE_ENV`), fail-fast config, sandbox check, Mailpit and SMTP retired |
+| [0027](0027-staging-on-cloudflare-workers.md) | Staging on Cloudflare Workers: auto-deploy from main, one origin (`/api` + SPA), real Mailjet emails, per-isolate throttle accepted, mobile environment picker, ordered pipeline with migrate before deploy |

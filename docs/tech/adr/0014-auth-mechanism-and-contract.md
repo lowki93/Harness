@@ -9,7 +9,7 @@ Sign up, log in and log out ([0010](0010-accounts-email-password-self-sign-up.md
 
 ## Decision
 
-**Token (D17, D20).** Opaque token: 32 random bytes, base64url, stored only as a SHA-256 hash. Passwords hashed with `Bun.password` (argon2id).
+**Token (D17, D20).** Opaque token: 32 random bytes, base64url, stored only as a SHA-256 hash. Passwords hashed with PBKDF2-HMAC-SHA256 through WebCrypto (was `Bun.password` argon2id, see [0027](0027-staging-on-cloudflare-workers.md)).
 
 **Carrying it (D17, D27).** Web: cookie `harness_session` set by the API, same origin through the `/api` proxy: `Path=/`, `HttpOnly`, `SameSite=Strict`, `Max-Age` 30 days renewed with the sliding expiry, `Secure` unless `COOKIE_SECURE=false` (Zod-parsed config, documented in the README for http dev). SameSite=Strict plus JSON bodies covers CSRF; no CORS. Mobile: `Authorization: Bearer`. One auth middleware accepts either. Log in and sign up set the cookie and also return the token in the body; web ignores it; iOS turns off URLSession cookie storage.
 
@@ -48,3 +48,4 @@ JWT: rejected, revocation on log out needs server state anyway.
 | 2026-11-28 | Created |
 | 2026-11-29 | Routes moved under `/v1` with auth/users names (D37); tables renamed users and user_sessions with user_id, migration 0001 edited in place (D38, D41); test seams per D39, see [0016](0016-api-layering-by-bounded-context-and-versioned-routes.md) |
 | 2026-12-03 | Sign-up email verification, see [0022](0022-signup-email-verification-by-code.md) (D24, D25): sign-up 201 and log in 202 return `{verificationToken, email}` with no session; new `POST /v1/auth/verify` (200 session + cookie, 400 `incorrect_code`, 400 `code_expired`) and `POST /v1/auth/verification/resend` (204, 429); stale token 401 `unauthenticated`; migration 0002 adds `users.email_verified_at` and `email_verifications` (D23) |
+| 2026-12-05 | Password hashing is now PBKDF2 via WebCrypto instead of `Bun.password` argon2id, see [0027](0027-staging-on-cloudflare-workers.md) |

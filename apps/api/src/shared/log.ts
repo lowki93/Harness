@@ -1,12 +1,10 @@
-import { z } from "@hono/zod-openapi"
-
-const environment = z.string().default("development").parse(process.env["NODE_ENV"])
-
 let serviceRevision = "dev"
+let environment = "development"
 
-// Called once at startup with the revision parsed by the config; the log module reads no env for it.
-export const configureLog = (options: { readonly serviceRevision: string }) => {
+// Called once when the runtime is built (per isolate on the Worker) with values parsed by the config; the log module reads no env.
+export const configureLog = (options: { readonly serviceRevision: string; readonly environment: string }) => {
   serviceRevision = options.serviceRevision
+  environment = options.environment
 }
 
 // Spread last so a caller field can never overwrite a required key.

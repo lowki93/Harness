@@ -15,6 +15,10 @@ internal class SessionStorageMock(initial: Session? = null) : SessionStorage {
         private set
     var loadError: Exception? = null
     var saveError: Exception? = null
+    var clearError: Exception? = null
+
+    /** Runs when a clear starts, so a test can record what else was true at that moment. */
+    var onClear: (() -> Unit)? = null
     var clearCount = 0
         private set
     private var currentGeneration = 0
@@ -41,6 +45,8 @@ internal class SessionStorageMock(initial: Session? = null) : SessionStorage {
     override suspend fun clear() {
         // Like the real storage (a mutex and a dispatcher switch), a cancelled caller never gets here.
         currentCoroutineContext().ensureActive()
+        onClear?.invoke()
+        clearError?.let { throw it }
         clearCount++
         session = null
         currentGeneration++

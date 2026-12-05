@@ -1,5 +1,4 @@
 import type { RouteHandler } from "@hono/zod-openapi"
-import { getConnInfo } from "hono/bun"
 
 import type {
   confirmPasswordResetRoute,
@@ -10,9 +9,9 @@ import type {
   signUpRoute,
   verifyRoute,
 } from "../routes/auth-routes"
+import type { ClientAddress } from "../../shared/client-address"
 import type { PasswordResetService } from "../services/password-reset-service"
 import type { SessionService } from "../services/session-service"
-import { UNKNOWN_SOURCE } from "../services/throttle"
 import type { VerificationService } from "../services/verification-service"
 import type { UserService } from "../services/user-service"
 import { clearSessionCookie, setSessionCookie, type SessionEnv } from "./session-middleware"
@@ -23,15 +22,7 @@ export interface AuthControllerDependencies {
   readonly verification: VerificationService
   readonly passwordReset: PasswordResetService
   readonly cookieSecure: boolean
-}
-
-// The connection IP seen by Bun (D26). Without a Bun server (no env) the caller falls into the shared bucket.
-const connectionSource = (context: Parameters<typeof getConnInfo>[0]) => {
-  try {
-    return getConnInfo(context).remote.address ?? UNKNOWN_SOURCE
-  } catch {
-    return UNKNOWN_SOURCE
-  }
+  readonly clientAddress: ClientAddress
 }
 
 export const createAuthController = ({
@@ -40,9 +31,10 @@ export const createAuthController = ({
   verification,
   passwordReset,
   cookieSecure,
+  clientAddress,
 }: AuthControllerDependencies) => {
   const signUp: RouteHandler<typeof signUpRoute, SessionEnv> = async (context) => {
-    const result = await userService.signUp({ ...context.req.valid("json"), source: connectionSource(context) })
+    const result = await userService.signUp({ ...context.req.valid("json"), source: clientAddress(context) })
     if (!result.ok) {
       // Exhaustive: a new service result code fails typecheck until it has a status.
       switch (result.code) {
@@ -121,14 +113,14 @@ export const createAuthController = ({
   const requestPasswordReset: RouteHandler<typeof passwordResetRoute, SessionEnv> = async (context) => {
     const result = await passwordReset.request({
       email: context.req.valid("json").email,
-      source: connectionSource(context),
+      source: clientAddress(context),
     })
     if (!result.ok) return context.json({ code: result.code }, 429)
     return context.json({ resetToken: result.resetToken }, 202)
   }
 
   const confirmPasswordReset: RouteHandler<typeof confirmPasswordResetRoute, SessionEnv> = async (context) => {
-    const result = await passwordReset.confirm({ ...context.req.valid("json"), source: connectionSource(context) })
+    const result = await passwordReset.confirm({ ...context.req.valid("json"), source: clientAddress(context) })
     if (!result.ok) {
       switch (result.code) {
         case "incorrect_code":

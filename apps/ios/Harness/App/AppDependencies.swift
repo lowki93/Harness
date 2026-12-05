@@ -15,9 +15,14 @@ final class AppDependencies {
     /// One storage for the app: it is the single owner of the Keychain item and the token provider of the API client (D48, D49).
     /// It owns its own `UserDefaults` suite, never `.standard`.
     let sessionStorage: KeychainSessionStorage
+    /// The persisted API environment (D9), read by the API client for each request.
+    private let environmentStorage: UserDefaultsEnvironmentStorage
+    /// One for the app: it holds the environment subscribers. The root view follows `activeEnvironment`, which it feeds.
+    private lazy var environmentRepository = DefaultEnvironmentRepository(environmentStorage: environmentStorage, sessionStorage: sessionStorage)
+    let activeEnvironment = ActiveEnvironment()
     /// One of each repository for the app; both share the one storage, whose generation guard sees every save and clear (D16, D57).
-    private lazy var authRepository = DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage)
-    private lazy var userRepository = DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage)
+    /// They are built for one environment and rebuilt when the environment changes, since their client holds the base URL.
+    private var repositories: Repositories?
 
     /// Production uses the defaults; tests inject a session, a keychain and a unique suite.
     init(
@@ -27,6 +32,7 @@ final class AppDependencies {
     ) {
         injectedSession = session
         sessionStorage = KeychainSessionStorage(keychain: keychain, suiteName: defaultsSuite)
+        environmentStorage = UserDefaultsEnvironmentStorage(suiteName: "\(defaultsSuite).environment")
     }
 
     // MARK: - ViewModels
@@ -75,14 +81,24 @@ final class AppDependencies {
         ConfirmEmailViewModel(repository: makeUserRepository(), clock: ContinuousClock(), router: router)
     }
 
+    #if DEBUG
+    func makeEnvironmentPickerViewModel() -> EnvironmentPickerViewModel {
+        EnvironmentPickerViewModel(repository: makeEnvironmentRepository())
+    }
+    #endif
+
     // MARK: - Repositories
 
+    func makeEnvironmentRepository() -> some EnvironmentRepository {
+        environmentRepository
+    }
+
     func makeAuthRepository() -> some AuthRepository {
-        authRepository
+        currentRepositories.auth
     }
 
     func makeUserRepository() -> some UserRepository {
-        userRepository
+        currentRepositories.user
     }
 
     // MARK: - Services
@@ -109,17 +125,41 @@ final class AppDependencies {
         return URLSession(configuration: configuration)
     }
 
-    func makeAPIConfiguration() -> APIConfiguration {
-        .current
+    func makeAPIConfigurationProvider() -> some APIConfigurationProvider {
+        EnvironmentConfigurationProvider(storage: environmentStorage)
     }
 
     func makeAPIClient() -> some APIClient {
-        DefaultAPIClient(configuration: makeAPIConfiguration(), session: session, tokenProvider: sessionStorage)
+        DefaultAPIClient(configuration: makeAPIConfigurationProvider(), session: session, tokenProvider: sessionStorage)
+    }
+
+    /// Keeps `activeEnvironment` in step with the repository, for the life of the app.
+    func observeEnvironment() async {
+        await activeEnvironment.observe(environmentRepository)
     }
 
     func makeJSONDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
+    }
+}
+
+private extension AppDependencies {
+    struct Repositories {
+        let environment: APIEnvironment?
+        let auth: DefaultAuthRepository
+        let user: DefaultUserRepository
+    }
+
+    var currentRepositories: Repositories {
+        if let repositories, repositories.environment == activeEnvironment.current { return repositories }
+        let built = Repositories(
+            environment: activeEnvironment.current,
+            auth: DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage),
+            user: DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage)
+        )
+        repositories = built
+        return built
     }
 }

@@ -4,6 +4,7 @@ import { createAccountController } from "./controllers/account-controller"
 import { createAuthController } from "./controllers/auth-controller"
 import { createSessionMiddleware, type SessionEnv } from "./controllers/session-middleware"
 import { createUserController } from "./controllers/user-controller"
+import type { ClientAddress } from "../shared/client-address"
 import type { Mailer } from "../shared/mailer"
 import type { EmailChangeRepository } from "./repositories/email-change-repository"
 import type { EmailVerificationRepository } from "./repositories/email-verification-repository"
@@ -43,6 +44,7 @@ export interface IdentityDependencies {
   readonly mailer: Mailer
   readonly now: () => Date
   readonly cookieSecure: boolean
+  readonly clientAddress: ClientAddress
 }
 
 // Wires repositories -> services -> controllers -> routes for the identity context.
@@ -57,6 +59,7 @@ export const registerIdentity = (
     mailer,
     now,
     cookieSecure,
+    clientAddress,
   }: IdentityDependencies,
 ) => {
   // One send cap per address, shared by sign-up verification and the email change (D23).
@@ -83,7 +86,7 @@ export const registerIdentity = (
     mailer,
     now,
   })
-  const authController = createAuthController({ userService, sessionService, verification, passwordReset, cookieSecure })
+  const authController = createAuthController({ userService, sessionService, verification, passwordReset, cookieSecure, clientAddress })
   const userController = createUserController(userService)
   const accountService = createAccountService({
     users: userRepository,

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from "bun:test"
 
 import { createApp } from "../../../src/app"
+import { bunClientAddress } from "../../../src/shared/bun-client-address"
 import {
   PasswordResetResponse,
   SessionResponse,
@@ -27,6 +28,7 @@ const setup = (wrapMailer: (inner: Mailer) => Mailer = (inner) => inner) => {
     mailer: wrapMailer(recording.mailer),
     now: () => current,
     cookieSecure: true,
+    clientAddress: bunClientAddress,
   })
   // `ip` is the connection IP Bun reports; without one the caller falls into the shared "unknown" bucket.
   const post = (path: string, body: unknown, ip?: string) =>

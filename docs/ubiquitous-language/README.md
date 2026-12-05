@@ -36,3 +36,5 @@
 | Monogram | The `H_` mark used as app icon, favicon, brand header and startup screen. |
 | Reference mockup | The approved canvas of the four screens in light and dark; its sources under `docs/design/mockups/` are the editable visual source of truth. |
 | Mailjet template | An email's subject and content, kept in the repository and pushed to Mailjet, filled by the API with variables. |
+| Environment | Where the app runs and which API a client talks to: `dev` (local API, reached by mobile through ngrok) or `staging` (shared deployment). Mobile debug builds switch between them; release builds use staging ([ADR-0027](../tech/adr/0027-staging-on-cloudflare-workers.md)). |
+| Staging | The shared, auto-deployed environment at `https://harness-staging.kevinbudain.fr` (Cloudflare Worker, Neon database, real Mailjet emails), rebuilt from every push to `main` ([ADR-0027](../tech/adr/0027-staging-on-cloudflare-workers.md)). |

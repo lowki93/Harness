@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test"
 
 import { createAccountService } from "../../../src/identity/services/account-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
+import { verifyPassword } from "../../../src/shared/password"
 import { codeFrom, credentials, setup } from "./support"
 
 const MINUTE = 60 * 1000
@@ -17,7 +18,7 @@ const signedIn = async (context: ReturnType<typeof setup>) => {
 }
 
 describe("accountService.changePassword", () => {
-  test("stores an argon2id hash of the new password, never the raw password", async () => {
+  test("stores a PBKDF2 hash of the new password, never the raw password", async () => {
     const context = setup()
     const session = await signedIn(context)
 
@@ -30,7 +31,7 @@ describe("accountService.changePassword", () => {
     expect(result).toEqual({ ok: true })
     const stored = await context.userRepository.findById(session.userId)
     expect(stored?.passwordHash).not.toBe("a brand new secret")
-    expect(await Bun.password.verify("a brand new secret", stored?.passwordHash ?? "")).toBe(true)
+    expect(await verifyPassword("a brand new secret", stored?.passwordHash ?? "")).toBe(true)
   })
 
   test("answers incorrect_password and changes nothing for a wrong current password", async () => {

@@ -49,6 +49,26 @@ class DefaultApiClientTests {
         }
 
         @Test
+        fun givenBaseUrlWithPathPrefix_whenSending_thenPrefixIsKept() = runTest {
+            val prefixed = apiClient(ApiConfiguration("https://staging.example.com/api"), session)
+
+            prefixed.send(TestEndpoint("/v1/auth/log-in"))
+
+            assertEquals("https://staging.example.com/api/v1/auth/log-in", session.requests.single().url.toString())
+        }
+
+        @Test
+        fun givenBaseUrlChangesAfterTheClientIsBuilt_whenSending_thenUsesTheNewOne() = runTest {
+            var baseUrl = "https://one.example.com"
+            val dynamic = apiClient(ApiConfiguration { baseUrl }, session)
+
+            baseUrl = "https://two.example.com/api"
+            dynamic.send(TestEndpoint("/health"))
+
+            assertEquals("https://two.example.com/api/health", session.requests.single().url.toString())
+        }
+
+        @Test
         fun givenAnyStatusIn2xx_whenSending_thenReturnsBody() = runTest {
             val created = apiClient(ApiConfiguration(BASE_URL), HttpSessionMock(statusCode = 201, body = body))
 

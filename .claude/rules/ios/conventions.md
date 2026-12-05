@@ -116,7 +116,7 @@ The layout mirrors the owner's VoodooTest project (ADR 0017, D46). Group folders
 - No DI framework. `@MainActor final class AppDependencies` is the composition root, exposed as the global `@MainActor let appDependencies = AppDependencies()`, with `make…()` factories (`make<Name>ViewModel`, repositories, services). It shares one session storage, one `AuthRepository` and one `UserRepository` (the user repository holds the in-memory sign-out reason); the storage owns the generation guard.
 - It owns one shared `URLSession` (10 s request timeout, no cookie storage, no URL cache) and builds the `JSONDecoder` (`convertFromSnakeCase`, `iso8601` dates when the API needs them) injected into services.
 - Only the App layer (`HarnessApp`, route destinations) reads `appDependencies`; view models, repositories and services receive their dependencies through `init`.
-- The base URL comes from `APIConfiguration.current`: the dev tunnel `https://equal-catering-tropics.ngrok-free.dev` for every build until a production API exists (D45).
+- The base URL comes from `APIEnvironment` through the `EnvironmentRepository` (backed by the `EnvironmentStorage` actor), exposed to the UI as `ActiveEnvironment`, and resolved per request by the client through `APIConfigurationProvider`: staging (`https://harness-staging.kevinbudain.fr/api`) by default and always in release builds; debug builds switch to dev (the ngrok tunnel `https://equal-catering-tropics.ngrok-free.dev`) with the shake-opened environment picker ([ADR 0027](../../../docs/tech/adr/0027-staging-on-cloudflare-workers.md)).
 
 ## 7) Skills to load
 

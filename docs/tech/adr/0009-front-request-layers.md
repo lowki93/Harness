@@ -19,9 +19,9 @@ The next feature must call the API from every front app, but iOS and Android hav
 - **Android** (D21, D22): the same split in Kotlin.
   - `Endpoint` interface (path, method, query), `HttpMethod`, `ApiConfiguration(baseUrl)`, `HttpSession` interface (`suspend execute`) implemented on `HttpURLConnection` with 10 s timeouts and injected `Dispatchers.IO`, `ApiClient` / `DefaultApiClient.send(endpoint): ByteArray`, sealed `ApiError` (`InvalidUrl`, `HttpStatus(code)`, `Transport`), `AppDependencies` composition root. Same rules added under `.claude/rules/android/`.
   - Dependencies: `kotlinx-coroutines-core`; test: `junit`, `kotlinx-coroutines-test`. No `kotlinx-serialization` until the first service. `MockWebServer` dropped: the `HttpSession` seam covers it.
-  - Configuration: base URL from `BuildConfig.API_BASE_URL`, the ngrok dev tunnel for every build (D45); `INTERNET` permission.
+  - Configuration: base URL from the environment store: `BuildConfig.STAGING_API_BASE_URL` by default and in release, `BuildConfig.DEV_API_BASE_URL` (ngrok) selectable in debug builds ([0027](0027-staging-on-cloudflare-workers.md)); `INTERNET` permission.
   - Tests: JUnit 4 with a hand-written `HttpSessionMock`.
-- **Error taxonomy** (D24, superseding D13): mobile clients return the raw body on 2xx; non-2xx is a typed HTTP status error; network error or timeout (10 s on mobile) is a typed transport error. Decoding errors belong to services on mobile (verified with the first service) and to `src/services/requests/errors.ts` on web. The base URL is configurable (dev: `https://equal-catering-tropics.ngrok-free.dev` on iOS and Android, a tunnel to the local API (D45)).
+- **Error taxonomy** (D24, superseding D13): mobile clients return the raw body on 2xx; non-2xx is a typed HTTP status error; network error or timeout (10 s on mobile) is a typed transport error. Decoding errors belong to services on mobile (verified with the first service) and to `src/services/requests/errors.ts` on web. The base URL is configurable: staging (`https://harness-staging.kevinbudain.fr/api`) by default and in release builds; debug builds can pick dev (`https://equal-catering-tropics.ngrok-free.dev`, a tunnel to the local API) with an environment picker ([0027](0027-staging-on-cloudflare-workers.md)).
 - **No new code calls `/health` on mobile**; screens are unchanged (D6).
 - **Verification** (D12, D23): unit tests with a stubbed transport. iOS: new `HarnessTests` target (Swift Testing) in the scheme, `ios.yml` runs `xcodebuild test` on a simulator. Android: `src/test`, `android.yml` adds `./gradlew testDebugUnitTest`.
 
@@ -50,5 +50,6 @@ With no screen calling the API, tests are the only proof. One transport taxonomy
 | 2026-11-30 | iOS base URL is the ngrok dev tunnel for every build (D45) |
 | 2026-12-01 | Android base URL is the ngrok dev tunnel for every build; the debug cleartext `network_security_config` for `10.0.2.2` is removed; the Android layers moved under `core/services/network` ([0018](0018-android-app-layout.md), D45, D61) |
 | 2026-12-01 | A design system is now in scope, see [0019](0019-cross-platform-design-system.md) |
+| 2026-12-05 | D45 (ngrok for every build) is superseded: debug builds pick dev (ngrok) or staging with an environment picker, release builds use staging, see [0027](0027-staging-on-cloudflare-workers.md) |
 
 > 2026-11-30 (D43): web request modules, `api.ts` and the session services moved under `src/services/`; paths above updated.

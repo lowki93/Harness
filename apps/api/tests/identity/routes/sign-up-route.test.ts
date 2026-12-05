@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from "bun:test"
 
 import { createApp } from "../../../src/app"
+import { bunClientAddress } from "../../../src/shared/bun-client-address"
 import { ErrorResponse } from "../../../src/shared/errors"
 import { SignUpRequest, VerificationRequiredResponse } from "../../../src/identity/routes/auth-routes"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
@@ -11,7 +12,7 @@ const buildApp = (cookieSecure = true) => {
   const recording = createRecordingMailer()
   const { mailer, sent } = recording
   const repositories = createInMemoryRepositories()
-  const app = createApp({ checkDatabase: async () => {}, ...repositories, mailer, now: () => now, cookieSecure })
+  const app = createApp({ checkDatabase: async () => {}, ...repositories, mailer, now: () => now, cookieSecure, clientAddress: () => "unknown" })
   return Object.assign(app, { sent, repositories, recording })
 }
 
@@ -161,6 +162,7 @@ describe("POST /v1/auth/sign-up throttling", () => {
       mailer: createRecordingMailer().mailer,
       now: () => new Date(current),
       cookieSecure: true,
+      clientAddress: bunClientAddress,
     })
   type ClockedApp = ReturnType<typeof buildClockedApp>
 

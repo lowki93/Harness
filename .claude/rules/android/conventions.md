@@ -134,7 +134,7 @@ Under `app/src/main/java/com/harness/app/`:
 - An interface for every layer; dependencies are constructor parameters typed by interface. No DI framework.
 - `AppDependencies(context)` is the composition root with `make…()` factories (view models, repositories, services, network). It shares one session storage, one `AuthRepository`, one `UserRepository` and one `HttpSession`, injects `Dispatchers.IO` (conventions 3) and builds the `Json` (`ignoreUnknownKeys`).
 - Only the App layer (`MainActivity`, flows) reads it, through `LocalAppDependencies`.
-- The base URL is `BuildConfig.API_BASE_URL`: the dev tunnel `https://equal-catering-tropics.ngrok-free.dev` for every build until a production API exists (D45).
+- The base URL comes from `ApiEnvironment` through `EnvironmentStore`: `BuildConfig.STAGING_API_BASE_URL` (`https://harness-staging.kevinbudain.fr/api`) by default and always in release builds; debug builds switch to `BuildConfig.DEV_API_BASE_URL` (the ngrok tunnel) with the shake-opened environment picker ([ADR 0027](../../../docs/tech/adr/0027-staging-on-cloudflare-workers.md)).
 
 ## 9) Skills to load
 

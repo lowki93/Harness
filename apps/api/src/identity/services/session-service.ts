@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
 
 import { logInfo } from "../../shared/log"
+import { hashPassword, verifyPassword } from "../../shared/password"
 import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
 import type { SessionRepository } from "../repositories/session-repository"
@@ -25,7 +26,7 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
   const logInThrottle = createLogInAttemptThrottle(now)
   // Verified against when the email is unknown, so a wrong email costs about as much as a wrong password.
   let decoyHash: Promise<string> | undefined
-  const getDecoyHash = () => (decoyHash ??= Bun.password.hash(randomBytes(16).toString("hex"), "argon2id"))
+  const getDecoyHash = () => (decoyHash ??= hashPassword(randomBytes(16).toString("hex")))
 
   // Only the SHA-256 hash of the token is stored. Answers undefined when the user's password hash is no longer
   // `expectedPasswordHash`: a password change landed after the credentials were checked, so no session is opened.
@@ -50,7 +51,7 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
       }
       try {
         const user = await users.findByEmail(email)
-        const valid = await Bun.password.verify(credentials.password, user?.passwordHash ?? (await getDecoyHash()))
+        const valid = await verifyPassword(credentials.password, user?.passwordHash ?? (await getDecoyHash()))
         if (user === undefined || !valid) {
           attempt.fail()
           logInfo("auth_log_in_failed", user === undefined ? {} : { user_id: user.id })
