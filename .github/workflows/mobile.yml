@@ -1,0 +1,22 @@
+name: mobile
+
+# On main, the iOS and Android checks run together in one workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/ios/**"
+      - "apps/android/**"
+      - ".github/workflows/ios.yml"
+      - ".github/workflows/android.yml"
+      - ".github/workflows/mobile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    uses: ./.github/workflows/ios.yml
+  android:
+    uses: ./.github/workflows/android.yml

@@ -135,7 +135,7 @@ bun run verify
 
 ## CI
 
-One GitHub Actions workflow per part, each triggered on pull requests by the paths below. On `main`, `api.yml` and `web.yml` run only inside `deploy-staging.yml`, which calls them before deploying; `ios.yml`, `android.yml`, `docs.yml` and `mail-templates.yml` also run on pushes to `main` that touch their paths.
+One GitHub Actions workflow per part, each triggered on pull requests by the paths below. On `main`, `api.yml` and `web.yml` run only inside `deploy-staging.yml`, which calls them before deploying, and `ios.yml` and `android.yml` only inside `mobile.yml`; `docs.yml` and `mail-templates.yml` run on pushes to `main` that touch their paths.
 
 | Workflow | Triggering paths |
 |---|---|
@@ -143,6 +143,7 @@ One GitHub Actions workflow per part, each triggered on pull requests by the pat
 | `web.yml` | `apps/web/**`, `packages/web-client/**`, `packages/contract/**`, `package.json`, `tsconfig.base.json`, `bun.lock`, the workflow |
 | `ios.yml` | `apps/ios/**`, the workflow |
 | `android.yml` | `apps/android/**`, the workflow |
+| `mobile.yml` | pushes to `main` touching `apps/ios/**`, `apps/android/**` or the three mobile workflows, and manual runs: runs `ios.yml` and `android.yml` together |
 | `deploy-staging.yml` | every push to `main` and manual runs, no path filter: runs `api.yml` and `web.yml`, then deploys (see [Staging](#staging)) |
 | `docs.yml` | `docs/**`, `.claude/rules/**`, `README.md`, `scripts/check-docs.ts`, the workflow (checks relative Markdown links and JSON files, so docs-only pull requests get a check too) |
 
