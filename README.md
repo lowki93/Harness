@@ -161,6 +161,7 @@ Configure the GitHub environment `staging` (Settings, Environments) and restrict
 | `DATABASE_URL` | Neon connection string, with `sslmode=require` |
 | `MAILJET_API_KEY`, `MAILJET_API_SECRET` | Mailjet, same names as the API variables |
 | `MAIL_FROM` | Sender, passed to the Worker as a plain var |
+| `DOCS_PASSWORD` | At least 16 characters: `/api/docs` and `/api/openapi.json` ask for the user `harness` and this password |
 
 The Cloudflare API token needs `Workers Scripts: Edit` on the account, and the permissions to attach a custom domain: `Workers Routes: Edit` and `DNS: Edit` on the zone `kevinbudain.fr`.
 

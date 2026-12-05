@@ -16,7 +16,7 @@ The API gains a database foundation, shipped on its own, with no business schema
 - **Config** (D9, D15): `DATABASE_URL` is required and Zod-parsed like `PORT`, read from the environment; the dev value lives in the tracked `apps/api/.env.development`, which Bun loads unless `NODE_ENV` is `test` or `production`, and personal overrides go in the gitignored `apps/api/.env.local`. Missing or invalid config makes the API refuse to start with a clear message; an unreachable database at startup does not stop the API (D9).
 - **`GET /health` checks the database** (D7, D8): `200 {status: ok, database: ok}` when reachable; `503 {status: degraded, database: unreachable}` when not, with no internal error detail. The contract and generated web client are regenerated.
 - **Test seam** (D16): `createApp({ checkDatabase })`. `checkDatabase` runs `select 1` in production and is stubbed in tests, so `bun run test` and CI unit tests stay in-process with no database.
-- **Failure handling** (D18): the pool has a 2 s connect timeout (`connectionTimeoutMillis`); the 2 s query bound (`query_timeout`) applies only to the health check, which runs on its own pooled client and destroys it on failure, so `/health` stays responsive and recovers once the database is back while migrations and feature queries are uncapped; the real error is logged server-side with `console.error` and never returned in the response.
+- **Failure handling** (D18): the pool has a 10 s connect timeout (`connectionTimeoutMillis`, raised from 2 s so a suspended Neon compute can wake up, ADR 0027); the 2 s query bound (`query_timeout`) applies only to the health check, which runs on its own pooled client and destroys it on failure, so `/health` stays responsive and recovers once the database is back while migrations and feature queries are uncapped; the real error is logged server-side with `console.error` and never returned in the response.
 - Only the migration mechanism and the connection check ship; the first real schema comes with the first feature that stores data (D5).
 
 ## Rationale
@@ -45,3 +45,4 @@ Plumbing first keeps the next feature small. Failing fast on bad config while st
 | 2026-12-03 | Replaced the copied apps/api/.env.example and `make env` with the tracked apps/api/.env.development that Bun loads in dev, overrides in .env.local |
 | 2026-12-05 | Hosting is no longer out of scope: staging runs on Cloudflare Workers with a Neon database, see [0027](0027-staging-on-cloudflare-workers.md) |
 | 2026-12-05 | On Workers, `pg` connects through a pool created per request; migrations run from CI against Neon, see [0027](0027-staging-on-cloudflare-workers.md) |
+| 2026-12-05 | Connect timeout raised from 2 s to 10 s for Neon cold starts (ADR 0027) |

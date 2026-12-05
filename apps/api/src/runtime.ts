@@ -5,7 +5,7 @@ import { createPasswordResetDatabase } from "./identity/database/password-reset-
 import { createSessionDatabase } from "./identity/database/session-database"
 import { createUserDatabase } from "./identity/database/user-database"
 import type { ClientAddress } from "./shared/client-address"
-import { parseConfig, parseMailerConfig } from "./shared/config"
+import { parseConfig, parseDocsAccess, parseMailerConfig } from "./shared/config"
 import { createConsoleMailer } from "./shared/console-mailer"
 import { createCheckDatabase, createDatabase, createPool, type DelegatePool } from "./shared/database"
 import { configureLog } from "./shared/log"
@@ -27,6 +27,7 @@ export const createRuntime = (
   const config = parseConfig(env)
   // Validates the mail settings up front: console mode needs none, Mailjet mode fails fast.
   const mailerConfig = parseMailerConfig(env)
+  const docsAccess = parseDocsAccess(env)
   const mailer = decorateMailer(
     mailerConfig.mode === "console" ? createConsoleMailer() : createMailjetMailer(mailerConfig.mailjet),
   )
@@ -45,6 +46,7 @@ export const createRuntime = (
     now: () => new Date(),
     cookieSecure: config.cookieSecure,
     clientAddress,
+    docsAccess,
   })
   return { app, pool, config }
 }

@@ -2,12 +2,12 @@ import { describe, expect, spyOn, test } from "bun:test"
 
 import { z } from "@hono/zod-openapi"
 
-import { createApp } from "../src/app"
+import { createApp, type DocsAccess } from "../src/app"
 import { HealthDegradedResponse, HealthResponse } from "../src/health"
 import { createInMemoryRepositories } from "./identity/fakes/in-memory-repositories"
 import { createRecordingMailer } from "./shared/fakes/recording-mailer"
 
-const buildApp = (checkDatabase: () => Promise<void>) =>
+const buildApp = (checkDatabase: () => Promise<void>, docsAccess: DocsAccess = { mode: "open" }) =>
   createApp({
     checkDatabase,
     ...createInMemoryRepositories(),
@@ -15,6 +15,7 @@ const buildApp = (checkDatabase: () => Promise<void>) =>
     now: () => new Date("2026-01-01T00:00:00Z"),
     cookieSecure: true,
     clientAddress: () => "unknown",
+    docsAccess,
   })
 
 const healthyApp = () => buildApp(async () => {})
@@ -90,5 +91,42 @@ describe("GET /openapi.json", () => {
       ]),
     )
     expect(Object.keys(document.components.securitySchemes)).toEqual(["bearerAuth", "cookieAuth"])
+  })
+})
+
+describe("API docs access", () => {
+  const password = "a-long-docs-password"
+  const guardedApp = () => buildApp(async () => {}, { mode: "password", password })
+  const basic = (user: string, secret: string) => ({ Authorization: `Basic ${btoa(`${user}:${secret}`)}` })
+
+  test.each(["/docs", "/openapi.json"])("%s asks for credentials when guarded", async (path) => {
+    const response = await guardedApp().request(path)
+
+    expect(response.status).toBe(401)
+    expect(response.headers.get("www-authenticate")).toContain("Basic")
+  })
+
+  test.each(["/docs", "/openapi.json"])("%s refuses a wrong password", async (path) => {
+    const response = await guardedApp().request(path, { headers: basic("harness", "wrong-password-value") })
+
+    expect(response.status).toBe(401)
+  })
+
+  test.each(["/docs", "/openapi.json"])("%s serves with the harness user and the password", async (path) => {
+    const response = await guardedApp().request(path, { headers: basic("harness", password) })
+
+    expect(response.status).toBe(200)
+  })
+
+  test("the password does not guard the API routes", async () => {
+    const response = await guardedApp().request("/health")
+
+    expect(response.status).toBe(200)
+  })
+
+  test.each(["/docs", "/openapi.json"])("%s is not served when the docs are off", async (path) => {
+    const response = await buildApp(async () => {}, { mode: "off" }).request(path)
+
+    expect(response.status).toBe(404)
   })
 })

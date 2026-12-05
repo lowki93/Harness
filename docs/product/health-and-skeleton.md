@@ -7,7 +7,7 @@ Harness is an agentic sandbox ([ADR-0001](../tech/adr/0001-harness-is-an-agentic
 - `GET /health` also checks the database. Database reachable: `200` with `{"status":"ok","database":"ok"}`. Unreachable: `503` with `{"status":"degraded","database":"unreachable"}`, with no internal detail. The contract defines both.
 - The API starts even if the database is unreachable; with missing or invalid database config it refuses to start and names the setting.
 - `bun run --filter @harness/api migrate` applies pending migrations in order; with none pending it does nothing; a failing migration stops it with a non-zero exit. No business schema ships yet.
-- `/docs` shows the OpenAPI contract as Swagger UI.
+- `/docs` shows the OpenAPI contract as Swagger UI. It is open in development; elsewhere it and `/openapi.json` need the user `harness` and `DOCS_PASSWORD`, and are not served without it.
 
 ## Web
 

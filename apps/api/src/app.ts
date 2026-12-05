@@ -1,5 +1,6 @@
 import { swaggerUI } from "@hono/swagger-ui"
 import { OpenAPIHono } from "@hono/zod-openapi"
+import { basicAuth } from "hono/basic-auth"
 import { HTTPException } from "hono/http-exception"
 
 import { healthRoute } from "./health"
@@ -14,6 +15,14 @@ import type { ClientAddress } from "./shared/client-address"
 import { logError } from "./shared/log"
 import type { Mailer } from "./shared/mailer"
 
+// Who may read /docs and /openapi.json: everyone in development, the password holder on deployments, nobody without a password.
+export type DocsAccess =
+  | { readonly mode: "open" }
+  | { readonly mode: "password"; readonly password: string }
+  | { readonly mode: "off" }
+
+export const DocsUsername = "harness"
+
 export interface AppDependencies {
   readonly checkDatabase: () => Promise<void>
   readonly userRepository: UserRepository
@@ -25,6 +34,8 @@ export interface AppDependencies {
   readonly now: () => Date
   readonly cookieSecure: boolean
   readonly clientAddress: ClientAddress
+  // Off unless the caller opens or guards the docs.
+  readonly docsAccess?: DocsAccess
 }
 
 export const openApiInfo = { openapi: "3.1.0", info: { title: "Harness API", version: "0.0.0" } } as const
@@ -40,6 +51,7 @@ export const createApp = ({
   now,
   cookieSecure,
   clientAddress,
+  docsAccess = { mode: "off" },
 }: AppDependencies) => {
   const app = new OpenAPIHono<SessionEnv>({
     // Validation failures answer with the uniform {code} body (D34).
@@ -54,6 +66,8 @@ export const createApp = ({
     if (error instanceof HTTPException && (error.status === 400 || error.status === 415)) {
       return context.json({ code: "invalid_input" as const }, 400)
     }
+    // The docs password guard answers 401 with its WWW-Authenticate challenge.
+    if (error instanceof HTTPException && error.status === 401) return error.getResponse()
     logError("unhandled_error", error)
     return context.json({ code: "internal_error" }, 500)
   })
@@ -80,9 +94,16 @@ export const createApp = ({
     clientAddress,
   })
 
-  app.doc31("/openapi.json", openApiInfo)
-  // Relative so /docs works locally and /api/docs on the Worker (AC18).
-  app.get("/docs", swaggerUI({ url: "./openapi.json" }))
+  if (docsAccess.mode !== "off") {
+    if (docsAccess.mode === "password") {
+      const guard = basicAuth({ username: DocsUsername, password: docsAccess.password })
+      app.use("/docs", guard)
+      app.use("/openapi.json", guard)
+    }
+    app.doc31("/openapi.json", openApiInfo)
+    // Relative so /docs works locally and /api/docs on the Worker (AC18).
+    app.get("/docs", swaggerUI({ url: "./openapi.json" }))
+  }
 
   return app
 }

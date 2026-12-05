@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import {
   parseConfig,
+  parseDocsAccess,
   parseMailerConfig,
   parseMailjetConfig,
   parseMailjetCredentials,
@@ -161,5 +162,29 @@ describe("parseMailerConfig", () => {
     expect(parseMailjetCredentials({ MAILJET_API_KEY: "k", MAILJET_API_SECRET: "s" })).toEqual({ apiKey: "k", apiSecret: "s" })
     expect(() => parseMailjetCredentials({ MAILJET_API_SECRET: "s" })).toThrow("MAILJET_API_KEY is missing or invalid")
     expect(() => parseMailjetCredentials({ MAILJET_API_KEY: "k" })).toThrow("MAILJET_API_SECRET is missing or invalid")
+  })
+})
+
+describe("parseDocsAccess", () => {
+  const password = "a-long-docs-password"
+
+  test("leaves the docs open in development", () => {
+    expect(parseDocsAccess({ NODE_ENV: "development", DOCS_PASSWORD: password })).toEqual({ mode: "open" })
+  })
+
+  test("guards the docs with the password outside development", () => {
+    expect(parseDocsAccess({ NODE_ENV: "staging", DOCS_PASSWORD: password })).toEqual({ mode: "password", password })
+  })
+
+  test("turns the docs off outside development when no password is set", () => {
+    expect(parseDocsAccess({ NODE_ENV: "staging" })).toEqual({ mode: "off" })
+    expect(parseDocsAccess({ NODE_ENV: "staging", DOCS_PASSWORD: "" })).toEqual({ mode: "off" })
+    expect(parseDocsAccess({})).toEqual({ mode: "off" })
+  })
+
+  test("refuses a password shorter than 16 characters without echoing it", () => {
+    const parse = () => parseDocsAccess({ NODE_ENV: "staging", DOCS_PASSWORD: "short-secret" })
+    expect(parse).toThrow("DOCS_PASSWORD is missing or invalid")
+    expect(parse).not.toThrow("short-secret")
   })
 })
