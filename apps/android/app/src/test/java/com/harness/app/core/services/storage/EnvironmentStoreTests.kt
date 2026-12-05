@@ -75,6 +75,7 @@ class EnvironmentStoreTests {
             val unknown = KeyValueStoreFake(mapOf("environment" to "production"))
 
             val store = EnvironmentStore(unknown, isDebug = true, dispatcher = Dispatchers.Unconfined)
+            store.load()
 
             assertEquals(ApiEnvironment.Staging, store.current.value)
         }
