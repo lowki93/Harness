@@ -1,3 +1,4 @@
+import type { MailMessage } from "../../shared/mailer"
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto"
 
 export const CODE_LIFETIME_MS = 15 * 60 * 1000
@@ -32,14 +33,8 @@ export const codeMatches = (code: string, codeHash: string) => {
 export const isUsable = (verification: StoredVerification, now: Date) =>
   verification.attempts < MAX_CODE_ATTEMPTS && now.getTime() < verification.expiresAt.getTime()
 
-export const verificationEmail = ({ to, code }: { readonly to: string; readonly code: string }) => ({
+export const verificationEmail = ({ to, code }: { readonly to: string; readonly code: string }): MailMessage => ({
   to,
-  subject: "Your Harness verification code",
-  text: [
-    `Your Harness verification code is ${code}.`,
-    "",
-    "It is valid for 15 minutes.",
-    "",
-    "If you did not sign up, ignore this email.",
-  ].join("\n"),
+  template: "signup-code",
+  variables: { code, expiresInMinutes: String(CODE_LIFETIME_MS / 60_000) },
 })

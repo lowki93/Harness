@@ -1,6 +1,6 @@
 # Users: sign up, log in, log out, edit email and password, reset password, delete
 
-Available on web, iOS and Android, backed by the API. Decisions: [ADR-0025](../tech/adr/0025-user-deletion.md) (User deletion), [ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md) (password reset by emailed code), [ADR-0023](../tech/adr/0023-edit-email-and-password.md) (editing email and password), [ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md) (email verification by code), [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md) (form validation timing), [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0014](../tech/adr/0014-auth-mechanism-and-contract.md) (routes: `POST /v1/auth/sign-up`, `POST /v1/auth/log-in`, `POST /v1/auth/log-out`, `GET /v1/users/me`), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
+Available on web, iOS and Android, backed by the API. Decisions: [ADR-0026](../tech/adr/0026-email-sending-via-mailjet-send-api-and-templates.md) (emails as Mailjet templates), [ADR-0025](../tech/adr/0025-user-deletion.md) (User deletion), [ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md) (password reset by emailed code), [ADR-0023](../tech/adr/0023-edit-email-and-password.md) (editing email and password), [ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md) (email verification by code), [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md) (form validation timing), [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0014](../tech/adr/0014-auth-mechanism-and-contract.md) (routes: `POST /v1/auth/sign-up`, `POST /v1/auth/log-in`, `POST /v1/auth/log-out`, `GET /v1/users/me`), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
 
 ## Screens
 
@@ -31,10 +31,29 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0025](../t
 - At launch with a stored session, the app shows the signed-in screen from the locally kept email (works offline), then checks with the server. Not authenticated: back to Log in, local state cleared, no message. Network error: stays signed in.
 - Log out invalidates the session on the server for this device only; other devices stay signed in. If the server call fails, the client still clears local state and shows Log in.
 
+## Emails
+
+Every email Harness sends is a Mailjet template ([ADR-0026](../tech/adr/0026-email-sending-via-mailjet-send-api-and-templates.md)): its subject, HTML part and text part are kept in the repository and pushed to Mailjet automatically on merge to main, so wording and layout changes are reviewed in PRs. The app only sends the variables. The emails share the web app's visual identity (light background, green accent, "H_" monogram).
+
+| Email | Sent to | Variables |
+|---|---|---|
+| Sign-up code | the address being verified | code, validity in minutes |
+| Password reset code | the account's address | code, validity in minutes |
+| Email-change code | the new address | code, validity in minutes |
+| Password changed (notice) | the address in use | moment in UTC |
+| Email changed (notice) | the old address | moment in UTC (never the new address) |
+| Account deleted (notice) | the deleted address | moment in UTC |
+
+- The moment reads "YYYY-MM-DD HH:MM UTC". Each email carries the same information in its HTML and text parts, English only.
+- The sender address comes from configuration, not from the templates; so does the sender name, else "Harness".
+- A send failure never blocks a flow, never shows an error and never delays the request; it is only logged, without the recipient, the code or the variables.
+- In development (only when `NODE_ENV=development`) nothing is sent: the template and its variables, code included, are written to the API console. Any other or unset `NODE_ENV` sends through Mailjet and the API refuses to start if a Mailjet setting is missing or invalid.
+- Before a first deployment the owner can run an opt-in check that sends the six templates to Mailjet in sandbox mode (nothing is delivered) and reports each result. It never runs in CI.
+
 ## Email verification
 
 - A person must prove they own their email before using the app. Sign up creates an unverified user, opens no session and emails a 6-digit code ([ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md)). An unverified user never holds a session.
-- The email is plain text in English, subject "Your Harness verification code"; it contains the code, says it is valid for 15 minutes and to ignore it if you did not sign up, and has no link.
+- The email is the sign-up code email (see Emails): it contains the code, says it is valid for 15 minutes and to ignore it if you did not sign up, and has no link.
 - A code is valid for 15 minutes. Only one code is active per user: sending a new one voids every earlier code. 5 wrong codes burn the code; a burnt or expired code answers "This code has expired, send a new one" until a new code is sent, even if the right code is typed.
 - A correct code verifies the user for good and signs them in at once, like a log in.
 - Log in of an unverified user with the right password opens no session: a new code is sent and the Check your email screen shows. A wrong password gives the usual "Incorrect email or password", reveals nothing about verification and sends no code.
@@ -51,7 +70,7 @@ A signed-out user who forgot their password sets a new one by proving control of
 - Entry: "Forgot password?" on Log in, then the email, then the code with a new password on one screen. Back to log in on both screens drops the pending reset and sends nothing.
 - No account disclosure: Send code always shows Choose a new password, and the screen only says a code was sent if an account exists. A code is emailed only when the user exists; an unknown email sends nothing and looks the same to the person.
 - The code is the Verification code: 6 digits, valid 15 minutes, 5 wrong attempts burn it, one active code per user (a reset request voids any earlier code, a pending sign-up code included). Resend has a 60 second countdown; the 5 sends per address per hour cap is shared with sign-up, log-in and email-change sends. The same password as before is allowed.
-- A correct code and a valid password change the password and sign the person in on this device. Every other session of the user ends (those devices land on Log in on their next request) and the plain-text notice "Your Harness password was changed" goes to the user's email; a send failure is only logged, without the recipient.
+- A correct code and a valid password change the password and sign the person in on this device. Every other session of the user ends (those devices land on Log in on their next request) and the password-changed notice email goes to the user's email; a send failure is only logged, without the recipient.
 - A reset verifies an unverified user (no second code), clears the log-in lockout for that email so the new password works at once, and voids any pending email change.
 - A wrong code shows "Incorrect code" and keeps the password; an expired or burnt code shows "This code has expired, send a new one"; the cap or a throttle shows "Too many attempts, try again later". An email failure is only logged and the person sees the normal flow.
 - A web refresh, killing the app or going back drops the pending reset and lands on Log in.
@@ -76,7 +95,7 @@ A signed-in user deletes their own User from the app, with no support step ([ADR
 - Immediate and permanent: the User and everything attached (sessions, verification codes, a pending email change, a pending password reset) are erased at once. No grace period, no restore. The email is free for a new sign up right away; the old email and password no longer log in, and any pending code stops working.
 - On this device: local state is cleared like Log out (web cookie and stored email, iOS Keychain, Android secure storage) and Log in shows "Your account was deleted."
 - On other devices: they land on Log in silently, with local state cleared, on their next request to the server.
-- Notice: a plain-text email "Your Harness account was deleted" goes to the deleted address, with the UTC time and an if-this-wasn't-you line. Fire-and-forget: a send failure is only logged, without the recipient, and never changes the outcome.
+- Notice: the account-deleted email goes to the deleted address, with the UTC time and an if-this-wasn't-you line. Fire-and-forget: a send failure is only logged, without the recipient, and never changes the outcome.
 - Password check as for Change email and Change password: a wrong current password shows "Incorrect password" under the field and deletes nothing; 5 failures in 15 minutes for that user (counter shared with those two forms) show "Too many attempts, try again later".
 - Failures: a network or server error shows the usual banner, the person stays on the screen and signed in, and the User still exists. An expired or invalid session returns to Log in with "Your session has expired, please log in again", like every other form.
 - While the request runs the button shows a spinner and is disabled and busy, so one tap sends one request.

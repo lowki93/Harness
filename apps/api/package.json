@@ -4,24 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/index.ts",
+    "dev": "NODE_ENV=development bun --watch src/index.ts",
     "test": "bun test",
     "typecheck": "tsc -p tsconfig.json",
     "generate": "bun scripts/generate-openapi.ts",
-    "migrate": "bun scripts/migrate.ts"
+    "migrate": "bun scripts/migrate.ts",
+    "mail-templates:push": "bun scripts/mail-templates.ts push",
+    "mail-templates:check": "bun scripts/mail-templates.ts check"
   },
   "dependencies": {
     "@hono/swagger-ui": "0.6.2",
     "@hono/zod-openapi": "1.6.3",
     "hono": "4.13.23",
     "kysely": "0.29.9",
-    "nodemailer": "10.6.3",
+    "node-mailjet": "6.0.11",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/bun": "1.4.5",
-    "@types/nodemailer": "8.0.2",
     "@types/pg": "8.23.1",
     "typescript": "7.0.2"
   }

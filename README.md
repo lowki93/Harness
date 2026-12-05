@@ -30,14 +30,14 @@ make setup
 make dev
 ```
 
-`make setup` installs the JS dependencies, starts Postgres and Mailpit and waits until they are healthy, then runs the migrations. `make dev` runs the API and the web app.
+`make setup` installs the JS dependencies, starts Postgres and waits until they are healthy, then runs the migrations. `make dev` runs the API and the web app.
 
 | Target | What it does |
 |---|---|
 | `make help` | List the targets |
-| `make setup` | Install deps, start Postgres and Mailpit, run migrations |
+| `make setup` | Install deps, start Postgres, run migrations |
 | `make install` | Install workspace dependencies |
-| `make db-up` | Start local Postgres and Mailpit and wait until healthy |
+| `make db-up` | Start local Postgres and wait until healthy |
 | `make db-down` | Stop local Postgres (keeps data) |
 | `make db-reset` | Delete local database data, then restart Postgres and migrate |
 | `make migrate` | Run the API database migrations |
@@ -74,7 +74,7 @@ docker compose up -d --wait
 bun run --filter @harness/api migrate
 ```
 
-The API reads its settings from the environment and refuses to start when one is missing or invalid. The local dev values live in the tracked `apps/api/.env.development`, which matches `compose.yaml` and Mailpit, so there is nothing to copy. Bun loads the env files from the directory it runs in, `apps/api`, in this order, each one overriding the previous:
+The API reads its settings from the environment and refuses to start when one is missing or invalid. The local dev values live in the tracked `apps/api/.env.development`, which matches `compose.yaml`, so there is nothing to copy. Bun loads the env files from the directory it runs in, `apps/api`, in this order, each one overriding the previous:
 
 | File | Tracked | Loaded |
 |---|---|---|
@@ -95,41 +95,35 @@ The API also reads an optional `SERVICE_REVISION` (a git hash or image tag, defa
 
 ### Email (API)
 
-The API sends email over SMTP. It reads these variables and refuses to start when one is missing or invalid:
+The API sends email as [Mailjet](https://www.mailjet.com) template messages (see [ADR 0026](docs/tech/adr/0026-email-sending-via-mailjet-send-api-and-templates.md)).
+
+**Console mode** (only with `NODE_ENV=development`, which `bun run dev` and `make dev` set): nothing is sent and no Mailjet variable is read. The template and its variables, including the code, are logged in the API console as `mail_logged`.
+
+**Mailjet mode** (any other or unset `NODE_ENV`; a deployment should set `NODE_ENV=production`): the API calls Mailjet. It reads these variables and refuses to start when one is missing or invalid, so a deployment without `NODE_ENV` fails fast instead of logging live codes:
 
 | Variable | Meaning |
 |---|---|
-| `SMTP_HOST` | SMTP server host (required) |
-| `SMTP_PORT` | SMTP server port, an integer from 1 to 65535 (required) |
-| `SMTP_FROM` | Sender, `address` or `Name <address>` (required) |
-| `SMTP_USER` | Login, set together with `SMTP_PASSWORD` or not at all |
-| `SMTP_PASSWORD` | Password, set together with `SMTP_USER` or not at all |
+| `MAILJET_API_KEY` | Mailjet API key |
+| `MAILJET_API_SECRET` | Mailjet API secret |
+| `MAIL_FROM` | Sender, `address` (shown as "Harness") or `Name <address>` |
+| `MAILJET_TEMPLATE_SIGNUP_CODE` | Mailjet template id of the signup code email |
+| `MAILJET_TEMPLATE_PASSWORD_RESET_CODE` | Template id of the password reset code email |
+| `MAILJET_TEMPLATE_EMAIL_CHANGE_CODE` | Template id of the email change code email |
+| `MAILJET_TEMPLATE_PASSWORD_CHANGED` | Template id of the password changed email |
+| `MAILJET_TEMPLATE_EMAIL_CHANGED` | Template id of the email changed email |
+| `MAILJET_TEMPLATE_ACCOUNT_DELETED` | Template id of the account deleted email |
 
-`apps/api/.env.development` is pre-filled for Mailpit, the local mail catcher that `make db-up` starts next to Postgres: `SMTP_HOST=localhost`, `SMTP_PORT=1025`, `SMTP_FROM="Harness <no-reply@harness.local>"`, no login. Mailpit keeps every message and shows it in its UI at http://localhost:8025. Nothing leaves your machine.
-
-Mailjet example (use the API key as `SMTP_USER` and the secret key as `SMTP_PASSWORD`):
-
-```bash
-SMTP_HOST=in-v3.mailjet.com
-SMTP_PORT=587
-SMTP_USER=<api key>
-SMTP_PASSWORD=<secret key>
-SMTP_FROM="Harness <no-reply@your-domain.example>"
-```
-
-There is no TLS setting: the mode follows from the port and host.
-
-- Port 465 uses implicit TLS.
-- Any other port requires STARTTLS, and the send fails if the server does not offer it.
-- Clear text is allowed only on `localhost`, `127.0.0.1` and `::1` (that is how Mailpit works).
-
-The mailer contract suite runs against an in-memory fake every time. To also run it against the real SMTP adapter and Mailpit, start Mailpit (`make db-up`), load the `SMTP_*` values from `apps/api/.env.development` into your shell, and set `MAILPIT_URL`:
+The templates live in `apps/api/mail-templates/<key>/`. The repository is the source of truth: edits made in the Mailjet editor are overwritten on the next push.
 
 ```bash
-MAILPIT_URL=http://localhost:8025 bun run --filter @harness/api test
+bun run --filter @harness/api mail-templates:push
+bun run --filter @harness/api mail-templates:check
 ```
 
-Without `MAILPIT_URL` that run is skipped, so CI never sends an email.
+- `mail-templates:push` creates or updates the templates in Mailjet and prints `name -> id`. Copy the ids into the API environment.
+- `mail-templates:check` sends every template in Mailjet's SandboxMode: nothing is delivered. It needs all nine variables, for example in `apps/api/.env.local`.
+
+The GitHub Action `.github/workflows/mail-templates.yml` pushes the templates when a change to them reaches `main` (or when you run it by hand). The job runs only on `main` and uses the `mailjet` environment. Set it up first: create the environment `mailjet` (Settings, Environments), restrict its deployment branches to `main`, and add `MAILJET_API_KEY` and `MAILJET_API_SECRET` as environment secrets.
 
 `GET /health` answers `200` when the database is reachable and `503` when it is not; the API keeps running if the database is down. `bun run generate` and the tests need no database or `DATABASE_URL`. The exceptions are the Kysely repository integration tests (`apps/api/tests/identity/repositories/*.test.ts`): they run only when `DATABASE_URL` is set and the migrations are applied, and are skipped otherwise; api CI sets it.
 

@@ -90,10 +90,8 @@ describe("POST /v1/users/me/email", () => {
     const sent = context.recording.sent.slice(sentBefore)
     expect(sent).toHaveLength(1)
     expect(sent[0]?.to).toBe(newEmail)
-    expect(sent[0]?.subject).toBe("Your Harness verification code")
-    expect(sent[0]?.text).toMatch(/\b\d{6}\b/)
-    expect(sent[0]?.text).toContain("15 minutes")
-    expect(sent[0]?.text).toContain("ignore this email")
+    expect(sent[0]?.template).toBe("email-change-code")
+    expect(sent[0]?.variables).toEqual({ code: latestCode(context), expiresInMinutes: "15" })
     expect(CurrentUserResponse.parse(await (await me(context, token)).json()).email).toBe(email)
     expect((await logIn(context, email)).status).toBe(200)
     expect((await logIn(context, newEmail)).status).toBe(401)
@@ -354,16 +352,15 @@ describe("POST /v1/users/me/email/verify", () => {
 
   test("emails exactly one notice to the old address after the confirm and none before", async () => {
     const { context, token } = await pending()
-    const noticesBefore = context.recording.sentTo(email).filter((message) => message.subject === "Your Harness email was changed")
+    const noticesBefore = context.recording.sentTo(email).filter((message) => message.template === "email-changed")
     expect(noticesBefore).toHaveLength(0)
 
     await confirm(context, token, latestCode(context))
 
-    const notices = context.recording.sentTo(email).filter((message) => message.subject === "Your Harness email was changed")
+    const notices = context.recording.sentTo(email).filter((message) => message.template === "email-changed")
     expect(notices).toHaveLength(1)
-    expect(notices[0]?.text).toContain("2026-01-01 00:00 UTC")
-    expect(notices[0]?.text).toContain("If this wasn't you")
-    expect(context.recording.sentTo(newEmail).filter((message) => message.subject === "Your Harness email was changed")).toHaveLength(0)
+    expect(notices[0]?.variables).toEqual({ changedAt: "2026-01-01 00:00 UTC" })
+    expect(context.recording.sentTo(newEmail).filter((message) => message.template === "email-changed")).toHaveLength(0)
   })
 
   test("still changes the email with a mailer that reports a failure or never resolves", async () => {
@@ -500,4 +497,4 @@ describe("email change logs", () => {
 
 // The code of the email-change mail, which carries the "ask to change" line, not the sign-up one.
 const latestCodeForChange = (context: Context) =>
-  codeFrom(context.recording.sentTo(newEmail).filter((message) => message.text.includes("ask to change")).at(-1))
+  codeFrom(context.recording.sentTo(newEmail).filter((message) => message.template === "email-change-code").at(-1))

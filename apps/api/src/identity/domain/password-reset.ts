@@ -1,3 +1,4 @@
+import type { MailMessage } from "../../shared/mailer"
 import { CODE_LIFETIME_MS } from "./verification"
 
 // The pending password reset of a User: only the hash of the token and of the code is stored (D15).
@@ -10,15 +11,9 @@ export interface StoredPasswordReset {
   readonly attempts: number
 }
 
-// Plain text, no link: the code is typed into the app that asked for it (AC4).
-export const passwordResetEmail = ({ to, code }: { readonly to: string; readonly code: string }) => ({
+// The code is typed into the app that asked for it, no link (AC4).
+export const passwordResetEmail = ({ to, code }: { readonly to: string; readonly code: string }): MailMessage => ({
   to,
-  subject: "Your Harness password reset code",
-  text: [
-    `Your Harness password reset code is ${code}.`,
-    "",
-    `It is valid for ${CODE_LIFETIME_MS / 60_000} minutes.`,
-    "",
-    "If you did not ask to reset your password, ignore this email.",
-  ].join("\n"),
+  template: "password-reset-code",
+  variables: { code, expiresInMinutes: String(CODE_LIFETIME_MS / 60_000) },
 })

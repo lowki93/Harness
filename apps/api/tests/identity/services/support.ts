@@ -1,11 +1,14 @@
 import { SessionResponse, VerificationRequiredResponse } from "../../../src/identity/routes/auth-routes"
-import type { Mailer, MailMessage } from "../../../src/shared/mailer"
+import type { MailMessage } from "../../../src/shared/mailer"
+import { createRecordingMailer } from "../../shared/fakes/recording-mailer"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { createAccountService } from "../../../src/identity/services/account-service"
 import { createSessionService } from "../../../src/identity/services/session-service"
 import { createUserService } from "../../../src/identity/services/user-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
 import { createVerificationService } from "../../../src/identity/services/verification-service"
+
+export { createRecordingMailer }
 
 export const DAY = 24 * 60 * 60 * 1000
 export const start = new Date("2026-01-01T00:00:00Z")
@@ -67,20 +70,8 @@ export const setup = () => {
 export const credentials = { email: "ada@example.com", password: "correct horse" }
 export const source = "203.0.113.7"
 
-// A mailer that keeps every message, so a test reads the code of the latest one (D22). `receive` of the shared fake
-// answers the first message only.
-export const createRecordingMailer = () => {
-  const sent: MailMessage[] = []
-  const mailer: Mailer = {
-    send: async (message) => {
-      sent.push(message)
-      return { ok: true }
-    },
-  }
-  return { mailer, sent, sentTo: (recipient: string) => sent.filter((message) => message.to === recipient) }
-}
-
-export const codeFrom = (message: MailMessage | undefined) => /\b(\d{6})\b/.exec(message?.text ?? "")?.[1] ?? ""
+export const codeFrom = (message: MailMessage | undefined) =>
+  message !== undefined && "code" in message.variables ? message.variables.code : ""
 
 interface Requester {
   readonly request: (path: string, init: RequestInit) => Response | Promise<Response>

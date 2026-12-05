@@ -58,3 +58,4 @@ Typed codes reuse the ADR-0022 code, mailer and screens, and avoid deep or unive
 | 2026-12-04 | Created (product and functional decisions D1-D13) |
 | 2026-12-04 | Technical design added (D15-D22) |
 | 2026-12-04 | Throttles per source IP and per User added (D23, supersedes D19) after review access-control-1; session creation made conditional on the checked password hash (access-control-3) |
+| 2026-12-05 | Email now goes through the Mailjet Send API ([ADR-0026](0026-email-sending-via-mailjet-send-api-and-templates.md)); the SMTP failures mention no longer holds: dev logs the email, failures are `mail_send_failed` |

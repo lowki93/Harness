@@ -1,5 +1,7 @@
 import { z } from "@hono/zod-openapi"
 
+import type { MailTemplate } from "./mailer"
+
 const DatabaseUrl = z.url({ protocol: /^postgres(ql)?$/ })
 const CookieSecure = z
   .enum(["true", "false"])
@@ -30,58 +32,63 @@ export const parseConfig = (env: Record<string, string | undefined>) => {
   }
 }
 
-export type MailTls = "implicit" | "required" | "none"
-
-export interface MailConfig {
-  readonly host: string
-  readonly port: number
-  readonly from: string
-  readonly auth: { readonly user: string; readonly pass: string } | undefined
-  readonly tls: MailTls
+export interface MailjetConfig {
+  readonly apiKey: string
+  readonly apiSecret: string
+  readonly from: { readonly email: string; readonly name: string }
+  readonly templateIds: Readonly<Record<MailTemplate, number>>
 }
 
-// Dot-separated labels of letters, digits and inner hyphens (RFC 1123); no scheme, path, port or whitespace.
-const Hostname = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/)
-const SmtpHost = z.union([Hostname, z.ipv4(), z.ipv6()])
-const SmtpPort = z.coerce.number().int().min(1).max(65535)
-// A bare address or "Name <address>"; nodemailer parses the display form.
-const SmtpFrom = z.string().regex(/^(?:[^<>\s@]+@[^<>\s@]+|[^<>]+<[^<>\s@]+@[^<>\s@]+>)$/)
+export type MailerConfig =
+  | { readonly mode: "console" }
+  | { readonly mode: "mailjet"; readonly mailjet: MailjetConfig }
 
-const LoopbackHosts = new Set(["localhost", "127.0.0.1", "::1"])
+const NonEmpty = z.string().min(1)
+const TemplateId = z.string().regex(/^[1-9][0-9]*$/).transform(Number).pipe(z.number().int().positive())
+const DefaultSenderName = "Harness"
+// A bare address or a blank name is sent as Harness; "Name <address>" keeps its name.
+const MailFrom = z
+  .string()
+  .regex(/^(?:[^<>\s@]+@[^<>\s@]+|[^<>]+<[^<>\s@]+@[^<>\s@]+>)$/)
+  .transform((value) => {
+    const named = /^([^<>]+)<([^<>]+)>$/.exec(value)
+    return named === null ? { email: value, name: DefaultSenderName } : { email: (named[2] ?? "").trim(), name: (named[1] ?? "").trim() || DefaultSenderName }
+  })
 
-const deriveMailTls = (host: string, port: number): MailTls => {
-  if (port === 465) return "implicit"
-  return LoopbackHosts.has(host) ? "none" : "required"
+// Messages never include a value: the secret must not reach a log.
+const invalid = (name: string, expected: string) =>
+  new Error(`${name} is missing or invalid: expected ${expected} (see the README)`)
+
+export const parseMailjetCredentials = (env: Record<string, string | undefined>) => {
+  const apiKey = NonEmpty.safeParse(env["MAILJET_API_KEY"])
+  if (!apiKey.success) throw invalid("MAILJET_API_KEY", "the Mailjet API key")
+  const apiSecret = NonEmpty.safeParse(env["MAILJET_API_SECRET"])
+  if (!apiSecret.success) throw invalid("MAILJET_API_SECRET", "the Mailjet API secret")
+  return { apiKey: apiKey.data, apiSecret: apiSecret.data }
 }
 
-const optional = (value: string | undefined) => (value === undefined || value === "" ? undefined : value)
+export const parseMailjetConfig = (env: Record<string, string | undefined>): MailjetConfig => {
+  const credentials = parseMailjetCredentials(env)
+  const from = MailFrom.safeParse(env["MAIL_FROM"])
+  if (!from.success) throw invalid("MAIL_FROM", '"address" or "Name <address>"')
+  const templateId = (name: string) => {
+    const id = TemplateId.safeParse(env[name])
+    if (!id.success) throw invalid(name, "an integer greater than 0")
+    return id.data
+  }
+  const templateIds = {
+    "signup-code": templateId("MAILJET_TEMPLATE_SIGNUP_CODE"),
+    "password-reset-code": templateId("MAILJET_TEMPLATE_PASSWORD_RESET_CODE"),
+    "email-change-code": templateId("MAILJET_TEMPLATE_EMAIL_CHANGE_CODE"),
+    "password-changed": templateId("MAILJET_TEMPLATE_PASSWORD_CHANGED"),
+    "email-changed": templateId("MAILJET_TEMPLATE_EMAIL_CHANGED"),
+    "account-deleted": templateId("MAILJET_TEMPLATE_ACCOUNT_DELETED"),
+  } satisfies Record<MailTemplate, number>
+  return { ...credentials, from: from.data, templateIds }
+}
 
-export const parseMailConfig = (env: Record<string, string | undefined>): MailConfig => {
-  const host = SmtpHost.safeParse(env["SMTP_HOST"])
-  if (!host.success) {
-    throw new Error("SMTP_HOST is missing or invalid: expected a host name or IP address (see the README)")
-  }
-  const port = SmtpPort.safeParse(env["SMTP_PORT"])
-  if (!port.success) {
-    throw new Error("SMTP_PORT is missing or invalid: expected an integer from 1 to 65535 (see the README)")
-  }
-  const from = SmtpFrom.safeParse(env["SMTP_FROM"])
-  if (!from.success) {
-    throw new Error('SMTP_FROM is missing or invalid: expected "address" or "Name <address>" (see the README)')
-  }
-  const user = optional(env["SMTP_USER"])
-  const pass = optional(env["SMTP_PASSWORD"])
-  if (user !== undefined && pass === undefined) {
-    throw new Error("SMTP_PASSWORD is missing: SMTP_USER and SMTP_PASSWORD must be set together (see the README)")
-  }
-  if (pass !== undefined && user === undefined) {
-    throw new Error("SMTP_USER is missing: SMTP_USER and SMTP_PASSWORD must be set together (see the README)")
-  }
-  return {
-    host: host.data,
-    port: port.data,
-    from: from.data,
-    auth: user !== undefined && pass !== undefined ? { user, pass } : undefined,
-    tls: deriveMailTls(host.data, port.data),
-  }
+// Only an explicit "development" (D23) skips Mailjet and reads no mail variable; anything else fails fast without the Mailjet settings.
+export const parseMailerConfig = (env: Record<string, string | undefined>): MailerConfig => {
+  if (env["NODE_ENV"] === "development") return { mode: "console" }
+  return { mode: "mailjet", mailjet: parseMailjetConfig(env) }
 }

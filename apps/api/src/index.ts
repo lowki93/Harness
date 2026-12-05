@@ -5,15 +5,17 @@ import { createEmailChangeDatabase } from "./identity/database/email-change-data
 import { createEmailVerificationDatabase } from "./identity/database/email-verification-database"
 import { createPasswordResetDatabase } from "./identity/database/password-reset-database"
 import { createUserDatabase } from "./identity/database/user-database"
-import { parseConfig, parseMailConfig } from "./shared/config"
+import { parseConfig, parseMailerConfig } from "./shared/config"
 import { configureLog } from "./shared/log"
 import { createCheckDatabase, createDatabase, createPool } from "./shared/database"
-import { createSmtpMailer } from "./shared/smtp-mailer"
+import { createConsoleMailer } from "./shared/console-mailer"
+import { createMailjetMailer } from "./shared/mailjet-mailer"
 
 const port = z.coerce.number().int().min(1).max(65535).default(3000).parse(process.env["PORT"])
 const config = parseConfig(process.env)
-// Validates the SMTP settings at startup.
-const mailConfig = parseMailConfig(process.env)
+// Validates the mail settings at startup: console mode needs none, Mailjet mode fails fast.
+const mailerConfig = parseMailerConfig(process.env)
+const mailer = mailerConfig.mode === "console" ? createConsoleMailer() : createMailjetMailer(mailerConfig.mailjet)
 configureLog({ serviceRevision: config.serviceRevision })
 const pool = createPool(config.databaseUrl)
 const database = createDatabase(pool)
@@ -25,7 +27,7 @@ const app = createApp({
   emailVerificationRepository: createEmailVerificationDatabase(database),
   emailChangeRepository: createEmailChangeDatabase(database),
   passwordResetRepository: createPasswordResetDatabase(database),
-  mailer: createSmtpMailer(mailConfig),
+  mailer,
   now: () => new Date(),
   cookieSecure: config.cookieSecure,
 })

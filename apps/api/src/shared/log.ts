@@ -33,7 +33,7 @@ export const logError = (
   )
 }
 
-// Callers pass identifiers only: never an email, password or token.
+// Callers pass identifiers only: never an email, password or token (the dev-only console mailer is the one exception).
 export const logInfo = (message: string, fields: Readonly<Record<string, string>> = {}) => {
   console.log(JSON.stringify({ ...fields, ...base(message) }))
 }
