@@ -1,0 +1,3 @@
+The password of your Harness account was changed on {{var:changedAt}}.
+
+If this wasn't you, someone else may have access to your account. Log in and change your password again.

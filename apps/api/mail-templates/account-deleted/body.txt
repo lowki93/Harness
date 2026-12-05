@@ -1,0 +1,3 @@
+Your Harness account was deleted on {{var:deletedAt}}.
+
+If this wasn't you, someone else had access to your account. Contact support.

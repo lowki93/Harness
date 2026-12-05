@@ -1,0 +1,5 @@
+Your Harness password reset code is {{var:code}}.
+
+It is valid for {{var:expiresInMinutes}} minutes.
+
+If you did not ask to reset your password, ignore this email.
