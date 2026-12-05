@@ -1,6 +1,8 @@
 import { createRuntime } from "./runtime"
 import { cloudflareClientAddress } from "./shared/client-address"
+import { createPool } from "./shared/database"
 import { logError } from "./shared/log"
+import { createRequestPool } from "./shared/request-pool"
 
 // Hand-written on purpose: the Worker uses strings only (vars and secrets), so no workers-types package is needed.
 export interface Env {
@@ -9,9 +11,15 @@ export interface Env {
 export interface WorkerContext {
   readonly waitUntil: (promise: Promise<unknown>) => void
 }
-export interface WorkerApp {
+export interface RequestPool {
+  readonly end: () => Promise<void>
+}
+// Built once per isolate: the app (services, throttles, mailer, config) lives across requests (D4).
+// Only the pool is per request (D12): Workers forbid reusing I/O objects across requests.
+export interface WorkerRuntime {
   readonly fetch: (request: Request) => Response | Promise<Response>
-  readonly close: () => Promise<void>
+  readonly openPool: () => RequestPool
+  readonly withPool: <T>(pool: RequestPool, run: () => T) => T
 }
 
 const PREFIX = "/api"
@@ -24,29 +32,40 @@ const stripPrefix = (request: Request) => {
   return new Request(url.toString(), request)
 }
 
-export const createWorkerHandler = (build: (env: Env) => WorkerApp) => ({
-  async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
-    // run_worker_first only sends /api/* here, so anything else is a misrouted request.
-    const rewritten = stripPrefix(request)
-    if (rewritten === undefined) return Response.json({ code: "not_found" }, { status: 404 })
-    let app: WorkerApp
-    try {
-      app = build(env)
-    } catch (error) {
-      // A missing or invalid variable: log the reason (names only, never values) and answer the uniform 500.
-      logError("worker_config_failed", error)
-      return Response.json({ code: "internal_error" }, { status: 500 })
-    }
-    try {
-      return await app.fetch(rewritten)
-    } finally {
-      // The pool is per request (D12): close it once the response is sent.
-      ctx.waitUntil(app.close())
-    }
-  },
-})
+export const createWorkerHandler = (build: (env: Env) => WorkerRuntime) => {
+  let runtime: WorkerRuntime | undefined
+  return {
+    async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
+      // run_worker_first only sends /api/* here, so anything else is a misrouted request.
+      const rewritten = stripPrefix(request)
+      if (rewritten === undefined) return Response.json({ code: "not_found" }, { status: 404 })
+      try {
+        // A failed build is not cached: the next request retries it.
+        runtime ??= build(env)
+      } catch (error) {
+        // A missing or invalid variable: log the reason (names only, never values) and answer the uniform 500.
+        logError("worker_config_failed", error)
+        return Response.json({ code: "internal_error" }, { status: 500 })
+      }
+      const current = runtime
+      const pool = current.openPool()
+      try {
+        return await current.withPool(pool, () => current.fetch(rewritten))
+      } finally {
+        // Close the request's pool once the response is sent.
+        ctx.waitUntil(pool.end())
+      }
+    },
+  }
+}
 
 export default createWorkerHandler((env) => {
-  const { app, pool } = createRuntime(env, cloudflareClientAddress)
-  return { fetch: (request) => app.fetch(request), close: () => pool.end() }
+  const requestPool = createRequestPool()
+  const { app, config } = createRuntime(env, cloudflareClientAddress, () => requestPool.pool)
+  return {
+    fetch: (request) => app.fetch(request),
+    // The pool is created lazily by pg: no socket opens until a query runs.
+    openPool: () => createPool(config.databaseUrl),
+    withPool: (pool, run) => requestPool.run(pool as ReturnType<typeof createPool>, run),
+  }
 })

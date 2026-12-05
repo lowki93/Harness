@@ -1,20 +1,38 @@
 import { describe, expect, test } from "bun:test"
 
-import { createWorkerHandler, type Env, type WorkerApp, type WorkerContext } from "../src/worker"
+import { createWorkerHandler, type Env, type RequestPool, type WorkerContext, type WorkerRuntime } from "../src/worker"
+
+interface FakePool extends RequestPool {
+  readonly id: number
+  closed: boolean
+}
 
 const setup = () => {
-  const seen: { url: string; method: string; env?: Env }[] = []
-  const closed: number[] = []
+  const seen: { url: string; method: string; poolId: number | undefined }[] = []
+  const pools: FakePool[] = []
+  const builds: Env[] = []
   const waited: Promise<unknown>[] = []
   const ctx: WorkerContext = { waitUntil: (promise) => void waited.push(promise) }
-  const build = (env: Env): WorkerApp => ({
-    fetch: async (request) => {
-      seen.push({ url: request.url, method: request.method, env })
-      return new Response("from app", { status: 201 })
-    },
-    close: async () => void closed.push(1),
-  })
-  return { seen, closed, waited, ctx, handler: createWorkerHandler(build) }
+  let current: FakePool | undefined
+  const build = (env: Env): WorkerRuntime => {
+    builds.push(env)
+    return {
+      fetch: async (request) => {
+        seen.push({ url: request.url, method: request.method, poolId: current?.id })
+        return new Response("from app", { status: 201 })
+      },
+      openPool: () => {
+        const pool: FakePool = { id: pools.length + 1, closed: false, end: async () => void (pool.closed = true) }
+        pools.push(pool)
+        return pool
+      },
+      withPool: (pool, run) => {
+        current = pool as FakePool
+        return run()
+      },
+    }
+  }
+  return { seen, pools, builds, waited, ctx, handler: createWorkerHandler(build) }
 }
 
 describe("worker fetch", () => {
@@ -35,45 +53,68 @@ describe("worker fetch", () => {
   })
 
   test("builds the app from the env record", async () => {
-    const { handler, seen, ctx } = setup()
+    const { handler, builds, ctx } = setup()
     const env = { DATABASE_URL: "postgres://x", NODE_ENV: "staging" }
 
     await handler.fetch(new Request("https://h.test/api/health"), env, ctx)
 
-    expect(seen[0]?.env).toBe(env)
+    expect(builds[0]).toBe(env)
   })
 
   test.each(["https://h.test/", "https://h.test/apix/health", "https://h.test/some/route"])(
     "answers 404 for %s without building the app",
     async (url) => {
-      const { handler, seen, ctx } = setup()
+      const { handler, seen, builds, ctx } = setup()
 
       const response = await handler.fetch(new Request(url), {}, ctx)
 
       expect(response.status).toBe(404)
       expect(seen).toHaveLength(0)
+      expect(builds).toHaveLength(0)
     },
   )
 
-  test("closes the app after the response through waitUntil", async () => {
-    const { handler, closed, waited, ctx } = setup()
+  test("reuses one app across requests so its state survives", async () => {
+    const { handler, builds, ctx } = setup()
 
+    await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+    await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+
+    expect(builds).toHaveLength(1)
+  })
+
+  test("gives each request its own pool and closes it through waitUntil after the response", async () => {
+    const { handler, seen, pools, waited, ctx } = setup()
+
+    await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
     await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
     await Promise.all(waited)
 
-    expect(waited).toHaveLength(1)
-    expect(closed).toEqual([1])
+    expect(seen.map((entry) => entry.poolId)).toEqual([1, 2])
+    expect(waited).toHaveLength(2)
+    expect(pools.map((pool) => pool.closed)).toEqual([true, true])
   })
 
-  test("answers a uniform 500 when the app cannot be built", async () => {
+  test("answers a uniform 500 when the app cannot be built and does not cache the failure", async () => {
+    let attempts = 0
+    const ok: WorkerRuntime = {
+      fetch: async () => new Response("ok"),
+      openPool: () => ({ end: async () => {} }),
+      withPool: (_pool, run) => run(),
+    }
     const handler = createWorkerHandler(() => {
-      throw new Error("DATABASE_URL is missing")
+      attempts += 1
+      if (attempts === 1) throw new Error("DATABASE_URL is missing")
+      return ok
     })
-    const waited: Promise<unknown>[] = []
+    const ctx: WorkerContext = { waitUntil: () => {} }
 
-    const response = await handler.fetch(new Request("https://h.test/api/health"), {}, { waitUntil: (p) => void waited.push(p) })
+    const failed = await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
+    const retried = await handler.fetch(new Request("https://h.test/api/health"), {}, ctx)
 
-    expect(response.status).toBe(500)
-    expect(await response.json()).toEqual({ code: "internal_error" })
+    expect(failed.status).toBe(500)
+    expect(await failed.json()).toEqual({ code: "internal_error" })
+    expect(retried.status).toBe(200)
+    expect(attempts).toBe(2)
   })
 })
