@@ -19,8 +19,9 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // shortcut: no production API is deployed yet, so every build uses the dev tunnel to the local API (D45).
-        buildConfigField("String", "API_BASE_URL", "\"https://equal-catering-tropics.ngrok-free.dev\"")
+        // Debug builds pick one of these by shaking the device; release builds always use staging (D5, D9).
+        buildConfigField("String", "DEV_API_BASE_URL", "\"https://equal-catering-tropics.ngrok-free.dev\"")
+        buildConfigField("String", "STAGING_API_BASE_URL", "\"https://harness-staging.kevinbudain.fr/api\"")
     }
 
     buildFeatures {

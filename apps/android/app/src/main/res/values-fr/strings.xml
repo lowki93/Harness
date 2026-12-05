@@ -72,4 +72,5 @@
     <string name="reset_password_title">Choisissez un nouveau mot de passe</string>
     <string name="reset_password_message">Si un compte existe pour %1$s, nous avons envoyé un code à 6 chiffres</string>
     <string name="reset_password_submit">Réinitialiser le mot de passe</string>
+    <string name="environment_picker_title">Environnement</string>
 </resources>
