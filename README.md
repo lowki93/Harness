@@ -97,9 +97,9 @@ The API also reads an optional `SERVICE_REVISION` (a git hash or image tag, defa
 
 The API sends email as [Mailjet](https://www.mailjet.com) template messages (see [ADR 0026](docs/tech/adr/0026-email-sending-via-mailjet-send-api-and-templates.md)).
 
-**Dev mode** (`NODE_ENV` unset or `development`): nothing is sent and no Mailjet variable is read. The template and its variables, including the code, are logged in the API console as `mail_logged`.
+**Console mode** (only with `NODE_ENV=development`, which `bun run dev` and `make dev` set): nothing is sent and no Mailjet variable is read. The template and its variables, including the code, are logged in the API console as `mail_logged`.
 
-**Deployed mode** (any other `NODE_ENV`; a deployment must set `NODE_ENV=production`): the API calls Mailjet. It reads these variables and refuses to start when one is missing or invalid:
+**Mailjet mode** (any other or unset `NODE_ENV`; a deployment should set `NODE_ENV=production`): the API calls Mailjet. It reads these variables and refuses to start when one is missing or invalid, so a deployment without `NODE_ENV` fails fast instead of logging live codes:
 
 | Variable | Meaning |
 |---|---|
@@ -123,7 +123,7 @@ bun run --filter @harness/api mail-templates:check
 - `mail-templates:push` creates or updates the templates in Mailjet and prints `name -> id`. Copy the ids into the API environment.
 - `mail-templates:check` sends every template in Mailjet's SandboxMode: nothing is delivered. It needs all nine variables, for example in `apps/api/.env.local`.
 
-The GitHub Action `.github/workflows/mail-templates.yml` pushes the templates when a change to them reaches `main` (or when you run it by hand). Add two repository secrets first, in Settings, Secrets and variables, Actions: `MAILJET_API_KEY` and `MAILJET_API_SECRET`.
+The GitHub Action `.github/workflows/mail-templates.yml` pushes the templates when a change to them reaches `main` (or when you run it by hand). The job runs only on `main` and uses the `mailjet` environment. Set it up first: create the environment `mailjet` (Settings, Environments), restrict its deployment branches to `main`, and add `MAILJET_API_KEY` and `MAILJET_API_SECRET` as environment secrets.
 
 `GET /health` answers `200` when the database is reachable and `503` when it is not; the API keeps running if the database is down. `bun run generate` and the tests need no database or `DATABASE_URL`. The exceptions are the Kysely repository integration tests (`apps/api/tests/identity/repositories/*.test.ts`): they run only when `DATABASE_URL` is set and the migrations are applied, and are skipped otherwise; api CI sets it.
 
