@@ -9,6 +9,10 @@ export const MailTemplateVariables = {
 
 export type MailTemplate = keyof typeof MailTemplateVariables
 
+export const isMailTemplate = (key: string): key is MailTemplate => Object.hasOwn(MailTemplateVariables, key)
+
+export const MailTemplates = Object.keys(MailTemplateVariables).filter(isMailTemplate)
+
 export type MailMessage = {
   [K in MailTemplate]: {
     readonly to: string

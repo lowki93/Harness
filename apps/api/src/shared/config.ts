@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi"
 
-import { MailTemplateVariables, type MailTemplate } from "./mailer"
+import type { MailTemplate } from "./mailer"
 
 const DatabaseUrl = z.url({ protocol: /^postgres(ql)?$/ })
 const CookieSecure = z
@@ -43,15 +43,6 @@ export type MailerConfig =
   | { readonly mode: "console" }
   | { readonly mode: "mailjet"; readonly mailjet: MailjetConfig }
 
-const TemplateEnvNames: Readonly<Record<MailTemplate, string>> = {
-  "signup-code": "MAILJET_TEMPLATE_SIGNUP_CODE",
-  "password-reset-code": "MAILJET_TEMPLATE_PASSWORD_RESET_CODE",
-  "email-change-code": "MAILJET_TEMPLATE_EMAIL_CHANGE_CODE",
-  "password-changed": "MAILJET_TEMPLATE_PASSWORD_CHANGED",
-  "email-changed": "MAILJET_TEMPLATE_EMAIL_CHANGED",
-  "account-deleted": "MAILJET_TEMPLATE_ACCOUNT_DELETED",
-}
-
 const NonEmpty = z.string().min(1)
 const TemplateId = z.string().regex(/^[1-9][0-9]*$/).transform(Number).pipe(z.number().int().positive())
 // A bare address or "Name <address>".
@@ -79,19 +70,24 @@ export const parseMailjetConfig = (env: Record<string, string | undefined>): Mai
   const credentials = parseMailjetCredentials(env)
   const from = MailFrom.safeParse(env["MAIL_FROM"])
   if (!from.success) throw invalid("MAIL_FROM", '"address" or "Name <address>"')
-  const ids = {} as Record<MailTemplate, number>
-  for (const template of Object.keys(MailTemplateVariables) as MailTemplate[]) {
-    const name = TemplateEnvNames[template]
+  const templateId = (name: string) => {
     const id = TemplateId.safeParse(env[name])
     if (!id.success) throw invalid(name, "an integer greater than 0")
-    ids[template] = id.data
+    return id.data
   }
-  return { ...credentials, from: from.data, templateIds: ids }
+  const templateIds = {
+    "signup-code": templateId("MAILJET_TEMPLATE_SIGNUP_CODE"),
+    "password-reset-code": templateId("MAILJET_TEMPLATE_PASSWORD_RESET_CODE"),
+    "email-change-code": templateId("MAILJET_TEMPLATE_EMAIL_CHANGE_CODE"),
+    "password-changed": templateId("MAILJET_TEMPLATE_PASSWORD_CHANGED"),
+    "email-changed": templateId("MAILJET_TEMPLATE_EMAIL_CHANGED"),
+    "account-deleted": templateId("MAILJET_TEMPLATE_ACCOUNT_DELETED"),
+  } satisfies Record<MailTemplate, number>
+  return { ...credentials, from: from.data, templateIds }
 }
 
-// Unset, empty or "development" never calls Mailjet and reads no mail variable.
+// Only an explicit "development" (D23) skips Mailjet and reads no mail variable; anything else fails fast without the Mailjet settings.
 export const parseMailerConfig = (env: Record<string, string | undefined>): MailerConfig => {
-  const nodeEnv = env["NODE_ENV"]
-  if (nodeEnv === undefined || nodeEnv === "" || nodeEnv === "development") return { mode: "console" }
+  if (env["NODE_ENV"] === "development") return { mode: "console" }
   return { mode: "mailjet", mailjet: parseMailjetConfig(env) }
 }

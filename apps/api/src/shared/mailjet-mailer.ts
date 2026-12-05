@@ -21,7 +21,6 @@ export interface MailjetMailerOptions {
 
 const DefaultTimeoutMs = 10_000
 const TimeoutCodes = new Set(["ECONNABORTED", "ETIMEDOUT"])
-const RejectedStatuses = new Set([400, 401, 403, 404])
 
 interface Failure {
   readonly reason: MailFailureReason
@@ -56,7 +55,8 @@ const failureFromError = (error: unknown): Failure => {
   if (status === undefined) {
     return { reason: code !== undefined && TimeoutCodes.has(code) ? "timeout" : "unreachable", status: "none", errorCode }
   }
-  const reason = RejectedStatuses.has(status) || (status >= 400 && status < 429) ? "rejected" : "unreachable"
+  // D14: 4xx other than 429 is a rejection; 429 and 5xx are retryable, so unreachable.
+  const reason = status >= 400 && status < 429 ? "rejected" : "unreachable"
   return { reason, status: String(status), errorCode }
 }
 

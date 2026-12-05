@@ -72,8 +72,12 @@ describe("parseMailerConfig", () => {
     MAILJET_TEMPLATE_ACCOUNT_DELETED: "106",
   }
 
-  test.each([[undefined], [""], ["development"]])("uses the console with NODE_ENV %p and no mail variable", (nodeEnv) => {
-    expect(parseMailerConfig({ NODE_ENV: nodeEnv })).toEqual({ mode: "console" })
+  test("uses the console with NODE_ENV development and no mail variable", () => {
+    expect(parseMailerConfig({ NODE_ENV: "development" })).toEqual({ mode: "console" })
+  })
+
+  test.each([[undefined], [""]])("requires the Mailjet variables with NODE_ENV %p", (nodeEnv) => {
+    expect(() => parseMailerConfig({ NODE_ENV: nodeEnv })).toThrow("MAILJET_API_KEY")
   })
 
   test("ignores the mail variables in console mode", () => {

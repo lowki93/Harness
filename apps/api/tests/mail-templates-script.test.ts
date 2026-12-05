@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import type { MailjetConfig } from "../src/shared/config"
-import { MailTemplateVariables, type MailTemplate } from "../src/shared/mailer"
+import { MailTemplateVariables, MailTemplates } from "../src/shared/mailer"
 import {
   checkTemplates,
   loadTemplateContents,
@@ -23,6 +23,8 @@ interface FakeOptions {
   readonly existing?: readonly { readonly ID: number; readonly Name: string }[]
   readonly sendBody?: (call: Call) => unknown
   readonly failContentFor?: number
+  readonly failSendWith?: unknown
+  readonly failList?: boolean
 }
 
 // Fake of the node-mailjet request builder: records every call and answers like the Mailjet REST API.
@@ -38,9 +40,11 @@ const createFake = (options: FakeOptions = {}) => {
         const call: Call = { method, resource, version, path: [...path], body, params }
         calls.push(call)
         if (method === "get") {
+          if (options.failList) return Promise.reject(new Error("secret request data"))
           return Promise.resolve({ response: { status: 200 }, body: { Data: options.existing ?? [] } })
         }
         if (resource === "send") {
+          if (options.failSendWith !== undefined) return Promise.reject(options.failSendWith)
           return Promise.resolve({ response: { status: 200 }, body: options.sendBody?.(call) ?? { Messages: Array.from({ length: 6 }, () => ({ Status: "success" })) } })
         }
         if (path.length === 0) {
@@ -61,7 +65,7 @@ const createFake = (options: FakeOptions = {}) => {
   return { client, calls }
 }
 
-const keys = Object.keys(MailTemplateVariables) as MailTemplate[]
+const keys = MailTemplates
 const contents: TemplateContent[] = keys.map((key) => ({
   key,
   subject: `subject of ${key}`,
@@ -113,6 +117,15 @@ describe("mail-templates push", () => {
     expect(calls.some((call) => call.resource === "send")).toBe(false)
   })
 
+  test("reports every template with the HTTP status when the template list fails, without the raw message", async () => {
+    const { client } = createFake({ failList: true })
+
+    const results = await pushTemplates(client, contents)
+
+    expect(results).toHaveLength(6)
+    expect(results.every((result) => "error" in result && result.error === "request failed")).toBe(true)
+  })
+
   test("reports a failed template and still pushes the others", async () => {
     const { client } = createFake({ failContentFor: 900 })
 
@@ -146,18 +159,20 @@ describe("mail-templates check", () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]?.resource).toBe("send")
     expect(calls[0]?.version).toBe("v3.1")
-    const body = calls[0]?.body as { SandboxMode: boolean; Messages: Record<string, unknown>[] }
-    expect(body.SandboxMode).toBe(true)
-    expect(body.Messages).toHaveLength(6)
-    expect(body.Messages[0]).toEqual({
+    const body = calls[0]?.body
+    expect(body).toHaveProperty("SandboxMode", true)
+    const sentMessages: unknown = typeof body === "object" && body !== null && "Messages" in body ? body.Messages : []
+    const messages: Record<string, unknown>[] = Array.isArray(sentMessages) ? sentMessages : []
+    expect(messages).toHaveLength(6)
+    expect(messages[0]).toEqual({
       From: { Email: "noreply@example.com", Name: "Harness" },
       To: [{ Email: "noreply@example.com" }],
       TemplateID: 1,
       TemplateLanguage: true,
       Variables: { code: "123456", expiresInMinutes: "15" },
     })
-    expect(body.Messages[3]?.["Variables"]).toEqual({ changedAt: "2026-01-01 00:00 UTC" })
-    expect(body.Messages[5]?.["Variables"]).toEqual({ deletedAt: "2026-01-01 00:00 UTC" })
+    expect(messages[3]?.["Variables"]).toEqual({ changedAt: "2026-01-01 00:00 UTC" })
+    expect(messages[5]?.["Variables"]).toEqual({ deletedAt: "2026-01-01 00:00 UTC" })
     expect(results.every((result) => result.ok)).toBe(true)
   })
 
@@ -179,6 +194,31 @@ describe("mail-templates check", () => {
 
     expect(results[1]).toEqual({ template: "password-reset-code", ok: false, error: "mj-0004: Template not found" })
     expect(results.filter((result) => !result.ok)).toHaveLength(1)
+  })
+
+  test("reports the per-template errors of a 400 batch with one failed and five accepted", async () => {
+    const { client } = createFake({
+      failSendWith: Object.assign(new Error("Unsuccessful"), {
+        statusCode: 400,
+        response: {
+          data: {
+            Messages: [
+              { Status: "success" },
+              { Status: "error", Errors: [{ ErrorCode: "mj-0004", ErrorMessage: "Template not found" }] },
+              { Status: "success" },
+              { Status: "success" },
+              { Status: "success" },
+              { Status: "success" },
+            ],
+          },
+        },
+      }),
+    })
+
+    const results = await checkTemplates(client, config)
+
+    expect(results[1]).toEqual({ template: "password-reset-code", ok: false, error: "mj-0004: Template not found" })
+    expect(results.filter((result) => result.ok)).toHaveLength(5)
   })
 
   test("reports every template as failed when the whole call fails", async () => {

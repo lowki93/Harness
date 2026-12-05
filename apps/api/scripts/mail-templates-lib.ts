@@ -1,7 +1,7 @@
 import path from "node:path"
 
 import type { MailjetConfig } from "../src/shared/config"
-import { MailTemplateVariables, type MailTemplate } from "../src/shared/mailer"
+import { MailTemplateVariables, MailTemplates, type MailTemplate } from "../src/shared/mailer"
 
 // The slice of node-mailjet used by the template commands; tests inject a fake.
 export interface TemplateRequest {
@@ -30,14 +30,13 @@ export type CheckResult =
   | { readonly template: MailTemplate; readonly ok: true }
   | { readonly template: MailTemplate; readonly ok: false; readonly error: string }
 
-const TemplateKeys = Object.keys(MailTemplateVariables) as MailTemplate[]
 const TemplatesDir = path.resolve(import.meta.dir, "../mail-templates")
 
 export const templateName = (key: MailTemplate) => `harness-${key}`
 
 export const loadTemplateContents = async (dir: string = TemplatesDir): Promise<TemplateContent[]> =>
   Promise.all(
-    TemplateKeys.map(async (key) => ({
+    MailTemplates.map(async (key) => ({
       key,
       subject: (await Bun.file(path.join(dir, key, "subject.txt")).text()).trim(),
       html: await Bun.file(path.join(dir, key, "body.html")).text(),
@@ -85,7 +84,12 @@ const createTemplate = async (client: TemplateClient, name: string): Promise<num
 }
 
 export const pushTemplates = async (client: TemplateClient, templates: readonly TemplateContent[]): Promise<PushResult[]> => {
-  const existing = await findTemplateIds(client)
+  let existing: Map<string, number>
+  try {
+    existing = await findTemplateIds(client)
+  } catch (error) {
+    return templates.map((template) => ({ name: templateName(template.key), error: describeError(error) }))
+  }
   const results: PushResult[] = []
   for (const template of templates) {
     const name = templateName(template.key)
@@ -121,22 +125,28 @@ const messageErrorOf = (message: unknown): string | undefined => {
 
 export const checkTemplates = async (client: TemplateClient, config: MailjetConfig): Promise<CheckResult[]> => {
   const to = config.from.email
-  const messages = TemplateKeys.map((key) => ({
+  const messages = MailTemplates.map((key) => ({
     From: config.from.name === "" ? { Email: config.from.email } : { Email: config.from.email, Name: config.from.name },
     To: [{ Email: to }],
     TemplateID: config.templateIds[key],
     TemplateLanguage: true,
     Variables: Object.fromEntries(MailTemplateVariables[key].map((variable) => [variable, SampleValues[variable]])),
   }))
-  try {
-    const { body } = await client.post("send", { version: "v3.1" }).request({ SandboxMode: true, Messages: messages })
+  const toResults = (body: unknown) => {
     const answers = isRecord(body) && Array.isArray(body["Messages"]) ? body["Messages"] : []
-    return TemplateKeys.map((template, index): CheckResult => {
+    return MailTemplates.map((template, index): CheckResult => {
       const answer: unknown = answers[index]
       const error = answer === undefined ? "no answer from Mailjet" : messageErrorOf(answer)
       return error === undefined ? { template, ok: true } : { template, ok: false, error }
     })
+  }
+  try {
+    const { body } = await client.post("send", { version: "v3.1" }).request({ SandboxMode: true, Messages: messages })
+    return toResults(body)
   } catch (error) {
-    return TemplateKeys.map((template): CheckResult => ({ template, ok: false, error: describeError(error) }))
+    // Mailjet answers 400 for a batch holding an invalid message, with the per-message result in the body.
+    const data = isRecord(error) && isRecord(error["response"]) ? error["response"]["data"] : undefined
+    if (isRecord(data) && Array.isArray(data["Messages"])) return toResults(data)
+    return MailTemplates.map((template): CheckResult => ({ template, ok: false, error: describeError(error) }))
   }
 }

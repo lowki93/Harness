@@ -28,7 +28,7 @@ try {
     if (results.some((result) => !result.ok)) process.exit(1)
   }
 } catch (error) {
-  // Config errors name the variable and never its value.
+  // Only config errors arrive here (they name the variable, never its value); request failures are reported per template.
   console.error(`mail-templates ${command} failed:`, error instanceof Error ? error.message : "unknown error")
   process.exit(1)
 }
