@@ -12,9 +12,12 @@ internal interface EnvironmentRepository {
 
     val active: StateFlow<ApiEnvironment>
 
+    /** Reads the stored environment off the main thread; [active] is staging until it ran. */
+    suspend fun load()
+
     /**
-     * Makes [environment] active and clears the stored session, which publishes signed out so the log-in screen shows:
-     * a token of one environment is not valid on the other. The active environment, or any call in a release
+     * Clears the stored session, which publishes signed out so the log-in screen shows, then makes [environment]
+     * active: a token of one environment is never sent to the other. A failed clear leaves the old environment. The active environment, or any call in a release
      * build, does nothing.
      */
     suspend fun select(environment: ApiEnvironment)
@@ -29,9 +32,12 @@ internal class DefaultEnvironmentRepository(
 
     override val active: StateFlow<ApiEnvironment> get() = store.current
 
+    override suspend fun load() = store.load()
+
     override suspend fun select(environment: ApiEnvironment) {
+        store.load()
         if (!store.isSwitchable || environment == store.current.value) return
-        store.select(environment)
         sessionStorage.clear()
+        store.select(environment)
     }
 }

@@ -133,7 +133,10 @@ internal class AppDependencies(context: Context) {
 
     // Network
 
-    fun makeApiConfiguration(): ApiConfiguration = ApiConfiguration { environmentStore.current.value.baseUrl }
+    fun makeApiConfiguration(): ApiConfiguration = ApiConfiguration {
+        environmentStore.load()
+        environmentStore.current.value.baseUrl
+    }
 
     fun makeApiClient(): ApiClient = DefaultApiClient(makeApiConfiguration(), httpSession, sessionStorage)
 

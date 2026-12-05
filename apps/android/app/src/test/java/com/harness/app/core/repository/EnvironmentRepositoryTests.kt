@@ -5,6 +5,7 @@ import com.harness.app.core.model.Session
 import com.harness.app.core.services.storage.EnvironmentStore
 import com.harness.app.mock.services.storage.KeyValueStoreFake
 import com.harness.app.mock.services.storage.SessionStorageMock
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -27,6 +28,28 @@ class EnvironmentRepositoryTests {
 
             assertEquals(ApiEnvironment.Dev, repository.active.value)
             assertNull(storage.session)
+        }
+
+        @Test
+        fun givenStagingActive_whenSelectingDev_thenSessionIsClearedBeforeTheEnvironmentSwitches() = runTest {
+            var activeAtClear: ApiEnvironment? = null
+            storage.onClear = { activeAtClear = repository.active.value }
+
+            repository.select(ApiEnvironment.Dev)
+
+            assertEquals(ApiEnvironment.Staging, activeAtClear)
+        }
+
+        @Test
+        fun givenClearFails_whenSelectingDev_thenOldEnvironmentStaysAndNothingIsStored() = runTest {
+            val values = KeyValueStoreFake()
+            val failing = DefaultEnvironmentRepository(EnvironmentStore(values, true, Dispatchers.Unconfined), storage)
+            storage.clearError = IOException("commit failed")
+
+            runCatching { failing.select(ApiEnvironment.Dev) }
+
+            assertEquals(ApiEnvironment.Staging, failing.active.value)
+            assertEquals(emptyMap<String, String>(), values.values)
         }
 
         @Test

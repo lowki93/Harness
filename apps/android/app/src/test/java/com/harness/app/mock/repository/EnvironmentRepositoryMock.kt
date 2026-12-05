@@ -15,6 +15,8 @@ internal class EnvironmentRepositoryMock(
     private val recordedSelections = mutableListOf<ApiEnvironment>()
     val selections: List<ApiEnvironment> get() = recordedSelections
 
+    override suspend fun load() = Unit
+
     override suspend fun select(environment: ApiEnvironment) {
         recordedSelections += environment
         mutableActive.value = environment

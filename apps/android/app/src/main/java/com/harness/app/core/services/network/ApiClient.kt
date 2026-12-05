@@ -59,11 +59,11 @@ internal class DefaultApiClient(
         throw ApiError.Transport(error)
     }
 
-    private fun makeUrl(endpoint: Endpoint): URL {
+    private suspend fun makeUrl(endpoint: Endpoint): URL {
         val query = endpoint.queryItems.joinToString("&") { (name, value) ->
             "${URLEncoder.encode(name, "UTF-8")}=${URLEncoder.encode(value, "UTF-8")}"
         }
-        val spec = configuration.baseUrl + endpoint.path + if (query.isEmpty()) "" else "?$query"
+        val spec = configuration.baseUrl() + endpoint.path + if (query.isEmpty()) "" else "?$query"
         val url = try {
             URI(spec).toURL()
         } catch (error: URISyntaxException) {
