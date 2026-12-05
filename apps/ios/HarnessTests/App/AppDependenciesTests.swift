@@ -29,8 +29,31 @@ struct AppDependenciesTests {
         #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
     }
 
-    @Test func givenAnyBuild_whenMakeAPIConfiguration_thenBaseURLIsTheDevTunnel() {
+    @Test func givenFreshInstall_whenMakeAPIConfiguration_thenBaseURLIsStaging() {
+        #expect(sut.makeAPIConfiguration().baseURL == URL(string: "https://harness-staging.kevinbudain.fr/api"))
+    }
+
+    @Test func givenDevPicked_whenMakeAPIConfiguration_thenBaseURLIsTheDevTunnel() {
+        sut.environmentStore.select(.dev)
+
         #expect(sut.makeAPIConfiguration().baseURL == URL(string: "https://equal-catering-tropics.ngrok-free.dev"))
+    }
+
+    @Test func givenEnvironmentSwitched_whenMakeUserRepository_thenItIsRebuilt() {
+        let before = sut.makeUserRepository() as AnyObject
+
+        sut.environmentStore.select(.dev)
+
+        #expect(sut.makeUserRepository() as AnyObject !== before)
+    }
+
+    @Test func givenEnvironmentSwitched_whenSendingARequest_thenItTargetsTheNewBaseURL() async throws {
+        sut.environmentStore.select(.dev)
+
+        _ = try await sut.makeAPIClient().send(UserEndpoint.me)
+
+        let request = try #require(await session.requests.first)
+        #expect(request.url?.host() == "equal-catering-tropics.ngrok-free.dev")
     }
 
     @Test func whenMakeAuthRepositoryTwice_thenReturnsTheSameInstance() {
