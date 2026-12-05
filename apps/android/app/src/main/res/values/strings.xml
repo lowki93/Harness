@@ -75,4 +75,5 @@
     <string name="reset_password_title">Choose a new password</string>
     <string name="reset_password_message">If an account exists for %1$s, we sent a 6-digit code</string>
     <string name="reset_password_submit">Reset password</string>
+    <string name="environment_picker_title">Environment</string>
 </resources>
