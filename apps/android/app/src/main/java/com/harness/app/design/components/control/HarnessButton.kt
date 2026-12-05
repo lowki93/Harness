@@ -20,6 +20,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.harness.app.design.style.button.HarnessButtonDefaults
 import com.harness.app.design.style.button.HarnessButtonVariant
 import com.harness.app.design.style.focus.harnessFocusRing
+import com.harness.app.design.theme.HarnessTheme
 import com.harness.app.design.tokens.Spacing
 import com.harness.app.design.tokens.Stroke
 
@@ -44,12 +45,24 @@ internal fun HarnessButton(
     val ringed = sized.harnessFocusRing(interaction, shape)
     val content: @Composable () -> Unit = { ButtonContent(text, loading) }
     when (variant) {
-        HarnessButtonVariant.Primary, HarnessButtonVariant.Danger -> Button(
+        HarnessButtonVariant.Primary -> Button(
             onClick = onClick,
             modifier = ringed,
             enabled = isEnabled,
             shape = shape,
             colors = colors,
+            interactionSource = interaction,
+        ) { content() }
+        HarnessButtonVariant.Danger -> OutlinedButton(
+            onClick = onClick,
+            modifier = ringed,
+            enabled = isEnabled,
+            shape = shape,
+            colors = colors,
+            border = BorderStroke(
+                Stroke.Xs,
+                HarnessTheme.palette.dangerBorder.let { if (isEnabled) it else it.copy(alpha = HarnessButtonDefaults.DisabledAlpha) },
+            ),
             interactionSource = interaction,
         ) { content() }
         HarnessButtonVariant.Secondary -> OutlinedButton(
