@@ -135,7 +135,7 @@ bun run verify
 
 ## CI
 
-One GitHub Actions workflow per part, each triggered only by the paths below (pull requests, and pushes to `main`). `deploy-staging.yml` is the exception: it deploys, and has no path filter.
+One GitHub Actions workflow per part, each triggered on pull requests by the paths below. On `main`, `api.yml` and `web.yml` run only inside `deploy-staging.yml`, which calls them before deploying; `ios.yml`, `android.yml`, `docs.yml` and `mail-templates.yml` also run on pushes to `main` that touch their paths.
 
 | Workflow | Triggering paths |
 |---|---|
@@ -143,14 +143,14 @@ One GitHub Actions workflow per part, each triggered only by the paths below (pu
 | `web.yml` | `apps/web/**`, `packages/web-client/**`, `packages/contract/**`, `package.json`, `tsconfig.base.json`, `bun.lock`, the workflow |
 | `ios.yml` | `apps/ios/**`, the workflow |
 | `android.yml` | `apps/android/**`, the workflow |
-| `deploy-staging.yml` | pushes to `main` and manual runs only (see [Staging](#staging)) |
+| `deploy-staging.yml` | every push to `main` and manual runs, no path filter: runs `api.yml` and `web.yml`, then deploys (see [Staging](#staging)) |
 | `docs.yml` | `docs/**`, `.claude/rules/**`, `README.md`, `scripts/check-docs.ts`, the workflow (checks relative Markdown links and JSON files, so docs-only pull requests get a check too) |
 
 ## Staging
 
 Staging is one Cloudflare Worker serving the API and the web build at <https://harness-staging.kevinbudain.fr> (`/api/health` for a quick check).
 
-It deploys from GitHub Actions only, never from a machine: `.github/workflows/deploy-staging.yml` runs on every push to `main` and on manual dispatch. Runs queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: install, migrate and test against a throwaway Postgres service container (repository suites included), build, migrate the staging database, deploy the Worker, then call `/api/health`.
+It deploys from GitHub Actions only, never from a machine: `.github/workflows/deploy-staging.yml` runs on every push to `main` and on manual dispatch. Runs queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: first the `api` and `web` jobs (the same `api.yml` and `web.yml` as on pull requests; `api` runs every test against a throwaway Postgres service container, repository suites included), then the `deploy` job, which starts only when both pass: install, build, migrate the staging database, deploy the Worker, then call `/api/health`.
 
 Configure the GitHub environment `staging` (Settings, Environments) and restrict its deployment branches to `main` (Settings, Environments, staging, Deployment branches): that is the control that guards the secrets, the `if` in the workflow is only a second guard. Then add these environment secrets (all of them secrets, no variables):
 

@@ -14,39 +14,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The same checks as on pull requests; the deploy waits for both.
+  api:
+    uses: ./.github/workflows/api.yml
+  web:
+    uses: ./.github/workflows/web.yml
+
   deploy:
+    needs: [api, web]
     # workflow_dispatch from another branch skips the job.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: staging
       url: https://harness-staging.kevinbudain.fr
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: harness
-          POSTGRES_PASSWORD: harness
-          POSTGRES_DB: harness
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U harness"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: make install
-      # Tests and their migrations run against the throwaway CI Postgres above.
-      - name: Migrate the CI database
-        run: make migrate
-        env:
-          DATABASE_URL: postgres://harness:harness@localhost:5432/harness
-      - run: make test
-        env:
-          DATABASE_URL: postgres://harness:harness@localhost:5432/harness
       - run: make build
       # Only this step sees the staging secret, so the tests never reach staging.
       - name: Migrate staging
