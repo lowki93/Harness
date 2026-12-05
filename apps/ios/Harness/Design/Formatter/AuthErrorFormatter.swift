@@ -19,6 +19,7 @@ struct AuthErrorFormatter {
         case resetPassword
         case changePassword
         case changeEmail
+        case deleteUser
         /// The code step of an email change.
         case confirmEmail
     }
@@ -46,11 +47,21 @@ struct AuthErrorFormatter {
         case (.changeEmail, .emailUnchanged): localized("auth.error.emailUnchanged")
         case (.changeEmail, .emailTaken): localized("auth.error.emailTaken")
         case (.changeEmail, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.deleteUser, .incorrectPassword): localized("auth.error.incorrectPassword")
+        case (.deleteUser, .tooManyAttempts): localized("auth.error.tooManyAttempts")
         case (.confirmEmail, .incorrectCode): localized("auth.error.incorrectCode")
         case (.confirmEmail, .codeExpired): localized("auth.error.codeExpired")
         case (.confirmEmail, .emailTaken): localized("auth.error.emailTaken")
         case (.confirmEmail, .tooManyAttempts): localized("auth.error.tooManyAttempts")
         default: localized("auth.error.unexpected")
+        }
+    }
+
+    /// The notice on Log in after the app ended the session by itself.
+    func string(for reason: SignOutReason) -> String {
+        switch reason {
+        case .sessionExpired: localized("auth.error.sessionExpired")
+        case .userDeleted: localized("auth.notice.userDeleted")
         }
     }
 

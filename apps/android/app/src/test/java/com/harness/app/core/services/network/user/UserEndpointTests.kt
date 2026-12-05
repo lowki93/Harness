@@ -53,6 +53,23 @@ class UserEndpointTests {
         }
     }
 
+    class DeleteUser {
+        private val endpoint = UserEndpoint.DeleteUser("old-secret1")
+
+        @Test
+        fun givenDeleteUser_thenPostsTheCurrentPasswordAuthenticated() {
+            assertEquals("/v1/users/me/delete", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals(JsonObject(mapOf("currentPassword" to JsonPrimitive("old-secret1"))), endpoint.jsonBody())
+        }
+
+        @Test
+        fun givenDeleteUser_whenPrinted_thenHidesThePassword() {
+            assertFalse(endpoint.toString().contains("old-secret1"))
+        }
+    }
+
     class RequestEmailChange {
         private val endpoint = UserEndpoint.RequestEmailChange(Email.parse("new@example.com")!!, "old-secret1")
 

@@ -15,6 +15,12 @@ struct UserAPIModelTests {
         #expect(try JSONDecoder().decode([String: String].self, from: data) == ["currentPassword": "old", "newPassword": "new-secret1"])
     }
 
+    @Test func givenDeleteUserRequest_whenEncoded_thenUsesContractKeys() throws {
+        let data = try JSONEncoder().encode(DeleteUserRequestAPIModel(currentPassword: "old"))
+
+        #expect(try JSONDecoder().decode([String: String].self, from: data) == ["currentPassword": "old"])
+    }
+
     @Test func givenChangeEmailRequest_whenEncoded_thenUsesContractKeys() throws {
         let data = try JSONEncoder().encode(ChangeEmailRequestAPIModel(newEmail: "n@example.com", currentPassword: "old"))
 

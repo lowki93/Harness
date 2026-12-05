@@ -70,6 +70,15 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       passwordResets.delete(holder.id)
       for (const [sessionId, session] of sessions) if (session.userId === holder.id) sessions.delete(sessionId)
     },
+    deleteById: async (id) => {
+      if (!users.delete(id)) return false
+      // Cascades like the foreign keys of the tables.
+      verifications.delete(id)
+      emailChanges.delete(id)
+      passwordResets.delete(id)
+      for (const [sessionId, session] of sessions) if (session.userId === id) sessions.delete(sessionId)
+      return true
+    },
   }
 
   const sessionRepository: SessionRepository = {

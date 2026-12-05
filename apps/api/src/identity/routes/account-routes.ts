@@ -27,6 +27,24 @@ export const changePasswordRoute = createRoute({
   },
 })
 
+export const DeleteUserRequest = z
+  .object({ currentPassword: z.string().min(1).max(128) })
+  .openapi("DeleteUserRequest")
+
+export const deleteUserRoute = createRoute({
+  method: "post",
+  path: "/v1/users/me/delete",
+  security: sessionSecurity,
+  request: { body: { required: true, content: { "application/json": { schema: DeleteUserRequest } } } },
+  responses: {
+    204: { description: "The user and everything attached was erased and the session cookie cleared" },
+    400: errorContent("The current password is invalid"),
+    401: errorContent("There is no valid session"),
+    403: errorContent("The current password is incorrect"),
+    429: errorContent("Too many wrong current passwords for this user"),
+  },
+})
+
 export const ChangeEmailRequest = z
   .object({
     newEmail: z.string().overwrite(normaliseEmail).max(254).email(),

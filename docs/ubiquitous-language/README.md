@@ -24,6 +24,7 @@
 | Email change | A signed-in User replacing their email: a Verification code is sent to the new email and the old one stays the login until it is confirmed ([ADR-0023](../tech/adr/0023-edit-email-and-password.md)). |
 | Password change | A signed-in User setting a new password after giving the current one; every other User session is revoked, this device stays signed in. |
 | Password reset | A signed-out User who forgot their password setting a new one with a Verification code emailed to them, no link; it signs them in, revokes every other User session and verifies an Unverified user ([ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md)). |
+| User deletion | A signed-in User permanently removing their own User and everything attached, after re-entering their password; the UI says "Delete account" ([ADR-0025](../tech/adr/0025-user-deletion.md)). |
 | Log in | Starting a User session with an email and password. |
 | Log out | Ending this device's User session on the server and clearing local state, even if the server call fails. |
 | Signed-in screen | The screen shown while a User session is active: the User email and a Log out button. |
@@ -31,6 +32,6 @@
 | Session token | The opaque random token that identifies a User session; the client sends it (cookie on web, Bearer header on mobile) and the API stores only its SHA-256 hash. |
 | Design system | The per-platform set of design tokens and reusable components from which every screen is composed ([ADR-0019](../tech/adr/0019-cross-platform-design-system.md)). |
 | Design token | A named value (colour in light and dark, type, spacing, radius) mirrored on each platform from `docs/design/README.md`; screens never hard-code one. |
-| Variant | A named style of a control, `primary` or `secondary` (e.g. the Log out button is secondary). |
+| Variant | A named style of a control, `primary`, `secondary` or `danger` (e.g. the Log out button is secondary, Delete account is danger). |
 | Monogram | The `H_` mark used as app icon, favicon, brand header and startup screen. |
 | Reference mockup | The approved canvas of the four screens in light and dark; its sources under `docs/design/mockups/` are the editable visual source of truth. |

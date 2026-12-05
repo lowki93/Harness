@@ -45,6 +45,29 @@ class LogInViewModelTests {
         }
 
         @Test
+        fun givenUserDeletedReason_whenCreated_thenShowsTheDeletedNoticeAndNoError() = runTest {
+            val viewModel = LogInViewModel(
+                AuthRepositoryMock(),
+                UserRepositoryMock(signOutReason = SignOutReason.UserDeleted),
+                NavigatorMock(),
+            )
+
+            assertEquals(SignOutReason.UserDeleted, viewModel.state.value.notice)
+            assertNull(viewModel.state.value.error)
+        }
+
+        @Test
+        fun givenSessionExpiredReason_whenCreated_thenShowsNoNotice() = runTest {
+            val viewModel = LogInViewModel(
+                AuthRepositoryMock(),
+                UserRepositoryMock(signOutReason = SignOutReason.SessionExpired),
+                NavigatorMock(),
+            )
+
+            assertNull(viewModel.state.value.notice)
+        }
+
+        @Test
         fun givenNoReason_whenCreated_thenShowsNoMessage() = runTest {
             val viewModel = LogInViewModel(AuthRepositoryMock(), UserRepositoryMock(), NavigatorMock())
 

@@ -49,7 +49,7 @@ struct UserNetworkServiceTests {
 
     /// The four account calls, so each mapping is checked on every one of them.
     enum Action: CaseIterable {
-        case changePassword, requestEmailChange, confirmEmailChange, resendEmailChange
+        case changePassword, requestEmailChange, confirmEmailChange, resendEmailChange, deleteUser
 
         var endpoint: UserEndpoint {
             switch self {
@@ -57,6 +57,7 @@ struct UserNetworkServiceTests {
             case .requestEmailChange: .requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
             case .confirmEmailChange: .confirmEmailChange(code: VerificationCode("482971")!)
             case .resendEmailChange: .resendEmailChange
+            case .deleteUser: .deleteUser(currentPassword: "old-secret")
             }
         }
 
@@ -66,11 +67,12 @@ struct UserNetworkServiceTests {
             case .requestEmailChange: try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
             case .confirmEmailChange: _ = try await sut.confirmEmailChange(code: VerificationCode("482971")!)
             case .resendEmailChange: try await sut.resendEmailChange()
+            case .deleteUser: try await sut.deleteUser(currentPassword: "old-secret")
             }
         }
     }
 
-    @Test(arguments: [Action.changePassword, .requestEmailChange, .resendEmailChange])
+    @Test(arguments: [Action.changePassword, .requestEmailChange, .resendEmailChange, .deleteUser])
     func givenNoContent_whenAccountCall_thenSucceedsAndSendsItsEndpoint(action: Action) async throws {
         let client = APIClientMock(result: .success(Data()), statusCode: 204)
         let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())

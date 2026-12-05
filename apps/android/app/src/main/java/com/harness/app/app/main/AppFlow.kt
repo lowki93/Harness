@@ -9,6 +9,7 @@ import com.harness.app.core.model.User
 import com.harness.app.screens.changeemail.ChangeEmailScreen
 import com.harness.app.screens.changepassword.ChangePasswordScreen
 import com.harness.app.screens.confirmemail.ConfirmEmailScreen
+import com.harness.app.screens.deleteuser.DeleteUserScreen
 import com.harness.app.screens.signedin.SignedInScreen
 
 /**
@@ -25,6 +26,7 @@ internal fun AppFlow(user: User) {
             AppRoute.ChangePassword -> ChangePasswordScreen(viewModel { dependencies.makeChangePasswordViewModel(router) })
             AppRoute.ChangeEmail -> ChangeEmailScreen(viewModel { dependencies.makeChangeEmailViewModel(router) })
             AppRoute.ConfirmEmail -> ConfirmEmailScreen(viewModel { dependencies.makeConfirmEmailViewModel(router) })
+            AppRoute.DeleteUser -> DeleteUserScreen(viewModel { dependencies.makeDeleteUserViewModel(router) })
         }
     }
 }

@@ -125,3 +125,50 @@ describe("accountService.requestEmailChange", () => {
     expect(result).toEqual({ ok: false, code: "incorrect_code" })
   })
 })
+
+describe("accountService.deleteUser", () => {
+  test("erases the User, notices the address once and answers ok", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const sentBefore = context.sentTo(credentials.email).length
+
+    const result = await context.accountService.deleteUser({ session, currentPassword: credentials.password })
+
+    expect(result).toEqual({ ok: true })
+    expect(await context.userRepository.findById(session.userId)).toBeUndefined()
+    const notices = context.sentTo(credentials.email).slice(sentBefore)
+    expect(notices).toHaveLength(1)
+    expect(notices[0]?.subject).toBe("Your Harness account was deleted")
+  })
+
+  test("answers incorrect_password and deletes nothing for a wrong password", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const sentBefore = context.sent.length
+
+    const result = await context.accountService.deleteUser({ session, currentPassword: "wrong password" })
+
+    expect(result).toEqual({ ok: false, code: "incorrect_password" })
+    expect(await context.userRepository.findById(session.userId)).toBeDefined()
+    expect(context.sent).toHaveLength(sentBefore)
+  })
+
+  test("when another request deleted the User first: still ok, but no notice", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const sentBefore = context.sent.length
+    const racing = createAccountService({
+      users: { ...context.userRepository, deleteById: async () => false },
+      sessions: context.sessionRepository,
+      emailChanges: context.emailChangeRepository,
+      mailer: context.mailer,
+      now: context.now,
+      sendThrottle: createVerificationSendThrottle(context.now),
+    })
+
+    const result = await racing.deleteUser({ session, currentPassword: credentials.password })
+
+    expect(result).toEqual({ ok: true })
+    expect(context.sent).toHaveLength(sentBefore)
+  })
+})

@@ -40,6 +40,7 @@ internal class UserRepositoryMock(
         data class ConfirmEmailChange(val code: String) : Call
         data object ResendEmailChange : Call
         data object CancelEmailChange : Call
+        data class DeleteUser(val currentPassword: String) : Call
     }
 
     override suspend fun sessionStates(): StateFlow<SessionState?> = states
@@ -82,6 +83,12 @@ internal class UserRepositoryMock(
     override fun cancelEmailChange() {
         recordedCalls += Call.CancelEmailChange
         pendingEmailChange = null
+    }
+
+    override suspend fun deleteUser(currentPassword: String) {
+        recordedCalls += Call.DeleteUser(currentPassword)
+        gate?.await()
+        actionError?.let { throw it }
     }
 
     override suspend fun consumeChangeStatus(): ChangeStatus? = changeStatus.also { changeStatus = null }

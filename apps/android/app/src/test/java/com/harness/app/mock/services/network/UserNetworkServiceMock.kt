@@ -28,6 +28,7 @@ internal class UserNetworkServiceMock(
         data class RequestEmailChange(val newEmail: String, val currentPassword: String) : Call
         data class ConfirmEmailChange(val code: String) : Call
         data object ResendEmailChange : Call
+        data class DeleteUser(val currentPassword: String) : Call
     }
 
     override suspend fun me(): User {
@@ -56,6 +57,12 @@ internal class UserNetworkServiceMock(
 
     override suspend fun resendEmailChange() {
         recordedCalls += Call.ResendEmailChange
+        gate?.await()
+        actionResult.getOrThrow()
+    }
+
+    override suspend fun deleteUser(currentPassword: String) {
+        recordedCalls += Call.DeleteUser(currentPassword)
         gate?.await()
         actionResult.getOrThrow()
     }

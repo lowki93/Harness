@@ -7,6 +7,7 @@ enum UserEndpoint: Endpoint, Equatable {
     case requestEmailChange(newEmail: Email, currentPassword: String)
     case confirmEmailChange(code: VerificationCode)
     case resendEmailChange
+    case deleteUser(currentPassword: String)
 
     var path: String {
         switch self {
@@ -15,13 +16,14 @@ enum UserEndpoint: Endpoint, Equatable {
         case .requestEmailChange: "/v1/users/me/email"
         case .confirmEmailChange: "/v1/users/me/email/verify"
         case .resendEmailChange: "/v1/users/me/email/resend"
+        case .deleteUser: "/v1/users/me/delete"
         }
     }
 
     var method: HTTPMethod {
         switch self {
         case .me: .get
-        case .changePassword, .requestEmailChange, .confirmEmailChange, .resendEmailChange: .post
+        case .changePassword, .requestEmailChange, .confirmEmailChange, .resendEmailChange, .deleteUser: .post
         }
     }
 
@@ -33,6 +35,8 @@ enum UserEndpoint: Endpoint, Equatable {
             try? JSONEncoder().encode(ChangeEmailRequestAPIModel(newEmail: newEmail.rawValue, currentPassword: currentPassword))
         case .confirmEmailChange(let code):
             try? JSONEncoder().encode(ConfirmEmailChangeRequestAPIModel(code: code.rawValue))
+        case .deleteUser(let currentPassword):
+            try? JSONEncoder().encode(DeleteUserRequestAPIModel(currentPassword: currentPassword))
         case .me, .resendEmailChange:
             nil
         }

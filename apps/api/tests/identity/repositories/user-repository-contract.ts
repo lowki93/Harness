@@ -2,6 +2,9 @@ import { randomUUID } from "node:crypto"
 
 import { describe, expect, test } from "bun:test"
 
+import type { EmailChangeRepository } from "../../../src/identity/repositories/email-change-repository"
+import type { PasswordResetRepository } from "../../../src/identity/repositories/password-reset-repository"
+import type { SessionRepository } from "../../../src/identity/repositories/session-repository"
 import type { EmailVerificationRepository } from "../../../src/identity/repositories/email-verification-repository"
 import type { UserRepository } from "../../../src/identity/repositories/user-repository"
 
@@ -9,6 +12,9 @@ export interface UserHarness {
   readonly users: UserRepository
   // A user becomes verified through the code flow only.
   readonly verifications: EmailVerificationRepository
+  readonly sessions: SessionRepository
+  readonly emailChanges: EmailChangeRepository
+  readonly passwordResets: PasswordResetRepository
 }
 
 // Every test builds its own unique email, so a shared database needs no cleanup.
@@ -170,6 +176,63 @@ export const describeUserRepositoryContract = (name: string, createHarness: () =
         await repository.deleteUnverifiedByEmail(email)
 
         expect(await repository.findByEmail(email)).toMatchObject({ id, verified: true })
+      })
+    })
+
+    describe("deleteById", () => {
+      test("removes the user and every attached row and returns true", async () => {
+        const { users: repository, verifications, sessions, emailChanges, passwordResets } = createHarness()
+        const email = uniqueEmail()
+        const created = await repository.create({ email, passwordHash: "hash", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+        const expiresAt = new Date("2026-01-01T00:15:00Z")
+        const verificationToken = randomUUID()
+        await verifications.save({
+          userId: id,
+          tokenHash: verificationToken,
+          codeHash: "code",
+          passwordHash: "hash",
+          expiresAt,
+        })
+        const sessionToken = randomUUID()
+        await sessions.create({ userId: id, tokenHash: sessionToken, now: new Date(), expectedPasswordHash: "hash" })
+        await emailChanges.save({ userId: id, newEmail: uniqueEmail(), codeHash: "code", expiresAt })
+        const resetToken = randomUUID()
+        await passwordResets.save({ userId: id, tokenHash: resetToken, codeHash: "code", expiresAt })
+        // The rows exist before the deletion, so the assertions below prove the cascade.
+        expect(await sessions.findByTokenHash(sessionToken)).toBeDefined()
+        expect(await emailChanges.find(id)).toBeDefined()
+        expect((await passwordResets.consumeAttempt(resetToken, new Date("2026-01-01T00:05:00Z"))).status).toBe(
+          "reserved",
+        )
+
+        const removed = await repository.deleteById(id)
+
+        expect(removed).toBe(true)
+        expect(await repository.findById(id)).toBeUndefined()
+        expect(await repository.findByEmail(email)).toBeUndefined()
+        expect(await verifications.findByTokenHash(verificationToken)).toBeUndefined()
+        expect(await sessions.findByTokenHash(sessionToken)).toBeUndefined()
+        expect(await emailChanges.find(id)).toBeUndefined()
+        expect((await passwordResets.consumeAttempt(resetToken, new Date("2026-01-01T00:05:00Z"))).status).toBe(
+          "unknown",
+        )
+      })
+
+      test("returns false for an unknown id", async () => {
+        const repository = createRepository()
+
+        expect(await repository.deleteById(randomUUID())).toBe(false)
+      })
+
+      test("returns false the second time", async () => {
+        const repository = createRepository()
+        const created = await repository.create({ email: uniqueEmail(), passwordHash: "hash", now: new Date() })
+        const id = created === "email_taken" ? "" : created.id
+
+        await repository.deleteById(id)
+
+        expect(await repository.deleteById(id)).toBe(false)
       })
     })
   })

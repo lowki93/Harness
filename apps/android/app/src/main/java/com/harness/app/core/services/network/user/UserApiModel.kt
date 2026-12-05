@@ -26,3 +26,9 @@ internal class ChangeEmailApiModel(val newEmail: String, val currentPassword: St
 internal class ConfirmEmailChangeApiModel(val code: String) {
     override fun toString(): String = "ConfirmEmailChangeApiModel(code=redacted)"
 }
+
+/** Request body of `POST /v1/users/me/delete`. */
+@Serializable
+internal class DeleteUserApiModel(val currentPassword: String) {
+    override fun toString(): String = "DeleteUserApiModel(currentPassword=redacted)"
+}

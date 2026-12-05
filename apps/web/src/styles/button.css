@@ -25,6 +25,17 @@ button[data-variant="secondary"] {
   border-color: var(--color-border-field);
 }
 
+button[data-variant="danger"] {
+  height: var(--size-xxl);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+  border-color: var(--color-danger-border);
+}
+
+button[data-variant="danger"]:hover:not([aria-disabled="true"]) {
+  border-color: var(--color-danger);
+}
+
 button[data-variant]:active:not([aria-disabled="true"]) {
   opacity: var(--opacity-lg);
 }

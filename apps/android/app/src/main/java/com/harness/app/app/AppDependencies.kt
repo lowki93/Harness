@@ -27,6 +27,7 @@ import com.harness.app.screens.changeemail.ChangeEmailViewModel
 import com.harness.app.screens.changepassword.ChangePasswordViewModel
 import com.harness.app.screens.checkemail.CheckEmailViewModel
 import com.harness.app.screens.confirmemail.ConfirmEmailViewModel
+import com.harness.app.screens.deleteuser.DeleteUserViewModel
 import com.harness.app.screens.forgotpassword.ForgotPasswordViewModel
 import com.harness.app.screens.login.LogInViewModel
 import com.harness.app.screens.resetpassword.ResetPasswordViewModel
@@ -97,6 +98,9 @@ internal class AppDependencies(context: Context) {
 
     fun makeConfirmEmailViewModel(navigator: Navigator<AppRoute>): ConfirmEmailViewModel =
         ConfirmEmailViewModel(makeUserRepository(), navigator)
+
+    fun makeDeleteUserViewModel(navigator: Navigator<AppRoute>): DeleteUserViewModel =
+        DeleteUserViewModel(makeUserRepository(), navigator)
 
     // Repositories
 

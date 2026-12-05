@@ -28,6 +28,8 @@ private struct AppRouteDestination: View {
             ChangeEmailScreen(viewModel: appDependencies.makeChangeEmailViewModel(router: router))
         case (.confirmEmail, _):
             ConfirmEmailScreen(viewModel: appDependencies.makeConfirmEmailViewModel(router: router))
+        case (.deleteUser, _):
+            DeleteUserScreen(viewModel: appDependencies.makeDeleteUserViewModel(router: router))
         }
     }
 }

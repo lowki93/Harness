@@ -41,6 +41,17 @@ struct LogInViewModelTests {
             #expect(await users.calls == [.consumeSignOutReason])
         }
 
+        @MainActor @Test static func givenUserDeletedReason_whenLoad_thenShowsTheDeletedNoticeAndNoError() async {
+            let users = UserRepositoryMock(signOutReason: .userDeleted)
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock(), users: users)
+
+            await sut.load()
+
+            #expect(sut.notice == .userDeleted)
+            #expect(sut.error == nil)
+        }
+
         @MainActor @Test static func givenNoReason_whenLoad_thenShowsNoMessage() async {
             let test = LogInViewModelTests()
             let sut = test.makeSUT(AuthRepositoryMock(), users: UserRepositoryMock(signOutReason: nil))

@@ -90,4 +90,10 @@ export const createUserDatabase = (database: Kysely<Database>): UserRepository =
     // One statement; the foreign keys cascade to the sessions and the pending rows.
     await database.deleteFrom("users").where("email", "=", email).where("email_verified_at", "is", null).execute()
   },
+
+  deleteById: async (id) => {
+    // One statement; the foreign keys cascade to the sessions and the pending rows.
+    const result = await database.deleteFrom("users").where("id", "=", id).executeTakeFirst()
+    return result.numDeletedRows > 0n
+  },
 })

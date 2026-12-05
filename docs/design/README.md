@@ -77,21 +77,22 @@ Monogram (`H_`, mono 600, accent):
 | ErrorBanner | form-level error, announced (alert / polite live region) | all |
 | PrimaryButton | default, pressed, disabled, loading (label kept, spinner, disabled) | all |
 | SecondaryButton | default, pressed, disabled (e.g. Log out) | all |
+| DangerButton | `danger` variant of the button, for destructive actions (e.g. Delete account); built from danger, danger-bg and danger-border tokens; states default, pressed, disabled, loading; see [ADR-0025](../tech/adr/0025-user-deletion.md) | all |
 | AuthSwitchLink | "No account yet? Sign up" / "Already have an account? Log in" | all |
 | InfoCard | surface card, e.g. "Signed in as" + email | all |
 | Spinner | indeterminate, accent | all |
 | Startup | Monogram + Spinner on the background | native |
 | ApiStatus | footer status text | web only |
 
-Primary and secondary are named variants of the native control, not separate components.
+Primary, secondary and danger are named variants of the native control, not separate components.
 
 ## Conventions per platform
 
 | Platform | Variants and theme | Tokens in |
 |---|---|---|
-| iOS | `ButtonStyle` / `TextFieldStyle` (`.buttonStyle(.primary)`, `.secondary`); colour sets Any/Dark read through generated symbols | `apps/ios/Harness/Resources/Assets.xcassets` (colour sets, `AccentColor`, `AppIcon`), tokens in `Design/Tokens` (numeric tokens `Spacing`, `Size`, `Radius`, `Stroke`, `Opacity` are value-only t-shirt scales used in dot syntax, monogram glyph fonts in Typography), styles in `Design/Style/{Button,TextField}`, components in `Design/Components/{Brand,Field,Feedback,Content}` |
+| iOS | `ButtonStyle` / `TextFieldStyle` (`.buttonStyle(.primary)`, `.secondary`, `.danger`); colour sets Any/Dark read through generated symbols | `apps/ios/Harness/Resources/Assets.xcassets` (colour sets, `AccentColor`, `AppIcon`), tokens in `Design/Tokens` (numeric tokens `Spacing`, `Size`, `Radius`, `Stroke`, `Opacity` are value-only t-shirt scales used in dot syntax, monogram glyph fonts in Typography), styles in `Design/Style/{Button,TextField}`, components in `Design/Components/{Brand,Field,Feedback,Content}` |
 | Android | `HarnessTheme` mapping tokens onto Material 3 roles, follows the system; `HarnessButtonDefaults` + `HarnessButton(variant, loading)` wrapping `Button` / `OutlinedButton` | `app/design/{tokens,theme,style,components}` (tokens, value-only `Spacing` / `Size` / `Radius` / `Stroke` / `Opacity` scales, secondary button 52 dp transparent with a border-field outline, `HarnessTheme`, button / focus / textfield / card styles, components by `brand`, `field`, `feedback`, `content`, `control`, the last matching web's `control/`), icon in `res/` |
-| Web | native `<button data-variant="primary\|secondary">` styled from CSS variables; dark/light via `prefers-color-scheme` | `apps/web/src/styles` (`tokens`, `button`, `field`, `card`, `feedback`, `layout` `.css`), components in `src/components/{brand,control,field,feedback,content}`, favicon in `public/` |
+| Web | native `<button data-variant="primary\|secondary\|danger">` styled from CSS variables; dark/light via `prefers-color-scheme` | `apps/web/src/styles` (`tokens`, `button`, `field`, `card`, `feedback`, `layout` `.css`), components in `src/components/{brand,control,field,feedback,content}`, favicon in `public/` |
 
 Screens only compose components and never hard-code a colour or size.
 

@@ -13,9 +13,11 @@ import com.harness.app.core.services.network.user.UserNetworkService
 import com.harness.app.core.services.storage.SessionStorage
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** The signed-in user, checked against the API, and the session state that carries it (D57, D59). */
 internal interface UserRepository {
@@ -57,6 +59,12 @@ internal interface UserRepository {
 
     /** Drops the pending change on this device only (D18). */
     fun cancelEmailChange()
+
+    /**
+     * Erases the user, then clears the local session recording [SignOutReason.UserDeleted], so Log in explains it.
+     * The clear survives the caller leaving the screen. Throws [AuthError] only; a failure keeps the session.
+     */
+    suspend fun deleteUser(currentPassword: String)
 
     /** What the last change achieved, once: the next call returns `null` (D27). */
     suspend fun consumeChangeStatus(): ChangeStatus?
@@ -146,6 +154,14 @@ internal class DefaultUserRepository(
     }
 
     override suspend fun resendEmailChange() = guarded { networkService.resendEmailChange() }
+
+    override suspend fun deleteUser(currentPassword: String) {
+        val startedAt = storage.generation()
+        guarded(startedAt) { networkService.deleteUser(currentPassword) }
+        pendingEmailChange = null
+        // The user is gone on the server: leaving the screen must not leave a dead session behind.
+        withContext(NonCancellable) { endSession(startedAt, SignOutReason.UserDeleted) }
+    }
 
     override fun cancelEmailChange() {
         pendingEmailChange = null

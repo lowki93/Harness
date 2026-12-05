@@ -125,6 +125,37 @@ class UserNetworkServiceTests {
         }
 
         @Test
+        fun givenSuccess_whenDeletingTheUser_thenSendsTheEndpointWithThePassword() = runTest {
+            val apiClient = ApiClientMock(ByteArray(0), statusCode = 204)
+
+            DefaultUserNetworkService(apiClient, json).deleteUser("old-secret1")
+
+            val endpoint = apiClient.endpoints.single() as UserEndpoint.DeleteUser
+            assertEquals("/v1/users/me/delete", endpoint.path)
+            assertEquals("old-secret1", endpoint.currentPassword)
+        }
+
+        @Test
+        fun givenEachError_whenDeletingTheUser_thenMapsItToItsDomainError() = runTest {
+            val expectations = mapOf(
+                ApiError.HttpStatus(403, errorCode("error-incorrect-password.json")) to AuthError.IncorrectPassword,
+                ApiError.HttpStatus(429, errorCode("error-too-many-attempts.json")) to AuthError.TooManyAttempts,
+                ApiError.HttpStatus(400, errorCode("error-invalid-input.json")) to AuthError.InvalidInput,
+                ApiError.HttpStatus(401, errorCode("error-session-expired.json")) to AuthError.SessionExpired,
+                ApiError.HttpStatus(401, errorCode("error-unauthenticated.json")) to AuthError.SignedOut,
+                ApiError.HttpStatus(500, null) to AuthError.Unexpected,
+                ApiError.Transport(IOException("offline")) to AuthError.Transport,
+            )
+            for ((apiError, expected) in expectations) {
+                val service = DefaultUserNetworkService(ApiClientMock(Result.failure(apiError)), json)
+
+                val error = runCatching { service.deleteUser("old-secret1") }.exceptionOrNull()
+
+                assertEquals("$apiError", expected, error)
+            }
+        }
+
+        @Test
         fun givenEachErrorFixture_whenChangingThePassword_thenMapsItToItsDomainError() = runTest {
             val expectations = mapOf(
                 ApiError.HttpStatus(403, errorCode("error-incorrect-password.json")) to AuthError.IncorrectPassword,

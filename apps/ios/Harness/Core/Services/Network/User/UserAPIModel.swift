@@ -15,6 +15,11 @@ struct ChangePasswordRequestAPIModel: Encodable, Sendable {
     let newPassword: String
 }
 
+/// `DeleteUserRequest`. Never printed: the value is a password.
+struct DeleteUserRequestAPIModel: Encodable, Sendable {
+    let currentPassword: String
+}
+
 /// `ChangeEmailRequest`.
 struct ChangeEmailRequestAPIModel: Encodable, Sendable {
     let newEmail: String
