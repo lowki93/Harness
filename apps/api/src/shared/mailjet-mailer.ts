@@ -1,5 +1,5 @@
 import type { MailjetConfig } from "./config"
-import { logError } from "./log"
+import { logError, logInfo } from "./log"
 import type { MailFailureReason, Mailer, MailMessage, SendResult } from "./mailer"
 
 export interface MailjetMailerOptions {
@@ -18,6 +18,11 @@ interface Failure {
   readonly errorCode: string
 }
 
+interface Sent {
+  readonly messageId: string
+  readonly messageUuid: string
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
 
 const errorCodeOf = (body: unknown): string | undefined => {
@@ -34,6 +39,25 @@ const isStatusError = (body: unknown): boolean => {
   if (!isRecord(body) || !Array.isArray(body["Messages"])) return false
   const first: unknown = body["Messages"][0]
   return isRecord(first) && first["Status"] !== "success"
+}
+
+// Mailjet's MessageID is above 2^53, so it is read from the raw text: JSON.parse would round it.
+const sentFrom = (text: string, body: unknown): Sent => {
+  const messageId = /"MessageID"\s*:\s*(\d+)/.exec(text)?.[1] ?? "none"
+  const messages = isRecord(body) ? body["Messages"] : undefined
+  const first: unknown = Array.isArray(messages) ? messages[0] : undefined
+  const to = isRecord(first) ? first["To"] : undefined
+  const recipient: unknown = Array.isArray(to) ? to[0] : undefined
+  const uuid = isRecord(recipient) ? recipient["MessageUUID"] : undefined
+  return { messageId, messageUuid: typeof uuid === "string" ? uuid : "none" }
+}
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
 }
 
 const failureFromError = (error: unknown): Failure => {
@@ -55,7 +79,7 @@ export const createMailjetMailer = (config: MailjetConfig, options: MailjetMaile
   const timeoutMs = options.timeoutMs ?? DefaultTimeoutMs
   const authorization = `Basic ${btoa(`${config.apiKey}:${config.apiSecret}`)}`
 
-  const attempt = async (message: MailMessage): Promise<Failure | undefined> => {
+  const attempt = async (message: MailMessage): Promise<{ readonly failure: Failure } | { readonly sent: Sent }> => {
     try {
       const doFetch = options.fetch ?? globalThis.fetch
       const response = await doFetch(SendUrl, {
@@ -74,19 +98,31 @@ export const createMailjetMailer = (config: MailjetConfig, options: MailjetMaile
         }),
         signal: AbortSignal.timeout(timeoutMs),
       })
-      const body: unknown = await response.json().catch(() => undefined)
-      if (!response.ok) return failureFromStatus(response.status, body)
-      if (isStatusError(body)) return { reason: "rejected", status: String(response.status), errorCode: errorCodeOf(body) ?? "none" }
-      return undefined
+      const text = await response.text().catch(() => "")
+      const body = parseJson(text)
+      if (!response.ok) return { failure: failureFromStatus(response.status, body) }
+      if (isStatusError(body)) {
+        return { failure: { reason: "rejected", status: String(response.status), errorCode: errorCodeOf(body) ?? "none" } }
+      }
+      return { sent: sentFrom(text, body) }
     } catch (error) {
-      return failureFromError(error)
+      return { failure: failureFromError(error) }
     }
   }
 
   return {
     send: async (message: MailMessage): Promise<SendResult> => {
-      const failure = await attempt(message)
-      if (failure === undefined) return { ok: true }
+      const outcome = await attempt(message)
+      if ("sent" in outcome) {
+        // The ids find the message in Mailjet; the recipient stays out of the log.
+        logInfo("mail_sent", {
+          template: message.template,
+          mailjet_message_id: outcome.sent.messageId,
+          mailjet_message_uuid: outcome.sent.messageUuid,
+        })
+        return { ok: true }
+      }
+      const { failure } = outcome
       // A fresh error: the original error's message and stack may carry request data.
       logError("mail_send_failed", new Error(failure.reason), {
         reason: failure.reason,
