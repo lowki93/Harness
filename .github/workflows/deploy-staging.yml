@@ -1,0 +1,64 @@
+name: Deploy staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Queue deploys instead of cancelling one that is already running.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://harness-staging.kevinbudain.fr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: make install
+      - run: make test
+      - run: make build
+      # DATABASE_URL is set on this step only, so the repository tests never reach staging.
+      - run: make migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/api
+          wranglerVersion: "4.171.0"
+          environment: staging
+          command: deploy --env staging --var SERVICE_REVISION:${{ github.sha }}
+          secrets: |
+            DATABASE_URL
+            MAILJET_API_KEY
+            MAILJET_API_SECRET
+          vars: |
+            MAIL_FROM
+            MAILJET_TEMPLATE_SIGNUP_CODE
+            MAILJET_TEMPLATE_PASSWORD_RESET_CODE
+            MAILJET_TEMPLATE_EMAIL_CHANGE_CODE
+            MAILJET_TEMPLATE_PASSWORD_CHANGED
+            MAILJET_TEMPLATE_EMAIL_CHANGED
+            MAILJET_TEMPLATE_ACCOUNT_DELETED
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MAILJET_API_KEY: ${{ secrets.MAILJET_API_KEY }}
+          MAILJET_API_SECRET: ${{ secrets.MAILJET_SECRET_KEY }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          MAILJET_TEMPLATE_SIGNUP_CODE: ${{ vars.MAILJET_TEMPLATE_SIGNUP_CODE }}
+          MAILJET_TEMPLATE_PASSWORD_RESET_CODE: ${{ vars.MAILJET_TEMPLATE_PASSWORD_RESET_CODE }}
+          MAILJET_TEMPLATE_EMAIL_CHANGE_CODE: ${{ vars.MAILJET_TEMPLATE_EMAIL_CHANGE_CODE }}
+          MAILJET_TEMPLATE_PASSWORD_CHANGED: ${{ vars.MAILJET_TEMPLATE_PASSWORD_CHANGED }}
+          MAILJET_TEMPLATE_EMAIL_CHANGED: ${{ vars.MAILJET_TEMPLATE_EMAIL_CHANGED }}
+          MAILJET_TEMPLATE_ACCOUNT_DELETED: ${{ vars.MAILJET_TEMPLATE_ACCOUNT_DELETED }}
+      - name: Smoke test
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors https://harness-staging.kevinbudain.fr/api/health

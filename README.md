@@ -82,7 +82,7 @@ The API reads its settings from the environment and refuses to start when one is
 | `.env.development` | yes | when `NODE_ENV` is unset or `development` (`dev`, `migrate`) |
 | `.env.local` | no | always; put your personal overrides here |
 
-`bun test` sets `NODE_ENV=test`, so the tests never read `.env.development`. A deployment must set `NODE_ENV=production`: otherwise Bun loads the dev values and the API starts against `localhost` instead of refusing to start.
+`bun test` sets `NODE_ENV=test`, so the tests never read `.env.development`. A server deployment must set `NODE_ENV` (`production`, or `staging` on the Worker): otherwise Bun loads the dev values and the API starts against `localhost` instead of refusing to start.
 
 | Variable | Meaning | Dev value |
 |---|---|---|
@@ -99,7 +99,7 @@ The API sends email as [Mailjet](https://www.mailjet.com) template messages (see
 
 **Console mode** (only with `NODE_ENV=development`, which `bun run dev` and `make dev` set): nothing is sent and no Mailjet variable is read. The template and its variables, including the code, are logged in the API console as `mail_logged`.
 
-**Mailjet mode** (any other or unset `NODE_ENV`; a deployment should set `NODE_ENV=production`): the API calls Mailjet. It reads these variables and refuses to start when one is missing or invalid, so a deployment without `NODE_ENV` fails fast instead of logging live codes:
+**Mailjet mode** (any other or unset `NODE_ENV`; a deployment should set `NODE_ENV` to `production` or `staging`): the API calls Mailjet. It reads these variables and refuses to start when one is missing or invalid, so a deployment without `NODE_ENV` fails fast instead of logging live codes:
 
 | Variable | Meaning |
 |---|---|
@@ -141,7 +141,7 @@ bun run verify
 
 ## CI
 
-One GitHub Actions workflow per part, each triggered only by the paths below (pull requests, and pushes to `main`).
+One GitHub Actions workflow per part, each triggered only by the paths below (pull requests, and pushes to `main`). `deploy-staging.yml` is the exception: it deploys, and has no path filter.
 
 | Workflow | Triggering paths |
 |---|---|
@@ -149,7 +149,37 @@ One GitHub Actions workflow per part, each triggered only by the paths below (pu
 | `web.yml` | `apps/web/**`, `packages/web-client/**`, `packages/contract/**`, `package.json`, `tsconfig.base.json`, `bun.lock`, the workflow |
 | `ios.yml` | `apps/ios/**`, the workflow |
 | `android.yml` | `apps/android/**`, the workflow |
+| `deploy-staging.yml` | pushes to `main` and manual runs only (see [Staging](#staging)) |
 | `docs.yml` | `docs/**`, `.claude/rules/**`, `README.md`, `scripts/check-docs.ts`, the workflow (checks relative Markdown links and JSON files, so docs-only pull requests get a check too) |
+
+## Staging
+
+Staging is one Cloudflare Worker serving the API and the web build at <https://harness-staging.kevinbudain.fr> (`/api/health` for a quick check).
+
+It deploys from GitHub Actions only, never from a machine: `.github/workflows/deploy-staging.yml` runs on every push to `main` and on manual dispatch. Runs queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: install, test, build, migrate the staging database, deploy the Worker, then call `/api/health`.
+
+Configure the GitHub environment `staging` (Settings, Environments):
+
+| Kind | Name |
+|---|---|
+| Secret | `CLOUDFLARE_API_TOKEN`, `DATABASE_URL`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` |
+| Variable | `CLOUDFLARE_ACCOUNT_ID`, `MAIL_FROM`, and the six `MAILJET_TEMPLATE_*` ids from the Email section |
+
+The Cloudflare API token needs `Workers Scripts: Edit` on the account, and the permissions to attach a custom domain: `Workers Routes: Edit` and `DNS: Edit` on the zone `kevinbudain.fr`.
+
+Run the Worker locally against the local database:
+
+```bash
+make build
+cp apps/api/.dev.vars.example apps/api/.dev.vars
+cd apps/api && bunx wrangler dev
+```
+
+Then open <http://localhost:8787> (web) and <http://localhost:8787/api/health>.
+
+- Password hashing changed with the Worker: run `make db-reset` once on an existing local database, old hashes no longer verify.
+- Staging sends real emails: the `MAIL_FROM` sender must be validated in Mailjet.
+- Known limits: the login throttle is per Worker isolate, PBKDF2 iterations are below the OWASP recommendation, and the Workers Paid plan is recommended.
 
 ## Contributor setup
 
