@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { apiErrorMessage, credentialsMessage } from "../../src/services/messages"
+import { apiErrorMessage, credentialsMessage, userDeletedMessage } from "../../src/services/messages"
 import { HttpError, TransportError } from "../../src/services/requests/errors"
 
 describe("credentialsMessage", () => {
@@ -57,7 +57,7 @@ describe("apiErrorMessage", () => {
 })
 
 describe("apiErrorMessage in the account contexts", () => {
-  const accountContexts = ["changePassword", "changeEmail", "confirmEmail"] as const
+  const accountContexts = ["changePassword", "changeEmail", "confirmEmail", "deleteUser"] as const
 
   test.each(accountContexts)("%s keeps the copy of each account error code", (context) => {
     expect(apiErrorMessage(new HttpError(403, "incorrect_password"), context)).toBe("Incorrect password")
@@ -90,5 +90,11 @@ describe("apiErrorMessage in the password reset contexts", () => {
   test.each(resetContexts)("%s reads invalid_input and a transport failure as generic", (context) => {
     expect(apiErrorMessage(new HttpError(400, "invalid_input"), context)).toBe("Something went wrong, try again later")
     expect(apiErrorMessage(new TransportError(new Error("down")), context)).toBe("Something went wrong, try again later")
+  })
+})
+
+describe("userDeletedMessage", () => {
+  test("tells the user the account was deleted", () => {
+    expect(userDeletedMessage).toBe("Your account was deleted.")
   })
 })

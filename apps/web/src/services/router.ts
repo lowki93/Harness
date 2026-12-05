@@ -10,9 +10,10 @@ export type Route =
   | "/"
   | "/account/password"
   | "/account/email"
+  | "/account/delete"
   | "/account/email/verify"
 
-// Hand-rolled pathname routing (D19). Signed in: "/", "/account/password" and "/account/email", plus
+// Hand-rolled pathname routing (D19). Signed in: "/", "/account/password", "/account/email" and "/account/delete", plus
 // "/account/email/verify" while an email change is pending in memory (D18, D26); signed out: "/login" and
 // "/signup" and "/password-reset", plus "/verify" while a verification is pending and "/password-reset/confirm"
 // while a reset is pending in memory (D16, D20, D26, D30).
@@ -24,7 +25,7 @@ export const resolveRoute = (
   resetting = false,
 ): Route => {
   if (signedIn) {
-    if (pathname === "/account/password" || pathname === "/account/email") return pathname
+    if (pathname === "/account/password" || pathname === "/account/email" || pathname === "/account/delete") return pathname
     return pathname === "/account/email/verify" && changingEmail ? "/account/email/verify" : "/"
   }
   if (pathname === "/verify" && verifying) return "/verify"

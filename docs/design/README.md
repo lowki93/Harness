@@ -77,7 +77,7 @@ Monogram (`H_`, mono 600, accent):
 | ErrorBanner | form-level error, announced (alert / polite live region) | all |
 | PrimaryButton | default, pressed, disabled, loading (label kept, spinner, disabled) | all |
 | SecondaryButton | default, pressed, disabled (e.g. Log out) | all |
-| DangerButton | `danger` variant of the button, for destructive actions (e.g. Delete account); built from danger, danger-bg and danger-border tokens; states default, pressed, disabled, loading; planned, see [ADR-0025](../tech/adr/0025-user-deletion.md) | all |
+| DangerButton | `danger` variant of the button, for destructive actions (e.g. Delete account); built from danger, danger-bg and danger-border tokens; states default, pressed, disabled, loading; see [ADR-0025](../tech/adr/0025-user-deletion.md) | all |
 | AuthSwitchLink | "No account yet? Sign up" / "Already have an account? Log in" | all |
 | InfoCard | surface card, e.g. "Signed in as" + email | all |
 | Spinner | indeterminate, accent | all |

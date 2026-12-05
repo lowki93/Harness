@@ -15,6 +15,12 @@ describe("Button", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toHaveAttribute("data-variant", "secondary")
   })
 
+  test("renders the danger variant", () => {
+    render(<Button variant="danger">Delete account</Button>)
+
+    expect(screen.getByRole("button", { name: "Delete account" })).toHaveAttribute("data-variant", "danger")
+  })
+
   test("keeps its label, is disabled and busy with a spinner while loading", () => {
     render(<Button loading>Log in</Button>)
 
