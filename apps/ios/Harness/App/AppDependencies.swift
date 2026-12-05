@@ -15,9 +15,11 @@ final class AppDependencies {
     /// One storage for the app: it is the single owner of the Keychain item and the token provider of the API client (D48, D49).
     /// It owns its own `UserDefaults` suite, never `.standard`.
     let sessionStorage: KeychainSessionStorage
+    /// The active API environment, persisted (D9).
+    let environmentStore: EnvironmentStore
     /// One of each repository for the app; both share the one storage, whose generation guard sees every save and clear (D16, D57).
-    private lazy var authRepository = DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage)
-    private lazy var userRepository = DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage)
+    /// They are built for one environment and rebuilt when the environment changes, since their client holds the base URL.
+    private var repositories: Repositories?
 
     /// Production uses the defaults; tests inject a session, a keychain and a unique suite.
     init(
@@ -27,6 +29,7 @@ final class AppDependencies {
     ) {
         injectedSession = session
         sessionStorage = KeychainSessionStorage(keychain: keychain, suiteName: defaultsSuite)
+        environmentStore = EnvironmentStore(defaults: UserDefaults(suiteName: "\(defaultsSuite).environment") ?? .standard)
     }
 
     // MARK: - ViewModels
@@ -75,14 +78,20 @@ final class AppDependencies {
         ConfirmEmailViewModel(repository: makeUserRepository(), clock: ContinuousClock(), router: router)
     }
 
+    #if DEBUG
+    func makeEnvironmentPickerViewModel() -> EnvironmentPickerViewModel {
+        EnvironmentPickerViewModel(store: environmentStore, storage: sessionStorage)
+    }
+    #endif
+
     // MARK: - Repositories
 
     func makeAuthRepository() -> some AuthRepository {
-        authRepository
+        currentRepositories.auth
     }
 
     func makeUserRepository() -> some UserRepository {
-        userRepository
+        currentRepositories.user
     }
 
     // MARK: - Services
@@ -110,7 +119,7 @@ final class AppDependencies {
     }
 
     func makeAPIConfiguration() -> APIConfiguration {
-        .current
+        APIConfiguration(environment: environmentStore.current)
     }
 
     func makeAPIClient() -> some APIClient {
@@ -121,5 +130,24 @@ final class AppDependencies {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return decoder
+    }
+}
+
+private extension AppDependencies {
+    struct Repositories {
+        let environment: APIEnvironment
+        let auth: DefaultAuthRepository
+        let user: DefaultUserRepository
+    }
+
+    var currentRepositories: Repositories {
+        if let repositories, repositories.environment == environmentStore.current { return repositories }
+        let built = Repositories(
+            environment: environmentStore.current,
+            auth: DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage),
+            user: DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage)
+        )
+        repositories = built
+        return built
     }
 }
