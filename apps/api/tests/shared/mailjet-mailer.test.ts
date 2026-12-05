@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import type { MailjetConfig } from "../../src/shared/config"
 import type { MailMessage } from "../../src/shared/mailer"
 import { createMailjetMailer } from "../../src/shared/mailjet-mailer"
-import { createFakeMailjetClient, type FakeMailjetBehaviour } from "./fakes/fake-mailjet-client"
+import { createFakeMailjetFetch, type FakeMailjetBehaviour } from "./fakes/fake-mailjet-client"
 
 const config: MailjetConfig = {
   apiKey: "KEY-abc123",
@@ -26,8 +26,8 @@ const message: MailMessage = {
 }
 
 const setup = (behaviour: FakeMailjetBehaviour) => {
-  const fake = createFakeMailjetClient(behaviour)
-  return { ...fake, mailer: createMailjetMailer(config, { client: fake.client, timeoutMs: 50 }) }
+  const fake = createFakeMailjetFetch(behaviour)
+  return { ...fake, mailer: createMailjetMailer(config, { fetch: fake.fetch, timeoutMs: 50 }) }
 }
 
 let errors: ReturnType<typeof spyOn>
@@ -43,8 +43,12 @@ describe("createMailjetMailer request", () => {
     expect(await mailer.send(message)).toEqual({ ok: true })
 
     expect(calls).toHaveLength(1)
-    expect(calls[0]?.resource).toBe("send")
-    expect(calls[0]?.version).toBe("v3.1")
+    expect(calls[0]?.url).toBe("https://api.mailjet.com/v3.1/send")
+    expect(calls[0]?.method).toBe("POST")
+    expect(calls[0]?.headers).toEqual({
+      Authorization: `Basic ${btoa("KEY-abc123:SECRET-xyz789")}`,
+      "Content-Type": "application/json",
+    })
     expect(calls[0]?.body).toEqual({
       Messages: [
         {
@@ -97,8 +101,8 @@ describe("createMailjetMailer outcomes", () => {
     expect(await mailer.send(message)).toEqual({ ok: false, reason: "unreachable" })
   })
 
-  test("maps an SDK timeout to timeout", async () => {
-    const { mailer } = setup({ kind: "network-error", code: "ECONNABORTED" })
+  test("maps an aborted request to timeout", async () => {
+    const { mailer } = setup({ kind: "network-error", code: "ETIMEDOUT" })
 
     expect(await mailer.send(message)).toEqual({ ok: false, reason: "timeout" })
   })
@@ -110,13 +114,11 @@ describe("createMailjetMailer outcomes", () => {
     expect(calls).toHaveLength(1)
   })
 
-  test("never throws when the client throws synchronously", async () => {
+  test("never throws when fetch throws synchronously", async () => {
     const mailer = createMailjetMailer(config, {
-      client: {
-        post: () => {
-          throw new Error("boom")
-        },
-      },
+      fetch: (() => {
+        throw new Error("boom")
+      }) as unknown as typeof fetch,
     })
 
     expect(await mailer.send(message)).toEqual({ ok: false, reason: "unreachable" })
