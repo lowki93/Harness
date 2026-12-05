@@ -22,11 +22,14 @@ internal class EnvironmentPickerViewModel(private val repository: EnvironmentRep
     /** Opens the sheet in debug builds; a release build ignores it (AC16). */
     fun onShake() {
         if (!repository.isPickerAvailable || mutableState.value.isVisible) return
-        val active = repository.active.value
-        mutableState.value = EnvironmentPickerState(
-            isVisible = true,
-            items = ApiEnvironment.entries.map { EnvironmentPickerState.Item(it, isActive = it == active) },
-        )
+        viewModelScope.launch {
+            repository.load()
+            val active = repository.active.value
+            mutableState.value = EnvironmentPickerState(
+                isVisible = true,
+                items = ApiEnvironment.entries.map { EnvironmentPickerState.Item(it, isActive = it == active) },
+            )
+        }
     }
 
     fun dismiss() {
