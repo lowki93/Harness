@@ -91,7 +91,7 @@ The API reads its settings from the environment and refuses to start when one is
 
 **Upgrading an existing checkout:** `.env.development` overrides `apps/api/.env`. Move any personal value from `apps/api/.env` to `apps/api/.env.local`, or delete `apps/api/.env`.
 
-The API also reads an optional `SERVICE_REVISION` (a git hash or image tag, default `dev`), written as `service_revision` on every log line.
+The API also reads an optional `SERVICE_REVISION` (a git hash or image tag, default `dev`), written as `service_revision` on every log line. Every log line is one JSON object with `message`, `level` (`info` on `console.info`, `error` on `console.error`), `service_name`, `service_revision` and `environment`.
 
 ### Email (API)
 

@@ -8,8 +8,10 @@ export const configureLog = (options: { readonly serviceRevision: string; readon
 }
 
 // Spread last so a caller field can never overwrite a required key.
-const base = (message: string) => ({
+// `level` names the severity for log tools; on Workers it also matches the console method used.
+const base = (message: string, level: "info" | "error") => ({
   message,
+  level,
   service_name: "harness-api",
   service_revision: serviceRevision,
   environment,
@@ -26,12 +28,12 @@ export const logError = (
       error: error instanceof Error ? error.message : String(error),
       stack: error instanceof Error ? error.stack : undefined,
       ...fields,
-      ...base(message),
+      ...base(message, "error"),
     }),
   )
 }
 
 // Callers pass identifiers only: never an email, password or token (the dev-only console mailer is the one exception).
 export const logInfo = (message: string, fields: Readonly<Record<string, string>> = {}) => {
-  console.log(JSON.stringify({ ...fields, ...base(message) }))
+  console.info(JSON.stringify({ ...fields, ...base(message, "info") }))
 }

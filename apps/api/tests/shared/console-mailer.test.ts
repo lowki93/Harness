@@ -4,7 +4,7 @@ import { createConsoleMailer } from "../../src/shared/console-mailer"
 
 describe("createConsoleMailer", () => {
   test("logs one line with the template and its variables, never the recipient, and reports ok", async () => {
-    const logged = spyOn(console, "log").mockImplementation(() => {})
+    const logged = spyOn(console, "info").mockImplementation(() => {})
 
     const result = await createConsoleMailer().send({
       to: "ada@example.com",
@@ -26,7 +26,7 @@ describe("createConsoleMailer", () => {
   })
 
   test("a variable can never overwrite a base log key", async () => {
-    const logged = spyOn(console, "log").mockImplementation(() => {})
+    const logged = spyOn(console, "info").mockImplementation(() => {})
 
     await createConsoleMailer().send({
       to: "ada@example.com",

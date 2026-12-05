@@ -33,7 +33,7 @@ const signUp = (app: App) => signUpVerified(app, app.recording)
 
 let logged: Mock<typeof console.log>
 beforeEach(() => {
-  logged = spyOn(console, "log").mockImplementation(() => {})
+  logged = spyOn(console, "info").mockImplementation(() => {})
 })
 afterEach(() => {
   logged.mockRestore()

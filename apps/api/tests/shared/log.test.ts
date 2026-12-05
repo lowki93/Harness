@@ -17,6 +17,7 @@ describe("logError", () => {
     expect(entry.message).toBe("something_failed")
     expect(entry.service_name).toBe("harness-api")
     expect(typeof entry.environment).toBe("string")
+    expect(entry.level).toBe("error")
     expect(entry.error).toBe("boom")
     expect(entry.stack).toContain("boom")
     logged.mockRestore()
@@ -36,10 +37,11 @@ describe("logError", () => {
   test("adds caller fields while reserved keys still win", () => {
     const logged = spyOn(console, "error").mockImplementation(() => {})
 
-    logError("something_failed", "plain", { reason: "rejected", message: "x", service_name: "x" })
+    logError("something_failed", "plain", { reason: "rejected", message: "x", level: "x", service_name: "x" })
 
     const entry = JSON.parse(String(logged.mock.calls[0]?.[0]))
     expect(entry.reason).toBe("rejected")
+    expect(entry.level).toBe("error")
     expect(entry.message).toBe("something_failed")
     expect(entry.service_name).toBe("harness-api")
     logged.mockRestore()
@@ -47,14 +49,15 @@ describe("logError", () => {
 })
 
 describe("logInfo", () => {
-  test("writes one JSON line with message, service, environment and fields to stdout", () => {
-    const logged = spyOn(console, "log").mockImplementation(() => {})
+  test("writes one info-level JSON line with message, service, environment and fields", () => {
+    const logged = spyOn(console, "info").mockImplementation(() => {})
 
     logInfo("auth_log_out", { user_id: "abc" })
 
     expect(logged).toHaveBeenCalledTimes(1)
     const entry = JSON.parse(String(logged.mock.calls[0]?.[0]))
     expect(entry.message).toBe("auth_log_out")
+    expect(entry.level).toBe("info")
     expect(entry.service_name).toBe("harness-api")
     expect(typeof entry.environment).toBe("string")
     expect(entry.user_id).toBe("abc")
@@ -64,7 +67,7 @@ describe("logInfo", () => {
 
 describe("service_revision", () => {
   test("defaults to dev on info and error lines", () => {
-    const out = spyOn(console, "log").mockImplementation(() => {})
+    const out = spyOn(console, "info").mockImplementation(() => {})
     const err = spyOn(console, "error").mockImplementation(() => {})
 
     logInfo("auth_log_out")
@@ -77,7 +80,7 @@ describe("service_revision", () => {
   })
 
   test("uses the revision given to configureLog", () => {
-    const out = spyOn(console, "log").mockImplementation(() => {})
+    const out = spyOn(console, "info").mockImplementation(() => {})
     const err = spyOn(console, "error").mockImplementation(() => {})
     configureLog({ serviceRevision: "a1b2c3d", environment: "development" })
 
@@ -91,13 +94,14 @@ describe("service_revision", () => {
   })
 
   test("caller fields cannot overwrite reserved keys", () => {
-    const out = spyOn(console, "log").mockImplementation(() => {})
+    const out = spyOn(console, "info").mockImplementation(() => {})
     configureLog({ serviceRevision: "a1b2c3d", environment: "development" })
 
-    logInfo("auth_log_out", { message: "x", service_name: "x", service_revision: "x", environment: "x", user_id: "abc" })
+    logInfo("auth_log_out", { message: "x", level: "x", service_name: "x", service_revision: "x", environment: "x", user_id: "abc" })
 
     const entry = JSON.parse(String(out.mock.calls[0]?.[0]))
     expect(entry.message).toBe("auth_log_out")
+    expect(entry.level).toBe("info")
     expect(entry.service_name).toBe("harness-api")
     expect(entry.service_revision).toBe("a1b2c3d")
     expect(entry.environment).not.toBe("x")
@@ -108,7 +112,7 @@ describe("service_revision", () => {
 
 describe("environment", () => {
   test("defaults to development", () => {
-    const out = spyOn(console, "log").mockImplementation(() => {})
+    const out = spyOn(console, "info").mockImplementation(() => {})
 
     logInfo("auth_log_out")
 
@@ -117,7 +121,7 @@ describe("environment", () => {
   })
 
   test("uses the environment given to configureLog on info and error lines", () => {
-    const out = spyOn(console, "log").mockImplementation(() => {})
+    const out = spyOn(console, "info").mockImplementation(() => {})
     const err = spyOn(console, "error").mockImplementation(() => {})
     configureLog({ serviceRevision: "dev", environment: "staging" })
 
