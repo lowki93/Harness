@@ -4,10 +4,19 @@ import SwiftUI
 struct HarnessApp: App {
     var body: some Scene {
         WindowGroup {
-            // A new environment gives the root a new identity, so every screen and view model is rebuilt on the new API.
-            RootScreen(viewModel: appDependencies.makeRootViewModel())
-                .id(appDependencies.environmentStore.current)
-                .environmentPicker()
+            Group {
+                if let environment = appDependencies.activeEnvironment.current {
+                    // A new environment gives the root a new identity, so every screen and view model is rebuilt on the new API.
+                    RootScreen(viewModel: appDependencies.makeRootViewModel())
+                        .id(environment)
+                } else {
+                    StartupView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.background)
+                }
+            }
+            .task { await appDependencies.observeEnvironment() }
+            .environmentPicker()
         }
     }
 }

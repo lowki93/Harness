@@ -29,26 +29,23 @@ struct AppDependenciesTests {
         #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
     }
 
-    @Test func givenFreshInstall_whenMakeAPIConfiguration_thenBaseURLIsStaging() {
-        #expect(sut.makeAPIConfiguration().baseURL == URL(string: "https://harness-staging.kevinbudain.fr/api"))
-    }
+    @Test func givenFreshInstall_whenSendingARequest_thenItTargetsStaging() async throws {
+        _ = try await sut.makeAPIClient().send(UserEndpoint.me)
 
-    @Test func givenDevPicked_whenMakeAPIConfiguration_thenBaseURLIsTheDevTunnel() {
-        sut.environmentStore.select(.dev)
-
-        #expect(sut.makeAPIConfiguration().baseURL == URL(string: "https://equal-catering-tropics.ngrok-free.dev"))
+        let request = try #require(await session.requests.first)
+        #expect(request.url?.absoluteString == "https://harness-staging.kevinbudain.fr/api/v1/users/me")
     }
 
     @Test func givenEnvironmentSwitched_whenMakeUserRepository_thenItIsRebuilt() {
         let before = sut.makeUserRepository() as AnyObject
 
-        sut.environmentStore.select(.dev)
+        sut.activeEnvironment.update(.dev)
 
         #expect(sut.makeUserRepository() as AnyObject !== before)
     }
 
     @Test func givenEnvironmentSwitched_whenSendingARequest_thenItTargetsTheNewBaseURL() async throws {
-        sut.environmentStore.select(.dev)
+        await sut.makeEnvironmentRepository().select(.dev)
 
         _ = try await sut.makeAPIClient().send(UserEndpoint.me)
 
@@ -82,5 +79,20 @@ struct AppDependenciesTests {
 
         #expect(UserDefaults(suiteName: suiteName)?.string(forKey: "session.email") == "ada@example.com")
         #expect(UserDefaults.standard.string(forKey: "session.email") != "ada@example.com")
+    }
+}
+
+@MainActor
+struct ActiveEnvironmentTests {
+    @Test func givenNothingObserved_thenThereIsNoEnvironmentYet() {
+        #expect(ActiveEnvironment().current == nil)
+    }
+
+    @Test func whenObservingTheRepository_thenCurrentFollowsIt() async {
+        let sut = ActiveEnvironment()
+
+        await sut.observe(EnvironmentRepositoryMock(environment: .dev))
+
+        #expect(sut.current == .dev)
     }
 }

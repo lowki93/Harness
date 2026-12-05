@@ -4,34 +4,26 @@ import Testing
 
 @MainActor
 struct EnvironmentPickerViewModelTests {
-    let store: EnvironmentStore
-    let storage = SessionStorageMock(session: Session(token: "tok_abc123", email: "ada@example.com"))
+    let repository = EnvironmentRepositoryMock()
     let sut: EnvironmentPickerViewModel
 
     init() {
-        store = EnvironmentStore(defaults: UserDefaults(suiteName: "harness.tests.\(UUID().uuidString)")!)
-        sut = EnvironmentPickerViewModel(store: store, storage: storage)
+        sut = EnvironmentPickerViewModel(repository: repository)
     }
 
-    @Test func whenCreated_thenListsBothEnvironmentsWithStagingActive() {
+    @Test func whenLoaded_thenListsBothEnvironmentsWithStagingActive() async {
+        await sut.load()
+
         #expect(sut.environments == [.dev, .staging])
         #expect(sut.active == .staging)
     }
 
-    @Test func givenLoggedIn_whenPickingTheOtherEnvironment_thenItIsActiveAndTheSessionIsCleared() async {
+    @Test func whenPickingAnEnvironment_thenTheRepositorySelectsItAndItIsActive() async {
+        await sut.load()
+
         await sut.select(.dev)
 
+        #expect(await repository.selections == [.dev])
         #expect(sut.active == .dev)
-        #expect(store.current == .dev)
-        #expect(await storage.clearCount == 1)
-        #expect(await storage.session == nil)
-    }
-
-    @Test func givenLoggedIn_whenPickingTheActiveEnvironment_thenNothingChanges() async {
-        await sut.select(.staging)
-
-        #expect(sut.active == .staging)
-        #expect(await storage.clearCount == 0)
-        #expect(await storage.session != nil)
     }
 }
