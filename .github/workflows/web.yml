@@ -10,16 +10,8 @@ on:
       - "tsconfig.base.json"
       - "bun.lock"
       - ".github/workflows/web.yml"
-  push:
-    branches: [main]
-    paths:
-      - "apps/web/**"
-      - "packages/web-client/**"
-      - "packages/contract/**"
-      - "package.json"
-      - "tsconfig.base.json"
-      - "bun.lock"
-      - ".github/workflows/web.yml"
+  # On main the deploy pipeline calls this workflow before deploying staging.
+  workflow_call:
 
 permissions:
   contents: read

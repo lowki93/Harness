@@ -135,7 +135,7 @@ bun run verify
 
 ## CI
 
-One GitHub Actions workflow per part, each triggered only by the paths below (pull requests, and pushes to `main`). `deploy-staging.yml` is the exception: it deploys, and has no path filter.
+One GitHub Actions workflow per part, each triggered on pull requests by the paths below. On `main`, `api.yml`, `web.yml` and `docs.yml` run only inside `deploy-staging.yml`, which calls them in parallel before deploying, and `ios.yml` and `android.yml` only inside `mobile.yml`; `mail-templates.yml` runs on pushes to `main` that touch its paths.
 
 | Workflow | Triggering paths |
 |---|---|
@@ -143,21 +143,24 @@ One GitHub Actions workflow per part, each triggered only by the paths below (pu
 | `web.yml` | `apps/web/**`, `packages/web-client/**`, `packages/contract/**`, `package.json`, `tsconfig.base.json`, `bun.lock`, the workflow |
 | `ios.yml` | `apps/ios/**`, the workflow |
 | `android.yml` | `apps/android/**`, the workflow |
-| `deploy-staging.yml` | pushes to `main` and manual runs only (see [Staging](#staging)) |
+| `mobile.yml` | pushes to `main` touching `apps/ios/**`, `apps/android/**` or the three mobile workflows, and manual runs: runs `ios.yml` and `android.yml` together |
+| `deploy-staging.yml` | every push to `main` and manual runs, no path filter: runs `api.yml`, `web.yml` and `docs.yml` in parallel, then deploys (see [Staging](#staging)) |
 | `docs.yml` | `docs/**`, `.claude/rules/**`, `README.md`, `scripts/check-docs.ts`, the workflow (checks relative Markdown links and JSON files, so docs-only pull requests get a check too) |
 
 ## Staging
 
 Staging is one Cloudflare Worker serving the API and the web build at <https://harness-staging.kevinbudain.fr> (`/api/health` for a quick check).
 
-It deploys from GitHub Actions only, never from a machine: `.github/workflows/deploy-staging.yml` runs on every push to `main` and on manual dispatch. Runs queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: install, migrate and test against a throwaway Postgres service container (repository suites included), build, migrate the staging database, deploy the Worker, then call `/api/health`.
+It deploys from GitHub Actions only, never from a machine: `.github/workflows/deploy-staging.yml` runs on every push to `main` and on manual dispatch. Runs queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: first the `api`, `web` and `docs` jobs in parallel (the same `api.yml`, `web.yml` and `docs.yml` as on pull requests; `api` runs every test against a throwaway Postgres service container, repository suites included), then the `deploy` job, which starts only when all three pass: install, build, migrate the staging database, deploy the Worker, then call `/api/health`.
 
-Configure the GitHub environment `staging` (Settings, Environments) and restrict its deployment branches to `main` (Settings, Environments, staging, Deployment branches): that is the control that guards the secrets, the `if` in the workflow is only a second guard. Then add:
+Configure the GitHub environment `staging` (Settings, Environments) and restrict its deployment branches to `main` (Settings, Environments, staging, Deployment branches): that is the control that guards the secrets, the `if` in the workflow is only a second guard. Then add these environment secrets (all of them secrets, no variables):
 
-| Kind | Name |
+| Secret | Used for |
 |---|---|
-| Secret | `CLOUDFLARE_API_TOKEN`, `DATABASE_URL`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` |
-| Variable | `CLOUDFLARE_ACCOUNT_ID`, `MAIL_FROM` |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Deploying the Worker |
+| `DATABASE_URL` | Neon connection string, with `sslmode=require` |
+| `MAILJET_API_KEY`, `MAILJET_API_SECRET` | Mailjet, same names as the API variables |
+| `MAIL_FROM` | Sender, passed to the Worker as a plain var |
 
 The Cloudflare API token needs `Workers Scripts: Edit` on the account, and the permissions to attach a custom domain: `Workers Routes: Edit` and `DNS: Edit` on the zone `kevinbudain.fr`.
 
