@@ -36,3 +36,4 @@ Email plus password is standard, unique and reusable for a later password reset.
 | 2026-12-03 | Email verification at sign-up decided in [ADR-0022](0022-signup-email-verification-by-code.md): title, the D6 and D9 lines point to it; the revisit trigger is met |
 | 2026-12-04 | Email and password change now exist ([ADR-0023](0023-edit-email-and-password.md)): the "password reset or change, profile management" out-of-scope line no longer holds for those two; reset and other profile fields stay out; the revisit trigger is met |
 | 2026-12-04 | Password reset is now decided in [ADR-0024](0024-password-reset-by-emailed-code.md): the "password reset" out-of-scope line and the "later password reset" rationale no longer hold |
+| 2026-12-05 | User deletion is now decided in [ADR-0025](0025-user-deletion.md): the "user deletion" out-of-scope mention in D4 no longer holds |
