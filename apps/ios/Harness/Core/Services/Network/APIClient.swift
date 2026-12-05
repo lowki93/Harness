@@ -19,12 +19,12 @@ extension APIClient {
 }
 
 struct DefaultAPIClient: APIClient {
-    private let configuration: APIConfiguration
+    private let configurationProvider: any APIConfigurationProvider
     private let session: any HTTPSession
     private let tokenProvider: any TokenProvider
 
-    init(configuration: APIConfiguration, session: any HTTPSession, tokenProvider: any TokenProvider) {
-        self.configuration = configuration
+    init(configuration: any APIConfigurationProvider, session: any HTTPSession, tokenProvider: any TokenProvider) {
+        self.configurationProvider = configuration
         self.session = session
         self.tokenProvider = tokenProvider
     }
@@ -56,7 +56,7 @@ struct DefaultAPIClient: APIClient {
 
 private extension DefaultAPIClient {
     func makeRequest(for endpoint: some Endpoint) async throws(APIError) -> URLRequest {
-        let url = configuration.baseURL.appending(path: endpoint.path)
+        let url = await configurationProvider.configuration().baseURL.appending(path: endpoint.path)
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             throw .invalidURL
         }

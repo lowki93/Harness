@@ -35,6 +35,7 @@ struct EnvironmentPickerScreen: View {
             .navigationTitle(Text(verbatim: "API environment"))
             .navigationBarTitleDisplayMode(.inline)
         }
+        .task { await viewModel.load() }
         .presentationDetents([.medium])
     }
 }

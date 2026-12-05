@@ -15,8 +15,11 @@ final class AppDependencies {
     /// One storage for the app: it is the single owner of the Keychain item and the token provider of the API client (D48, D49).
     /// It owns its own `UserDefaults` suite, never `.standard`.
     let sessionStorage: KeychainSessionStorage
-    /// The active API environment, persisted (D9).
-    let environmentStore: EnvironmentStore
+    /// The persisted API environment (D9), read by the API client for each request.
+    private let environmentStorage: UserDefaultsEnvironmentStorage
+    /// One for the app: it holds the environment subscribers. The root view follows `activeEnvironment`, which it feeds.
+    private lazy var environmentRepository = DefaultEnvironmentRepository(environmentStorage: environmentStorage, sessionStorage: sessionStorage)
+    let activeEnvironment = ActiveEnvironment()
     /// One of each repository for the app; both share the one storage, whose generation guard sees every save and clear (D16, D57).
     /// They are built for one environment and rebuilt when the environment changes, since their client holds the base URL.
     private var repositories: Repositories?
@@ -29,7 +32,7 @@ final class AppDependencies {
     ) {
         injectedSession = session
         sessionStorage = KeychainSessionStorage(keychain: keychain, suiteName: defaultsSuite)
-        environmentStore = EnvironmentStore(defaults: UserDefaults(suiteName: "\(defaultsSuite).environment") ?? .standard)
+        environmentStorage = UserDefaultsEnvironmentStorage(suiteName: "\(defaultsSuite).environment")
     }
 
     // MARK: - ViewModels
@@ -80,11 +83,15 @@ final class AppDependencies {
 
     #if DEBUG
     func makeEnvironmentPickerViewModel() -> EnvironmentPickerViewModel {
-        EnvironmentPickerViewModel(store: environmentStore, storage: sessionStorage)
+        EnvironmentPickerViewModel(repository: makeEnvironmentRepository())
     }
     #endif
 
     // MARK: - Repositories
+
+    func makeEnvironmentRepository() -> some EnvironmentRepository {
+        environmentRepository
+    }
 
     func makeAuthRepository() -> some AuthRepository {
         currentRepositories.auth
@@ -118,12 +125,17 @@ final class AppDependencies {
         return URLSession(configuration: configuration)
     }
 
-    func makeAPIConfiguration() -> APIConfiguration {
-        APIConfiguration(environment: environmentStore.current)
+    func makeAPIConfigurationProvider() -> some APIConfigurationProvider {
+        EnvironmentConfigurationProvider(storage: environmentStorage)
     }
 
     func makeAPIClient() -> some APIClient {
-        DefaultAPIClient(configuration: makeAPIConfiguration(), session: session, tokenProvider: sessionStorage)
+        DefaultAPIClient(configuration: makeAPIConfigurationProvider(), session: session, tokenProvider: sessionStorage)
+    }
+
+    /// Keeps `activeEnvironment` in step with the repository, for the life of the app.
+    func observeEnvironment() async {
+        await activeEnvironment.observe(environmentRepository)
     }
 
     func makeJSONDecoder() -> JSONDecoder {
@@ -135,15 +147,15 @@ final class AppDependencies {
 
 private extension AppDependencies {
     struct Repositories {
-        let environment: APIEnvironment
+        let environment: APIEnvironment?
         let auth: DefaultAuthRepository
         let user: DefaultUserRepository
     }
 
     var currentRepositories: Repositories {
-        if let repositories, repositories.environment == environmentStore.current { return repositories }
+        if let repositories, repositories.environment == activeEnvironment.current { return repositories }
         let built = Repositories(
-            environment: environmentStore.current,
+            environment: activeEnvironment.current,
             auth: DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage),
             user: DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage)
         )

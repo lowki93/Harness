@@ -7,22 +7,23 @@ import Observation
 final class EnvironmentPickerViewModel {
     let environments = APIEnvironment.allCases
 
-    var active: APIEnvironment { store.current }
+    /// `nil` until `load()` ran.
+    private(set) var active: APIEnvironment?
 
-    @ObservationIgnored private let store: EnvironmentStore
-    @ObservationIgnored private let storage: any SessionStorage
+    @ObservationIgnored private let repository: any EnvironmentRepository
 
-    init(store: EnvironmentStore, storage: any SessionStorage) {
-        self.store = store
-        self.storage = storage
+    init(repository: any EnvironmentRepository) {
+        self.repository = repository
     }
 
-    /// Picking the active environment does nothing. Another one clears the stored session, as its token is not valid there,
-    /// then becomes active: the signed-out state shows log in and the composition root rebuilds the API dependencies.
+    func load() async {
+        active = await repository.current()
+    }
+
+    /// The repository clears the session when the environment changes; the signed-out state shows log in.
     func select(_ environment: APIEnvironment) async {
-        guard environment != store.current else { return }
-        await storage.clear()
-        store.select(environment)
+        await repository.select(environment)
+        active = await repository.current()
     }
 }
 #endif
