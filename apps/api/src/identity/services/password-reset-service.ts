@@ -1,5 +1,6 @@
 import { logInfo } from "../../shared/log"
 import type { Mailer } from "../../shared/mailer"
+import { hashPassword } from "../../shared/password"
 import { passwordChangedEmail } from "../domain/account"
 import { passwordResetEmail } from "../domain/password-reset"
 import {
@@ -107,7 +108,7 @@ export const createPasswordResetService = ({
         logInfo("auth_password_reset_failed", { user_id: reset.userId, reason: "incorrect" })
         return { ok: false, code: "incorrect_code" } as const
       }
-      const newPasswordHash = await Bun.password.hash(newPassword, "argon2id")
+      const newPasswordHash = await hashPassword(newPassword)
       const user = await resets.consume({ tokenHash, codeHash: reset.codeHash, newPasswordHash, now: now() })
       if (user === undefined) return { ok: false, code: "incorrect_code" } as const
       const token = await sessionService.open(user.userId, newPasswordHash)

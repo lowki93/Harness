@@ -1,5 +1,6 @@
 import { logInfo } from "../../shared/log"
 import type { Mailer } from "../../shared/mailer"
+import { hashPassword, verifyPassword } from "../../shared/password"
 import { emailChangeCodeEmail, emailChangedEmail, passwordChangedEmail, userDeletedEmail } from "../domain/account"
 import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
@@ -63,7 +64,7 @@ export const createAccountService = ({
     }
     try {
       const user = await users.findById(userId)
-      if (user === undefined || !(await Bun.password.verify(currentPassword, user.passwordHash))) {
+      if (user === undefined || !(await verifyPassword(currentPassword, user.passwordHash))) {
         attempt.fail()
         return { ok: false, code: "incorrect_password" } as const
       }
@@ -87,7 +88,7 @@ export const createAccountService = ({
       readonly newPassword: string
     }) => {
       return withPasswordCheck(session.userId, currentPassword, async (user, attempt) => {
-        const newHash = await Bun.password.hash(newPassword, "argon2id")
+        const newHash = await hashPassword(newPassword)
         const updated = await users.updatePassword({ id: user.id, currentHash: user.passwordHash, newHash })
         if (!updated) {
           // The password changed under us (D25): not a wrong guess, so it counts for nothing.

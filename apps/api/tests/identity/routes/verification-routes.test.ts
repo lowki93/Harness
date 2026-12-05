@@ -7,6 +7,7 @@ import {
 } from "../../../src/identity/routes/auth-routes"
 import { CurrentUserResponse } from "../../../src/identity/routes/user-routes"
 import { ErrorResponse } from "../../../src/shared/errors"
+import { verifyPassword } from "../../../src/shared/password"
 import type { Mailer } from "../../../src/shared/mailer"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { codeFrom, createRecordingMailer, postJson } from "../services/support"
@@ -251,7 +252,7 @@ describe("the hourly send cap", () => {
     expect(response.status).toBe(429)
     expect(sent).toHaveLength(5)
     const user = await repositories.userRepository.findByEmail(credentials.email)
-    expect(await Bun.password.verify(credentials.password, user?.passwordHash ?? "")).toBe(true)
+    expect(await verifyPassword(credentials.password, user?.passwordHash ?? "")).toBe(true)
   })
 
   test("sends again once an hour has passed and logs auth_throttled for the cap", async () => {
