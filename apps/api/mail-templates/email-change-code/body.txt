@@ -1,0 +1,5 @@
+Your Harness verification code is {{var:code}}.
+
+It is valid for {{var:expiresInMinutes}} minutes.
+
+If you did not ask to change your email, ignore this email.
