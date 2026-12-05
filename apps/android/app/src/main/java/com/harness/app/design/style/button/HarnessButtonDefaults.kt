@@ -11,7 +11,7 @@ import com.harness.app.design.tokens.Size
 import com.harness.app.design.tokens.Stroke
 
 internal object HarnessButtonDefaults {
-    /** Height of both variants. */
+    /** Height of every variant (48 dp, above the touch target minimum). */
     val Height: Dp = Size.Xxl
 
     /** Disabled content and container stay readable: 40% alpha on the enabled colour (Opacity.Sm, nearest to Material 38%). */
@@ -29,6 +29,12 @@ internal object HarnessButtonDefaults {
                 contentColor = scheme.onPrimary,
                 disabledContainerColor = scheme.primary.copy(alpha = DisabledAlpha),
                 disabledContentColor = scheme.onPrimary.copy(alpha = DisabledAlpha),
+            )
+            HarnessButtonVariant.Danger -> ButtonDefaults.buttonColors(
+                containerColor = scheme.error,
+                contentColor = scheme.onError,
+                disabledContainerColor = scheme.error.copy(alpha = DisabledAlpha),
+                disabledContentColor = scheme.onError.copy(alpha = DisabledAlpha),
             )
             HarnessButtonVariant.Secondary -> ButtonDefaults.outlinedButtonColors(
                 containerColor = Color.Transparent,

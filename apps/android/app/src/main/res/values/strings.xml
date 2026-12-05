@@ -62,6 +62,12 @@
     <string name="auth_error_incorrect_password">Incorrect password</string>
     <string name="auth_error_email_unchanged">This is already your email</string>
 
+    <string name="signed_in_delete_account">Delete account</string>
+    <string name="delete_user_title">Delete account</string>
+    <string name="delete_user_warning">This permanently deletes your account and everything attached to it. This cannot be undone.</string>
+    <string name="delete_user_submit">Delete account</string>
+    <string name="auth_notice_account_deleted">Your account was deleted.</string>
+
     <string name="auth_forgot_password">Forgot password?</string>
     <string name="forgot_password_title">Reset your password</string>
     <string name="forgot_password_message">Enter your email and we will send you a code</string>

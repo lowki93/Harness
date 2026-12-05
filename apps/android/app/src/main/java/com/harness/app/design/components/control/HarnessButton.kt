@@ -44,7 +44,7 @@ internal fun HarnessButton(
     val ringed = sized.harnessFocusRing(interaction, shape)
     val content: @Composable () -> Unit = { ButtonContent(text, loading) }
     when (variant) {
-        HarnessButtonVariant.Primary -> Button(
+        HarnessButtonVariant.Primary, HarnessButtonVariant.Danger -> Button(
             onClick = onClick,
             modifier = ringed,
             enabled = isEnabled,

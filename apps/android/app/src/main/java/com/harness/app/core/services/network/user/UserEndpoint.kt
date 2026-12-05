@@ -21,6 +21,8 @@ internal sealed class UserEndpoint : Endpoint {
 
     data object ResendEmailChange : UserEndpoint()
 
+    class DeleteUser(val currentPassword: String) : UserEndpoint()
+
     override val path: String
         get() = when (this) {
             Me -> "/v1/users/me"
@@ -28,12 +30,13 @@ internal sealed class UserEndpoint : Endpoint {
             is RequestEmailChange -> "/v1/users/me/email"
             is ConfirmEmailChange -> "/v1/users/me/email/verify"
             ResendEmailChange -> "/v1/users/me/email/resend"
+            is DeleteUser -> "/v1/users/me/delete"
         }
 
     override val method: HttpMethod
         get() = when (this) {
             Me -> HttpMethod.GET
-            is ChangePassword, is RequestEmailChange, is ConfirmEmailChange, ResendEmailChange -> HttpMethod.POST
+            is ChangePassword, is RequestEmailChange, is ConfirmEmailChange, ResendEmailChange, is DeleteUser -> HttpMethod.POST
         }
 
     override val body: ByteArray?
@@ -42,5 +45,6 @@ internal sealed class UserEndpoint : Endpoint {
             is ChangePassword -> Json.encodeToString(ChangePasswordApiModel(currentPassword, newPassword.value)).toByteArray()
             is RequestEmailChange -> Json.encodeToString(ChangeEmailApiModel(newEmail.value, currentPassword)).toByteArray()
             is ConfirmEmailChange -> Json.encodeToString(ConfirmEmailChangeApiModel(code.value)).toByteArray()
+            is DeleteUser -> Json.encodeToString(DeleteUserApiModel(currentPassword)).toByteArray()
         }
 }

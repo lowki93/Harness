@@ -22,6 +22,8 @@ internal data class LogInUiState(
     val password: String = "",
     /** Server or session failure, shown in the banner. */
     val error: AuthError? = null,
+    /** Why the session ended when it is not a failure, shown in the banner (D12). */
+    val notice: SignOutReason? = null,
     /** Shown under the email field once it was edited and left empty (or after a submit). */
     val emailError: CredentialsError? = null,
     /** Shown under the password field once it was edited and left empty (or after a submit). */
@@ -61,7 +63,7 @@ internal data class LogInUiState(
 
     /** Never prints the typed password. */
     override fun toString(): String =
-        "LogInUiState(email=$email, password=redacted, error=$error, emailError=$emailError, " +
+        "LogInUiState(email=$email, password=redacted, error=$error, notice=$notice, emailError=$emailError, " +
             "passwordError=$passwordError, isSending=$isSending)"
 }
 
@@ -77,8 +79,10 @@ internal class LogInViewModel(
     init {
         // Shows why the session ended, once, when the screen first appears (D58).
         viewModelScope.launch {
-            if (userRepository.consumeSignOutReason() == SignOutReason.SessionExpired) {
-                mutableState.update { it.copy(error = AuthError.SessionExpired) }
+            when (userRepository.consumeSignOutReason()) {
+                SignOutReason.SessionExpired -> mutableState.update { it.copy(error = AuthError.SessionExpired) }
+                SignOutReason.UserDeleted -> mutableState.update { it.copy(notice = SignOutReason.UserDeleted) }
+                null -> Unit
             }
         }
     }
@@ -97,7 +101,7 @@ internal class LogInViewModel(
         if (current.isSending) return
         // Keyboard submit on an invalid form shows every missing field's error and sends nothing (D7).
         if (!current.canSubmit) {
-            mutableState.update { it.withAllErrors().copy(error = null) }
+            mutableState.update { it.withAllErrors().copy(error = null, notice = null) }
             return
         }
         // No account can have a malformed email, so answer like the API would, without a request.
@@ -106,7 +110,7 @@ internal class LogInViewModel(
             mutableState.update { it.copy(error = AuthError.InvalidCredentials) }
             return
         }
-        mutableState.update { it.copy(error = null, isSending = true) }
+        mutableState.update { it.copy(error = null, notice = null, isSending = true) }
         viewModelScope.launch {
             try {
                 // A saved session changes the session state, which swaps the root (D59): no navigation then.

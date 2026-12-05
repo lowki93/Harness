@@ -25,6 +25,9 @@ internal interface UserNetworkService {
     suspend fun confirmEmailChange(code: VerificationCode): User
 
     suspend fun resendEmailChange()
+
+    /** Erases the user on the server; nothing local changes here. */
+    suspend fun deleteUser(currentPassword: String)
 }
 
 internal class DefaultUserNetworkService(
@@ -47,6 +50,10 @@ internal class DefaultUserNetworkService(
 
     override suspend fun resendEmailChange() {
         send(UserEndpoint.ResendEmailChange)
+    }
+
+    override suspend fun deleteUser(currentPassword: String) {
+        send(UserEndpoint.DeleteUser(currentPassword))
     }
 
     private suspend fun send(endpoint: UserEndpoint): ByteArray = try {

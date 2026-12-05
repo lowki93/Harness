@@ -236,6 +236,88 @@ class UserRepositoryTests {
         }
     }
 
+    class DeleteUser {
+        private val storage = SessionStorageMock(storedSession)
+
+        @Test
+        fun givenSuccess_whenDeletingTheUser_thenSendsThePasswordClearsTheSessionAndRecordsTheReason() = runTest {
+            val network = UserNetworkServiceMock()
+            val repository = DefaultUserRepository(network, storage)
+
+            repository.deleteUser("old-secret1")
+
+            assertEquals(listOf<Call>(Call.DeleteUser("old-secret1")), network.calls)
+            assertNull(storage.session)
+            assertEquals(SignOutReason.UserDeleted, repository.consumeSignOutReason())
+            assertNull(repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenSuccess_whenTheSignedOutStateIsPublished_thenTheReasonIsAlreadyRecorded() = runTest {
+            val repository = DefaultUserRepository(UserNetworkServiceMock(), storage)
+            val reason = CompletableDeferred<SignOutReason?>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                repository.sessionStates().filter { it == SessionState.SignedOut }.first()
+                reason.complete(repository.consumeSignOutReason())
+            }
+
+            repository.deleteUser("old-secret1")
+
+            assertEquals(SignOutReason.UserDeleted, reason.await())
+        }
+
+        @Test
+        fun givenIncorrectPasswordOrTransportOrTooManyAttempts_whenDeletingTheUser_thenThrowsAndKeepsTheSession() = runTest {
+            for (failure in listOf(AuthError.IncorrectPassword, AuthError.Transport, AuthError.TooManyAttempts)) {
+                val repository = DefaultUserRepository(failingActions(failure), storage)
+
+                val error = runCatching { repository.deleteUser("old-secret1") }.exceptionOrNull()
+
+                assertEquals(failure, error)
+                assertEquals("$failure", storedSession, storage.session)
+                assertNull(repository.consumeSignOutReason())
+            }
+        }
+
+        @Test
+        fun givenSessionExpired_whenDeletingTheUser_thenEndsTheSessionAsExpired() = runTest {
+            val repository = DefaultUserRepository(failingActions(AuthError.SessionExpired), storage)
+
+            val error = runCatching { repository.deleteUser("old-secret1") }.exceptionOrNull()
+
+            assertEquals(AuthError.SessionExpired, error)
+            assertNull(storage.session)
+            assertEquals(SignOutReason.SessionExpired, repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenSignedOut_whenDeletingTheUser_thenEndsTheSessionSilently() = runTest {
+            val repository = DefaultUserRepository(failingActions(AuthError.SignedOut), storage)
+
+            runCatching { repository.deleteUser("old-secret1") }
+
+            assertNull(storage.session)
+            assertNull(repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenASessionReplacedMeanwhile_whenTheDeletionAnswersLate_thenTheNewerSessionIsKept() = runTest {
+            val network = UserNetworkServiceMock().apply { gate = CompletableDeferred() }
+            val repository = DefaultUserRepository(network, storage)
+            val newer = Session("tok_newer", "bob@example.com")
+            val deletion = async { runCatching { repository.deleteUser("old-secret1") } }
+            runCurrent()
+
+            storage.clear()
+            storage.save(newer)
+            network.gate!!.complete(Unit)
+            deletion.await()
+
+            assertEquals(newer, storage.session)
+            assertNull(repository.consumeSignOutReason())
+        }
+    }
+
     class PendingEmailChange {
         private val storage = SessionStorageMock(storedSession)
         private val network = UserNetworkServiceMock()
@@ -369,6 +451,7 @@ class UserRepositoryTests {
             runCatching { requestEmailChange(newEmail, "old-secret1") }.exceptionOrNull(),
             runCatching { confirmEmailChange(code) }.exceptionOrNull(),
             runCatching { resendEmailChange() }.exceptionOrNull(),
+            runCatching { deleteUser("old-secret1") }.exceptionOrNull(),
         )
 
         @Test
@@ -386,7 +469,7 @@ class UserRepositoryTests {
         fun givenSessionExpired_whenEachActionRuns_thenEachThrowsExpired() = runTest {
             val repository = DefaultUserRepository(failingActions(AuthError.SessionExpired), storage)
 
-            assertEquals(List(4) { AuthError.SessionExpired }, repository.everyAction())
+            assertEquals(List(5) { AuthError.SessionExpired }, repository.everyAction())
         }
 
         @Test
