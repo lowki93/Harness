@@ -35,3 +35,4 @@
 | Variant | A named style of a control, `primary`, `secondary` or `danger` (e.g. the Log out button is secondary, Delete account is danger). |
 | Monogram | The `H_` mark used as app icon, favicon, brand header and startup screen. |
 | Reference mockup | The approved canvas of the four screens in light and dark; its sources under `docs/design/mockups/` are the editable visual source of truth. |
+| Mailjet template | An email's subject and content hosted in Mailjet, filled by the API with variables. |

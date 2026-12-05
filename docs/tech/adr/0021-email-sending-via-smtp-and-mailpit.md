@@ -1,6 +1,6 @@
 # 0021 - Email sending via SMTP, Mailjet in production, Mailpit in dev
 
-**Status:** Accepted
+**Status:** Superseded by [0026](0026-email-sending-via-mailjet-send-api-and-templates.md)
 **Date:** 2026-12-03
 
 ## Context
@@ -60,3 +60,4 @@ SMTP keeps the vendor swappable and Mailpit shows real emails locally without a 
 | 2026-12-03 | The Mailpit values moved from apps/api/.env.example to the tracked apps/api/.env.development (ADR-0008 History) |
 | 2026-12-03 | [ADR-0022](0022-signup-email-verification-by-code.md) (sign-up email verification) is the first consumer of the mailer |
 | 2026-12-04 | Password reset ([ADR-0024](0024-password-reset-by-emailed-code.md)) is a user-facing email consumer; the "reset" out-of-scope mention no longer holds |
+| 2026-12-05 | Superseded by [ADR-0026](0026-email-sending-via-mailjet-send-api-and-templates.md): Mailjet Send API and hosted templates replace SMTP and Mailpit |
