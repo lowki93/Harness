@@ -52,6 +52,7 @@ jobs:
             DATABASE_URL
             MAILJET_API_KEY
             MAILJET_API_SECRET
+            DOCS_PASSWORD
           vars: |
             SERVICE_REVISION
             MAIL_FROM
@@ -59,6 +60,7 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           MAILJET_API_KEY: ${{ secrets.MAILJET_API_KEY }}
           MAILJET_API_SECRET: ${{ secrets.MAILJET_API_SECRET }}
+          DOCS_PASSWORD: ${{ secrets.DOCS_PASSWORD }}
           SERVICE_REVISION: ${{ github.sha }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
       - name: Smoke test

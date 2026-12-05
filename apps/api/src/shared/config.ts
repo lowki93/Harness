@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi"
 
+import type { DocsAccess } from "../app"
 import type { MailTemplate } from "./mailer"
 import { MailjetTemplateIds } from "./mailjet-template-ids"
 
@@ -85,4 +86,16 @@ export const parseMailjetConfig = (env: Record<string, string | undefined>): Mai
 export const parseMailerConfig = (env: Record<string, string | undefined>): MailerConfig => {
   if (env["NODE_ENV"] === "development") return { mode: "console" }
   return { mode: "mailjet", mailjet: parseMailjetConfig(env) }
+}
+
+const DocsPassword = z.string().min(16)
+
+// Docs are open in development, behind DOCS_PASSWORD elsewhere, and off when no password is set.
+export const parseDocsAccess = (env: Record<string, string | undefined>): DocsAccess => {
+  if (env["NODE_ENV"] === "development") return { mode: "open" }
+  const value = env["DOCS_PASSWORD"]
+  if (value === undefined || value === "") return { mode: "off" }
+  const password = DocsPassword.safeParse(value)
+  if (!password.success) throw invalid("DOCS_PASSWORD", "at least 16 characters")
+  return { mode: "password", password: password.data }
 }

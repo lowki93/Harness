@@ -14,7 +14,7 @@ A shared, always-on copy of Harness that anyone can try without the developer's 
 |---|---|
 | Web | The web app loads at `/`. A reload on a client route (e.g. `/account`) loads the app, not a 404. |
 | API | Under `/api/<path>` (e.g. `/api/health` returns 200 `{status:"ok",database:"ok"}`). Not reachable at `/health` or `/v1/*`. |
-| API docs | `/api/docs` and `/api/openapi.json` are public. Locally `/docs` is unchanged. |
+| API docs | `/api/docs` and `/api/openapi.json` ask for a username and password (Basic auth: user `harness`, password `DOCS_PASSWORD`). Without `DOCS_PASSWORD` they are not served (404). Locally (`NODE_ENV=development`) `/docs` stays open. |
 | Session | The `harness_session` cookie is Secure, HttpOnly, SameSite=Strict on the staging host; the user stays logged in as locally. |
 | Emails | Real emails through Mailjet, no sandbox: sign-up code, password reset, email change and notices. Use real inboxes the team owns; the sender address must be validated in Mailjet. |
 | Logs | Cloudflare observability shows logs tagged environment `staging` and the deployed commit. |
