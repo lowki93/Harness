@@ -67,16 +67,6 @@ describe("createMailjetMailer request", () => {
     expect(sent.Messages[0]?.TemplateID).toBe(106)
     expect(sent.Messages[0]?.Variables).toEqual({ deletedAt: "2026-01-01 00:00 UTC" })
   })
-
-  test("omits the sender name when the config has none", async () => {
-    const fake = createFakeMailjetClient({ kind: "ok" })
-    const mailer = createMailjetMailer({ ...config, from: { email: "no-reply@harness.app", name: "" } }, { client: fake.client })
-
-    await mailer.send(message)
-
-    const sent = fake.calls[0]?.body as { Messages: { From: unknown }[] }
-    expect(sent.Messages[0]?.From).toEqual({ Email: "no-reply@harness.app" })
-  })
 })
 
 describe("createMailjetMailer outcomes", () => {

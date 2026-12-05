@@ -126,7 +126,7 @@ const messageErrorOf = (message: unknown): string | undefined => {
 export const checkTemplates = async (client: TemplateClient, config: MailjetConfig): Promise<CheckResult[]> => {
   const to = config.from.email
   const messages = MailTemplates.map((key) => ({
-    From: config.from.name === "" ? { Email: config.from.email } : { Email: config.from.email, Name: config.from.name },
+    From: { Email: config.from.email, Name: config.from.name },
     To: [{ Email: to }],
     TemplateID: config.templateIds[key],
     TemplateLanguage: true,

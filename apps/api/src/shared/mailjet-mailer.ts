@@ -80,7 +80,7 @@ export const createMailjetMailer = (config: MailjetConfig, options: MailjetMaile
       const request = client.post("send", { version: "v3.1" }).request({
         Messages: [
           {
-            From: config.from.name === "" ? { Email: config.from.email } : { Email: config.from.email, Name: config.from.name },
+            From: { Email: config.from.email, Name: config.from.name },
             To: [{ Email: message.to }],
             TemplateID: config.templateIds[message.template],
             TemplateLanguage: true,

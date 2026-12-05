@@ -111,6 +111,18 @@ describe("parseMailerConfig", () => {
     expect(config.from).toEqual({ email: "no-reply@harness.app", name: "Harness" })
   })
 
+  test("keeps the name of a named MAIL_FROM", () => {
+    const config = parseMailjetConfig({ ...valid, MAIL_FROM: "Harness Staging <no-reply@harness.app>" })
+
+    expect(config.from).toEqual({ email: "no-reply@harness.app", name: "Harness Staging" })
+  })
+
+  test("names a MAIL_FROM with a blank name Harness", () => {
+    const config = parseMailjetConfig({ ...valid, MAIL_FROM: " <no-reply@harness.app>" })
+
+    expect(config.from).toEqual({ email: "no-reply@harness.app", name: "Harness" })
+  })
+
   const invalid: ReadonlyArray<readonly [string, Record<string, string | undefined>]> = [
     ["MAILJET_API_KEY", { ...valid, MAILJET_API_KEY: undefined }],
     ["MAILJET_API_KEY", { ...valid, MAILJET_API_KEY: "" }],
