@@ -63,7 +63,7 @@ describe("parseMailerConfig", () => {
     NODE_ENV: "production",
     MAILJET_API_KEY: "the-key",
     MAILJET_API_SECRET: secret,
-    MAIL_FROM: "no-reply@harness.app",
+    MAIL_FROM: "Harness <no-reply@harness.app>",
     MAILJET_TEMPLATE_SIGNUP_CODE: "101",
     MAILJET_TEMPLATE_PASSWORD_RESET_CODE: "102",
     MAILJET_TEMPLATE_EMAIL_CHANGE_CODE: "103",
@@ -105,10 +105,22 @@ describe("parseMailerConfig", () => {
     })
   })
 
-  test("sends from the MAIL_FROM address as Harness", () => {
-    const config = parseMailjetConfig({ ...valid, MAIL_FROM: "do_not_reply@harness.app" })
+  test("names a bare MAIL_FROM address Harness", () => {
+    const config = parseMailjetConfig({ ...valid, MAIL_FROM: "no-reply@harness.app" })
 
-    expect(config.from).toEqual({ email: "do_not_reply@harness.app", name: "Harness" })
+    expect(config.from).toEqual({ email: "no-reply@harness.app", name: "Harness" })
+  })
+
+  test("keeps the name of a named MAIL_FROM", () => {
+    const config = parseMailjetConfig({ ...valid, MAIL_FROM: "Harness Staging <no-reply@harness.app>" })
+
+    expect(config.from).toEqual({ email: "no-reply@harness.app", name: "Harness Staging" })
+  })
+
+  test("names a MAIL_FROM with a blank name Harness", () => {
+    const config = parseMailjetConfig({ ...valid, MAIL_FROM: " <no-reply@harness.app>" })
+
+    expect(config.from).toEqual({ email: "no-reply@harness.app", name: "Harness" })
   })
 
   const invalid: ReadonlyArray<readonly [string, Record<string, string | undefined>]> = [
@@ -119,7 +131,6 @@ describe("parseMailerConfig", () => {
     ["MAIL_FROM", { ...valid, MAIL_FROM: undefined }],
     ["MAIL_FROM", { ...valid, MAIL_FROM: "" }],
     ["MAIL_FROM", { ...valid, MAIL_FROM: "not an address" }],
-    ["MAIL_FROM", { ...valid, MAIL_FROM: "Harness <no-reply@harness.app>" }],
     ...[
       "MAILJET_TEMPLATE_SIGNUP_CODE",
       "MAILJET_TEMPLATE_PASSWORD_RESET_CODE",

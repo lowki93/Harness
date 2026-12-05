@@ -39,7 +39,7 @@ New decisions (D ids from the `mailjet-email` work item `decisions.md`):
   | Variable | Content |
   |---|---|
   | `MAILJET_API_KEY`, `MAILJET_API_SECRET` | API credentials |
-  | `MAIL_FROM` | Sender address, a bare email address (the sender name is always "Harness"), replaces `SMTP_FROM` |
+  | `MAIL_FROM` | `address` (sender name defaults to "Harness") or `Name <address>`, replaces `SMTP_FROM` |
   | `MAILJET_TEMPLATE_SIGNUP_CODE` | sign-up code |
   | `MAILJET_TEMPLATE_PASSWORD_RESET_CODE` | password reset code |
   | `MAILJET_TEMPLATE_EMAIL_CHANGE_CODE` | email-change code |
@@ -50,7 +50,7 @@ New decisions (D ids from the `mailjet-email` work item `decisions.md`):
 - **Fail-fast config (D7).** The API refuses to start when the Mailjet API key and secret, the sender or any of the six template ids is missing or invalid, naming the variable.
 - **Console only in development (D8, D23).** Only with `NODE_ENV=development` (set by `bun run dev` and `make dev`) does the API skip Mailjet and log the template and its variables to the console, where the code is readable. Any other or unset `NODE_ENV` uses Mailjet, and the Mailjet settings are then required at start. This prevents a deployment without `NODE_ENV` from logging live codes, which would let anyone reading the logs take over accounts; it now fails fast at start. Mailpit is removed from `compose.yaml` and the dev config. The README states that deployments set `NODE_ENV=production`.
 - **Environment and main guard (D24).** The Mailjet secrets are environment-scoped secrets of a GitHub environment `mailjet`, restricted to the `main` branch. The workflow job has `environment: mailjet` and `if: github.ref == 'refs/heads/main'`, so a manual dispatch from another branch cannot push unreviewed templates to live Mailjet.
-- **Sender (D5, D26).** The address comes from an environment variable holding a bare email address; the sender name is always "Harness", fixed in code. The `Name <address>` form of ADR-0021 is refused at start. The address must be validated in Mailjet.
+- **Sender (D5).** Address and name come from an environment variable, `address` or `Name <address>` (ADR-0021); a bare address or a blank name is sent with the name "Harness" (D25). The address must be validated in Mailjet.
 - **Visual identity (D11).** The emails use the web app's identity: light background, accent `#0f6e56`, an "H_" text monogram, the code in a large monospace box, system font, no hosted image. Layout is email-client safe and readable without images.
 - **Template files (D17).** `apps/api/mail-templates/<key>/` holds `subject.txt`, `body.html` and `body.txt`, for keys `signup-code`, `password-reset-code`, `email-change-code`, `password-changed`, `email-changed`, `account-deleted`. Variables are `{{var:code}}`, `{{var:expiresInMinutes}}`, `{{var:changedAt}}`, `{{var:deletedAt}}`. The Mailjet template name is `harness-<key>`. No template engine in the repository.
 - **Push to Mailjet (D12).** A command creates or updates each of the six templates in Mailjet by name and prints their ids. A GitHub Action runs it on every push to main that touches the templates and on manual dispatch, with the Mailjet keys as GitHub secrets. It never sends an email.
@@ -90,4 +90,3 @@ Templates are native to the Send API (variables, JSON error status, sandbox mode
 | 2026-12-05 | D13-D20 tech decisions: SDK client, port shape, response mapping, env vars, template files, commands, workflow, test seams |
 | 2026-12-05 | Review fixes: D21, D23, D24 |
 | 2026-12-05 | A bare `MAIL_FROM` address is sent with the sender name "Harness" (D25) |
-| 2026-12-05 | `MAIL_FROM` is an address only; the sender name is always "Harness" (D26) |
