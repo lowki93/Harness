@@ -24,7 +24,13 @@ export const createFakeMailjetFetch = (behaviour: FakeMailjetBehaviour) => {
     })
     switch (behaviour.kind) {
       case "ok":
-        return Promise.resolve(Response.json({ Messages: [{ Status: "success" }] }))
+        // MessageID is above 2^53, as Mailjet's are: written raw so the digits survive.
+        return Promise.resolve(
+          new Response(
+            `{"Messages":[{"Status":"success","To":[{"Email":"private@example.com","MessageUUID":"1ab23cd4-e567-8901-f234-56789abcdef0","MessageID":1152921510343571123,"MessageHref":"https://api.mailjet.com/v3/REST/message/1152921510343571123"}]}]}`,
+            { headers: { "Content-Type": "application/json" } },
+          ),
+        )
       case "status-error":
         return Promise.resolve(
           Response.json({ Messages: [{ Status: "error", Errors: [{ ErrorCode: behaviour.errorCode, ErrorMessage: "private@example.com" }] }] }),

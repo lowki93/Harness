@@ -182,8 +182,54 @@ describe("createMailjetMailer failure log", () => {
     }
   })
 
-  test("logs nothing on success", async () => {
+  test("logs no failure on success", async () => {
     const { mailer } = setup({ kind: "ok" })
+
+    await mailer.send(message)
+
+    expect(logged()).toHaveLength(0)
+  })
+})
+
+describe("createMailjetMailer success log", () => {
+  let infos: ReturnType<typeof spyOn>
+  beforeEach(() => {
+    infos = spyOn(console, "log").mockImplementation(() => {})
+  })
+  afterEach(() => infos.mockRestore())
+  const logged = () => infos.mock.calls.map((call: unknown[]) => String(call[0]))
+
+  test("logs one mail_sent line with the template and the exact Mailjet message id and uuid", async () => {
+    const { mailer } = setup({ kind: "ok" })
+
+    await mailer.send(message)
+
+    expect(logged()).toHaveLength(1)
+    expect(JSON.parse(logged()[0] ?? "")).toMatchObject({
+      message: "mail_sent",
+      template: "signup-code",
+      mailjet_message_id: "1152921510343571123",
+      mailjet_message_uuid: "1ab23cd4-e567-8901-f234-56789abcdef0",
+    })
+  })
+
+  test("never logs the recipient, code, variables, key or secret", async () => {
+    const { mailer } = setup({ kind: "ok" })
+
+    await mailer.send(message)
+
+    const output = logged().join("\n")
+    for (const secretValue of ["private@example.com", "123456", "KEY-abc123", "SECRET-xyz789"]) {
+      expect(output).not.toContain(secretValue)
+    }
+  })
+
+  test.each<FakeMailjetBehaviour>([
+    { kind: "http-error", status: 400 },
+    { kind: "status-error", errorCode: "mj-0013" },
+    { kind: "network-error", code: "ECONNREFUSED" },
+  ])("logs no mail_sent line when the send fails (%o)", async (behaviour) => {
+    const { mailer } = setup(behaviour)
 
     await mailer.send(message)
 

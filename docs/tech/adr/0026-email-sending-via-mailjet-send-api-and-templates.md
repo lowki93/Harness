@@ -25,7 +25,7 @@ New decisions (D ids from the `mailjet-email` work item `decisions.md`):
 - **Client (D16).** The official `node-mailjet` SDK (latest 6.x, pinned exactly), used by the template commands only; the API adapter sends through `fetch` ([0027](0027-staging-on-cloudflare-workers.md)). `nodemailer` and `@types/nodemailer` are removed. Its timeout is 10 s. The adapter takes an injected client, which is the test seam (D21): node-mailjet hardcodes https and its axios proxy is ignored under Bun, so a local fake server or configurable host is not possible. Plain `fetch` was rejected for consistency with api-sample-back. Accepted cost: `axios`, `url-join` and `json-bigint` as dependencies, and Bun support is undocumented (verified in the first task).
 - **Mailer port (D13).** `MailMessage` is `{to, template, variables}`: `template` is one of six keys, `variables` a string record. The six domain builders return that shape and services do not change. `src/index.ts` picks the adapter at API start: `createMailjetMailer` (deployed) or `createConsoleMailer` (development, logs template and variables). Logging the code in development is a deliberate dev-only exception to the rule of never logging a code. `createApp` and `generate-openapi` are unchanged.
 - **Failure mapping (D6).** A Mailjet refusal (error status, invalid template or variable, 4xx) is rejected. A 5xx or network error is unreachable. An exceeded deadline is timeout. The log never holds the recipient, the code, the variables or the API key.
-- **Response mapping (D14).** No retry. A failed send logs `mail_send_failed` with `{reason, mailjet_status (HTTP), mailjet_error_code}` only.
+- **Response mapping (D14).** No retry. A failed send logs `mail_send_failed` with `{reason, mailjet_status (HTTP), mailjet_error_code}` only. An accepted send logs `mail_sent` with `{template, mailjet_message_id, mailjet_message_uuid}`, never the recipient, so a send can be found in Mailjet from the API logs; the message id is read from the raw response text because it exceeds JavaScript's safe integers.
 
   | Mailjet outcome | Result |
   |---|---|
@@ -89,3 +89,4 @@ Templates are native to the Send API (variables, JSON error status, sandbox mode
 | 2026-12-05 | First real delivery happens on staging, see [0027](0027-staging-on-cloudflare-workers.md) |
 | 2026-12-05 | The API sends through `fetch` on the v3.1 send endpoint; `node-mailjet` remains only for the templates script, see [0027](0027-staging-on-cloudflare-workers.md) |
 | 2026-12-05 | The six template ids are code constants, not environment variables (D20, see [0027](0027-staging-on-cloudflare-workers.md)) |
+| 2026-12-06 | An accepted send logs `mail_sent` with the template and the Mailjet message id and uuid |
