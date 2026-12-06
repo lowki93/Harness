@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile uploading</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="position: relative; overflow: hidden; width: 390px; height: 844px; box-sizing: border-box; padding: 64px 24px 40px; display: flex; flex-direction: column; gap: 16px; background: {{t.bg}}; color: {{t.text}}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<div style="display: flex; align-items: center; min-height: 44px; color: {{t.accent}}; font-size: 16px">‹ Back</div>
+<h1 style="margin: 0 0 8px; font-size: 28px; font-weight: 600; letter-spacing: -0.01em">Profile</h1>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 8px">
+<div style="position: relative; width: 88px; height: 88px">
+<div role="img" aria-label="Profile photo" style="width: 88px; height: 88px; box-sizing: border-box; border-radius: 50%; overflow: hidden; border: 2px solid {{t.accent}}; background: linear-gradient(135deg, {{t.accent}} 0%, {{t.surface}} 100%); opacity: 0.5"></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center"><div style="width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; border: 3px solid {{t.border}}; border-top-color: {{t.accent}}; animation: spin 0.9s linear infinite"></div></div>
+</div>
+<span style="font-size: 13px; color: {{t.text2}}; min-height: 44px; display: flex; align-items: center">Uploading photo…</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="username" style="font-size: 13px; color: {{t.text2}}">Username</label>
+<div style="height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: 1px solid {{t.danger}}; background: {{t.field}}; display: flex; align-items: center">
+<span style="color: {{t.text2}}; font-size: 16px; margin-right: 2px">@</span><input id="username" type="text" value="kevin_b" aria-invalid="true" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit; outline: none" />
+</div>
+<span style="font-size: 13px; color: {{t.danger}}">That username's taken. Try another.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="fullname" style="font-size: 13px; color: {{t.text2}}">Full name</label>
+<div style="height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: 1px solid {{t.fieldBorder}}; background: {{t.field}}; display: flex; align-items: center">
+<input id="fullname" type="text" value="Ada Lovelace" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit; outline: none" />
+</div>
+<span style="font-size: 13px; color: {{t.text2}}">Optional, up to 50 characters</span>
+</div>
+<div style="flex-grow: 1"></div>
+<button type="button" style="height: 52px; border-radius: 8px; border: 0; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 16px; font-weight: 600; font-family: inherit">Save</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const T = {
+dark: { bg: '#0E1211', surface: '#161C1A', field: '#1B2220', border: '#26302D', fieldBorder: '#5E716B', text: '#E6F2EE', text2: '#9DB3AC', accent: '#5DCAA5', onAccent: '#04342C', danger: '#F28B82', dangerBg: '#2A1716', dangerBorder: '#5C2B28', scrim: 'rgba(0,0,0,0.6)' },
+light: { bg: '#F5F8F7', surface: '#FFFFFF', field: '#FFFFFF', border: '#D5DEDB', fieldBorder: '#7A8C87', text: '#0F1A17', text2: '#4A5E58', accent: '#0F6E56', onAccent: '#FFFFFF', danger: '#B3261E', dangerBg: '#FCEBEA', dangerBorder: '#F2B8B5', scrim: 'rgba(15,26,23,0.4)' }
+};
+const t = T[this.props.mode ?? 'dark'] ?? T.dark;
+return { t };
+}
+}
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@ The cross-platform design system of the web, iOS and Android apps: tokens, compo
 | What | Where |
 |---|---|
 | Reference mockup canvas | https://claude.ai/artifact/JCN2fvfmbcPzXh4cfnVVHs |
-| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (23 files) |
+| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (27 files) |
 | Icon master | [icon.svg](icon.svg): dark-tile `H_` monogram, 1024 viewBox, shapes only (no font) |
 
 To change the design, edit the files in `mockups/`, then republish them to the canvas as the canvas's `project/` files (Artifact tool, same URL). Commit the sources with the change.
@@ -80,6 +80,8 @@ Monogram (`H_`, mono 600, accent):
 | SecondaryButton | default, pressed, disabled (e.g. Log out) | all |
 | DangerButton | `danger` variant of the button, for destructive actions (e.g. Delete account); built from danger, danger-bg and danger-border tokens; states default, pressed, disabled, loading; see [ADR-0025](../tech/adr/0025-user-deletion.md) | all |
 | AuthSwitchLink | "No account yet? Sign up" / "Already have an account? Log in" | all |
+| Avatar | circular photo crop (centre-cropped, never stretched) at 40 (header, lists), 56 (ProfileCard), 72 (web Profile) and 88 (native Profile); no photo → initials on `field`, accent text (600) and a 2 px accent ring; initials rule: first letters of the first two words of the full name, else the first letter of the username, else the first letter of the email, uppercased; accessible label "Profile photo" (the image role; initials are not read separately); states default, uploading (photo dimmed to `--opacity-md`, Spinner centred, "Uploading photo…" announced politely), photo failed to load (falls back to initials); as an action ("Change photo", "Remove photo") the target is at least 44 pt (iOS) · 48 dp (Android) · 44 px (web) | all |
+| ProfileCard | surface card (md radius) for the Signed-in screen: Avatar 56 on the left, then full name (Headline, only when set), @username (Label, text-secondary, only when set) and email (Mono); falls back to the email alone, so a user with no profile sees the avatar initials and the email | all |
 | InfoCard | surface card, e.g. "Signed in as" + email | all |
 | Spinner | indeterminate, accent | all |
 | Startup | Monogram + Spinner on the background | native |
