@@ -112,10 +112,20 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     delete: async (sessionId) => {
       sessions.delete(sessionId)
     },
+    deleteForUser: async (userId, sessionId) => {
+      if (sessions.get(sessionId)?.userId !== userId) return 0
+      sessions.delete(sessionId)
+      return 1
+    },
     deleteOthers: async (userId, keepSessionId) => {
+      let count = 0
       for (const [id, session] of sessions) {
-        if (session.userId === userId && id !== keepSessionId) sessions.delete(id)
+        if (session.userId === userId && id !== keepSessionId) {
+          sessions.delete(id)
+          count += 1
+        }
       }
+      return count
     },
   }
 

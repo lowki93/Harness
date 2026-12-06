@@ -135,6 +135,19 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
         )
     },
 
+    // Ends one of the caller's sessions (possibly the current one). Idempotent: an unknown, ended or foreign id
+    // deletes nothing and logs nothing.
+    revoke: async (session: AuthenticatedSession, sessionId: string) => {
+      const deleted = await sessions.deleteForUser(session.userId, sessionId)
+      if (deleted > 0) logInfo("user_session_revoked", { user_id: session.userId, session_id: sessionId })
+    },
+
+    // Ends every session of the caller except the current one.
+    revokeOthers: async (session: AuthenticatedSession) => {
+      const count = await sessions.deleteOthers(session.userId, session.sessionId)
+      logInfo("other_user_sessions_revoked", { user_id: session.userId, count: String(count) })
+    },
+
     logOut: async (session: AuthenticatedSession) => {
       await sessions.delete(session.sessionId)
       logInfo("auth_log_out", { user_id: session.userId })

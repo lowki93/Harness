@@ -54,10 +54,20 @@ export const createSessionDatabase = (database: Kysely<Database>): SessionReposi
 
   // Revokes every session of the user except the one the caller keeps (D9).
   deleteOthers: async (userId, keepSessionId) => {
-    await database
+    const result = await database
       .deleteFrom("user_sessions")
       .where("user_id", "=", userId)
       .where("id", "!=", keepSessionId)
-      .execute()
+      .executeTakeFirst()
+    return Number(result.numDeletedRows)
+  },
+
+  deleteForUser: async (userId, sessionId) => {
+    const result = await database
+      .deleteFrom("user_sessions")
+      .where("user_id", "=", userId)
+      .where("id", "=", sessionId)
+      .executeTakeFirst()
+    return Number(result.numDeletedRows)
   },
 })

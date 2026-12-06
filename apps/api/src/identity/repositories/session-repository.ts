@@ -16,6 +16,8 @@ export interface SessionRepository {
   readonly listActive: (userId: string, since: Date) => Promise<readonly ActiveSession[]>
   readonly touch: (sessionId: string, now: Date) => Promise<void>
   readonly delete: (sessionId: string) => Promise<void>
-  // Revokes every session of the user except the one the caller keeps (D9).
-  readonly deleteOthers: (userId: string, keepSessionId: string) => Promise<void>
+  // Deletes the session only when it belongs to the user; answers how many rows went (0 or 1).
+  readonly deleteForUser: (userId: string, sessionId: string) => Promise<number>
+  // Revokes every session of the user except the one the caller keeps (D9); answers how many went.
+  readonly deleteOthers: (userId: string, keepSessionId: string) => Promise<number>
 }

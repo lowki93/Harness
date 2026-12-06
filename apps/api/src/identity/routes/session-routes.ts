@@ -16,6 +16,33 @@ export const UserSession = z
 
 export const UserSessionsResponse = z.object({ sessions: z.array(UserSession) }).openapi("UserSessionsResponse")
 
+export const revokeSessionRoute = createRoute({
+  method: "post",
+  tags: [AccountTag],
+  path: "/v1/users/me/sessions/{id}/log-out",
+  security: sessionSecurity,
+  request: { params: z.object({ id: z.uuid() }) },
+  responses: {
+    204: {
+      description:
+        "The session is ended when it is the caller's; an unknown, ended or foreign id changes nothing. Ending the current session also clears the cookie",
+    },
+    400: errorContent("The id is not a uuid"),
+    401: errorContent("There is no valid session"),
+  },
+})
+
+export const revokeOtherSessionsRoute = createRoute({
+  method: "post",
+  tags: [AccountTag],
+  path: "/v1/users/me/sessions/log-out-others",
+  security: sessionSecurity,
+  responses: {
+    204: { description: "Every session of the caller except the current one is ended" },
+    401: errorContent("There is no valid session"),
+  },
+})
+
 export const listSessionsRoute = createRoute({
   method: "get",
   tags: [AccountTag],

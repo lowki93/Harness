@@ -53,6 +53,9 @@ const buildApp = () => {
       })
       return SessionResponse.parse(await response.json()).token
     },
+    post: (path: string, token?: string) =>
+      app.request(path, { method: "POST", headers: token === undefined ? {} : { authorization: `Bearer ${token}` } }),
+    me: (token: string) => app.request("/v1/users/me", { headers: { authorization: `Bearer ${token}` } }),
     list: async (token: string) => {
       const response = await app.request("/v1/users/me/sessions", { headers: { authorization: `Bearer ${token}` } })
       expect(response.status).toBe(200)
@@ -159,5 +162,175 @@ describe("GET /v1/users/me/sessions", () => {
 
     expect(response.status).toBe(401)
     expect(ErrorResponse.parse(await response.json()).code).toBe("unauthenticated")
+  })
+})
+
+describe("POST /v1/users/me/sessions/{id}/log-out", () => {
+  const otherSessionOf = async (harness: ReturnType<typeof buildApp>, current: string) => {
+    const other = await harness.logIn(email, chromeOnMac)
+    const sessions = await harness.list(current)
+    const target = sessions.find((session) => !session.current)
+    return { other, id: target?.id ?? "" }
+  }
+
+  test("ends another session of the caller: its token gets 401 unauthenticated and the current one still works", async () => {
+    const harness = buildApp()
+    const current = await harness.signUpVerified()
+    const { other, id } = await otherSessionOf(harness, current)
+
+    const response = await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
+
+    expect(response.status).toBe(204)
+    const revoked = await harness.me(other)
+    expect(revoked.status).toBe(401)
+    expect(ErrorResponse.parse(await revoked.json()).code).toBe("unauthenticated")
+    expect((await harness.me(current)).status).toBe(200)
+    expect(harness.recording.sent).toHaveLength(1)
+  })
+
+  test("answers 204 and leaves another User's session working", async () => {
+    const harness = buildApp()
+    const current = await harness.signUpVerified()
+    const strangerToken = await harness.signUpVerified("grace@example.com")
+    const strangerId = (await harness.list(strangerToken))[0]?.id ?? ""
+
+    const response = await harness.post(`/v1/users/me/sessions/${strangerId}/log-out`, current)
+
+    expect(response.status).toBe(204)
+    expect((await harness.me(strangerToken)).status).toBe(200)
+  })
+
+  test("answers 204 for an unknown id and for an already ended one", async () => {
+    const harness = buildApp()
+    const current = await harness.signUpVerified()
+    const { id } = await otherSessionOf(harness, current)
+    await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
+
+    const again = await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
+    const unknown = await harness.post(`/v1/users/me/sessions/${crypto.randomUUID()}/log-out`, current)
+
+    expect(again.status).toBe(204)
+    expect(unknown.status).toBe(204)
+  })
+
+  test("returns 400 invalid_input for a malformed id", async () => {
+    const harness = buildApp()
+    const current = await harness.signUpVerified()
+
+    const response = await harness.post("/v1/users/me/sessions/not-a-uuid/log-out", current)
+
+    expect(response.status).toBe(400)
+    expect(ErrorResponse.parse(await response.json()).code).toBe("invalid_input")
+  })
+
+  test("ends the current session and clears the cookie when the id is the caller's own", async () => {
+    const harness = buildApp()
+    const current = await harness.signUpVerified()
+    const id = (await harness.list(current))[0]?.id ?? ""
+
+    const response = await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
+
+    expect(response.status).toBe(204)
+    expect(response.headers.get("set-cookie") ?? "").toContain("Max-Age=0")
+    expect((await harness.me(current)).status).toBe(401)
+  })
+
+  test("returns 401 unauthenticated without a session", async () => {
+    const harness = buildApp()
+
+    const response = await harness.post(`/v1/users/me/sessions/${crypto.randomUUID()}/log-out`)
+
+    expect(response.status).toBe(401)
+    expect(ErrorResponse.parse(await response.json()).code).toBe("unauthenticated")
+  })
+
+  test("logs user_session_revoked with ids only when a session was deleted, and nothing when none was", async () => {
+    const harness = buildApp()
+    const current = await harness.signUpVerified()
+    const { id } = await otherSessionOf(harness, current)
+    const userId = ((await (await harness.me(current)).json()) as { id?: string }).id
+    logged.mockClear()
+
+    await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
+    await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
+
+    const lines = logged.mock.calls.map((call) => String(call[0]))
+    expect(lines).toHaveLength(1)
+    const entry = JSON.parse(lines[0] ?? "")
+    expect(entry).toMatchObject({ message: "user_session_revoked", session_id: id })
+    expect(Object.keys(entry).sort()).toEqual(
+      ["environment", "level", "message", "service_name", "service_revision", "session_id", "user_id"].sort(),
+    )
+    if (userId !== undefined) expect(entry.user_id).toBe(userId)
+    expect(lines.join("\n")).not.toContain(email)
+    expect(lines.join("\n")).not.toContain("Chrome")
+  })
+})
+
+describe("POST /v1/users/me/sessions/log-out-others", () => {
+  test("ends every other session, keeps the current one listed and working", async () => {
+    const harness = buildApp()
+    const current = await harness.signUpVerified()
+    const second = await harness.logIn(email, chromeOnMac)
+    const third = await harness.logIn(email, iPhoneApp)
+
+    const response = await harness.post("/v1/users/me/sessions/log-out-others", current)
+
+    expect(response.status).toBe(204)
+    const sessions = await harness.list(current)
+    expect(sessions).toHaveLength(1)
+    expect(sessions[0]?.current).toBe(true)
+    expect((await harness.me(second)).status).toBe(401)
+    expect((await harness.me(third)).status).toBe(401)
+    expect(harness.recording.sent).toHaveLength(1)
+  })
+
+  test("answers 204 when there is no other session", async () => {
+    const harness = buildApp()
+    const current = await harness.signUpVerified()
+
+    const response = await harness.post("/v1/users/me/sessions/log-out-others", current)
+
+    expect(response.status).toBe(204)
+    expect((await harness.me(current)).status).toBe(200)
+  })
+
+  test("leaves another User's sessions alone", async () => {
+    const harness = buildApp()
+    const current = await harness.signUpVerified()
+    const strangerToken = await harness.signUpVerified("grace@example.com")
+
+    await harness.post("/v1/users/me/sessions/log-out-others", current)
+
+    expect((await harness.me(strangerToken)).status).toBe(200)
+  })
+
+  test("returns 401 unauthenticated without a session", async () => {
+    const harness = buildApp()
+
+    const response = await harness.post("/v1/users/me/sessions/log-out-others")
+
+    expect(response.status).toBe(401)
+    expect(ErrorResponse.parse(await response.json()).code).toBe("unauthenticated")
+  })
+
+  test("logs other_user_sessions_revoked with the user id and the count only", async () => {
+    const harness = buildApp()
+    const current = await harness.signUpVerified()
+    await harness.logIn(email, chromeOnMac)
+    await harness.logIn(email, iPhoneApp)
+    logged.mockClear()
+
+    await harness.post("/v1/users/me/sessions/log-out-others", current)
+
+    const lines = logged.mock.calls.map((call) => String(call[0]))
+    expect(lines).toHaveLength(1)
+    const entry = JSON.parse(lines[0] ?? "")
+    expect(entry).toMatchObject({ message: "other_user_sessions_revoked", count: "2" })
+    expect(Object.keys(entry).sort()).toEqual(
+      ["count", "environment", "level", "message", "service_name", "service_revision", "user_id"].sort(),
+    )
+    expect(lines.join("\n")).not.toContain(email)
+    expect(lines.join("\n")).not.toContain("Chrome")
   })
 })
