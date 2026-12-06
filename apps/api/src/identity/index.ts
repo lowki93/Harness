@@ -119,7 +119,7 @@ export const registerIdentity = (
     ...(avatarStorage === undefined ? {} : { avatarStorage }),
     ...(background === undefined ? {} : { background }),
   })
-  const accountController = createAccountController({ accountService, cookieSecure })
+  const accountController = createAccountController({ accountService, cookieSecure, avatarStorage })
 
   app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
     type: "http",

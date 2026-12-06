@@ -131,6 +131,19 @@ describe("POST /v1/users/me/avatar/upload", () => {
 })
 
 describe("PUT /v1/users/me/avatar", () => {
+  test("returns 401 without a session", async () => {
+    const context = setup()
+
+    const response = await context.app.request("/v1/users/me/avatar", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ key: "avatars/someone/11111111-1111-1111-1111-111111111111.jpg" }),
+    })
+
+    expect(response.status).toBe(401)
+    expect(ErrorResponse.parse(await response.json())).toEqual({ code: "unauthenticated" })
+  })
+
   test("returns 200 with the profile and the public avatar URL, and GET /me shows it", async () => {
     const context = setup()
     const { token, userId } = await context.signUp()
@@ -218,6 +231,22 @@ describe("PUT /v1/users/me/avatar", () => {
 })
 
 describe("DELETE /v1/users/me/avatar", () => {
+  test("returns 401 without a session and leaves storage untouched", async () => {
+    const context = setup()
+    const { token, userId } = await context.signUp()
+    const key = `avatars/${userId}/11111111-1111-1111-1111-111111111111.jpg`
+    context.avatars.put(key)
+    await confirm(context, token, { key })
+
+    const response = await context.app.request("/v1/users/me/avatar", { method: "DELETE" })
+    await context.settle()
+
+    expect(response.status).toBe(401)
+    expect(ErrorResponse.parse(await response.json())).toEqual({ code: "unauthenticated" })
+    expect([...context.avatars.objects.keys()]).toEqual([key])
+    expect(context.avatars.deleted).toEqual([])
+  })
+
   test("returns 204, clears the avatar and purges the prefix", async () => {
     const context = setup()
     const { token, userId } = await context.signUp()

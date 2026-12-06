@@ -1,5 +1,6 @@
 import type { RouteHandler } from "@hono/zod-openapi"
 
+import type { AvatarStorage } from "../../shared/avatar-storage"
 import type {
   changeEmailRoute,
   changePasswordRoute,
@@ -9,13 +10,16 @@ import type {
 } from "../routes/account-routes"
 import type { AccountService } from "../services/account-service"
 import { clearSessionCookie, type SessionEnv } from "./session-middleware"
+import { toCurrentUserResponse } from "./user-controller"
 
 export const createAccountController = ({
   accountService,
   cookieSecure,
+  avatarStorage,
 }: {
   readonly accountService: AccountService
   readonly cookieSecure: boolean
+  readonly avatarStorage: AvatarStorage | undefined
 }) => {
   const changePassword: RouteHandler<typeof changePasswordRoute, SessionEnv> = async (context) => {
     const result = await accountService.changePassword({
@@ -88,20 +92,13 @@ export const createAccountController = ({
           return context.json({ code: result.code }, 400)
         case "email_taken":
           return context.json({ code: result.code }, 409)
+        case "unauthenticated":
+          return context.json({ code: result.code }, 401)
         default:
           return result satisfies never
       }
     }
-    const { profile } = result
-    return context.json(
-      {
-        email: result.email,
-        username: profile?.username ?? null,
-        fullName: profile?.fullName ?? null,
-        avatarUrl: null,
-      },
-      200,
-    )
+    return context.json(toCurrentUserResponse(result.profile, avatarStorage), 200)
   }
 
   const resendEmailChange: RouteHandler<typeof resendEmailChangeRoute, SessionEnv> = async (context) => {

@@ -108,7 +108,7 @@ describe("accountService.requestEmailChange", () => {
     expect(stored?.codeHash).not.toContain(code)
     expect(stored?.newEmail).toBe(newEmail)
     const result = await context.accountService.confirmEmailChange({ session, code })
-    expect(result).toMatchObject({ ok: true, email: newEmail })
+    expect(result).toMatchObject({ ok: true, profile: { email: newEmail } })
   })
 
   test("answers incorrect_code for a wrong code of the right length without throwing", async () => {

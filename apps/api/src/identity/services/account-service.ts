@@ -196,7 +196,8 @@ export const createAccountService = ({
       logInfo("account_email_changed", { user_id: session.userId })
       // The route answers with the whole profile, like GET /v1/users/me.
       const profile = await users.findProfile(session.userId)
-      return { ok: true, email: updated.email, profile } as const
+      if (profile === undefined) return { ok: false, code: "unauthenticated" } as const
+      return { ok: true, profile } as const
     },
 
     // Replaces the code in place, keeping the address; no pending change answers code_expired (D30).
