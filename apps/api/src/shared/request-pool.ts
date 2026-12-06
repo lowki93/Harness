@@ -4,6 +4,9 @@ import type { DelegatePool } from "./database"
 import { logError } from "./log"
 import type { Mailer } from "./mailer"
 
+// Runs a best-effort task after the response. The Worker binds it to the request's waitUntil; elsewhere it just runs.
+export type Background = (task: Promise<unknown>) => void
+
 interface RequestScope {
   readonly pool: DelegatePool
   readonly waitUntil: (promise: Promise<unknown>) => void
@@ -36,9 +39,18 @@ export const createRequestPool = () => {
       return sending
     },
   })
+  const background: Background = (task) => {
+    try {
+      storage.getStore()?.waitUntil(task)
+    } catch (error) {
+      // As for sends: a failed registration never fails the request; the task still runs, only unregistered.
+      logError("background_keep_alive_failed", error)
+    }
+  }
   return {
     pool,
     keepAlive,
+    background,
     run: <T>(requestPool: DelegatePool, waitUntil: RequestScope["waitUntil"], fn: () => T): T =>
       storage.run({ pool: requestPool, waitUntil }, fn),
   }

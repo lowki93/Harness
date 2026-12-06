@@ -5,8 +5,10 @@ import { createAuthController } from "./controllers/auth-controller"
 import { createSessionMiddleware, type SessionEnv } from "./controllers/session-middleware"
 import { createSessionController } from "./controllers/session-controller"
 import { createUserController } from "./controllers/user-controller"
+import type { AvatarStorage } from "../shared/avatar-storage"
 import type { ClientAddress } from "../shared/client-address"
 import type { Mailer } from "../shared/mailer"
+import type { Background } from "../shared/request-pool"
 import type { EmailChangeRepository } from "./repositories/email-change-repository"
 import type { EmailVerificationRepository } from "./repositories/email-verification-repository"
 import type { PasswordResetRepository } from "./repositories/password-reset-repository"
@@ -48,6 +50,8 @@ export interface IdentityDependencies {
   readonly now: () => Date
   readonly cookieSecure: boolean
   readonly clientAddress: ClientAddress
+  readonly avatarStorage?: AvatarStorage
+  readonly background?: Background
 }
 
 // Wires repositories -> services -> controllers -> routes for the identity context.
@@ -63,6 +67,8 @@ export const registerIdentity = (
     now,
     cookieSecure,
     clientAddress,
+    avatarStorage,
+    background,
   }: IdentityDependencies,
 ) => {
   // One send cap per address, shared by sign-up verification and the email change (D23).
@@ -100,6 +106,8 @@ export const registerIdentity = (
     mailer,
     now,
     sendThrottle,
+    ...(avatarStorage === undefined ? {} : { avatarStorage }),
+    ...(background === undefined ? {} : { background }),
   })
   const accountController = createAccountController({ accountService, cookieSecure })
 
