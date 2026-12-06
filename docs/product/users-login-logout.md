@@ -108,9 +108,9 @@ A signed-in User sees where they are signed in and ends other devices ([ADR-0028
 
 - Entry: the secondary "Devices" button on the Signed-in screen, after Change password, opens the Devices screen.
 - The list shows every non-expired User session of the User, never another User's. This device comes first with a "This device" badge and no button; the others follow by last activity, most recent first.
-- Each row shows the label ("Chrome on macOS", "Harness app on iPhone"), "Signed in {date}" and "Last active {date}" (day precision, because last use is written at most once a day). The label comes from the User-Agent sent when the User session was opened. No IP address or location is stored or shown.
+- Each row shows the label ("Chrome on macOS", "Harness app on iPhone"), "Signed in {date}" and "Last active {date}", or "Active today" when the last use is today (day precision, because last use is written at most once a day). The label comes from the User-Agent sent when the User session was opened. No IP address or location is stored or shown.
 - Sessions opened before this feature show "Unknown device".
-- "Log out" on another device's row ends that User session at once: no password, no dialog; the row disappears.
+- "Log out" on another device's row ends that User session at once: no password, no dialog; the row disappears and the status "Logged out {device}." shows.
 - "Log out of all other devices" is a danger button shown only when at least one other device exists. It opens a dialog "Log out of all other devices?" with "You'll stay logged in on this device. The others will need to log in again." and Cancel / Log out. Cancel changes nothing; Log out ends every other User session, no password. This device stays signed in and the status "Logged out of all other devices." shows.
 - This device is logged out with the existing Log out button, unchanged.
 - A logged-out device lands on Log in with no message and local state cleared at its next request, as after a password change. There is no instant push revocation and no email is sent.
@@ -143,9 +143,13 @@ A signed-in User sees where they are signed in and ends other devices ([ADR-0028
 | Password changed (status on the signed-in screen) | Password changed |
 | Email changed (status on the signed-in screen) | Email changed |
 | Devices screen title, button and badge | Devices; This device |
-| Device row | Signed in {date}; Last active {date}; Log out |
+| Device row | Signed in {date}; Last active {date}; Active today; Log out |
+| Devices screen hint | Where you're logged in. Log out any device you don't recognise. |
+| Devices screen loading text | Loading devices |
+| Devices screen back link | Back |
 | Device without a recorded User-Agent | Unknown device |
 | Bulk log out button and dialog | Log out of all other devices; Log out of all other devices? / You'll stay logged in on this device. The others will need to log in again. / Cancel / Log out |
+| One device logged out (status on the Devices screen) | Logged out {device}. ({device} is the row label, "Unknown device" when none) |
 | Other devices logged out (status on the Devices screen) | Logged out of all other devices. |
 
 On the Check your email and Choose a new password screens, "Too many attempts, try again later" and "Something went wrong, try again later" (network error on verify or resend, screen stays) reuse the banner.
