@@ -1,7 +1,8 @@
 import type { CredentialsError } from "./credentials-error"
+import type { ProfileError } from "./profile-input"
 import { HttpError } from "./requests/errors"
 
-export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "devices"
+export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "devices" | "updateProfile"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
 
@@ -23,6 +24,7 @@ const invalidInputMessage = (context: AuthContext) => {
     case "forgotPassword":
     case "resetPassword":
     case "devices":
+    case "updateProfile":
       return genericMessage
     default:
       return context satisfies never
@@ -76,6 +78,20 @@ export const credentialsMessage = (error: CredentialsError) => {
       return "Password must be 8 to 128 characters"
     case "passwordsDiffer":
       return "Passwords do not match"
+    default:
+      return error satisfies never
+  }
+}
+
+// Maps a local profile rule failure to its English copy (D8, D9).
+export const profileMessage = (error: ProfileError) => {
+  switch (error) {
+    case "usernameLength":
+      return "Username must be 3 to 20 characters"
+    case "usernameCharacters":
+      return "Username can only use a–z, 0–9, - and _"
+    case "fullNameLength":
+      return "Full name can be up to 50 characters"
     default:
       return error satisfies never
   }
