@@ -27,3 +27,104 @@
   font-size: var(--text-label);
   color: var(--color-accent);
 }
+
+.page-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--size-lg);
+  white-space: pre;
+}
+
+.device-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.device {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  border: var(--stroke-xs) solid var(--color-border);
+  background: var(--color-field);
+}
+
+.device-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.device-name,
+.device-meta {
+  margin: 0;
+}
+
+.device-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  font-weight: 600;
+}
+
+.device-badge {
+  padding: var(--space-xxs) var(--space-xs);
+  border-radius: var(--radius-lg);
+  border: var(--stroke-xs) solid var(--color-accent);
+  color: var(--color-accent);
+  font-size: var(--text-label);
+}
+
+.device-meta {
+  font-size: var(--text-label);
+  color: var(--color-text-secondary);
+}
+
+.dialog-scrim {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-md);
+  background: var(--color-scrim);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+  max-width: 360px;
+  padding: var(--space-lg);
+  border-radius: var(--radius-md);
+  border: var(--stroke-xs) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.dialog-title {
+  font-size: var(--text-headline);
+  font-weight: 600;
+}
+
+.dialog-description {
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}

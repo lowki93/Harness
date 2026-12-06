@@ -309,6 +309,26 @@ describe("SignedInPage", () => {
     expect(screen.getByRole("button", { name: "Change password" })).toHaveAttribute("data-variant", "secondary")
   })
 
+  test("offers Devices as a secondary button right after Change password", () => {
+    stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
+
+    renderAt("/")
+
+    const names = screen.getAllByRole("button").map((button) => button.textContent)
+    expect(names.indexOf("Devices")).toBe(names.indexOf("Change password") + 1)
+    expect(screen.getByRole("button", { name: "Devices" })).toHaveAttribute("data-variant", "secondary")
+  })
+
+  test("opens the Devices page at /account/devices", async () => {
+    stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
+    renderAt("/")
+
+    fireEvent.click(screen.getByRole("button", { name: "Devices" }))
+
+    expect(await screen.findByRole("heading", { name: "Devices" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/devices")
+  })
+
   test("opens the Change password page and Cancel returns to the signed-in page without a request", async () => {
     const fetch = stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
     renderAt("/")

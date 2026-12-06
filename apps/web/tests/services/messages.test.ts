@@ -15,6 +15,10 @@ describe("credentialsMessage", () => {
 })
 
 describe("apiErrorMessage", () => {
+  test("invalid_input on the devices page is the generic message", () => {
+    expect(apiErrorMessage(new HttpError(400, "invalid_input"), "devices")).toBe("Something went wrong, try again later")
+  })
+
   test("invalid_input depends on the context", () => {
     const error = new HttpError(400, "invalid_input")
 
