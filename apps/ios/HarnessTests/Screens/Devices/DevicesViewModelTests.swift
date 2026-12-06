@@ -99,17 +99,17 @@ struct DevicesViewModelTests {
 
             await sut.logOut(other)
 
-            #expect(sut.loggedOutDevice == "Chrome on macOS")
+            #expect(sut.loggedOutDevice == other)
         }
 
-        @MainActor @Test static func givenUnlabelledDevice_whenLogOutSucceeds_thenNamesUnknownDevice() async {
+        @MainActor @Test static func givenUnlabelledDevice_whenLogOutSucceeds_thenKeepsTheDevice() async {
             let repository = UserRepositoryMock(devicesResults: [.success([current, third]), .success([current])])
             let sut = makeSUT(repository)
             await sut.load()
 
             await sut.logOut(third)
 
-            #expect(sut.loggedOutDevice == "Unknown device")
+            #expect(sut.loggedOutDevice == third)
         }
 
         @MainActor @Test static func givenFailure_whenLogOut_thenNoDeviceStatus() async {
@@ -202,5 +202,5 @@ struct DevicesViewModelTests {
 }
 
 @MainActor private func makeSUT(_ repository: UserRepositoryMock = UserRepositoryMock()) -> DevicesViewModel {
-    DevicesViewModel(repository: repository, formatter: DeviceFormatter(locale: Locale(identifier: "en_US")))
+    DevicesViewModel(repository: repository)
 }

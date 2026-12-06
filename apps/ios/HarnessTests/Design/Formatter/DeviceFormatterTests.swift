@@ -28,6 +28,14 @@ struct DeviceFormatterTests {
         #expect(Self.sut("fr_FR").name(of: .fixture(label: nil)) == "Appareil inconnu")
     }
 
+    @Test func givenNilLabel_whenLoggedOut_thenLoggedOutUnknownDevice() {
+        #expect(Self.sut().loggedOut(.fixture(label: nil)) == "Logged out Unknown device.")
+    }
+
+    @Test func givenLabel_whenLoggedOut_thenLoggedOutTheLabel() {
+        #expect(Self.sut().loggedOut(.fixture(label: "Chrome on macOS")) == "Logged out Chrome on macOS.")
+    }
+
     @Test func givenDate_whenSignedIn_thenDayPrecision() {
         // Nov 28, 2026 09:30 UTC
         let device = Device.fixture(signedInAt: Date(timeIntervalSince1970: 1_795_858_200))

@@ -11,8 +11,8 @@ final class DevicesViewModel {
     private(set) var isWorking = false
     /// "Logged out of all other devices.", until the next action.
     private(set) var showsOthersLoggedOut = false
-    /// The name of the device just logged out ("Logged out {device}."), until the next action.
-    private(set) var loggedOutDevice: String?
+    /// The device just logged out, until the next action; the screen words the status.
+    private(set) var loggedOutDevice: Device?
     /// Drives the system alert of "Log out of all other devices".
     var isConfirmingLogOutOthers = false
 
@@ -21,11 +21,9 @@ final class DevicesViewModel {
     var hasOtherDevices: Bool { devices.contains { !$0.isCurrent } }
 
     @ObservationIgnored private let repository: any UserRepository
-    @ObservationIgnored private let formatter: DeviceFormatter
 
-    init(repository: any UserRepository, formatter: DeviceFormatter = DeviceFormatter()) {
+    init(repository: any UserRepository) {
         self.repository = repository
-        self.formatter = formatter
     }
 
     func load() async {
@@ -52,7 +50,7 @@ final class DevicesViewModel {
             return
         }
         await load()
-        if error == nil { loggedOutDevice = formatter.name(of: device) }
+        if error == nil { loggedOutDevice = device }
     }
 
     func requestLogOutOthers() {

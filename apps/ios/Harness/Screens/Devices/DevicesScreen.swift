@@ -32,8 +32,8 @@ struct DevicesScreen: View {
                         .foregroundStyle(.accent)
                 }
 
-                if let name = viewModel.loggedOutDevice {
-                    Text(deviceFormatter.loggedOut(name: name))
+                if let device = viewModel.loggedOutDevice {
+                    Text(deviceFormatter.loggedOut(device))
                         .font(.label)
                         .foregroundStyle(.accent)
                 }
@@ -67,9 +67,9 @@ struct DevicesScreen: View {
                 AccessibilityNotification.Announcement(String(localized: "Logged out of all other devices.")).post()
             }
         }
-        .onChange(of: viewModel.loggedOutDevice) { _, name in
-            if let name {
-                AccessibilityNotification.Announcement(deviceFormatter.loggedOut(name: name)).post()
+        .onChange(of: viewModel.loggedOutDevice) { _, device in
+            if let device {
+                AccessibilityNotification.Announcement(deviceFormatter.loggedOut(device)).post()
             }
         }
     }
