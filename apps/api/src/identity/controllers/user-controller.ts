@@ -1,26 +1,31 @@
 import type { RouteHandler } from "@hono/zod-openapi"
 
+import type { AvatarStorage } from "../../shared/avatar-storage"
 import type { UserProfile } from "../domain/user"
 import type { meRoute, updateProfileRoute } from "../routes/user-routes"
 import type { ProfileService } from "../services/profile-service"
 import type { UserService } from "../services/user-service"
 import type { SessionEnv } from "./session-middleware"
 
-// The avatar URL is built from the key once the photo routes exist (T4); until then it is always null.
-const toResponse = (profile: UserProfile) => ({
+// The avatar URL is the public base URL plus the key; null without a photo or without storage (D30).
+export const toCurrentUserResponse = (profile: UserProfile, avatarStorage: AvatarStorage | undefined) => ({
   email: profile.email,
   username: profile.username,
   fullName: profile.fullName,
-  avatarUrl: null,
+  avatarUrl: profile.avatarKey === null || avatarStorage === undefined ? null : avatarStorage.publicUrl(profile.avatarKey),
 })
 
 export const createUserController = ({
   userService,
   profileService,
+  avatarStorage,
 }: {
   readonly userService: UserService
   readonly profileService: ProfileService
+  readonly avatarStorage: AvatarStorage | undefined
 }) => {
+  const toResponse = (profile: UserProfile) => toCurrentUserResponse(profile, avatarStorage)
+
   const me: RouteHandler<typeof meRoute, SessionEnv> = async (context) => {
     const profile = await userService.currentUser(context.get("session"))
     if (profile === undefined) return context.json({ code: "unauthenticated" } as const, 401)
