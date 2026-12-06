@@ -162,3 +162,10 @@ export const createResetConfirmThrottle = (now: () => Date) =>
 
 export const createResetWrongCodeThrottle = (now: () => Date) =>
   createThrottle({ limit: RESET_WRONG_CODE_LIMIT, windowMs: RESET_WINDOW_MS, now })
+
+// D27: at most 10 upload URLs per user per hour.
+const AVATAR_UPLOAD_LIMIT = 10
+const AVATAR_UPLOAD_WINDOW_MS = 60 * MINUTE_MS
+
+export const createAvatarUploadThrottle = (now: () => Date) =>
+  createThrottle({ limit: AVATAR_UPLOAD_LIMIT, windowMs: AVATAR_UPLOAD_WINDOW_MS, now })

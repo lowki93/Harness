@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi"
 
 import { createAccountController } from "./controllers/account-controller"
+import { createAvatarController } from "./controllers/avatar-controller"
 import { createAuthController } from "./controllers/auth-controller"
 import { createSessionMiddleware, type SessionEnv } from "./controllers/session-middleware"
 import { createSessionController } from "./controllers/session-controller"
@@ -30,9 +31,11 @@ import {
   signUpRoute,
   verifyRoute,
 } from "./routes/auth-routes"
+import { confirmAvatarRoute, removeAvatarRoute, requestAvatarUploadRoute } from "./routes/avatar-routes"
 import { listSessionsRoute, revokeOtherSessionsRoute, revokeSessionRoute } from "./routes/session-routes"
 import { meRoute, updateProfileRoute } from "./routes/user-routes"
 import { createAccountService } from "./services/account-service"
+import { createAvatarService } from "./services/avatar-service"
 import { createPasswordResetService } from "./services/password-reset-service"
 import { createProfileService } from "./services/profile-service"
 import { createSessionService } from "./services/session-service"
@@ -97,7 +100,14 @@ export const registerIdentity = (
   })
   const authController = createAuthController({ userService, sessionService, verification, passwordReset, cookieSecure, clientAddress })
   const profileService = createProfileService({ users: userRepository })
-  const userController = createUserController({ userService, profileService })
+  const userController = createUserController({ userService, profileService, avatarStorage })
+  const avatarService = createAvatarService({
+    users: userRepository,
+    now,
+    ...(avatarStorage === undefined ? {} : { avatarStorage }),
+    ...(background === undefined ? {} : { background }),
+  })
+  const avatarController = createAvatarController({ avatarService, avatarStorage })
   const sessionController = createSessionController(sessionService, cookieSecure)
   const accountService = createAccountService({
     users: userRepository,
@@ -135,6 +145,9 @@ export const registerIdentity = (
   app.openapi(confirmPasswordResetRoute, authController.confirmPasswordReset)
   app.openapi(meRoute, userController.me)
   app.openapi(updateProfileRoute, userController.updateProfile)
+  app.openapi(requestAvatarUploadRoute, avatarController.requestUpload)
+  app.openapi(confirmAvatarRoute, avatarController.confirm)
+  app.openapi(removeAvatarRoute, avatarController.remove)
   app.openapi(listSessionsRoute, sessionController.list)
   app.openapi(revokeSessionRoute, sessionController.revoke)
   app.openapi(revokeOtherSessionsRoute, sessionController.revokeOthers)
