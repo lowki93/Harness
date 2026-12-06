@@ -179,6 +179,19 @@ describe("DevicesPage", () => {
     expect(callsTo(fetch, logOutPath(phone.id), "POST")).toHaveLength(1)
   })
 
+  test("announces the one-device log out and moves focus to the status", async () => {
+    stubApi([thisDevice, phone, oldLaptop])
+    renderAt("/account/devices")
+    await rows()
+
+    logOutButton("Harness app on iPhone").focus()
+    fireEvent.click(logOutButton("Harness app on iPhone"))
+
+    const status = await screen.findByText("Logged out Harness app on iPhone.")
+    expect(status).toHaveAttribute("role", "status")
+    await waitFor(() => expect(status).toHaveFocus())
+  })
+
   test("just refreshes when the session was already gone (204)", async () => {
     const fetch = stubApi([thisDevice, phone], {
       [logOutPath(phone.id)]: () => new Response(null, { status: 204 }),
@@ -262,7 +275,9 @@ describe("DevicesPage", () => {
 
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Log out" }))
 
-    expect(await screen.findByText("Logged out of all other devices.")).toHaveAttribute("role", "status")
+    const status = await screen.findByText("Logged out of all other devices.")
+    expect(status).toHaveAttribute("role", "status")
+    await waitFor(() => expect(status).toHaveFocus())
     await waitFor(async () => expect(await rows()).toHaveLength(1))
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Log out of all other devices" })).not.toBeInTheDocument()

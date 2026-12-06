@@ -73,6 +73,11 @@ a:hover {
   width: 100%;
 }
 
+.dialog-scrim > .dialog {
+  width: 100%;
+  max-width: var(--size-xxxxl);
+}
+
 .app-footer {
   padding-top: var(--space-lg);
 }
@@ -84,7 +89,7 @@ a:hover {
 
   .app-card {
     flex: none;
-    max-width: 400px;
+    max-width: var(--size-xxxxl);
     padding: var(--space-lg);
     border-radius: var(--radius-md);
     border: var(--stroke-xs) solid var(--color-border);

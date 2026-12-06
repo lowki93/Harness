@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { useEffect, useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { ConfirmDialog } from "../components/content/ConfirmDialog"
 import { Button } from "../components/control/Button"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
@@ -58,9 +58,15 @@ export const DevicesPage = () => {
   const [confirming, setConfirming] = useState(false)
   // The live region is always mounted and filled after mount, so screen readers announce the change.
   const [result, setResult] = useState<string>()
+  const statusRef = useRef<HTMLParagraphElement>(null)
+
+  // The control that was focused is gone after a log out: focus the status, a stable target that also reads the result.
+  useEffect(() => {
+    if (result) statusRef.current?.focus()
+  }, [result])
 
   const refetch = () => queryClient.invalidateQueries({ queryKey: sessionsKey })
-  const logOutOne = useMutation({ mutationFn: logOutSession, onSuccess: refetch, onError: dropIfUnauthenticated })
+  const logOutOne = useMutation({ mutationFn: logOutSession, onError: dropIfUnauthenticated })
   const logOutOthers = useMutation({
     mutationFn: logOutOtherSessions,
     onSuccess: () => {
@@ -105,13 +111,18 @@ export const DevicesPage = () => {
               busy={logOutOne.isPending && logOutOne.variables === session.id}
               onLogOut={() => {
                 setResult(undefined)
-                logOutOne.mutate(session.id)
+                logOutOne.mutate(session.id, {
+                  onSuccess: () => {
+                    setResult(`Logged out ${session.label ?? "Unknown device"}.`)
+                    return refetch()
+                  },
+                })
               }}
             />
           ))}
         </ul>
       ) : null}
-      <p className="account-status" role="status">
+      <p ref={statusRef} className="account-status" role="status" tabIndex={-1}>
         {result}
       </p>
       {hasOthers ? (
