@@ -13,6 +13,59 @@ struct UserNetworkServiceTests {
         #expect(await client.endpoints as? [UserEndpoint] == [.me])
     }
 
+    @Test func givenMeFixture_whenProfile_thenReturnsFullProfileFromTheMeRoute() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("me")))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        let profile = try await sut.profile()
+
+        #expect(profile == .fixture())
+        #expect(await client.endpoints as? [UserEndpoint] == [.me])
+    }
+
+    @Test func givenMeFixture_whenUpdateProfile_thenSendsEndpointAndReturnsSavedProfile() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("me")))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+        let username = Username("ada")
+        let fullName = FullName("Ada Lovelace")
+
+        let profile = try await sut.updateProfile(username: username, fullName: fullName)
+
+        #expect(profile == .fixture())
+        #expect(await client.endpoints as? [UserEndpoint] == [.updateProfile(username: username, fullName: fullName)])
+    }
+
+    @Test func givenUsernameTakenFixture_whenUpdateProfile_thenThrowsUsernameTaken() async throws {
+        let code = try JSONDecoder().decode([String: String].self, from: Fixture.data("error-username-taken"))["code"]
+        let client = APIClientMock(result: .failure(.httpStatus(409, code: code)))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.usernameTaken) {
+            _ = try await sut.updateProfile(username: Username("ada"), fullName: nil)
+        }
+    }
+
+    @Test(arguments: [
+        (401, "session_expired", AuthError.sessionExpired),
+        (401, nil, AuthError.signedOut),
+        (400, "invalid_input", AuthError.invalidInput),
+        (500, nil, AuthError.unexpected),
+    ] as [(Int, String?, AuthError)])
+    func givenHTTPFailure_whenProfileCalls_thenMapsToAuthError(status: Int, code: String?, expected: AuthError) async {
+        let client = APIClientMock(result: .failure(.httpStatus(status, code: code)))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: expected) { _ = try await sut.profile() }
+        await #expect(throws: expected) { _ = try await sut.updateProfile(username: nil, fullName: nil) }
+    }
+
+    @Test func givenMalformedBody_whenProfile_thenThrowsUnexpected() async {
+        let client = APIClientMock(result: .success(Data("{}".utf8)))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.unexpected) { _ = try await sut.profile() }
+    }
+
     @Test func givenMalformedBody_whenMe_thenThrowsUnexpected() async {
         let client = APIClientMock(result: .success(Data("{}".utf8)))
         let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())

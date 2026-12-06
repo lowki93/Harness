@@ -71,10 +71,24 @@ struct AuthErrorFormatterTests {
         (.invalidEmail, "Enter a valid email address", "Saisissez une adresse e-mail valide"),
         (.invalidPassword, "Password must be 8 to 128 characters", "Le mot de passe doit contenir de 8 à 128 caractères"),
         (.passwordsDiffer, "Passwords do not match", "Les mots de passe ne correspondent pas"),
+        (.invalidUsername, "3 to 20 characters: a–z, 0–9, - and _", "De 3 à 20 caractères : a–z, 0–9, - et _"),
+        (.invalidFullName, "Up to 50 characters", "50 caractères au maximum"),
     ] as [(CredentialsError, String, String)])
     func givenCredentialsError_whenString_thenReturnsEnglishAndFrenchCopy(error: CredentialsError, en: String, fr: String) {
         #expect(english.string(for: error) == en)
         #expect(french.string(for: error) == fr)
+    }
+
+    @Test(arguments: [
+        (AuthError.usernameTaken, "That username's taken", "Ce nom d'utilisateur est déjà pris"),
+        (.invalidInput, "Check the fields and try again", "Vérifiez les champs et réessayez"),
+        (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),
+        (.transport, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+        (.incorrectCode, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+    ] as [(AuthError, String, String)])
+    func givenAuthErrorInProfile_whenString_thenReturnsEnglishAndFrenchCopy(error: AuthError, en: String, fr: String) {
+        #expect(english.string(for: error, context: .profile) == en)
+        #expect(french.string(for: error, context: .profile) == fr)
     }
 
     @Test(arguments: [

@@ -10,6 +10,11 @@ protocol UserRepository: Sendable {
     /// The session state first, then every change: signed in on save, signed out on clear (D59).
     func sessionStates() async -> AsyncStream<SessionState>
 
+    /// The full profile, for the Signed-in card and the Profile form. A rejected session is ended like on refresh.
+    func profile() async throws(AuthError) -> Profile
+    /// Saves both fields at once; `nil` clears one. The email of the session is unchanged.
+    func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile
+
     /// Records `.passwordChanged` on success. Other sessions of the user are revoked by the API; this one stays.
     func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError)
     /// On success a code went to `newEmail`: it is kept in memory as the pending change, replacing any earlier one (D18).
@@ -58,6 +63,20 @@ actor DefaultUserRepository: UserRepository {
         _ = try await storedSession()
         return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
             try await networkService.me()
+        }
+    }
+
+    func profile() async throws(AuthError) -> Profile {
+        let startedAt = await storage.generation()
+        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.profile()
+        }
+    }
+
+    func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile {
+        let startedAt = await storage.generation()
+        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.updateProfile(username: username, fullName: fullName)
         }
     }
 

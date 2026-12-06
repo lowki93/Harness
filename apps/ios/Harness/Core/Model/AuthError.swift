@@ -10,6 +10,8 @@ enum AuthError: Error, Equatable {
     /// The new email is the one the account already has.
     case emailUnchanged
     case tooManyAttempts
+    /// The username is held by someone else, or reserved (`409`).
+    case usernameTaken
     /// The verification code does not match.
     case incorrectCode
     /// The code is past its 15 minutes or burnt by too many wrong attempts: ask for a new one.

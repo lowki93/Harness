@@ -25,7 +25,7 @@ How the iOS app consumes the design system. Source of truth: [docs/design/README
 
 ## 3) Compose components
 
-- Screens compose `Design/Components`: `BrandHeader`, `Monogram`, `PasswordField`, `ErrorBanner` (form-level, announces itself to VoiceOver), `FieldError`, `FieldHint`, `StartupView`. Screens do not rebuild them.
+- Screens compose `Design/Components`: `BrandHeader`, `Monogram`, `Avatar` (photo in a circle or initials, labelled "Profile photo"), `ProfileCard` (Avatar 56 + full name, @username, email), `PasswordField`, `ErrorBanner` (form-level, announces itself to VoiceOver), `FieldError`, `FieldHint`, `StartupView`. Screens do not rebuild them.
 - Screen-specific text stays in the String Catalog; components take `LocalizedStringKey` for labels and a formatted `String` for error messages (`ios/conventions §6`).
 - Keep accessibility: the password eye button keeps its "Show password" / "Hide password" labels, and `textContentType` stays set on credential fields.
 - Helpers are private extensions, and switches are flat (`ios/conventions §2`).
