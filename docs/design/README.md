@@ -7,7 +7,7 @@ The cross-platform design system of the web, iOS and Android apps: tokens, compo
 | What | Where |
 |---|---|
 | Reference mockup canvas | https://claude.ai/artifact/JCN2fvfmbcPzXh4cfnVVHs |
-| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (19 files) |
+| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (23 files) |
 | Icon master | [icon.svg](icon.svg): dark-tile `H_` monogram, 1024 viewBox, shapes only (no font) |
 
 To change the design, edit the files in `mockups/`, then republish them to the canvas as the canvas's `project/` files (Artifact tool, same URL). Commit the sources with the change.
@@ -31,6 +31,7 @@ Colours (WCAG AA verified, see Contrast):
 | danger | `#F28B82` | `#B3261E` |
 | danger-bg | `#2A1716` | `#FCEBEA` |
 | danger-border | `#5C2B28` | `#F2B8B5` |
+| scrim | `rgba(0,0,0,0.6)` | `rgba(15,26,23,0.4)` |
 
 Type (system sans and system mono only, no downloaded fonts):
 
