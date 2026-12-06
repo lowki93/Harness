@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Harness
 
@@ -90,6 +91,49 @@ struct DevicesViewModelTests {
 
             #expect(sut.error == nil)
         }
+
+        @MainActor @Test static func givenLabelledDevice_whenLogOutSucceeds_thenNamesTheDevice() async {
+            let repository = UserRepositoryMock(devicesResults: [.success([current, other]), .success([current])])
+            let sut = makeSUT(repository)
+            await sut.load()
+
+            await sut.logOut(other)
+
+            #expect(sut.loggedOutDevice == "Chrome on macOS")
+        }
+
+        @MainActor @Test static func givenUnlabelledDevice_whenLogOutSucceeds_thenNamesUnknownDevice() async {
+            let repository = UserRepositoryMock(devicesResults: [.success([current, third]), .success([current])])
+            let sut = makeSUT(repository)
+            await sut.load()
+
+            await sut.logOut(third)
+
+            #expect(sut.loggedOutDevice == "Unknown device")
+        }
+
+        @MainActor @Test static func givenFailure_whenLogOut_thenNoDeviceStatus() async {
+            let repository = UserRepositoryMock(changeResult: .failure(.transport), devicesResults: [.success([current, other])])
+            let sut = makeSUT(repository)
+            await sut.load()
+
+            await sut.logOut(other)
+
+            #expect(sut.loggedOutDevice == nil)
+        }
+
+        @MainActor @Test static func givenDeviceStatus_whenOthersLoggedOut_thenDeviceStatusGoes() async {
+            let repository = UserRepositoryMock(devicesResults: [.success([current, other, third])])
+            let sut = makeSUT(repository)
+            await sut.load()
+            await sut.logOut(other)
+            #expect(sut.loggedOutDevice != nil)
+
+            await sut.confirmLogOutOthers()
+
+            #expect(sut.loggedOutDevice == nil)
+            #expect(sut.showsOthersLoggedOut)
+        }
     }
 
     enum LogOutOthers {
@@ -158,5 +202,5 @@ struct DevicesViewModelTests {
 }
 
 @MainActor private func makeSUT(_ repository: UserRepositoryMock = UserRepositoryMock()) -> DevicesViewModel {
-    DevicesViewModel(repository: repository)
+    DevicesViewModel(repository: repository, formatter: DeviceFormatter(locale: Locale(identifier: "en_US")))
 }
