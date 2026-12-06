@@ -92,6 +92,35 @@ describe("GET /openapi.json", () => {
     )
     expect(Object.keys(document.components.securitySchemes)).toEqual(["bearerAuth", "cookieAuth"])
   })
+
+  const TaggedDocument = z.object({
+    tags: z.array(z.object({ name: z.string(), description: z.string() })),
+    paths: z.record(z.string(), z.record(z.string(), z.object({ tags: z.array(z.string()).optional() }))),
+  })
+
+  test("declares the Health, Auth and Account tags in order, each described", async () => {
+    const response = await healthyApp().request("/openapi.json")
+
+    const document = TaggedDocument.parse(await response.json())
+    expect(document.tags.map((tag) => tag.name)).toEqual(["Health", "Auth", "Account"])
+    for (const tag of document.tags) expect(tag.description.length).toBeGreaterThan(0)
+  })
+
+  test("gives every operation exactly one tag matching its path", async () => {
+    const response = await healthyApp().request("/openapi.json")
+
+    const document = TaggedDocument.parse(await response.json())
+    const tagFor = (path: string) =>
+      path === "/health" ? "Health" : path.startsWith("/v1/auth/") ? "Auth" : "Account"
+    const operations = Object.entries(document.paths).flatMap(([path, methods]) =>
+      Object.values(methods).map((operation) => ({ path, tags: operation.tags })),
+    )
+    expect(operations).toHaveLength(14)
+    for (const { path, tags } of operations) expect(tags).toEqual([tagFor(path)])
+    for (const path of Object.keys(document.paths)) {
+      expect(path === "/health" || path.startsWith("/v1/auth/") || path === "/v1/users/me" || path.startsWith("/v1/users/me/")).toBe(true)
+    }
+  })
 })
 
 describe("API docs access", () => {
