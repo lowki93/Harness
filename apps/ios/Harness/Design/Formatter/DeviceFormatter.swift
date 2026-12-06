@@ -34,8 +34,8 @@ struct DeviceFormatter {
     }
 
     /// "Logged out {device}." once a single log out succeeded.
-    func loggedOut(name: String) -> String {
-        String(format: localized("devices.loggedOutDevice"), locale: locale, name)
+    func loggedOut(_ device: Device) -> String {
+        String(format: localized("devices.loggedOutDevice"), locale: locale, name(of: device))
     }
 
     /// One sentence for the whole row.
