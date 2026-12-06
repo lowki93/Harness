@@ -107,4 +107,16 @@
     <string name="auth_error_username_taken">That username\'s taken</string>
     <string name="auth_error_invalid_username">Username must be %1$d to %2$d characters: a–z, 0–9, - and _</string>
     <string name="auth_error_invalid_full_name">Full name can be up to %1$d characters</string>
+    <string name="profile_change_photo">Change photo</string>
+    <string name="profile_remove_photo">Remove photo</string>
+    <string name="profile_photo_uploading">Uploading photo…</string>
+    <string name="profile_photo_removing">Removing photo…</string>
+    <string name="profile_photo_updated">Photo updated</string>
+    <string name="profile_photo_removed">Photo removed</string>
+    <string name="profile_photo_retry">Try again</string>
+    <string name="profile_photo_error_limits">That photo can\'t be used. Choose a JPEG, PNG, WebP or HEIC photo up to 5 MB.</string>
+    <string name="profile_photo_error_unavailable">Photos are unavailable right now. Try again later.</string>
+    <string name="profile_photo_error_failed">Couldn\'t update your photo. Check your connection and try again.</string>
+    <string name="profile_remove_photo_title">Remove photo?</string>
+    <string name="profile_remove_photo_message">Your profile will show your initials instead.</string>
 </resources>

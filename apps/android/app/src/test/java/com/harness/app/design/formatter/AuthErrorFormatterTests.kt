@@ -16,7 +16,7 @@ class AuthErrorFormatterTests {
 
     private companion object {
         /** Every `AuthError` case: a new one must be added to both context maps. */
-        const val ALL_AUTH_ERRORS = 13
+        const val ALL_AUTH_ERRORS = 16
     }
 
     class LogIn {
@@ -36,6 +36,9 @@ class AuthErrorFormatterTests {
                 AuthError.IncorrectPassword to R.string.auth_error_unexpected,
                 AuthError.EmailUnchanged to R.string.auth_error_unexpected,
                 AuthError.UsernameTaken to R.string.auth_error_unexpected,
+                AuthError.AvatarNotUploaded to R.string.auth_error_unexpected,
+                AuthError.StorageUnavailable to R.string.auth_error_unexpected,
+                AuthError.UnsupportedPhoto to R.string.auth_error_unexpected,
             )
             assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
@@ -69,6 +72,9 @@ class AuthErrorFormatterTests {
                 AuthError.IncorrectPassword to R.string.auth_error_unexpected,
                 AuthError.EmailUnchanged to R.string.auth_error_unexpected,
                 AuthError.UsernameTaken to R.string.auth_error_unexpected,
+                AuthError.AvatarNotUploaded to R.string.auth_error_unexpected,
+                AuthError.StorageUnavailable to R.string.auth_error_unexpected,
+                AuthError.UnsupportedPhoto to R.string.auth_error_unexpected,
             )
             assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
@@ -102,6 +108,9 @@ class AuthErrorFormatterTests {
                 AuthError.IncorrectPassword to R.string.auth_error_unexpected,
                 AuthError.EmailUnchanged to R.string.auth_error_unexpected,
                 AuthError.UsernameTaken to R.string.auth_error_unexpected,
+                AuthError.AvatarNotUploaded to R.string.auth_error_unexpected,
+                AuthError.StorageUnavailable to R.string.auth_error_unexpected,
+                AuthError.UnsupportedPhoto to R.string.auth_error_unexpected,
             )
             assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
@@ -143,6 +152,9 @@ class AuthErrorFormatterTests {
                 AuthError.Unexpected to R.string.auth_error_unexpected,
                 AuthError.EmailUnchanged to R.string.auth_error_unexpected,
                 AuthError.UsernameTaken to R.string.auth_error_unexpected,
+                AuthError.AvatarNotUploaded to R.string.auth_error_unexpected,
+                AuthError.StorageUnavailable to R.string.auth_error_unexpected,
+                AuthError.UnsupportedPhoto to R.string.auth_error_unexpected,
             )
             assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
@@ -211,6 +223,40 @@ class AuthErrorFormatterTests {
                 "signed_in_edit_profile", "profile_title", "profile_back", "profile_username", "profile_username_hint",
                 "profile_full_name", "profile_full_name_hint", "profile_save", "profile_avatar_description",
                 "profile_card_username",
+            )
+            for (folder in listOf("values", "values-fr")) {
+                val xml = java.io.File("src/main/res/$folder/strings.xml").readText()
+                for (name in names) {
+                    assertTrue("$folder is missing $name", xml.contains("name=\"$name\""))
+                }
+            }
+        }
+    }
+
+    class Photo {
+        @Test
+        fun givenEachAuthError_whenFormattingForPhoto_thenUsesItsString() {
+            val expectations = mapOf(
+                AuthError.TooManyAttempts to R.string.auth_error_too_many_attempts,
+                AuthError.UnsupportedPhoto to R.string.profile_photo_error_limits,
+                AuthError.StorageUnavailable to R.string.profile_photo_error_unavailable,
+                AuthError.AvatarNotUploaded to R.string.profile_photo_error_failed,
+                AuthError.Transport to R.string.profile_photo_error_failed,
+                AuthError.Unexpected to R.string.profile_photo_error_failed,
+                AuthError.InvalidInput to R.string.profile_photo_error_failed,
+            )
+            for ((error, id) in expectations) {
+                assertEquals("$error", StringMessage(id), AuthErrorFormatter.message(error, Context.Photo))
+            }
+        }
+
+        @Test
+        fun givenThePhotoStrings_thenBothLanguagesDefineThem() {
+            val names = listOf(
+                "profile_change_photo", "profile_remove_photo", "profile_photo_uploading", "profile_photo_removing",
+                "profile_photo_updated", "profile_photo_removed", "profile_photo_retry", "profile_photo_error_limits",
+                "profile_photo_error_unavailable", "profile_photo_error_failed", "profile_remove_photo_title",
+                "profile_remove_photo_message",
             )
             for (folder in listOf("values", "values-fr")) {
                 val xml = java.io.File("src/main/res/$folder/strings.xml").readText()

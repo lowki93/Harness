@@ -15,6 +15,11 @@ import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
+import com.harness.app.core.services.network.avatar.AvatarUploadService
+import com.harness.app.core.services.network.user.AvatarUploadTicket
+import com.harness.app.core.services.network.user.UserNetworkService
+import com.harness.app.core.services.storage.SessionStorage
+import com.harness.app.mock.services.network.AvatarUploadServiceMock
 import com.harness.app.mock.services.network.UserNetworkServiceMock.Call
 import com.harness.app.mock.services.network.UserNetworkServiceMock
 import com.harness.app.mock.services.storage.SessionStorageMock
@@ -46,6 +51,12 @@ private fun failingActions(error: AuthError) = UserNetworkServiceMock(
     confirmResult = Result.failure(error),
 )
 
+private fun makeRepository(
+    service: UserNetworkService,
+    storage: SessionStorage,
+    uploader: AvatarUploadService = AvatarUploadServiceMock(),
+) = DefaultUserRepository(service, storage, uploader)
+
 private val newPassword = Password.new("new-secret1")!!
 private val newEmail = Email.parse("new@example.com")!!
 private val code = VerificationCode.parse("123456")!!
@@ -61,7 +72,7 @@ class UserRepositoryTests {
             val expected = Profile("ada@example.com", "ada", "Ada Lovelace", null)
             val service = UserNetworkServiceMock(profileResult = Result.success(expected))
 
-            assertEquals(expected, DefaultUserRepository(service, storage).profile())
+            assertEquals(expected, makeRepository(service, storage).profile())
             assertEquals(listOf<Call>(Call.Profile), service.calls)
         }
 
@@ -70,7 +81,7 @@ class UserRepositoryTests {
             val saved = Profile("ada@example.com", "ada", "Ada Lovelace", null)
             val service = UserNetworkServiceMock(updateProfileResult = Result.success(saved))
 
-            val profile = DefaultUserRepository(service, storage).updateProfile(Username.parse("ada"), FullName.parse("Ada Lovelace"))
+            val profile = makeRepository(service, storage).updateProfile(Username.parse("ada"), FullName.parse("Ada Lovelace"))
 
             assertEquals(saved, profile)
             assertEquals(listOf<Call>(Call.UpdateProfile("ada", "Ada Lovelace")), service.calls)
@@ -80,7 +91,7 @@ class UserRepositoryTests {
         fun givenUsernameTaken_whenUpdatingTheProfile_thenThrowsItAndKeepsTheSession() = runTest {
             val service = UserNetworkServiceMock(updateProfileResult = Result.failure(AuthError.UsernameTaken))
 
-            val error = runCatching { DefaultUserRepository(service, storage).updateProfile(Username.parse("admin"), null) }.exceptionOrNull()
+            val error = runCatching { makeRepository(service, storage).updateProfile(Username.parse("admin"), null) }.exceptionOrNull()
 
             assertEquals(AuthError.UsernameTaken, error)
             assertEquals(storedSession, storage.load())
@@ -88,7 +99,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenAnExpiredSession_whenReadingTheProfile_thenClearsTheSessionAndRecordsWhy() = runTest {
-            val repository = DefaultUserRepository(UserNetworkServiceMock(profileResult = Result.failure(AuthError.SessionExpired)), storage)
+            val repository = makeRepository(UserNetworkServiceMock(profileResult = Result.failure(AuthError.SessionExpired)), storage)
 
             val error = runCatching { repository.profile() }.exceptionOrNull()
 
@@ -99,7 +110,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenARejectedSession_whenUpdatingTheProfile_thenClearsTheSessionSilently() = runTest {
-            val repository = DefaultUserRepository(UserNetworkServiceMock(updateProfileResult = Result.failure(AuthError.SignedOut)), storage)
+            val repository = makeRepository(UserNetworkServiceMock(updateProfileResult = Result.failure(AuthError.SignedOut)), storage)
 
             runCatching { repository.updateProfile(null, null) }
 
@@ -109,10 +120,138 @@ class UserRepositoryTests {
 
         @Test
         fun givenATransportError_whenReadingTheProfile_thenKeepsTheSession() = runTest {
-            val repository = DefaultUserRepository(UserNetworkServiceMock(profileResult = Result.failure(AuthError.Transport)), storage)
+            val repository = makeRepository(UserNetworkServiceMock(profileResult = Result.failure(AuthError.Transport)), storage)
 
             runCatching { repository.profile() }
 
+            assertEquals(storedSession, storage.load())
+        }
+    }
+
+    class Photo {
+        private val storage = SessionStorageMock(storedSession)
+        private val jpeg = byteArrayOf(9, 8, 7)
+        private val ticket = AvatarUploadTicket("https://r2.example.com/put?sig=1", "avatars/usr_1/a.jpg")
+        private val confirmed = Profile("ada@example.com", avatarUrl = "https://media.example.com/avatars/usr_1/a.jpg")
+
+        @Test
+        fun givenAJpeg_whenUploading_thenRequestsAnUploadPutsTheBytesThenConfirmsTheKey() = runTest {
+            val service = UserNetworkServiceMock(avatarTicketResult = Result.success(ticket), confirmAvatarResult = Result.success(confirmed))
+            val uploader = AvatarUploadServiceMock()
+
+            val profile = makeRepository(service, storage, uploader).uploadAvatar(jpeg)
+
+            assertEquals(confirmed, profile)
+            assertEquals(listOf<Call>(Call.RequestAvatarUpload("image/jpeg", 3), Call.ConfirmAvatar("avatars/usr_1/a.jpg")), service.calls)
+            val upload = uploader.uploads.single()
+            assertEquals(ticket.uploadUrl, upload.uploadUrl)
+            assertEquals("image/jpeg", upload.contentType)
+            assertEquals(jpeg.toList(), upload.bytes.toList())
+        }
+
+        @Test
+        fun givenTheStoragePutFails_whenUploading_thenNeverConfirmsAndThrowsTheFailure() = runTest {
+            val service = UserNetworkServiceMock(avatarTicketResult = Result.success(ticket))
+            val uploader = AvatarUploadServiceMock(Result.failure(AuthError.Transport))
+
+            val error = runCatching { makeRepository(service, storage, uploader).uploadAvatar(jpeg) }.exceptionOrNull()
+
+            assertEquals(AuthError.Transport, error)
+            assertEquals(listOf<Call>(Call.RequestAvatarUpload("image/jpeg", 3)), service.calls)
+        }
+
+        @Test
+        fun givenTheUploadRequestIsThrottled_whenUploading_thenNothingIsPutOrConfirmed() = runTest {
+            val service = UserNetworkServiceMock(avatarTicketResult = Result.failure(AuthError.TooManyAttempts))
+            val uploader = AvatarUploadServiceMock()
+
+            val error = runCatching { makeRepository(service, storage, uploader).uploadAvatar(jpeg) }.exceptionOrNull()
+
+            assertEquals(AuthError.TooManyAttempts, error)
+            assertTrue(uploader.uploads.isEmpty())
+            assertEquals(1, service.calls.size)
+        }
+
+        @Test
+        fun givenTheConfirmIsRefused_whenUploading_thenThrowsItAndKeepsTheSession() = runTest {
+            val service = UserNetworkServiceMock(
+                avatarTicketResult = Result.success(ticket),
+                confirmAvatarResult = Result.failure(AuthError.AvatarNotUploaded),
+            )
+
+            val error = runCatching { makeRepository(service, storage).uploadAvatar(jpeg) }.exceptionOrNull()
+
+            assertEquals(AuthError.AvatarNotUploaded, error)
+            assertEquals(storedSession, storage.load())
+        }
+
+        @Test
+        fun givenMoreThan5Megabytes_whenUploading_thenThrowsUnsupportedPhotoAndSendsNothing() = runTest {
+            val service = UserNetworkServiceMock()
+            val uploader = AvatarUploadServiceMock()
+
+            val error = runCatching { makeRepository(service, storage, uploader).uploadAvatar(ByteArray(5 * 1024 * 1024 + 1)) }.exceptionOrNull()
+
+            assertEquals(AuthError.UnsupportedPhoto, error)
+            assertTrue(service.calls.isEmpty())
+            assertTrue(uploader.uploads.isEmpty())
+        }
+
+        @Test
+        fun givenEmptyBytes_whenUploading_thenThrowsUnsupportedPhotoAndSendsNothing() = runTest {
+            val service = UserNetworkServiceMock()
+
+            val error = runCatching { makeRepository(service, storage).uploadAvatar(ByteArray(0)) }.exceptionOrNull()
+
+            assertEquals(AuthError.UnsupportedPhoto, error)
+            assertTrue(service.calls.isEmpty())
+        }
+
+        @Test
+        fun givenExactly5Megabytes_whenUploading_thenItIsAccepted() = runTest {
+            val service = UserNetworkServiceMock(avatarTicketResult = Result.success(ticket))
+
+            makeRepository(service, storage).uploadAvatar(ByteArray(5 * 1024 * 1024))
+
+            assertEquals(Call.RequestAvatarUpload("image/jpeg", 5 * 1024 * 1024), service.calls.first())
+        }
+
+        @Test
+        fun givenAnExpiredSession_whenUploading_thenClearsTheSessionAndRecordsWhy() = runTest {
+            val repository = makeRepository(UserNetworkServiceMock(avatarTicketResult = Result.failure(AuthError.SessionExpired)), storage)
+
+            runCatching { repository.uploadAvatar(jpeg) }
+
+            assertNull(storage.load())
+            assertEquals(SignOutReason.SessionExpired, repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenAPhoto_whenRemovingIt_thenAsksTheNetworkService() = runTest {
+            val service = UserNetworkServiceMock()
+
+            makeRepository(service, storage).removeAvatar()
+
+            assertEquals(listOf<Call>(Call.RemoveAvatar), service.calls)
+        }
+
+        @Test
+        fun givenARejectedSession_whenRemovingThePhoto_thenClearsTheSessionSilently() = runTest {
+            val repository = makeRepository(UserNetworkServiceMock(removeAvatarResult = Result.failure(AuthError.SignedOut)), storage)
+
+            runCatching { repository.removeAvatar() }
+
+            assertNull(storage.load())
+            assertNull(repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenARemoveFailure_whenRemovingThePhoto_thenThrowsItAndKeepsTheSession() = runTest {
+            val repository = makeRepository(UserNetworkServiceMock(removeAvatarResult = Result.failure(AuthError.StorageUnavailable)), storage)
+
+            val error = runCatching { repository.removeAvatar() }.exceptionOrNull()
+
+            assertEquals(AuthError.StorageUnavailable, error)
             assertEquals(storedSession, storage.load())
         }
     }
@@ -122,7 +261,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenValidSession_whenRefreshing_thenReturnsTheUserAndKeepsTheSession() = runTest {
-            val user = DefaultUserRepository(UserNetworkServiceMock(), storage).refreshCurrentUser()
+            val user = makeRepository(UserNetworkServiceMock(), storage).refreshCurrentUser()
 
             assertEquals(User("ada@example.com"), user)
             assertEquals(storedSession, storage.session)
@@ -130,7 +269,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenSessionExpired_whenRefreshing_thenThrowsExpiredAndClears() = runTest {
-            val error = runCatching { DefaultUserRepository(failing(AuthError.SessionExpired), storage).refreshCurrentUser() }
+            val error = runCatching { makeRepository(failing(AuthError.SessionExpired), storage).refreshCurrentUser() }
                 .exceptionOrNull()
 
             assertEquals(AuthError.SessionExpired, error)
@@ -139,7 +278,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenOtherUnauthorized_whenRefreshing_thenThrowsSignedOutAndClears() = runTest {
-            val error = runCatching { DefaultUserRepository(failing(AuthError.SignedOut), storage).refreshCurrentUser() }
+            val error = runCatching { makeRepository(failing(AuthError.SignedOut), storage).refreshCurrentUser() }
                 .exceptionOrNull()
 
             assertEquals(AuthError.SignedOut, error)
@@ -148,7 +287,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenTransportError_whenRefreshing_thenThrowsTransportAndKeepsTheSession() = runTest {
-            val error = runCatching { DefaultUserRepository(failing(AuthError.Transport), storage).refreshCurrentUser() }
+            val error = runCatching { makeRepository(failing(AuthError.Transport), storage).refreshCurrentUser() }
                 .exceptionOrNull()
 
             assertEquals(AuthError.Transport, error)
@@ -160,7 +299,7 @@ class UserRepositoryTests {
             storage.loadError = IOException("unreadable")
             val network = UserNetworkServiceMock()
 
-            val error = runCatching { DefaultUserRepository(network, storage).refreshCurrentUser() }.exceptionOrNull()
+            val error = runCatching { makeRepository(network, storage).refreshCurrentUser() }.exceptionOrNull()
 
             assertEquals(AuthError.Transport, error)
             assertEquals(0, network.callCount)
@@ -171,7 +310,7 @@ class UserRepositoryTests {
         fun givenNoSession_whenRefreshing_thenThrowsSignedOutWithoutCall() = runTest {
             val network = UserNetworkServiceMock()
 
-            val error = runCatching { DefaultUserRepository(network, SessionStorageMock()).refreshCurrentUser() }
+            val error = runCatching { makeRepository(network, SessionStorageMock()).refreshCurrentUser() }
                 .exceptionOrNull()
 
             assertEquals(AuthError.SignedOut, error)
@@ -181,7 +320,7 @@ class UserRepositoryTests {
         @Test
         fun givenLogOutAndLogInDuringRefresh_whenALateExpiredArrives_thenTheNewerSessionIsKept() = runTest {
             val network = failing(AuthError.SessionExpired).apply { gate = CompletableDeferred() }
-            val repository = DefaultUserRepository(network, storage)
+            val repository = makeRepository(network, storage)
             val newer = Session("tok_newer", "bob@example.com")
             val refresh = async { runCatching { repository.refreshCurrentUser() } }
             runCurrent()
@@ -201,7 +340,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenSessionExpired_whenConsuming_thenReturnsExpiredOnceThenNull() = runTest {
-            val repository = DefaultUserRepository(failing(AuthError.SessionExpired), storage)
+            val repository = makeRepository(failing(AuthError.SessionExpired), storage)
             runCatching { repository.refreshCurrentUser() }
 
             assertEquals(SignOutReason.SessionExpired, repository.consumeSignOutReason())
@@ -210,7 +349,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenSilentSignOut_whenConsuming_thenNull() = runTest {
-            val repository = DefaultUserRepository(failing(AuthError.SignedOut), storage)
+            val repository = makeRepository(failing(AuthError.SignedOut), storage)
             runCatching { repository.refreshCurrentUser() }
 
             assertNull(repository.consumeSignOutReason())
@@ -218,7 +357,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenTransportError_whenConsuming_thenNull() = runTest {
-            val repository = DefaultUserRepository(failing(AuthError.Transport), storage)
+            val repository = makeRepository(failing(AuthError.Transport), storage)
             runCatching { repository.refreshCurrentUser() }
 
             assertNull(repository.consumeSignOutReason())
@@ -226,12 +365,12 @@ class UserRepositoryTests {
 
         @Test
         fun givenNothingRefreshed_whenConsuming_thenNull() = runTest {
-            assertNull(DefaultUserRepository(UserNetworkServiceMock(), storage).consumeSignOutReason())
+            assertNull(makeRepository(UserNetworkServiceMock(), storage).consumeSignOutReason())
         }
 
         @Test
         fun givenSessionExpired_whenTheSignedOutStateIsPublished_thenTheReasonIsAlreadyRecorded() = runTest {
-            val repository = DefaultUserRepository(failing(AuthError.SessionExpired), storage)
+            val repository = makeRepository(failing(AuthError.SessionExpired), storage)
             val reason = CompletableDeferred<SignOutReason?>()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 repository.sessionStates().filter { it == SessionState.SignedOut }.first()
@@ -247,14 +386,14 @@ class UserRepositoryTests {
     class States {
         @Test
         fun givenStoredSession_whenReadingStates_thenSignedInWithTheStoredUser() = runTest {
-            val repository = DefaultUserRepository(UserNetworkServiceMock(), SessionStorageMock(storedSession))
+            val repository = makeRepository(UserNetworkServiceMock(), SessionStorageMock(storedSession))
 
             assertEquals(SessionState.SignedIn(User("ada@example.com")), repository.sessionStates().value)
         }
     }
 
     class LaunchCheck {
-        private val repository = DefaultUserRepository(UserNetworkServiceMock(), SessionStorageMock(storedSession))
+        private val repository = makeRepository(UserNetworkServiceMock(), SessionStorageMock(storedSession))
 
         @Test
         fun givenFreshProcess_whenClaimingTheLaunchCheck_thenTrue() = runTest {
@@ -272,7 +411,7 @@ class UserRepositoryTests {
     class ChangePassword {
         private val storage = SessionStorageMock(storedSession)
         private val network = UserNetworkServiceMock()
-        private val repository = DefaultUserRepository(network, storage)
+        private val repository = makeRepository(network, storage)
 
         @Test
         fun givenSuccess_whenChangingThePassword_thenSendsItAndRecordsTheStatusOnce() = runTest {
@@ -285,7 +424,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenIncorrectPassword_whenChangingThePassword_thenThrowsAndRecordsNoStatus() = runTest {
-            val repository = DefaultUserRepository(failingActions(AuthError.IncorrectPassword), storage)
+            val repository = makeRepository(failingActions(AuthError.IncorrectPassword), storage)
 
             val error = runCatching { repository.changePassword("wrong", newPassword) }.exceptionOrNull()
 
@@ -296,7 +435,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenTransportError_whenChangingThePassword_thenKeepsTheSession() = runTest {
-            val repository = DefaultUserRepository(failingActions(AuthError.Transport), storage)
+            val repository = makeRepository(failingActions(AuthError.Transport), storage)
 
             val error = runCatching { repository.changePassword("old-secret1", newPassword) }.exceptionOrNull()
 
@@ -311,7 +450,7 @@ class UserRepositoryTests {
         @Test
         fun givenSuccess_whenDeletingTheUser_thenSendsThePasswordClearsTheSessionAndRecordsTheReason() = runTest {
             val network = UserNetworkServiceMock()
-            val repository = DefaultUserRepository(network, storage)
+            val repository = makeRepository(network, storage)
 
             repository.deleteUser("old-secret1")
 
@@ -323,7 +462,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenSuccess_whenTheSignedOutStateIsPublished_thenTheReasonIsAlreadyRecorded() = runTest {
-            val repository = DefaultUserRepository(UserNetworkServiceMock(), storage)
+            val repository = makeRepository(UserNetworkServiceMock(), storage)
             val reason = CompletableDeferred<SignOutReason?>()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 repository.sessionStates().filter { it == SessionState.SignedOut }.first()
@@ -338,7 +477,7 @@ class UserRepositoryTests {
         @Test
         fun givenIncorrectPasswordOrTransportOrTooManyAttempts_whenDeletingTheUser_thenThrowsAndKeepsTheSession() = runTest {
             for (failure in listOf(AuthError.IncorrectPassword, AuthError.Transport, AuthError.TooManyAttempts)) {
-                val repository = DefaultUserRepository(failingActions(failure), storage)
+                val repository = makeRepository(failingActions(failure), storage)
 
                 val error = runCatching { repository.deleteUser("old-secret1") }.exceptionOrNull()
 
@@ -350,7 +489,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenSessionExpired_whenDeletingTheUser_thenEndsTheSessionAsExpired() = runTest {
-            val repository = DefaultUserRepository(failingActions(AuthError.SessionExpired), storage)
+            val repository = makeRepository(failingActions(AuthError.SessionExpired), storage)
 
             val error = runCatching { repository.deleteUser("old-secret1") }.exceptionOrNull()
 
@@ -361,7 +500,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenSignedOut_whenDeletingTheUser_thenEndsTheSessionSilently() = runTest {
-            val repository = DefaultUserRepository(failingActions(AuthError.SignedOut), storage)
+            val repository = makeRepository(failingActions(AuthError.SignedOut), storage)
 
             runCatching { repository.deleteUser("old-secret1") }
 
@@ -372,7 +511,7 @@ class UserRepositoryTests {
         @Test
         fun givenASessionReplacedMeanwhile_whenTheDeletionAnswersLate_thenTheNewerSessionIsKept() = runTest {
             val network = UserNetworkServiceMock().apply { gate = CompletableDeferred() }
-            val repository = DefaultUserRepository(network, storage)
+            val repository = makeRepository(network, storage)
             val newer = Session("tok_newer", "bob@example.com")
             val deletion = async { runCatching { repository.deleteUser("old-secret1") } }
             runCurrent()
@@ -390,7 +529,7 @@ class UserRepositoryTests {
     class PendingEmailChange {
         private val storage = SessionStorageMock(storedSession)
         private val network = UserNetworkServiceMock()
-        private val repository = DefaultUserRepository(network, storage)
+        private val repository = makeRepository(network, storage)
 
         @Test
         fun givenNewRepository_thenThereIsNoPendingChange() {
@@ -416,7 +555,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenAFailedRequest_whenRequestingAChange_thenNothingIsPending() = runTest {
-            val repository = DefaultUserRepository(failingActions(AuthError.EmailTaken), storage)
+            val repository = makeRepository(failingActions(AuthError.EmailTaken), storage)
 
             val error = runCatching { repository.requestEmailChange(newEmail, "old-secret1") }.exceptionOrNull()
 
@@ -448,7 +587,7 @@ class UserRepositoryTests {
     class ConfirmEmailChange {
         private val storage = SessionStorageMock(storedSession)
         private val network = UserNetworkServiceMock()
-        private val repository = DefaultUserRepository(network, storage)
+        private val repository = makeRepository(network, storage)
 
         @Test
         fun givenARightCode_whenConfirming_thenSavesTheSameTokenWithTheNewEmail() = runTest {
@@ -483,7 +622,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenAWrongCode_whenConfirming_thenKeepsEverythingAsIs() = runTest {
-            val repository = DefaultUserRepository(UserNetworkServiceMock(confirmResult = Result.failure(AuthError.IncorrectCode)), storage)
+            val repository = makeRepository(UserNetworkServiceMock(confirmResult = Result.failure(AuthError.IncorrectCode)), storage)
             repository.requestEmailChange(newEmail, "old-secret1")
 
             val error = runCatching { repository.confirmEmailChange(code) }.exceptionOrNull()
@@ -497,7 +636,7 @@ class UserRepositoryTests {
         @Test
         fun givenASessionReplacedMeanwhile_whenAConfirmArrivesLate_thenTheNewerSessionIsKept() = runTest {
             val network = UserNetworkServiceMock().apply { gate = CompletableDeferred() }
-            val repository = DefaultUserRepository(network, storage)
+            val repository = makeRepository(network, storage)
             val newer = Session("tok_newer", "bob@example.com")
             val confirm = async { runCatching { repository.confirmEmailChange(code) } }
             runCurrent()
@@ -525,7 +664,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenSessionExpired_whenAnActionRuns_thenClearsTheSessionAndRecordsTheReason() = runTest {
-            val repository = DefaultUserRepository(failingActions(AuthError.SessionExpired), storage)
+            val repository = makeRepository(failingActions(AuthError.SessionExpired), storage)
 
             val error = runCatching { repository.changePassword("old-secret1", newPassword) }.exceptionOrNull()
 
@@ -536,14 +675,14 @@ class UserRepositoryTests {
 
         @Test
         fun givenSessionExpired_whenEachActionRuns_thenEachThrowsExpired() = runTest {
-            val repository = DefaultUserRepository(failingActions(AuthError.SessionExpired), storage)
+            val repository = makeRepository(failingActions(AuthError.SessionExpired), storage)
 
             assertEquals(List(5) { AuthError.SessionExpired }, repository.everyAction())
         }
 
         @Test
         fun givenSignedOut_whenAnActionRuns_thenClearsTheSessionWithoutAReason() = runTest {
-            val repository = DefaultUserRepository(failingActions(AuthError.SignedOut), storage)
+            val repository = makeRepository(failingActions(AuthError.SignedOut), storage)
 
             val error = runCatching { repository.changePassword("old-secret1", newPassword) }.exceptionOrNull()
 
@@ -554,7 +693,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenAPendingChange_whenTheSessionEnds_thenThePendingChangeIsDropped() = runTest {
-            val repository = DefaultUserRepository(
+            val repository = makeRepository(
                 UserNetworkServiceMock(actionResult = Result.success(Unit), confirmResult = Result.failure(AuthError.SignedOut)),
                 storage,
             )
@@ -572,7 +711,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenSuccess_whenListingDevices_thenReturnsThemAndKeepsTheSession() = runTest {
-            val repository = DefaultUserRepository(UserNetworkServiceMock(devicesResult = Result.success(devices)), storage)
+            val repository = makeRepository(UserNetworkServiceMock(devicesResult = Result.success(devices)), storage)
 
             assertEquals(devices, repository.devices())
             assertEquals(storedSession, storage.session)
@@ -581,7 +720,7 @@ class UserRepositoryTests {
         @Test
         fun givenSuccess_whenLoggingOutDevices_thenSendsEachCallAndKeepsTheSession() = runTest {
             val network = UserNetworkServiceMock()
-            val repository = DefaultUserRepository(network, storage)
+            val repository = makeRepository(network, storage)
 
             repository.logOutDevice("ses_other")
             repository.logOutOtherDevices()
@@ -603,7 +742,7 @@ class UserRepositoryTests {
                     actionResult = Result.failure(AuthError.SessionExpired),
                     devicesResult = Result.failure(AuthError.SessionExpired),
                 )
-                val repository = DefaultUserRepository(network, storage)
+                val repository = makeRepository(network, storage)
 
                 val error = runCatching { call(repository) }.exceptionOrNull()
 
@@ -619,7 +758,7 @@ class UserRepositoryTests {
                 actionResult = Result.failure(AuthError.SignedOut),
                 devicesResult = Result.failure(AuthError.SignedOut),
             )
-            val repository = DefaultUserRepository(network, storage)
+            val repository = makeRepository(network, storage)
 
             val error = runCatching { repository.devices() }.exceptionOrNull()
 
@@ -635,7 +774,7 @@ class UserRepositoryTests {
                     actionResult = Result.failure(failure),
                     devicesResult = Result.failure(failure),
                 )
-                val repository = DefaultUserRepository(network, storage)
+                val repository = makeRepository(network, storage)
 
                 assertEquals(failure, runCatching { repository.devices() }.exceptionOrNull())
                 assertEquals(failure, runCatching { repository.logOutDevice("ses_other") }.exceptionOrNull())

@@ -8,6 +8,7 @@ import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
+import com.harness.app.core.services.network.user.AvatarUploadTicket
 import com.harness.app.core.services.network.user.UserNetworkService
 import kotlinx.coroutines.CompletableDeferred
 
@@ -15,6 +16,7 @@ import kotlinx.coroutines.CompletableDeferred
  * Replays a fixed result and counts calls; [gate] holds the call in flight until completed.
  * [result] answers `me`; [actionResult] answers the change password, request and resend actions;
  * [profileResult] answers `profile`, [updateProfileResult] `updateProfile`;
+ * [avatarTicketResult] answers an upload request, [confirmAvatarResult] a photo confirm and [removeAvatarResult] a photo removal;
  * [confirmResult] answers a confirm; [devicesResult] answers the device list, [actionResult] the device log outs. Every call is recorded in [calls].
  */
 internal class UserNetworkServiceMock(
@@ -24,6 +26,9 @@ internal class UserNetworkServiceMock(
     private val devicesResult: Result<List<Device>> = Result.success(emptyList()),
     private val profileResult: Result<Profile> = Result.success(Profile("ada@example.com")),
     private val updateProfileResult: Result<Profile> = Result.success(Profile("ada@example.com")),
+    private val avatarTicketResult: Result<AvatarUploadTicket> = Result.success(AvatarUploadTicket("https://r2.example.com/put", "avatars/usr_1/a.jpg")),
+    private val confirmAvatarResult: Result<Profile> = Result.success(Profile("ada@example.com", avatarUrl = "https://media.example.com/avatars/usr_1/a.jpg")),
+    private val removeAvatarResult: Result<Unit> = Result.success(Unit),
 ) : UserNetworkService {
     private val recordedCalls = mutableListOf<Call>()
     val calls: List<Call> get() = recordedCalls
@@ -39,6 +44,9 @@ internal class UserNetworkServiceMock(
         data class DeleteUser(val currentPassword: String) : Call
         data object Profile : Call
         data class UpdateProfile(val username: String?, val fullName: String?) : Call
+        data class RequestAvatarUpload(val contentType: String, val contentLength: Int) : Call
+        data class ConfirmAvatar(val key: String) : Call
+        data object RemoveAvatar : Call
         data object Devices : Call
         data class LogOutDevice(val id: String) : Call
         data object LogOutOtherDevices : Call
@@ -60,6 +68,24 @@ internal class UserNetworkServiceMock(
         recordedCalls += Call.UpdateProfile(username?.value, fullName?.value)
         gate?.await()
         return updateProfileResult.getOrThrow()
+    }
+
+    override suspend fun requestAvatarUpload(contentType: String, contentLength: Int): AvatarUploadTicket {
+        recordedCalls += Call.RequestAvatarUpload(contentType, contentLength)
+        gate?.await()
+        return avatarTicketResult.getOrThrow()
+    }
+
+    override suspend fun confirmAvatar(key: String): Profile {
+        recordedCalls += Call.ConfirmAvatar(key)
+        gate?.await()
+        return confirmAvatarResult.getOrThrow()
+    }
+
+    override suspend fun removeAvatar() {
+        recordedCalls += Call.RemoveAvatar
+        gate?.await()
+        removeAvatarResult.getOrThrow()
     }
 
     override suspend fun changePassword(currentPassword: String, newPassword: Password) {

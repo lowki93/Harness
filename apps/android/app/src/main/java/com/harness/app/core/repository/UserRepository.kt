@@ -13,6 +13,7 @@ import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
+import com.harness.app.core.services.network.avatar.AvatarUploadService
 import com.harness.app.core.services.network.user.UserNetworkService
 import com.harness.app.core.services.storage.SessionStorage
 import java.util.concurrent.atomic.AtomicBoolean
@@ -42,6 +43,16 @@ internal interface UserRepository {
 
     /** Saves both fields at once, a `null` clearing it. Throws [AuthError.UsernameTaken] for a taken or reserved username. */
     suspend fun updateProfile(username: Username?, fullName: FullName?): Profile
+
+    /**
+     * Uploads [jpeg] as the new avatar: presign, PUT to storage, then confirm (D18). The profile it returns is the
+     * only point where the avatar changes, so a failure at any step leaves the old one. Throws [AuthError] only:
+     * [AuthError.UnsupportedPhoto] over 5 MB, [AuthError.TooManyAttempts] past 10 an hour.
+     */
+    suspend fun uploadAvatar(jpeg: ByteArray): Profile
+
+    /** Clears the avatar; the profile then shows initials. Throws [AuthError] only. */
+    suspend fun removeAvatar()
 
     /** Why the last refresh ended the session, once: the next call returns `null` (D58). */
     suspend fun consumeSignOutReason(): SignOutReason?
@@ -96,6 +107,7 @@ internal interface UserRepository {
 internal class DefaultUserRepository(
     private val networkService: UserNetworkService,
     private val storage: SessionStorage,
+    private val avatarUploader: AvatarUploadService,
 ) : UserRepository {
 
     /** Guards [signOutReason], so Log in reads it only once a refresh that ends the session has settled. */
@@ -145,6 +157,17 @@ internal class DefaultUserRepository(
 
     override suspend fun updateProfile(username: Username?, fullName: FullName?): Profile =
         guarded { networkService.updateProfile(username, fullName) }
+
+    override suspend fun uploadAvatar(jpeg: ByteArray): Profile {
+        if (jpeg.isEmpty() || jpeg.size > AVATAR_MAX_BYTES) throw AuthError.UnsupportedPhoto
+        return guarded {
+            val ticket = networkService.requestAvatarUpload(AVATAR_CONTENT_TYPE, jpeg.size)
+            avatarUploader.put(ticket.uploadUrl, AVATAR_CONTENT_TYPE, jpeg)
+            networkService.confirmAvatar(ticket.key)
+        }
+    }
+
+    override suspend fun removeAvatar() = guarded { networkService.removeAvatar() }
 
     override suspend fun claimLaunchCheck(): Boolean = !isLaunchClaimed.getAndSet(true)
 
@@ -237,3 +260,6 @@ internal class DefaultUserRepository(
         }
     }
 }
+
+private const val AVATAR_CONTENT_TYPE = "image/jpeg"
+private const val AVATAR_MAX_BYTES = 5 * 1024 * 1024

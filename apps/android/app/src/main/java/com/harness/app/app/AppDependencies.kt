@@ -16,7 +16,11 @@ import com.harness.app.core.services.network.ApiConfiguration
 import com.harness.app.core.services.network.DefaultApiClient
 import com.harness.app.core.services.network.HttpSession
 import com.harness.app.core.services.network.UrlConnectionHttpSession
+import com.harness.app.core.services.image.AndroidAvatarImageProcessor
+import com.harness.app.core.services.image.AvatarImageProcessor
 import com.harness.app.core.services.network.auth.AuthNetworkService
+import com.harness.app.core.services.network.avatar.AvatarUploadService
+import com.harness.app.core.services.network.avatar.DefaultAvatarUploadService
 import com.harness.app.core.services.network.auth.DefaultAuthNetworkService
 import com.harness.app.core.services.network.user.DefaultUserNetworkService
 import com.harness.app.core.services.network.user.UserNetworkService
@@ -84,7 +88,7 @@ internal class AppDependencies(context: Context) {
 
     /** One of each repository: the user repository holds the in-memory sign-out reason (D58). */
     private val authRepository by lazy { DefaultAuthRepository(makeAuthNetworkService(), sessionStorage) }
-    private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), sessionStorage) }
+    private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), sessionStorage, makeAvatarUploadService()) }
 
     // ViewModels
 
@@ -110,7 +114,7 @@ internal class AppDependencies(context: Context) {
         SignedInViewModel(user, makeAuthRepository(), makeUserRepository(), navigator)
 
     fun makeProfileViewModel(navigator: Navigator<AppRoute>): ProfileViewModel =
-        ProfileViewModel(makeUserRepository(), navigator)
+        ProfileViewModel(makeUserRepository(), makeAvatarImageProcessor(), navigator)
 
     fun makeChangePasswordViewModel(navigator: Navigator<AppRoute>): ChangePasswordViewModel =
         ChangePasswordViewModel(makeUserRepository(), navigator)
@@ -138,6 +142,10 @@ internal class AppDependencies(context: Context) {
     fun makeAuthNetworkService(): AuthNetworkService = DefaultAuthNetworkService(makeApiClient(), makeJson())
 
     fun makeUserNetworkService(): UserNetworkService = DefaultUserNetworkService(makeApiClient(), makeJson())
+
+    fun makeAvatarUploadService(): AvatarUploadService = DefaultAvatarUploadService(httpSession)
+
+    fun makeAvatarImageProcessor(): AvatarImageProcessor = AndroidAvatarImageProcessor(applicationContext, ioDispatcher)
 
     // Network
 

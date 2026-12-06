@@ -22,6 +22,15 @@ internal sealed class AuthError : Exception() {
     /** The username is held by someone else or reserved; the API answers both the same way (D11, AC4). */
     data object UsernameTaken : AuthError()
 
+    /** The server could not find the uploaded photo, or it is not an accepted one: the upload failed (AC19). */
+    data object AvatarNotUploaded : AuthError()
+
+    /** Photo storage is not configured or reachable on the server. */
+    data object StorageUnavailable : AuthError()
+
+    /** The picked file cannot be decoded as an image, or is over the 5 MB limit (AC17). Never sent to the server. */
+    data object UnsupportedPhoto : AuthError()
+
     /** The new email is the one the account already has (shown under the email field). */
     data object EmailUnchanged : AuthError()
 

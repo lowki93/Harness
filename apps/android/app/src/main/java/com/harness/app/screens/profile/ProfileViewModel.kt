@@ -10,11 +10,22 @@ import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Profile
 import com.harness.app.core.model.Username
 import com.harness.app.core.repository.UserRepository
+import com.harness.app.core.services.image.AvatarImageProcessor
+import com.harness.app.core.services.image.PickedPhoto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** What the photo is doing, announced to screen readers (AC32). `null` means idle. */
+internal enum class PhotoStatus {
+    /** Picked photo being prepared and uploaded: the avatar shows a spinner and keeps the old photo (AC18). */
+    Uploading,
+    Removing,
+    Updated,
+    Removed,
+}
 
 /**
  * The Profile form (D12). [profile] is the last saved profile: it feeds the avatar and the "changed" check.
@@ -31,6 +42,10 @@ internal data class ProfileUiState(
     val isUsernameTaken: Boolean = false,
     /** Any other failure, shown in the banner. */
     val error: AuthError? = null,
+    val photoStatus: PhotoStatus? = null,
+    /** Why the last photo action failed; the old avatar stays (AC19). Shown under the photo actions. */
+    val photoError: AuthError? = null,
+    val isRemoveConfirmationShown: Boolean = false,
     val isSubmitting: Boolean = false,
     internal val edited: Set<ProfileViewModel.Field> = emptySet(),
 ) {
@@ -44,7 +59,14 @@ internal data class ProfileUiState(
         get() = profile != null &&
             (username.trim().lowercase() != profile.username.orEmpty() || fullName.trim() != profile.fullName.orEmpty())
 
-    val canSave: Boolean get() = !isLoading && !isSubmitting && hasChanged
+    val isPhotoBusy: Boolean get() = photoStatus == PhotoStatus.Uploading || photoStatus == PhotoStatus.Removing
+
+    val hasPhoto: Boolean get() = profile?.avatarUrl != null
+
+    /** A photo too large or undecodable is the same photo again: retrying cannot help, picking another can. */
+    val canRetryPhoto: Boolean get() = photoError != null && photoError != AuthError.UnsupportedPhoto
+
+    val canSave: Boolean get() = !isLoading && !isSubmitting && !isPhotoBusy && hasChanged
 
     private fun rule(field: ProfileViewModel.Field): CredentialsError? = when (field) {
         ProfileViewModel.Field.Username -> usernameRule
@@ -76,6 +98,7 @@ internal data class ProfileUiState(
 
 internal class ProfileViewModel(
     private val repository: UserRepository,
+    private val imageProcessor: AvatarImageProcessor,
     private val navigator: Navigator<AppRoute>,
 ) : ViewModel() {
 
@@ -129,7 +152,60 @@ internal class ProfileViewModel(
         }
     }
 
+    /** The picker answered; `null` means it was cancelled. The avatar changes only after the API confirmed the upload (AC15, D13). */
+    fun onPhotoPicked(photo: PickedPhoto?) {
+        if (photo == null) return
+        var jpeg: ByteArray? = null
+        // A retry runs this again with the bytes already prepared.
+        startPhotoAction(PhotoStatus.Uploading, PhotoStatus.Updated) {
+            repository.uploadAvatar(jpeg ?: imageProcessor.prepare(photo).also { jpeg = it })
+        }
+    }
+
+    /** Asks "Remove photo?" first (AC21); nothing to remove or a photo action running does nothing. */
+    fun onRemovePhotoClick() {
+        val current = mutableState.value
+        if (current.hasPhoto && !current.isPhotoBusy) mutableState.update { it.copy(isRemoveConfirmationShown = true) }
+    }
+
+    fun onRemovePhotoDismissed() = mutableState.update { it.copy(isRemoveConfirmationShown = false) }
+
+    fun onRemovePhotoConfirmed() {
+        mutableState.update { it.copy(isRemoveConfirmationShown = false) }
+        startPhotoAction(PhotoStatus.Removing, PhotoStatus.Removed) {
+            repository.removeAvatar()
+            val current = mutableState.value.profile ?: throw AuthError.Unexpected
+            current.copy(avatarUrl = null)
+        }
+    }
+
+    /** Runs the failed photo action again (AC19). */
+    fun retryPhoto() {
+        val attempt = lastPhotoAttempt ?: return
+        if (mutableState.value.canRetryPhoto) startPhotoAction(attempt.working, attempt.done, attempt.run)
+    }
+
     fun back() = navigator.pop()
+
+    private class PhotoAttempt(val working: PhotoStatus, val done: PhotoStatus, val run: suspend () -> Profile)
+
+    private var lastPhotoAttempt: PhotoAttempt? = null
+
+    private fun startPhotoAction(working: PhotoStatus, done: PhotoStatus, run: suspend () -> Profile) {
+        if (mutableState.value.isPhotoBusy) return
+        lastPhotoAttempt = PhotoAttempt(working, done, run)
+        mutableState.update { it.copy(photoStatus = working, photoError = null) }
+        viewModelScope.launch {
+            try {
+                val profile = run()
+                mutableState.update { it.copy(profile = profile, photoStatus = done) }
+            } catch (error: AuthError) {
+                // The repository ended the session: the root swaps back to Log in, so there is nothing to show (D16, D19).
+                val ended = error == AuthError.SessionExpired || error == AuthError.SignedOut
+                mutableState.update { it.copy(photoStatus = null, photoError = if (ended) null else error) }
+            }
+        }
+    }
 
     private fun fail(error: AuthError) {
         when (error) {
