@@ -188,8 +188,9 @@
 
 .profile-photo {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-xs);
 }
 
 .avatar-frame {
@@ -228,16 +229,17 @@
 
 .profile-photo-section > .account-status {
   margin: 0;
+  text-align: center;
 }
 
 .profile-photo-actions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-xxs);
+  justify-content: center;
+  gap: var(--space-xs);
 }
 
 .profile-photo-hint {
   margin: 0;
   color: var(--color-text-secondary);
+  text-align: center;
 }
