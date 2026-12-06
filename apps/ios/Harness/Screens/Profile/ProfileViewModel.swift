@@ -143,10 +143,6 @@ final class ProfileViewModel {
         }
     }
 
-    func cancel() {
-        router.pop()
-    }
-
     func save() async {
         guard !isSaving, canSave else { return }
         edited = Set(Field.allCases)

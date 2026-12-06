@@ -427,17 +427,6 @@ struct ProfileViewModelTests {
             #expect(sut.canRemovePhoto)
         }
     }
-
-    enum Navigation {
-        @MainActor @Test static func whenCancel_thenPops() {
-            let router = RouterSpy(root: AppRoute.home)
-            let sut = makeSUT(router: router)
-
-            sut.cancel()
-
-            #expect(router.popCallCount == 1)
-        }
-    }
 }
 
 @MainActor private func makeSUT(

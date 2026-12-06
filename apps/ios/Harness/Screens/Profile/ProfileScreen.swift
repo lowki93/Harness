@@ -29,7 +29,6 @@ struct ProfileScreen: View {
         }
         .background(Color.background)
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden()
         .toolbarBackground(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
         .onChange(of: focus) { old, _ in
@@ -179,27 +178,18 @@ private extension ProfileScreen {
     }
 
     var actions: some View {
-        VStack(spacing: .md) {
-            Button(action: save) {
-                HStack(spacing: .xs) {
-                    Text("Save")
-                    if viewModel.isSaving {
-                        ProgressView()
-                            .tint(.onAccent)
-                    }
+        Button(action: save) {
+            HStack(spacing: .xs) {
+                Text("Save")
+                if viewModel.isSaving {
+                    ProgressView()
+                        .tint(.onAccent)
                 }
-                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.primary)
-            .disabled(!viewModel.canSave)
-
-            Button(action: viewModel.cancel) {
-                Text("Cancel")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.secondary)
-            .disabled(viewModel.isSaving)
+            .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.primary)
+        .disabled(!viewModel.canSave)
     }
 
     /// The error under the username: the rule, or "taken" from the server.
