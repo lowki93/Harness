@@ -15,10 +15,9 @@ protocol UserRepository: Sendable {
     /// Saves both fields at once; `nil` clears one. The email of the session is unchanged.
     func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile
 
-    /// A presigned upload for a JPEG of `contentLength` bytes. A rejected session is ended like on refresh.
-    func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload
-    /// Confirms the bytes are in storage; the returned profile carries the new photo.
-    func confirmAvatar(key: String) async throws(AuthError) -> Profile
+    /// Presigns, sends the JPEG straight to storage with no token, then confirms it (D13, D28).
+    /// The profile that comes back carries the new photo; any failure leaves the old one.
+    func uploadAvatar(jpeg: Data) async throws(AuthError) -> Profile
     /// Deletes the photo; the profile shows initials again.
     func removeAvatar() async throws(AuthError)
 
@@ -52,6 +51,7 @@ protocol UserRepository: Sendable {
 actor DefaultUserRepository: UserRepository {
     private let networkService: any UserNetworkService
     private let storage: any SessionStorage
+    private let uploadService: any AvatarUploadService
     /// Kept in memory only: it is not a stored fact, just a message for the next Log in screen.
     private var signOutReason: SignOutReason?
     /// In memory only, like the sign-out reason: a one-shot message for the signed-in screen (D27).
@@ -59,9 +59,10 @@ actor DefaultUserRepository: UserRepository {
     /// In memory only: a refresh, relaunch or leaving the code screen cancels the change (D18).
     private var pendingEmail: String?
 
-    init(networkService: any UserNetworkService, storage: any SessionStorage) {
+    init(networkService: any UserNetworkService, storage: any SessionStorage, uploadService: any AvatarUploadService) {
         self.networkService = networkService
         self.storage = storage
+        self.uploadService = uploadService
     }
 
     func refreshCurrentUser() async throws(AuthError) -> User {
@@ -87,17 +88,12 @@ actor DefaultUserRepository: UserRepository {
         }
     }
 
-    func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload {
+    func uploadAvatar(jpeg: Data) async throws(AuthError) -> Profile {
         let startedAt = await storage.generation()
         return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
-            try await networkService.requestAvatarUpload(contentLength: contentLength)
-        }
-    }
-
-    func confirmAvatar(key: String) async throws(AuthError) -> Profile {
-        let startedAt = await storage.generation()
-        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
-            try await networkService.confirmAvatar(key: key)
+            let target = try await networkService.requestAvatarUpload(contentLength: jpeg.count)
+            try await uploadService.upload(jpeg, to: target.uploadURL, contentType: "image/jpeg")
+            return try await networkService.confirmAvatar(key: target.key)
         }
     }
 
