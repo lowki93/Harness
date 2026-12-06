@@ -175,14 +175,14 @@
 }
 
 .avatar[data-size="card"] {
-  width: calc(var(--size-xl) + var(--space-xs));
-  height: calc(var(--size-xl) + var(--space-xs));
+  width: var(--size-xxxl);
+  height: var(--size-xxxl);
   font-size: var(--text-headline);
 }
 
 .avatar[data-size="page"] {
-  width: calc(var(--size-xl) + var(--space-lg));
-  height: calc(var(--size-xl) + var(--space-lg));
+  width: var(--size-xxxxl);
+  height: var(--size-xxxxl);
   font-size: var(--text-title);
 }
 
@@ -199,13 +199,13 @@
 }
 
 .avatar-frame[data-size="card"] {
-  width: calc(var(--size-xl) + var(--space-xs));
-  height: calc(var(--size-xl) + var(--space-xs));
+  width: var(--size-xxxl);
+  height: var(--size-xxxl);
 }
 
 .avatar-frame[data-size="page"] {
-  width: calc(var(--size-xl) + var(--space-lg));
-  height: calc(var(--size-xl) + var(--space-lg));
+  width: var(--size-xxxxl);
+  height: var(--size-xxxxl);
 }
 
 .avatar-busy {

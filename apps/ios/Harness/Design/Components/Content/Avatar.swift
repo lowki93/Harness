@@ -41,7 +41,7 @@ struct Avatar: View {
 private extension Avatar {
     var initialsView: some View {
         Text(initials)
-            .font(size.value >= Size.xxxl.value ? .screenTitle : .headlineStrong)
+            .font(size.value >= Size.xxxxxl.value ? .screenTitle : .headlineStrong)
             .foregroundStyle(.accent)
             .frame(width: size, height: size)
             .background(.field, in: Circle())

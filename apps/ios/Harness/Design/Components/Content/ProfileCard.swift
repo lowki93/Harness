@@ -7,7 +7,7 @@ struct ProfileCard: View {
 
     var body: some View {
         HStack(spacing: .md) {
-            Avatar(initials: profile.initials, url: profile.avatarURL, size: .codeBox)
+            Avatar(initials: profile.initials, url: profile.avatarURL, size: .xxxl)
             VStack(alignment: .leading, spacing: .xxs) {
                 if let fullName = profile.fullName {
                     Text(fullName)
