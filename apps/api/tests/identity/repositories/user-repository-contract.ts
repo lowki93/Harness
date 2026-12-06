@@ -152,6 +152,93 @@ export const describeUserRepositoryContract = (name: string, createHarness: () =
       })
     })
 
+    describe("profile", () => {
+      const createUser = async (repository: UserRepository) => {
+        const email = uniqueEmail()
+        const created = await repository.create({ email, passwordHash: "hash", now: new Date() })
+        if (created === "email_taken") throw new Error("unexpected")
+        return { id: created.id, email }
+      }
+      const uniqueUsername = () => `u${randomUUID().replaceAll("-", "").slice(0, 15)}`
+
+      test("findProfile returns null username, full name and avatar key for a new user", async () => {
+        const repository = createRepository()
+        const { id, email } = await createUser(repository)
+
+        expect(await repository.findProfile(id)).toEqual({ id, email, username: null, fullName: null, avatarKey: null })
+      })
+
+      test("findProfile returns undefined for an unknown id", async () => {
+        expect(await createRepository().findProfile(randomUUID())).toBeUndefined()
+      })
+
+      test("updateProfile saves both fields and returns the profile", async () => {
+        const repository = createRepository()
+        const { id, email } = await createUser(repository)
+        const username = uniqueUsername()
+
+        const result = await repository.updateProfile({ id, username, fullName: "Ada Lovelace" })
+
+        expect(result).toEqual({ id, email, username, fullName: "Ada Lovelace", avatarKey: null })
+        expect(await repository.findProfile(id)).toEqual({ id, email, username, fullName: "Ada Lovelace", avatarKey: null })
+      })
+
+      test("updateProfile clears both fields with null", async () => {
+        const repository = createRepository()
+        const { id } = await createUser(repository)
+        await repository.updateProfile({ id, username: uniqueUsername(), fullName: "Ada" })
+
+        await repository.updateProfile({ id, username: null, fullName: null })
+
+        expect(await repository.findProfile(id)).toMatchObject({ username: null, fullName: null })
+      })
+
+      test("updateProfile returns username_taken and writes nothing when another user holds the username", async () => {
+        const repository = createRepository()
+        const first = await createUser(repository)
+        const second = await createUser(repository)
+        const username = uniqueUsername()
+        await repository.updateProfile({ id: first.id, username, fullName: null })
+
+        const result = await repository.updateProfile({ id: second.id, username, fullName: "Second" })
+
+        expect(result).toBe("username_taken")
+        expect(await repository.findProfile(second.id)).toMatchObject({ username: null, fullName: null })
+      })
+
+      test("updateProfile lets a user save its own username again and frees the old one when it changes", async () => {
+        const repository = createRepository()
+        const first = await createUser(repository)
+        const second = await createUser(repository)
+        const username = uniqueUsername()
+        await repository.updateProfile({ id: first.id, username, fullName: null })
+
+        expect(await repository.updateProfile({ id: first.id, username, fullName: "Again" })).toMatchObject({ username })
+        await repository.updateProfile({ id: first.id, username: uniqueUsername(), fullName: null })
+        expect(await repository.updateProfile({ id: second.id, username, fullName: null })).toMatchObject({ username })
+      })
+
+      test("updateProfile returns undefined for an unknown id", async () => {
+        const result = await createRepository().updateProfile({ id: randomUUID(), username: null, fullName: null })
+
+        expect(result).toBeUndefined()
+      })
+
+      test("setAvatarKey stores and clears the key", async () => {
+        const repository = createRepository()
+        const { id } = await createUser(repository)
+
+        expect(await repository.setAvatarKey({ id, avatarKey: `avatars/${id}/a.jpg` })).toBe(true)
+        expect((await repository.findProfile(id))?.avatarKey).toBe(`avatars/${id}/a.jpg`)
+        expect(await repository.setAvatarKey({ id, avatarKey: null })).toBe(true)
+        expect((await repository.findProfile(id))?.avatarKey).toBeNull()
+      })
+
+      test("setAvatarKey returns false for an unknown id", async () => {
+        expect(await createRepository().setAvatarKey({ id: randomUUID(), avatarKey: "avatars/x/a.jpg" })).toBe(false)
+      })
+    })
+
     describe("deleteUnverifiedByEmail", () => {
       test("removes the unverified holder of the email", async () => {
         const repository = createRepository()

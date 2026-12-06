@@ -1,6 +1,8 @@
-import { logInfo } from "../../shared/log"
+import { type AvatarStorage, purgeAvatarPrefix } from "../../shared/avatar-storage"
+import { logError, logInfo } from "../../shared/log"
 import type { Mailer } from "../../shared/mailer"
 import { hashPassword, verifyPassword } from "../../shared/password"
+import type { Background } from "../../shared/request-pool"
 import { emailChangeCodeEmail, emailChangedEmail, passwordChangedEmail, userDeletedEmail } from "../domain/account"
 import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
@@ -21,6 +23,10 @@ export interface AccountServiceDependencies {
   readonly now: () => Date
   // One send cap per address, shared with sign-up verification (D23).
   readonly sendThrottle: ReturnType<typeof createVerificationSendThrottle>
+  // Absent when photo storage is unavailable: deleting a User then has no photo to purge.
+  readonly avatarStorage?: AvatarStorage
+  // Runs the photo purge after the response (waitUntil on the Worker). Without one the purge simply runs unawaited.
+  readonly background?: Background
 }
 
 export const createAccountService = ({
@@ -30,6 +36,8 @@ export const createAccountService = ({
   mailer,
   now,
   sendThrottle,
+  avatarStorage,
+  background = () => {},
 }: AccountServiceDependencies) => {
   const passwordCheckThrottle = createPasswordCheckThrottle(now)
 
@@ -48,6 +56,16 @@ export const createAccountService = ({
   // Starts the send without awaiting it (D20): the mailer never throws and logs its own failures.
   const sendCode = (to: string, code: string) => {
     void mailer.send(emailChangeCodeEmail({ to, code }))
+  }
+
+  // Best effort (D14, D25): the account is already gone, so a storage failure is logged by id for a later cleanup and never surfaces.
+  const purgeAvatars = (userId: string) => {
+    if (avatarStorage === undefined) return
+    background(
+      purgeAvatarPrefix(avatarStorage, userId).catch((error: unknown) => {
+        logError("avatar_cleanup_failed", error, { user_id: userId })
+      }),
+    )
   }
 
   // The throttled current-password check of both flows (D8, D23). The ticket reserves a slot before the first await,
@@ -118,6 +136,7 @@ export const createAccountService = ({
         if (removed) {
           void mailer.send(userDeletedEmail({ to: user.email, deletedAt: now() }))
           logInfo("user_deleted", { user_id: user.id })
+          purgeAvatars(user.id)
         }
         return { ok: true } as const
       })
@@ -175,7 +194,10 @@ export const createAccountService = ({
       }
       void mailer.send(emailChangedEmail({ to: session.email, changedAt: now() }))
       logInfo("account_email_changed", { user_id: session.userId })
-      return { ok: true, email: updated.email } as const
+      // The route answers with the whole profile, like GET /v1/users/me.
+      const profile = await users.findProfile(session.userId)
+      if (profile === undefined) return { ok: false, code: "unauthenticated" } as const
+      return { ok: true, profile } as const
     },
 
     // Replaces the code in place, keeping the address; no pending change answers code_expired (D30).

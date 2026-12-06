@@ -84,3 +84,34 @@ describe("createRequestPool", () => {
     })
   })
 })
+
+describe("createRequestPool background", () => {
+  test("registers a task started during a request with that request's waitUntil", async () => {
+    const scope = createRequestPool()
+    const waited: Promise<unknown>[] = []
+    const task = Promise.resolve("done")
+
+    scope.run(fakePool("a"), (promise) => void waited.push(promise), () => scope.background(task))
+
+    expect(waited).toEqual([task])
+  })
+
+  test("a waitUntil that throws never makes background throw", () => {
+    const scope = createRequestPool()
+    const throwing = () => {
+      throw new TypeError("Illegal invocation")
+    }
+
+    expect(() => scope.run(fakePool("a"), throwing, () => scope.background(Promise.resolve()))).not.toThrow()
+  })
+
+  test("a task started outside a request is left to run unregistered", async () => {
+    let ran = false
+
+    createRequestPool().background(Promise.resolve().then(() => void (ran = true)))
+    await Promise.resolve()
+
+    expect(ran).toBe(true)
+  })
+})
+

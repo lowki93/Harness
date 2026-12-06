@@ -5,12 +5,14 @@ import { createPasswordResetDatabase } from "./identity/database/password-reset-
 import { createSessionDatabase } from "./identity/database/session-database"
 import { createUserDatabase } from "./identity/database/user-database"
 import type { ClientAddress } from "./shared/client-address"
-import { parseConfig, parseDocsAccess, parseMailerConfig } from "./shared/config"
+import { parseAvatarStorageConfig, parseConfig, parseDocsAccess, parseMailerConfig } from "./shared/config"
 import { createConsoleMailer } from "./shared/console-mailer"
+import { createR2AvatarStorage } from "./shared/r2-avatar-storage"
 import { createCheckDatabase, createDatabase, createPool, type DelegatePool } from "./shared/database"
 import { configureLog } from "./shared/log"
 import type { Mailer } from "./shared/mailer"
 import { createMailjetMailer } from "./shared/mailjet-mailer"
+import type { Background } from "./shared/request-pool"
 
 // Wiring shared by the Bun entry and the Worker (both build it once; the Worker once per isolate): env record -> config, log, pool, app.
 export const createRuntime = (
@@ -21,13 +23,18 @@ export const createRuntime = (
     readonly poolFor?: (databaseUrl: string) => DelegatePool
     // The Worker wraps the mailer so each send is kept alive past the response with waitUntil.
     readonly decorateMailer?: (mailer: Mailer) => Mailer
+    // The Worker passes a runner bound to the request's waitUntil, for work that outlives the response (photo purges).
+    readonly background?: Background
   } = {},
 ) => {
-  const { poolFor = createPool, decorateMailer = (mailer: Mailer) => mailer } = options
+  const { poolFor = createPool, decorateMailer = (mailer: Mailer) => mailer, background } = options
   const config = parseConfig(env)
   // Validates the mail settings up front: console mode needs none, Mailjet mode fails fast.
   const mailerConfig = parseMailerConfig(env)
   const docsAccess = parseDocsAccess(env)
+  // Photo storage: outside development a missing R2 variable fails fast here; in development none means unavailable (D30).
+  const avatarConfig = parseAvatarStorageConfig(env)
+  const avatarStorage = avatarConfig.mode === "r2" ? createR2AvatarStorage(avatarConfig.r2) : undefined
   const mailer = decorateMailer(
     mailerConfig.mode === "console" ? createConsoleMailer() : createMailjetMailer(mailerConfig.mailjet),
   )
@@ -47,6 +54,8 @@ export const createRuntime = (
     cookieSecure: config.cookieSecure,
     clientAddress,
     docsAccess,
+    ...(avatarStorage === undefined ? {} : { avatarStorage }),
+    ...(background === undefined ? {} : { background }),
   })
   return { app, pool, config }
 }

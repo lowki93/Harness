@@ -12,7 +12,8 @@ internal object Size {
     val Lg = 44.dp
     val Xl = 48.dp
     val Xxl = 52.dp
-    val Xxxl = 88.dp
+    val Xxxl = 56.dp
+    val Xxxxl = 88.dp
 
     /** Height of a CodeField box (width is [Xl]); a named size outside the value-only scale (D32). */
     val CodeBox = 56.dp

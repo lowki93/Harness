@@ -5,7 +5,7 @@ interface ButtonProps extends Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   "type"
 > {
-  readonly variant?: "primary" | "secondary" | "danger"
+  readonly variant?: "primary" | "secondary" | "danger" | "accent-link" | "danger-link"
   readonly loading?: boolean
   // Looks and announces as disabled but stays focusable; a submit click still reaches the form so it can show what is missing.
   readonly incomplete?: boolean

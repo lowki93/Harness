@@ -92,4 +92,31 @@
     <string name="devices_log_out_others_message">You\'ll stay logged in on this device. The others will need to log in again.</string>
     <string name="devices_log_out_others_done">Logged out of all other devices.</string>
     <string name="devices_loading">Loading devices</string>
+
+    <string name="signed_in_edit_profile">Edit profile</string>
+    <string name="profile_title">Profile</string>
+    <string name="profile_back">Back</string>
+    <string name="profile_username">Username</string>
+    <string name="profile_username_hint">3 to 20 characters: a–z, 0–9, - and _</string>
+    <string name="profile_full_name">Full name</string>
+    <string name="profile_full_name_hint">Optional, up to %1$d characters</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_loading">Loading profile</string>
+    <string name="profile_avatar_description">Profile photo</string>
+    <string name="profile_card_username">@%1$s</string>
+    <string name="auth_error_username_taken">That username\'s taken</string>
+    <string name="auth_error_invalid_username">Username must be %1$d to %2$d characters: a–z, 0–9, - and _</string>
+    <string name="auth_error_invalid_full_name">Full name can be up to %1$d characters</string>
+    <string name="profile_change_photo">Change photo</string>
+    <string name="profile_remove_photo">Remove photo</string>
+    <string name="profile_photo_uploading">Uploading photo…</string>
+    <string name="profile_photo_removing">Removing photo…</string>
+    <string name="profile_photo_updated">Photo updated</string>
+    <string name="profile_photo_removed">Photo removed</string>
+    <string name="profile_photo_retry">Try again</string>
+    <string name="profile_photo_error_limits">That photo can\'t be used. Choose a JPEG, PNG, WebP or HEIC photo up to 5 MB.</string>
+    <string name="profile_photo_error_unavailable">Photos are unavailable right now. Try again later.</string>
+    <string name="profile_photo_error_failed">Couldn\'t update your photo. Check your connection and try again.</string>
+    <string name="profile_remove_photo_title">Remove photo?</string>
+    <string name="profile_remove_photo_message">Your profile will show your initials instead.</string>
 </resources>

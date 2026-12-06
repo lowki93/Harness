@@ -29,7 +29,7 @@ internal enum class MonogramSize(val tile: Dp, val radius: Dp, val border: Dp, v
         textStyle = MonogramHeaderTextStyle,
     ),
     Startup(
-        tile = Size.Xxxl,
+        tile = Size.Xxxxl,
         radius = Radius.Lg,
         border = Stroke.Md,
         textStyle = MonogramStartupTextStyle,

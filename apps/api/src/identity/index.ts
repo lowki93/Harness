@@ -1,12 +1,15 @@
 import type { OpenAPIHono } from "@hono/zod-openapi"
 
 import { createAccountController } from "./controllers/account-controller"
+import { createAvatarController } from "./controllers/avatar-controller"
 import { createAuthController } from "./controllers/auth-controller"
 import { createSessionMiddleware, type SessionEnv } from "./controllers/session-middleware"
 import { createSessionController } from "./controllers/session-controller"
 import { createUserController } from "./controllers/user-controller"
+import type { AvatarStorage } from "../shared/avatar-storage"
 import type { ClientAddress } from "../shared/client-address"
 import type { Mailer } from "../shared/mailer"
+import type { Background } from "../shared/request-pool"
 import type { EmailChangeRepository } from "./repositories/email-change-repository"
 import type { EmailVerificationRepository } from "./repositories/email-verification-repository"
 import type { PasswordResetRepository } from "./repositories/password-reset-repository"
@@ -28,10 +31,13 @@ import {
   signUpRoute,
   verifyRoute,
 } from "./routes/auth-routes"
+import { confirmAvatarRoute, removeAvatarRoute, requestAvatarUploadRoute } from "./routes/avatar-routes"
 import { listSessionsRoute, revokeOtherSessionsRoute, revokeSessionRoute } from "./routes/session-routes"
-import { meRoute } from "./routes/user-routes"
+import { meRoute, updateProfileRoute } from "./routes/user-routes"
 import { createAccountService } from "./services/account-service"
+import { createAvatarService } from "./services/avatar-service"
 import { createPasswordResetService } from "./services/password-reset-service"
+import { createProfileService } from "./services/profile-service"
 import { createSessionService } from "./services/session-service"
 import { createVerificationSendThrottle } from "./services/throttle"
 import { createVerificationService } from "./services/verification-service"
@@ -47,6 +53,8 @@ export interface IdentityDependencies {
   readonly now: () => Date
   readonly cookieSecure: boolean
   readonly clientAddress: ClientAddress
+  readonly avatarStorage?: AvatarStorage
+  readonly background?: Background
 }
 
 // Wires repositories -> services -> controllers -> routes for the identity context.
@@ -62,6 +70,8 @@ export const registerIdentity = (
     now,
     cookieSecure,
     clientAddress,
+    avatarStorage,
+    background,
   }: IdentityDependencies,
 ) => {
   // One send cap per address, shared by sign-up verification and the email change (D23).
@@ -89,7 +99,15 @@ export const registerIdentity = (
     now,
   })
   const authController = createAuthController({ userService, sessionService, verification, passwordReset, cookieSecure, clientAddress })
-  const userController = createUserController(userService)
+  const profileService = createProfileService({ users: userRepository })
+  const userController = createUserController({ userService, profileService, avatarStorage })
+  const avatarService = createAvatarService({
+    users: userRepository,
+    now,
+    ...(avatarStorage === undefined ? {} : { avatarStorage }),
+    ...(background === undefined ? {} : { background }),
+  })
+  const avatarController = createAvatarController({ avatarService, avatarStorage })
   const sessionController = createSessionController(sessionService, cookieSecure)
   const accountService = createAccountService({
     users: userRepository,
@@ -98,8 +116,10 @@ export const registerIdentity = (
     mailer,
     now,
     sendThrottle,
+    ...(avatarStorage === undefined ? {} : { avatarStorage }),
+    ...(background === undefined ? {} : { background }),
   })
-  const accountController = createAccountController({ accountService, cookieSecure })
+  const accountController = createAccountController({ accountService, cookieSecure, avatarStorage })
 
   app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
     type: "http",
@@ -124,6 +144,10 @@ export const registerIdentity = (
   app.openapi(passwordResetRoute, authController.requestPasswordReset)
   app.openapi(confirmPasswordResetRoute, authController.confirmPasswordReset)
   app.openapi(meRoute, userController.me)
+  app.openapi(updateProfileRoute, userController.updateProfile)
+  app.openapi(requestAvatarUploadRoute, avatarController.requestUpload)
+  app.openapi(confirmAvatarRoute, avatarController.confirm)
+  app.openapi(removeAvatarRoute, avatarController.remove)
   app.openapi(listSessionsRoute, sessionController.list)
   app.openapi(revokeSessionRoute, sessionController.revoke)
   app.openapi(revokeOtherSessionsRoute, sessionController.revokeOthers)

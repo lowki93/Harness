@@ -13,6 +13,53 @@ struct UserEndpointTests {
         #expect(sut.requiresAuthentication)
     }
 
+    @Test func givenUpdateProfile_thenPutsAuthenticatedWithBothFields() throws {
+        let sut = UserEndpoint.updateProfile(username: Username("ada"), fullName: FullName("Ada Lovelace"))
+
+        #expect(sut.path == "/v1/users/me/profile")
+        #expect(sut.method == .put)
+        #expect(sut.requiresAuthentication)
+        #expect(try Self.json(sut) == ["username": "ada", "fullName": "Ada Lovelace"])
+    }
+
+    @Test func givenClearedFields_whenUpdateProfile_thenSendsExplicitNulls() throws {
+        let sut = UserEndpoint.updateProfile(username: nil, fullName: nil)
+
+        let body = try String(decoding: #require(sut.body), as: UTF8.self)
+
+        #expect(body.contains(#""username":null"#))
+        #expect(body.contains(#""fullName":null"#))
+    }
+
+    @Test func givenRequestAvatarUpload_thenPostsAuthenticatedWithTypeAndLength() throws {
+        let sut = UserEndpoint.requestAvatarUpload(contentType: "image/jpeg", contentLength: 1234)
+
+        #expect(sut.path == "/v1/users/me/avatar/upload")
+        #expect(sut.method == .post)
+        #expect(sut.requiresAuthentication)
+        let body = try JSONSerialization.jsonObject(with: #require(sut.body)) as? [String: Any]
+        #expect(body?["contentType"] as? String == "image/jpeg")
+        #expect(body?["contentLength"] as? Int == 1234)
+    }
+
+    @Test func givenConfirmAvatar_thenPutsAuthenticatedWithKey() throws {
+        let sut = UserEndpoint.confirmAvatar(key: "avatars/u1/abc.jpg")
+
+        #expect(sut.path == "/v1/users/me/avatar")
+        #expect(sut.method == .put)
+        #expect(sut.requiresAuthentication)
+        #expect(try Self.json(sut) == ["key": "avatars/u1/abc.jpg"])
+    }
+
+    @Test func givenRemoveAvatar_thenDeletesAuthenticatedWithoutBody() {
+        let sut = UserEndpoint.removeAvatar
+
+        #expect(sut.path == "/v1/users/me/avatar")
+        #expect(sut.method == .delete)
+        #expect(sut.body == nil)
+        #expect(sut.requiresAuthentication)
+    }
+
     @Test func givenSessions_thenGetsAndRequiresAuthentication() {
         let sut = UserEndpoint.sessions
 

@@ -47,7 +47,7 @@ describe("GET /v1/users/me", () => {
     const response = await app.request("/v1/users/me", { headers: { authorization: `Bearer ${token}` } })
 
     expect(response.status).toBe(200)
-    expect(CurrentUserResponse.parse(await response.json())).toEqual({ email: "ada@example.com" })
+    expect(CurrentUserResponse.parse(await response.json())).toEqual({ email: "ada@example.com", username: null, fullName: null, avatarUrl: null })
   })
 
   test("returns 200 with the email for the session cookie", async () => {
@@ -58,7 +58,7 @@ describe("GET /v1/users/me", () => {
     const response = await app.request("/v1/users/me", { headers: { cookie: `harness_session=${token}` } })
 
     expect(response.status).toBe(200)
-    expect(CurrentUserResponse.parse(await response.json())).toEqual({ email: "ada@example.com" })
+    expect(CurrentUserResponse.parse(await response.json())).toEqual({ email: "ada@example.com", username: null, fullName: null, avatarUrl: null })
   })
 
   test("returns 401 unauthenticated with no credentials or an unknown token", async () => {
@@ -127,7 +127,7 @@ describe("GET /v1/users/me with two users", () => {
     const forB = await app.request("/v1/users/me", { headers: { authorization: `Bearer ${userB.token}` } })
     const forA = await app.request("/v1/users/me", { headers: { cookie: `harness_session=${userA.token}` } })
 
-    expect(CurrentUserResponse.parse(await forB.json())).toEqual({ email: "grace@example.com" })
-    expect(CurrentUserResponse.parse(await forA.json())).toEqual({ email: "ada@example.com" })
+    expect(CurrentUserResponse.parse(await forB.json())).toEqual({ email: "grace@example.com", username: null, fullName: null, avatarUrl: null })
+    expect(CurrentUserResponse.parse(await forA.json())).toEqual({ email: "ada@example.com", username: null, fullName: null, avatarUrl: null })
   })
 })

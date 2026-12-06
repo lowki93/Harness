@@ -18,14 +18,14 @@ How the iOS app consumes the design system. Source of truth: [docs/design/README
 
 ## 2) Named variants
 
-- Buttons are the native `Button` with a named style: `.buttonStyle(.primary)` for the main action, `.buttonStyle(.secondary)` (outlined, transparent fill, same 52 height) for others such as Log out. No ad-hoc `.background` or `.padding` on a button.
+- Buttons are the native `Button` with a named style: `.buttonStyle(.primary)` for the main action, `.buttonStyle(.secondary)` (outlined, transparent fill, same 52 height) for others such as Log out, `.buttonStyle(.danger)` for a destructive action, `.accentLink` / `.dangerLink` for a secondary action shown as a text link (Change photo, Remove photo). No ad-hoc `.background` or `.padding` on a button.
 - Fields use `.textFieldStyle(.harness)` (or `.harness(isInvalid:)`); content that wraps a field with other controls uses `.fieldChrome(isInvalid:)`.
 - A new look is a new named style in `Design/Style/<Type>/`, one file per style, never a one-off modifier chain in a screen.
 - Styles read `isEnabled` and `isPressed` for the disabled and pressed looks; targets stay at least 44 pt (both buttons 52, field 48; every fixed size lives in the single `Size` struct).
 
 ## 3) Compose components
 
-- Screens compose `Design/Components`: `BrandHeader`, `Monogram`, `PasswordField`, `ErrorBanner` (form-level, announces itself to VoiceOver), `FieldError`, `FieldHint`, `StartupView`. Screens do not rebuild them.
+- Screens compose `Design/Components`: `BrandHeader`, `Monogram`, `Avatar` (photo in a circle or initials, labelled "Profile photo"), `ProfileCard` (Avatar 56 + full name, @username, email), `PasswordField`, `ErrorBanner` (form-level, announces itself to VoiceOver), `FieldError`, `FieldHint`, `StartupView`. Screens do not rebuild them.
 - Screen-specific text stays in the String Catalog; components take `LocalizedStringKey` for labels and a formatted `String` for error messages (`ios/conventions §6`).
 - Keep accessibility: the password eye button keeps its "Show password" / "Hide password" labels, and `textContentType` stays set on credential fields.
 - Helpers are private extensions, and switches are flat (`ios/conventions §2`).

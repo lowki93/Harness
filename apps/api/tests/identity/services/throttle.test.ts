@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import {
+  createAvatarUploadThrottle,
   createLogInThrottle,
   createPasswordCheckThrottle,
   createThrottle,
@@ -337,5 +338,19 @@ describe("createPasswordCheckThrottle", () => {
     for (let index = 0; index < 10; index++) throttle.acquire("user")?.succeed()
 
     expect(throttle.acquire("user")).toBeDefined()
+  })
+})
+
+describe("createAvatarUploadThrottle", () => {
+  test("blocks a user after 10 requests in an hour and frees them when the hour passes", () => {
+    const clock = createClock()
+    const throttle = createAvatarUploadThrottle(clock.now)
+
+    for (let index = 0; index < 10; index++) throttle.record("u")
+
+    expect(throttle.isBlocked("u")).toBe(true)
+    expect(throttle.isBlocked("other")).toBe(false)
+    clock.advance(60 * MINUTE)
+    expect(throttle.isBlocked("u")).toBe(false)
   })
 })

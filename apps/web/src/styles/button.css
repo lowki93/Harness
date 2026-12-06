@@ -36,6 +36,24 @@ button[data-variant="danger"]:hover:not([aria-disabled="true"]) {
   border-color: var(--color-danger);
 }
 
+button[data-variant="accent-link"],
+button[data-variant="danger-link"] {
+  background: transparent;
+}
+
+button[data-variant="accent-link"] {
+  color: var(--color-accent);
+}
+
+button[data-variant="danger-link"] {
+  color: var(--color-danger);
+}
+
+button[data-variant="accent-link"]:hover:not([aria-disabled="true"]),
+button[data-variant="danger-link"]:hover:not([aria-disabled="true"]) {
+  text-decoration: underline;
+}
+
 button[data-variant]:active:not([aria-disabled="true"]) {
   opacity: var(--opacity-lg);
 }

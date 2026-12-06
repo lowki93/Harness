@@ -1,10 +1,13 @@
 package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.Email
+import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.Username
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.HttpMethod
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -32,6 +35,31 @@ class UserEndpointTests {
         }
     }
 
+    class UpdateProfile {
+        @Test
+        fun givenBothFields_thenPutsThemAuthenticated() {
+            val endpoint = UserEndpoint.UpdateProfile(Username.parse("Kevin_B"), FullName.parse("Kevin B"))
+
+            assertEquals("/v1/users/me/profile", endpoint.path)
+            assertEquals(HttpMethod.PUT, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals(
+                JsonObject(mapOf("username" to JsonPrimitive("kevin_b"), "fullName" to JsonPrimitive("Kevin B"))),
+                endpoint.jsonBody(),
+            )
+        }
+
+        @Test
+        fun givenClearedFields_thenSendsExplicitNulls() {
+            val endpoint = UserEndpoint.UpdateProfile(username = null, fullName = null)
+
+            assertEquals(
+                JsonObject(mapOf("username" to JsonNull, "fullName" to JsonNull)),
+                endpoint.jsonBody(),
+            )
+        }
+    }
+
     class ChangePassword {
         private val endpoint = UserEndpoint.ChangePassword("old-secret1", Password.new("new-secret1")!!)
 
@@ -50,6 +78,41 @@ class UserEndpointTests {
         fun givenChangePassword_whenPrinted_thenHidesBothPasswords() {
             assertFalse(endpoint.toString().contains("old-secret1"))
             assertFalse(endpoint.toString().contains("new-secret1"))
+        }
+    }
+
+    class Avatar {
+        @Test
+        fun givenRequestAvatarUpload_thenPostsTheTypeAndLengthAuthenticated() {
+            val endpoint = UserEndpoint.RequestAvatarUpload("image/jpeg", 123_456)
+
+            assertEquals("/v1/users/me/avatar/upload", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals(
+                JsonObject(mapOf("contentType" to JsonPrimitive("image/jpeg"), "contentLength" to JsonPrimitive(123_456))),
+                endpoint.jsonBody(),
+            )
+        }
+
+        @Test
+        fun givenConfirmAvatar_thenPutsTheKeyAuthenticated() {
+            val endpoint = UserEndpoint.ConfirmAvatar("avatars/usr_1/0b9f.jpg")
+
+            assertEquals("/v1/users/me/avatar", endpoint.path)
+            assertEquals(HttpMethod.PUT, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals(JsonObject(mapOf("key" to JsonPrimitive("avatars/usr_1/0b9f.jpg"))), endpoint.jsonBody())
+        }
+
+        @Test
+        fun givenRemoveAvatar_thenDeletesWithoutABodyAuthenticated() {
+            val endpoint = UserEndpoint.RemoveAvatar
+
+            assertEquals("/v1/users/me/avatar", endpoint.path)
+            assertEquals(HttpMethod.DELETE, endpoint.method)
+            assertNull(endpoint.body)
+            assertTrue(endpoint.requiresAuthentication)
         }
     }
 

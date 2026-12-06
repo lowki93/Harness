@@ -66,6 +66,14 @@ final class AppDependencies {
         SignedInViewModel(user: user, authRepository: makeAuthRepository(), userRepository: makeUserRepository(), router: router)
     }
 
+    func makeProfileViewModel(router: any RouterModel) -> ProfileViewModel {
+        ProfileViewModel(
+            repository: makeUserRepository(),
+            imageProcessor: makeAvatarImageProcessor(),
+            router: router
+        )
+    }
+
     func makeChangePasswordViewModel(router: any RouterModel) -> ChangePasswordViewModel {
         ChangePasswordViewModel(repository: makeUserRepository(), router: router)
     }
@@ -114,6 +122,15 @@ final class AppDependencies {
 
     func makeUserNetworkService() -> some UserNetworkService {
         DefaultUserNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
+    }
+
+    func makeAvatarImageProcessor() -> some AvatarImageProcessor {
+        DefaultAvatarImageProcessor()
+    }
+
+    /// Shares the app's `HTTPSession` but not the API client: the photo goes to storage with no Bearer token (D28).
+    func makeAvatarUploadService() -> some AvatarUploadService {
+        DefaultAvatarUploadService(session: session)
     }
 
     // MARK: - Network
@@ -168,7 +185,7 @@ private extension AppDependencies {
         let built = Repositories(
             environment: activeEnvironment.current,
             auth: DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage),
-            user: DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage)
+            user: DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage, uploadService: makeAvatarUploadService())
         )
         repositories = built
         return built

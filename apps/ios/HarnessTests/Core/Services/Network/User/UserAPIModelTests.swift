@@ -9,6 +9,34 @@ struct UserAPIModelTests {
         #expect(try dto.toModel() == User(email: "ada@example.com"))
     }
 
+    @Test func givenMeFixture_whenProfileToModel_thenProfileHasEveryField() throws {
+        let dto = try JSONDecoder().decode(ProfileAPIModel.self, from: Fixture.data("me"))
+
+        #expect(try dto.toModel() == Profile.fixture())
+    }
+
+    @Test func givenNullProfileFields_whenToModel_thenProfileHasOnlyEmail() throws {
+        let body = Data(#"{"email":"ada@example.com","username":null,"fullName":null,"avatarUrl":null}"#.utf8)
+        let dto = try JSONDecoder().decode(ProfileAPIModel.self, from: body)
+
+        #expect(try dto.toModel() == Profile(email: "ada@example.com"))
+    }
+
+    @Test func givenAvatarUploadFixture_whenToModel_thenKeepsUrlAndKey() throws {
+        let dto = try JSONDecoder().decode(AvatarUploadAPIModel.self, from: Fixture.data("avatar-upload"))
+
+        let upload = try dto.toModel()
+
+        #expect(upload == AvatarUpload(uploadURL: URL(string: "https://r2.example.com/avatars/u1/abc.jpg?X-Amz-Signature=sig")!, key: "avatars/u1/abc.jpg"))
+    }
+
+    @Test func givenUnusableUploadUrl_whenToModel_thenThrows() throws {
+        let body = Data(#"{"uploadUrl":"","key":"k","expiresAt":"2026-12-06T10:05:00.000Z"}"#.utf8)
+        let dto = try JSONDecoder().decode(AvatarUploadAPIModel.self, from: body)
+
+        #expect(throws: (any Error).self) { try dto.toModel() }
+    }
+
     @Test func givenSessionsFixture_whenToModel_thenDevicesKeepLabelDatesAndCurrent() throws {
         let dto = try JSONDecoder().decode(SessionsResponseAPIModel.self, from: Fixture.data("sessions"))
 

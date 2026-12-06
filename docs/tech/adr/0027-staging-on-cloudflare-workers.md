@@ -62,3 +62,4 @@ D ids are from the work item `decisions.md`.
 | 2026-12-05 | Amended D8 after the first deploy: GitHub `staging` holds only secrets, named as the API reads them (`MAILJET_API_SECRET`, `CLOUDFLARE_ACCOUNT_ID` and `MAIL_FROM` are secrets) |
 | 2026-12-05 | Amended D7: the deploy job needs the `api`, `web` and `docs` workflows, called as reusable workflows, instead of running its own tests |
 | 2026-12-05 | Amended D6: `/api/docs` and `/api/openapi.json` behind Basic auth (`DOCS_PASSWORD`) outside development; the pool connect timeout is 10 s so a suspended Neon compute can wake up |
+| 2026-12-06 | Amended D8: avatar storage ([ADR-0029](0029-user-profile.md)) adds the `staging` secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` and `AVATAR_PUBLIC_BASE_URL`, and a public R2 bucket on the custom domain `media-harness-staging.kevinbudain.fr` |

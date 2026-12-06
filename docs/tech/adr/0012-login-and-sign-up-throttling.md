@@ -44,3 +44,4 @@ A security floor that stops casual guessing and scripted mass sign-up without ex
 | 2026-12-04 | Password reset ([ADR-0024](0024-password-reset-by-emailed-code.md)) clears the failed log-in counter of the email on success and shares the verification send cap; same in-memory limits |
 | 2026-12-05 | Deployment revisit triggered: the per-isolate in-memory limit is accepted for staging only and a shared store is decided before production, see [0027](0027-staging-on-cloudflare-workers.md) |
 | 2026-12-05 | Client IP comes from `CF-Connecting-IP` on Workers, `getConnInfo` on Bun, see [0027](0027-staging-on-cloudflare-workers.md) |
+| 2026-12-06 | The avatar upload limit (10 per hour per User, [ADR-0029](0029-user-profile.md)) reuses this in-memory mechanism and its per-isolate known limit |

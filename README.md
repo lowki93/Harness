@@ -161,6 +161,7 @@ Configure the GitHub environment `staging` (Settings, Environments) and restrict
 | `DATABASE_URL` | Neon connection string, with `sslmode=require` |
 | `MAILJET_API_KEY`, `MAILJET_API_SECRET` | Mailjet, same names as the API variables |
 | `MAIL_FROM` | Sender, passed to the Worker as a plain var |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `AVATAR_PUBLIC_BASE_URL` | Avatar storage, see [Avatar storage](#avatar-storage-cloudflare-r2) |
 | `DOCS_PASSWORD` | At least 16 characters: `/api/docs` and `/api/openapi.json` ask for the user `harness` and this password |
 
 The Cloudflare API token needs `Workers Scripts: Edit` on the account, and the permissions to attach a custom domain: `Workers Routes: Edit` and `DNS: Edit` on the zone `kevinbudain.fr`.
@@ -178,6 +179,41 @@ Then open <http://localhost:8787> (web) and <http://localhost:8787/api/health>.
 - Password hashing changed with the Worker: run `make db-reset` once on an existing local database, old hashes no longer verify.
 - Staging sends real emails: the `MAIL_FROM` sender must be validated in Mailjet.
 - Known limits: the login throttle is per Worker isolate, PBKDF2 iterations are below the OWASP recommendation, and the Workers Paid plan is recommended.
+
+## Avatar storage (Cloudflare R2)
+
+Profile photos live in Cloudflare R2, uploaded straight from the clients with a presigned URL and read from a public URL (see [ADR 0029](docs/tech/adr/0029-user-profile.md)). The API reads these variables; they are required outside development (it refuses to start when one is missing). In development, without them the API starts and only the photo endpoints answer `503 storage_unavailable`.
+
+| Variable | Meaning |
+|---|---|
+| `R2_ACCOUNT_ID` | Cloudflare account id |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API token credentials (S3-compatible) |
+| `R2_BUCKET` | Bucket name |
+| `AVATAR_PUBLIC_BASE_URL` | Public base URL of the bucket, no trailing slash |
+
+One-time setup, done by the owner in the Cloudflare dashboard:
+
+1. **Buckets.** R2, Create bucket: one for development (for example `harness-dev`) and one for staging (for example `harness-staging`).
+2. **API token.** R2, Manage API tokens, Create API token, permission Object Read & Write, scoped to the two buckets. Copy the Access Key ID and Secret Access Key (shown once).
+3. **Staging public URL.** Bucket `harness-staging`, Settings, Custom Domains, connect `media-harness-staging.kevinbudain.fr`. `AVATAR_PUBLIC_BASE_URL` is `https://media-harness-staging.kevinbudain.fr`.
+4. **Dev public URL.** Bucket `harness-dev`, Settings, Public Development URL, enable the `r2.dev` URL. `AVATAR_PUBLIC_BASE_URL` is that `https://pub-<id>.r2.dev` URL.
+5. **CORS, on both buckets** (Settings, CORS Policy), needed by the web direct PUT:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://harness-staging.kevinbudain.fr", "http://localhost:5173"],
+       "AllowedMethods": ["PUT", "GET"],
+       "AllowedHeaders": ["Content-Type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+6. **GitHub `staging` environment** (Settings, Environments, staging): add the secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (the staging bucket) and `AVATAR_PUBLIC_BASE_URL` (`https://media-harness-staging.kevinbudain.fr`).
+7. **Local development.** Add the five variables, with the dev bucket values, to `apps/api/.env.local` for `bun run dev`, and to `apps/api/.dev.vars` for `wrangler dev` (both untracked).
+
+Known limits: photos are public by link, and the upload throttle (10 per hour per User) is per Worker isolate on staging.
 
 ## Contributor setup
 

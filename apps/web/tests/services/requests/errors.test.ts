@@ -46,7 +46,7 @@ describe("request errors", () => {
     await expect(fetchHealth()).rejects.toMatchObject({ status: 503, code: undefined })
   })
 
-  test.each(["incorrect_code", "code_expired"] as const)("decodes the %s code into HttpError.code", async (code) => {
+  test.each(["incorrect_code", "code_expired", "username_taken", "avatar_not_uploaded", "storage_unavailable"] as const)("decodes the %s code into HttpError.code", async (code) => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ code }, { status: 400 })))
 
     await expect(fetchHealth()).rejects.toMatchObject({ status: 400, code })

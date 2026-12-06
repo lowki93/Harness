@@ -1,7 +1,9 @@
 package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.Email
+import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.Username
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.Endpoint
 import com.harness.app.core.services.network.HttpMethod
@@ -11,6 +13,17 @@ import kotlinx.serialization.json.Json
 /** The `/v1/users` routes. The client adds the Bearer token (D48). */
 internal sealed class UserEndpoint : Endpoint {
     data object Me : UserEndpoint()
+
+    /** Replaces both fields at once; `null` clears one (AC6, AC10). */
+    class UpdateProfile(val username: Username?, val fullName: FullName?) : UserEndpoint()
+
+    /** Asks for a presigned URL to PUT the photo to (D18); throttled to 10 an hour (D27). */
+    class RequestAvatarUpload(val contentType: String, val contentLength: Int) : UserEndpoint()
+
+    /** Tells the API the photo is uploaded; it answers the profile with the new avatar URL. */
+    data class ConfirmAvatar(val key: String) : UserEndpoint()
+
+    data object RemoveAvatar : UserEndpoint()
 
     /** Plain classes, not data classes, so printing an endpoint never shows a password or the code (D28). */
     class ChangePassword(val currentPassword: String, val newPassword: Password) : UserEndpoint()
@@ -32,6 +45,9 @@ internal sealed class UserEndpoint : Endpoint {
     override val path: String
         get() = when (this) {
             Me -> "/v1/users/me"
+            is UpdateProfile -> "/v1/users/me/profile"
+            is RequestAvatarUpload -> "/v1/users/me/avatar/upload"
+            is ConfirmAvatar, RemoveAvatar -> "/v1/users/me/avatar"
             is ChangePassword -> "/v1/users/me/password"
             is RequestEmailChange -> "/v1/users/me/email"
             is ConfirmEmailChange -> "/v1/users/me/email/verify"
@@ -45,13 +61,18 @@ internal sealed class UserEndpoint : Endpoint {
     override val method: HttpMethod
         get() = when (this) {
             Me, Sessions -> HttpMethod.GET
-            is ChangePassword, is RequestEmailChange, is ConfirmEmailChange, ResendEmailChange, is DeleteUser,
+            is UpdateProfile, is ConfirmAvatar -> HttpMethod.PUT
+            RemoveAvatar -> HttpMethod.DELETE
+            is RequestAvatarUpload, is ChangePassword, is RequestEmailChange, is ConfirmEmailChange, ResendEmailChange, is DeleteUser,
             is LogOutSession, LogOutOtherSessions -> HttpMethod.POST
         }
 
     override val body: ByteArray?
         get() = when (this) {
-            Me, ResendEmailChange, Sessions, is LogOutSession, LogOutOtherSessions -> null
+            Me, ResendEmailChange, Sessions, is LogOutSession, LogOutOtherSessions, RemoveAvatar -> null
+            is UpdateProfile -> Json.encodeToString(UpdateProfileApiModel(username?.value, fullName?.value)).toByteArray()
+            is RequestAvatarUpload -> Json.encodeToString(AvatarUploadRequestApiModel(contentType, contentLength)).toByteArray()
+            is ConfirmAvatar -> Json.encodeToString(ConfirmAvatarApiModel(key)).toByteArray()
             is ChangePassword -> Json.encodeToString(ChangePasswordApiModel(currentPassword, newPassword.value)).toByteArray()
             is RequestEmailChange -> Json.encodeToString(ChangeEmailApiModel(newEmail.value, currentPassword)).toByteArray()
             is ConfirmEmailChange -> Json.encodeToString(ConfirmEmailChangeApiModel(code.value)).toByteArray()

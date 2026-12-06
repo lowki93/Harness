@@ -22,6 +22,8 @@ private struct AppRouteDestination: View {
         case (.home, nil):
             // Unreachable: AppFlowScreen is only shown while signed in, with the user set.
             EmptyView()
+        case (.profile, _):
+            ProfileScreen(viewModel: appDependencies.makeProfileViewModel(router: router))
         case (.changePassword, _):
             ChangePasswordScreen(viewModel: appDependencies.makeChangePasswordViewModel(router: router))
         case (.changeEmail, _):

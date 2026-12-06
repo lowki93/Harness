@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { apiErrorMessage, credentialsMessage, userDeletedMessage } from "../../src/services/messages"
+import { apiErrorMessage, avatarMessage, credentialsMessage, photoMessage, profileMessage, userDeletedMessage } from "../../src/services/messages"
 import { HttpError, TransportError } from "../../src/services/requests/errors"
 
 describe("credentialsMessage", () => {
@@ -14,7 +14,25 @@ describe("credentialsMessage", () => {
   })
 })
 
+describe("profileMessage", () => {
+  test.each([
+    ["usernameLength", "Username must be 3 to 20 characters"],
+    ["usernameCharacters", "Username can only use a–z, 0–9, - and _"],
+    ["fullNameLength", "Full name can be up to 50 characters"],
+  ] as const)("%s reads %s", (error, message) => {
+    expect(profileMessage(error)).toBe(message)
+  })
+})
+
 describe("apiErrorMessage", () => {
+  test("username_taken reads That username's taken", () => {
+    expect(apiErrorMessage(new HttpError(409, "username_taken"), "updateProfile")).toBe("That username's taken")
+  })
+
+  test("invalid_input on the profile page is the generic message", () => {
+    expect(apiErrorMessage(new HttpError(400, "invalid_input"), "updateProfile")).toBe("Something went wrong, try again later")
+  })
+
   test("invalid_input on the devices page is the generic message", () => {
     expect(apiErrorMessage(new HttpError(400, "invalid_input"), "devices")).toBe("Something went wrong, try again later")
   })
@@ -33,6 +51,9 @@ describe("apiErrorMessage", () => {
     ["incorrect_password", "Incorrect password"],
     ["email_unchanged", "This is already your email"],
     ["internal_error", "Something went wrong, try again later"],
+    ["username_taken", "That username's taken"],
+    ["avatar_not_uploaded", "Something went wrong, try again later"],
+    ["storage_unavailable", "Something went wrong, try again later"],
   ] as const)("%s reads %s in both contexts", (code, message) => {
     const error = new HttpError(400, code)
 
@@ -100,5 +121,29 @@ describe("apiErrorMessage in the password reset contexts", () => {
 describe("userDeletedMessage", () => {
   test("tells the user the account was deleted", () => {
     expect(userDeletedMessage).toBe("Your account was deleted.")
+  })
+})
+
+describe("photoMessage", () => {
+  test.each([
+    ["photoType", "Choose a JPEG, PNG or WebP photo"],
+    ["photoSize", "Photos can be up to 5 MB"],
+  ] as const)("%s reads %s", (error, message) => {
+    expect(photoMessage(error)).toBe(message)
+  })
+})
+
+describe("avatarMessage", () => {
+  test("says Too many attempts on a 429", () => {
+    expect(avatarMessage(new HttpError(429, "too_many_attempts"))).toBe("Too many attempts, try again later")
+  })
+
+  test.each([
+    new HttpError(400, "avatar_not_uploaded"),
+    new HttpError(503, "storage_unavailable"),
+    new HttpError(403),
+    new TransportError(new TypeError("offline")),
+  ])("asks to try again for %s", (error) => {
+    expect(avatarMessage(error)).toBe("Couldn't update your photo, try again")
   })
 })

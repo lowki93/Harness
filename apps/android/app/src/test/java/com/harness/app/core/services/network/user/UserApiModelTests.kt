@@ -1,7 +1,9 @@
 package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.Device
+import com.harness.app.core.model.Profile
 import com.harness.app.core.model.User
+import com.harness.app.mock.fixtures.fixture
 import java.time.Instant
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -22,7 +24,53 @@ class UserApiModelTests {
         }
     }
 
+    class ProfileMapping {
+        @Test
+        fun givenFullUserApiModel_whenMappingToProfile_thenKeepsEveryField() {
+            val model = UserApiModel("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/a.jpg")
+
+            assertEquals(Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/a.jpg"), model.toProfile())
+        }
+
+        @Test
+        fun givenOnlyAnEmail_whenMappingToProfile_thenTheOtherFieldsAreNull() {
+            assertEquals(Profile("ada@example.com", null, null, null), UserApiModel(email = "ada@example.com").toProfile())
+        }
+    }
+
+    class AvatarModels {
+        @Test
+        fun givenTheAvatarUploadFixture_whenDecodingAndMapping_thenKeepsTheUrlAndTheKey() {
+            val model = Json.decodeFromString<AvatarUploadApiModel>(fixture("avatar-upload.json").decodeToString())
+
+            assertEquals(
+                AvatarUploadTicket(
+                    uploadUrl = "https://account.r2.cloudflarestorage.com/avatars-bucket/avatars/usr_1/0b9f.jpg?X-Amz-Expires=300&X-Amz-Signature=abc",
+                    key = "avatars/usr_1/0b9f.jpg",
+                ),
+                model.toModel(),
+            )
+        }
+
+        @Test
+        fun givenAvatarRequestModels_whenEncoding_thenUseTheContractKeys() {
+            assertEquals(
+                """{"contentType":"image/jpeg","contentLength":42}""",
+                Json.encodeToString(AvatarUploadRequestApiModel("image/jpeg", 42)),
+            )
+            assertEquals("""{"key":"avatars/usr_1/a.jpg"}""", Json.encodeToString(ConfirmAvatarApiModel("avatars/usr_1/a.jpg")))
+        }
+    }
+
     class RequestModels {
+        @Test
+        fun givenUpdateProfileApiModel_whenEncoding_thenSendsBothKeysEvenWhenNull() {
+            assertEquals(
+                """{"username":"kevin_b","fullName":null}""",
+                Json.encodeToString(UpdateProfileApiModel(username = "kevin_b", fullName = null)),
+            )
+        }
+
         @Test
         fun givenChangePasswordApiModel_whenEncoding_thenUsesTheContractKeys() {
             val body = Json.encodeToString(ChangePasswordApiModel(currentPassword = "old-secret1", newPassword = "new-secret1"))

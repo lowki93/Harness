@@ -13,6 +13,111 @@ struct UserNetworkServiceTests {
         #expect(await client.endpoints as? [UserEndpoint] == [.me])
     }
 
+    @Test func givenMeFixture_whenProfile_thenReturnsFullProfileFromTheMeRoute() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("me")))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        let profile = try await sut.profile()
+
+        #expect(profile == .fixture())
+        #expect(await client.endpoints as? [UserEndpoint] == [.me])
+    }
+
+    @Test func givenMeFixture_whenUpdateProfile_thenSendsEndpointAndReturnsSavedProfile() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("me")))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+        let username = Username("ada")
+        let fullName = FullName("Ada Lovelace")
+
+        let profile = try await sut.updateProfile(username: username, fullName: fullName)
+
+        #expect(profile == .fixture())
+        #expect(await client.endpoints as? [UserEndpoint] == [.updateProfile(username: username, fullName: fullName)])
+    }
+
+    @Test func givenUsernameTakenFixture_whenUpdateProfile_thenThrowsUsernameTaken() async throws {
+        let code = try JSONDecoder().decode([String: String].self, from: Fixture.data("error-username-taken"))["code"]
+        let client = APIClientMock(result: .failure(.httpStatus(409, code: code)))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.usernameTaken) {
+            _ = try await sut.updateProfile(username: Username("ada"), fullName: nil)
+        }
+    }
+
+    @Test func givenUploadFixture_whenRequestAvatarUpload_thenSendsJpegLengthAndReturnsTarget() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("avatar-upload")))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        let upload = try await sut.requestAvatarUpload(contentLength: 2048)
+
+        #expect(upload.key == "avatars/u1/abc.jpg")
+        #expect(upload.uploadURL.host() == "r2.example.com")
+        #expect(await client.endpoints as? [UserEndpoint] == [.requestAvatarUpload(contentType: "image/jpeg", contentLength: 2048)])
+    }
+
+    @Test func givenMeFixture_whenConfirmAvatar_thenSendsKeyAndReturnsProfile() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("me")))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        let profile = try await sut.confirmAvatar(key: "avatars/u1/abc.jpg")
+
+        #expect(profile == .fixture())
+        #expect(await client.endpoints as? [UserEndpoint] == [.confirmAvatar(key: "avatars/u1/abc.jpg")])
+    }
+
+    @Test func givenNoContent_whenRemoveAvatar_thenSendsDelete() async throws {
+        let client = APIClientMock(result: .success(Data()), statusCode: 204)
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        try await sut.removeAvatar()
+
+        #expect(await client.endpoints as? [UserEndpoint] == [.removeAvatar])
+    }
+
+    @Test(arguments: [
+        ("error-avatar-not-uploaded", 400, AuthError.avatarNotUploaded),
+        ("error-storage-unavailable", 503, AuthError.storageUnavailable),
+        ("error-too-many-attempts", 429, AuthError.tooManyAttempts),
+    ] as [(String, Int, AuthError)])
+    func givenAvatarFailureFixture_whenAvatarCalls_thenMapsToAuthError(fixture: String, status: Int, expected: AuthError) async throws {
+        let code = try JSONDecoder().decode([String: String].self, from: Fixture.data(fixture))["code"]
+        let client = APIClientMock(result: .failure(.httpStatus(status, code: code)))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: expected) { _ = try await sut.requestAvatarUpload(contentLength: 1) }
+        await #expect(throws: expected) { _ = try await sut.confirmAvatar(key: "k") }
+        await #expect(throws: expected) { try await sut.removeAvatar() }
+    }
+
+    @Test func givenExpiredSession_whenRemoveAvatar_thenThrowsSessionExpired() async {
+        let client = APIClientMock(result: .failure(.httpStatus(401, code: "session_expired")))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.sessionExpired) { try await sut.removeAvatar() }
+    }
+
+    @Test(arguments: [
+        (401, "session_expired", AuthError.sessionExpired),
+        (401, nil, AuthError.signedOut),
+        (400, "invalid_input", AuthError.invalidInput),
+        (500, nil, AuthError.unexpected),
+    ] as [(Int, String?, AuthError)])
+    func givenHTTPFailure_whenProfileCalls_thenMapsToAuthError(status: Int, code: String?, expected: AuthError) async {
+        let client = APIClientMock(result: .failure(.httpStatus(status, code: code)))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: expected) { _ = try await sut.profile() }
+        await #expect(throws: expected) { _ = try await sut.updateProfile(username: nil, fullName: nil) }
+    }
+
+    @Test func givenMalformedBody_whenProfile_thenThrowsUnexpected() async {
+        let client = APIClientMock(result: .success(Data("{}".utf8)))
+        let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.unexpected) { _ = try await sut.profile() }
+    }
+
     @Test func givenMalformedBody_whenMe_thenThrowsUnexpected() async {
         let client = APIClientMock(result: .success(Data("{}".utf8)))
         let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())

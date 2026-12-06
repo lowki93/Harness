@@ -10,6 +10,12 @@ import { isUsable, MAX_CODE_ATTEMPTS, type StoredVerification } from "../../../s
 import type { UserRepository } from "../../../src/identity/repositories/user-repository"
 import type { UserWithPasswordHash } from "../../../src/identity/domain/user"
 
+interface ProfileRecord {
+  username: string | null
+  fullName: string | null
+  avatarKey: string | null
+}
+
 interface SessionRecord {
   readonly id: string
   readonly userId: string
@@ -30,6 +36,8 @@ export interface InMemoryRepositories {
 // The two repositories share one state, like tables of one database: a session lookup joins its user.
 export const createInMemoryRepositories = (): InMemoryRepositories => {
   const users = new Map<string, UserWithPasswordHash>()
+  const profiles = new Map<string, ProfileRecord>()
+  const profileOf = (id: string): ProfileRecord => profiles.get(id) ?? { username: null, fullName: null, avatarKey: null }
   const sessions = new Map<string, SessionRecord>()
   const verifications = new Map<string, StoredVerification>()
   const emailChanges = new Map<string, StoredEmailChange>()
@@ -67,13 +75,33 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       if (holder === undefined) return
       // Cascades like the foreign keys of the tables.
       users.delete(holder.id)
+      profiles.delete(holder.id)
       verifications.delete(holder.id)
       emailChanges.delete(holder.id)
       passwordResets.delete(holder.id)
       for (const [sessionId, session] of sessions) if (session.userId === holder.id) sessions.delete(sessionId)
     },
+    findProfile: async (id) => {
+      const user = users.get(id)
+      return user === undefined ? undefined : { id, email: user.email, ...profileOf(id) }
+    },
+    updateProfile: async ({ id, username, fullName }) => {
+      const user = users.get(id)
+      if (user === undefined) return undefined
+      if ([...profiles].some(([otherId, other]) => otherId !== id && username !== null && other.username === username)) {
+        return "username_taken"
+      }
+      profiles.set(id, { ...profileOf(id), username, fullName })
+      return { id, email: user.email, ...profileOf(id) }
+    },
+    setAvatarKey: async ({ id, avatarKey }) => {
+      if (!users.has(id)) return false
+      profiles.set(id, { ...profileOf(id), avatarKey })
+      return true
+    },
     deleteById: async (id) => {
       if (!users.delete(id)) return false
+      profiles.delete(id)
       // Cascades like the foreign keys of the tables.
       verifications.delete(id)
       emailChanges.delete(id)
