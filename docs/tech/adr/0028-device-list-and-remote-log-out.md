@@ -19,7 +19,11 @@ A User session lasts until its device logs out or 30 days without use ([ADR-0013
   - Revoked device (D8): lands on Log in with no message at its next request, as after a password change; no push revocation.
   - Logs (D12): `user_session_revoked` and `other_user_sessions_revoked`, ids and a count only; no email sent after a revocation.
   - Copy (D12): the UI says "Log out", never "Sign out"; glossary term "Device".
-- **Not decided here.** The technical shape (routes, migration and columns, label parsing, the client header that carries the app identity on mobile) is decided in the plan.
+- **Label storage (D14).** When a User session opens, the API derives the label from the `User-Agent` header with a small in-house matcher (no dependency) and stores only the label, in a nullable `user_sessions.device_label` column (migration 0005). The raw User-Agent is never stored. iOS sends `User-Agent: Harness-iOS/<version> (iPhone|iPad)` and Android `Harness-Android/<version>`, since their default User-Agents name neither the app nor the device type. A `null` label shows as "Unknown device" on the client.
+- **Contract (D15).** Behind the `/v1/users/me/*` session middleware:
+  - `GET /v1/users/me/sessions` → `200 {sessions: [{id, label | null, signedInAt, lastActiveAt, current}]}`, non-expired sessions of the caller only.
+  - `POST /v1/users/me/sessions/{id}/log-out` → `204`; unknown, ended or foreign id → `204` with no effect; malformed id → `400 invalid_input`; the current id → same as Log out, cookie cleared.
+  - `POST /v1/users/me/sessions/log-out-others` → `204`, reusing the Password change's "delete others" primitive.
 
 ## Rationale
 
@@ -45,3 +49,4 @@ Closes the known risk of a stolen session staying valid for 30 days without forc
 | Date | Change |
 |---|---|
 | 2026-12-06 | Created |
+| 2026-12-06 | Technical shape added: label storage (D14) and contract (D15) |
