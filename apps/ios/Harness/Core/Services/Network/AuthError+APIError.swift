@@ -7,6 +7,7 @@ extension AuthError {
         case .transport: .transport
         case .httpStatus(_, "invalid_input"): .invalidInput
         case .httpStatus(_, "email_taken"): .emailTaken
+        case .httpStatus(_, "username_taken"): .usernameTaken
         case .httpStatus(_, "too_many_attempts"): .tooManyAttempts
         case .httpStatus(_, "unauthenticated"): .invalidCredentials
         case .httpStatus(_, "session_expired"): .sessionExpired

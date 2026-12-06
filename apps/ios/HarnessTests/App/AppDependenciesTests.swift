@@ -1,4 +1,5 @@
 import Foundation
+import SwiftRoutingTestSupport
 import Testing
 @testable import Harness
 
@@ -10,6 +11,13 @@ struct AppDependenciesTests {
 
     init() {
         sut = AppDependencies(session: session, keychain: TokenKeychainFake(), defaultsSuite: suiteName)
+    }
+
+    @Test func whenMakeProfileViewModel_thenFieldsStartEmptyAndSaveIsDisabled() {
+        let viewModel = sut.makeProfileViewModel(router: RouterSpy(root: AppRoute.home))
+
+        #expect(viewModel.username.isEmpty)
+        #expect(!viewModel.canSave)
     }
 
     @Test func whenMakeURLSession_thenRequestTimeoutIsTenSeconds() {

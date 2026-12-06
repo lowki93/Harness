@@ -6,6 +6,8 @@ import Foundation
 actor UserNetworkServiceMock: UserNetworkService {
     enum Call: Equatable {
         case me
+        case profile
+        case updateProfile(username: Username?, fullName: FullName?)
         case changePassword(currentPassword: String, newPassword: Password)
         case requestEmailChange(newEmail: Email, currentPassword: String)
         case confirmEmailChange(code: VerificationCode)
@@ -20,6 +22,7 @@ actor UserNetworkServiceMock: UserNetworkService {
     /// Yields once each time a held call starts waiting.
     nonisolated let heldCallStarted: AsyncStream<Void>
     private let meResult: Result<User, AuthError>
+    private let profileResult: Result<Profile, AuthError>
     private let changeResult: Result<Void, AuthError>
     private let confirmResult: Result<User, AuthError>
     private let sessionsResult: Result<[Device], AuthError>
@@ -30,6 +33,7 @@ actor UserNetworkServiceMock: UserNetworkService {
     /// `changeResult` answers the three calls that return nothing; `confirmResult` the one that returns the user.
     init(
         meResult: Result<User, AuthError> = .success(User(email: "ada@example.com")),
+        profileResult: Result<Profile, AuthError> = .success(.fixture()),
         changeResult: Result<Void, AuthError> = .success(()),
         confirmResult: Result<User, AuthError> = .success(User(email: "new@example.com")),
         sessionsResult: Result<[Device], AuthError> = .success([]),
@@ -37,6 +41,7 @@ actor UserNetworkServiceMock: UserNetworkService {
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.meResult = meResult
+        self.profileResult = profileResult
         self.changeResult = changeResult
         self.confirmResult = confirmResult
         self.sessionsResult = sessionsResult
@@ -47,6 +52,18 @@ actor UserNetworkServiceMock: UserNetworkService {
         calls.append(.me)
         if holds { await hold() }
         return try meResult.get()
+    }
+
+    func profile() async throws(AuthError) -> Profile {
+        calls.append(.profile)
+        if holds { await hold() }
+        return try profileResult.get()
+    }
+
+    func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile {
+        calls.append(.updateProfile(username: username, fullName: fullName))
+        if holds { await hold() }
+        return try profileResult.get()
     }
 
     func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError) {

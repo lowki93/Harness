@@ -7,4 +7,6 @@ enum CredentialsError: Error, Equatable {
     case invalidEmail
     case invalidPassword
     case passwordsDiffer
+    case invalidUsername
+    case invalidFullName
 }

@@ -36,6 +36,80 @@ struct SignedInViewModelTests {
         }
     }
 
+    enum ProfileCard {
+        @MainActor @Test static func givenNothingLoaded_whenCreated_thenCardHasOnlyTheEmail() {
+            let sut = makeSUT(user: User(email: "ada@example.com"))
+
+            #expect(sut.profile == Profile(email: "ada@example.com"))
+        }
+
+        @MainActor @Test static func givenProfile_whenLoadProfile_thenCardShowsIt() async {
+            let repository = UserRepositoryMock(profileResult: .success(.fixture()))
+            let sut = makeSUT(users: repository)
+
+            await sut.loadProfile()
+
+            #expect(sut.profile == .fixture())
+            #expect(await repository.calls == [.profile])
+        }
+
+        /// AC27: each appear reads the profile again, so a change from another client shows.
+        @MainActor @Test static func givenLoadedProfile_whenLoadProfileAgain_thenCardFollowsTheServer() async {
+            let repository = UserRepositoryMock(profileResult: .success(.fixture(username: "ada2")))
+            let sut = makeSUT(users: repository)
+
+            await sut.loadProfile()
+            await sut.loadProfile()
+
+            #expect(sut.profile.username == "ada2")
+            #expect(await repository.calls == [.profile, .profile])
+        }
+
+        @MainActor @Test static func givenLoadedProfile_whenReloadFails_thenKeepsTheLastProfile() async {
+            let sut = makeSUT(users: UserRepositoryMock(profileResult: .success(.fixture())))
+            await sut.loadProfile()
+            let failing = makeSUT(users: UserRepositoryMock(profileResult: .failure(.transport)))
+
+            await failing.loadProfile()
+
+            #expect(sut.profile == .fixture())
+            #expect(failing.profile == Profile(email: "ada@example.com"))
+        }
+
+        @MainActor @Test static func givenLoadedProfile_whenSessionEmitsNewEmail_thenCardShowsTheNewEmail() async {
+            let repository = UserRepositoryMock(profileResult: .success(.fixture()))
+            let sut = makeSUT(users: repository)
+            await sut.loadProfile()
+            await repository.emit(.signedIn(User(email: "new@example.com")))
+            await repository.finishStates()
+
+            await sut.observeSession()
+
+            #expect(sut.profile.email == "new@example.com")
+            #expect(sut.profile.username == "ada")
+        }
+    }
+
+    enum EditProfile {
+        @MainActor @Test static func whenShowProfile_thenPushesTheRoute() {
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(router: router)
+
+            sut.showProfile()
+
+            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.profile])
+        }
+
+        @MainActor @Test static func givenShownStatus_whenShowProfile_thenTheStatusGoes() async {
+            let sut = makeSUT(users: UserRepositoryMock(changeStatus: .emailChanged))
+            await sut.refreshStatus()
+
+            sut.showProfile()
+
+            #expect(sut.status == nil)
+        }
+    }
+
     enum Status {
         @MainActor @Test static func givenNoChange_whenRefreshStatus_thenShowsNothing() async {
             let sut = makeSUT()

@@ -11,6 +11,34 @@ extension UserAPIModel: ModelConvertible {
     }
 }
 
+/// `CurrentUserResponse` of `GET /v1/users/me` and `PUT /v1/users/me/profile`.
+struct ProfileAPIModel: Decodable, Sendable {
+    let email: String
+    let username: String?
+    let fullName: String?
+    let avatarUrl: String?
+}
+
+extension ProfileAPIModel: ModelConvertible {
+    func toModel() throws -> Profile {
+        Profile(email: email, username: username, fullName: fullName, avatarURL: avatarUrl.flatMap { URL(string: $0) })
+    }
+}
+
+/// `UpdateProfileRequest`: both fields are always sent, `null` clears one (AC6, AC10).
+struct UpdateProfileRequestAPIModel: Encodable, Sendable {
+    let username: String?
+    let fullName: String?
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(username, forKey: .username)
+        try container.encode(fullName, forKey: .fullName)
+    }
+
+    private enum CodingKeys: String, CodingKey { case username, fullName }
+}
+
 /// `ChangePasswordRequest`. Never printed: both values are passwords.
 struct ChangePasswordRequestAPIModel: Encodable, Sendable {
     let currentPassword: String

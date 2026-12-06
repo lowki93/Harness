@@ -9,6 +9,19 @@ struct UserAPIModelTests {
         #expect(try dto.toModel() == User(email: "ada@example.com"))
     }
 
+    @Test func givenMeFixture_whenProfileToModel_thenProfileHasEveryField() throws {
+        let dto = try JSONDecoder().decode(ProfileAPIModel.self, from: Fixture.data("me"))
+
+        #expect(try dto.toModel() == Profile.fixture())
+    }
+
+    @Test func givenNullProfileFields_whenToModel_thenProfileHasOnlyEmail() throws {
+        let body = Data(#"{"email":"ada@example.com","username":null,"fullName":null,"avatarUrl":null}"#.utf8)
+        let dto = try JSONDecoder().decode(ProfileAPIModel.self, from: body)
+
+        #expect(try dto.toModel() == Profile(email: "ada@example.com"))
+    }
+
     @Test func givenSessionsFixture_whenToModel_thenDevicesKeepLabelDatesAndCurrent() throws {
         let dto = try JSONDecoder().decode(SessionsResponseAPIModel.self, from: Fixture.data("sessions"))
 

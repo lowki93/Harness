@@ -276,6 +276,69 @@ struct UserRepositoryTests {
         }
     }
 
+    enum ProfileCalls {
+        @Test static func givenSession_whenProfile_thenReturnsItAndKeepsSession() async throws {
+            let service = UserNetworkServiceMock(profileResult: .success(.fixture(username: "kevin")))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            let profile = try await sut.profile()
+
+            #expect(profile == .fixture(username: "kevin"))
+            #expect(await service.calls == [.profile])
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test static func givenSession_whenUpdateProfile_thenSendsBothFieldsAndReturnsSavedProfile() async throws {
+            let saved = Profile.fixture(username: "kevin_b", fullName: nil)
+            let service = UserNetworkServiceMock(profileResult: .success(saved))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            let profile = try await sut.updateProfile(username: Username("Kevin_B"), fullName: nil)
+
+            #expect(profile == saved)
+            #expect(await service.calls == [.updateProfile(username: Username("kevin_b"), fullName: nil)])
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test static func givenUsernameTaken_whenUpdateProfile_thenThrowsAndKeepsSession() async {
+            let service = UserNetworkServiceMock(profileResult: .failure(.usernameTaken))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.usernameTaken) { _ = try await sut.updateProfile(username: Username("admin"), fullName: nil) }
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test static func givenSessionExpired_whenProfile_thenThrowsAndClears() async {
+            let service = UserNetworkServiceMock(profileResult: .failure(.sessionExpired))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.sessionExpired) { _ = try await sut.profile() }
+            #expect(await storage.session == nil)
+        }
+
+        @Test static func givenSignedOut_whenUpdateProfile_thenThrowsAndClears() async {
+            let service = UserNetworkServiceMock(profileResult: .failure(.signedOut))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.signedOut) { _ = try await sut.updateProfile(username: nil, fullName: nil) }
+            #expect(await storage.session == nil)
+        }
+
+        @Test static func givenTransportError_whenProfile_thenThrowsAndKeepsSession() async {
+            let service = UserNetworkServiceMock(profileResult: .failure(.transport))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.transport) { _ = try await sut.profile() }
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+    }
+
     enum Devices {
         @Test static func givenSession_whenDevices_thenReturnsThemAndKeepsSession() async throws {
             let list = [Device.fixture(id: "a", isCurrent: true), .fixture(id: "b")]
