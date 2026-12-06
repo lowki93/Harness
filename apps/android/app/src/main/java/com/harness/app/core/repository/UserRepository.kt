@@ -4,6 +4,9 @@ import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
 import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
+import com.harness.app.core.model.FullName
+import com.harness.app.core.model.Profile
+import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
@@ -30,6 +33,15 @@ internal interface UserRepository {
      * An expired or rejected session is cleared; a transport error keeps it.
      */
     suspend fun refreshCurrentUser(): User
+
+    /**
+     * The profile for the Signed-in card and the Profile form. Throws [AuthError] only; a rejected session ends the
+     * session like a refresh does, any other failure keeps it. Same for [updateProfile].
+     */
+    suspend fun profile(): Profile
+
+    /** Saves both fields at once, a `null` clearing it. Throws [AuthError.UsernameTaken] for a taken or reserved username. */
+    suspend fun updateProfile(username: Username?, fullName: FullName?): Profile
 
     /** Why the last refresh ended the session, once: the next call returns `null` (D58). */
     suspend fun consumeSignOutReason(): SignOutReason?
@@ -128,6 +140,11 @@ internal class DefaultUserRepository(
             throw error
         }
     }
+
+    override suspend fun profile(): Profile = guarded { networkService.profile() }
+
+    override suspend fun updateProfile(username: Username?, fullName: FullName?): Profile =
+        guarded { networkService.updateProfile(username, fullName) }
 
     override suspend fun claimLaunchCheck(): Boolean = !isLaunchClaimed.getAndSet(true)
 

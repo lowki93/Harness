@@ -3,6 +3,9 @@ package com.harness.app.core.services.network.user
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
+import com.harness.app.core.model.FullName
+import com.harness.app.core.model.Profile
+import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
@@ -16,6 +19,12 @@ import kotlinx.serialization.json.Json
 /** Throws [AuthError] only; a rejected token means the session is over (D56). */
 internal interface UserNetworkService {
     suspend fun me(): User
+
+    /** The profile behind `GET /v1/users/me`: the Signed-in card and the Profile form read it. */
+    suspend fun profile(): Profile
+
+    /** Saves both fields at once, a `null` clearing it, and returns the saved profile. */
+    suspend fun updateProfile(username: Username?, fullName: FullName?): Profile
 
     /** Other sessions are revoked by the API; this one keeps working (D9). */
     suspend fun changePassword(currentPassword: String, newPassword: Password)
@@ -47,6 +56,11 @@ internal class DefaultUserNetworkService(
 ) : UserNetworkService {
 
     override suspend fun me(): User = decodeUser(send(UserEndpoint.Me))
+
+    override suspend fun profile(): Profile = decodeProfile(send(UserEndpoint.Me))
+
+    override suspend fun updateProfile(username: Username?, fullName: FullName?): Profile =
+        decodeProfile(send(UserEndpoint.UpdateProfile(username, fullName)))
 
     override suspend fun changePassword(currentPassword: String, newPassword: Password) {
         send(UserEndpoint.ChangePassword(currentPassword, newPassword))
@@ -89,6 +103,14 @@ internal class DefaultUserNetworkService(
         apiClient.send(endpoint)
     } catch (error: ApiError) {
         throw error.toSessionError()
+    }
+
+    private fun decodeProfile(body: ByteArray): Profile = try {
+        json.decodeFromString<UserApiModel>(body.decodeToString()).toProfile()
+    } catch (error: SerializationException) {
+        throw AuthError.Unexpected
+    } catch (error: IllegalArgumentException) {
+        throw AuthError.Unexpected
     }
 
     private fun decodeUser(body: ByteArray): User = try {

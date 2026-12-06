@@ -1,6 +1,7 @@
 package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.Device
+import com.harness.app.core.model.Profile
 import com.harness.app.core.model.User
 import java.time.Instant
 import kotlinx.serialization.encodeToString
@@ -22,7 +23,29 @@ class UserApiModelTests {
         }
     }
 
+    class ProfileMapping {
+        @Test
+        fun givenFullUserApiModel_whenMappingToProfile_thenKeepsEveryField() {
+            val model = UserApiModel("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/a.jpg")
+
+            assertEquals(Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/a.jpg"), model.toProfile())
+        }
+
+        @Test
+        fun givenOnlyAnEmail_whenMappingToProfile_thenTheOtherFieldsAreNull() {
+            assertEquals(Profile("ada@example.com", null, null, null), UserApiModel(email = "ada@example.com").toProfile())
+        }
+    }
+
     class RequestModels {
+        @Test
+        fun givenUpdateProfileApiModel_whenEncoding_thenSendsBothKeysEvenWhenNull() {
+            assertEquals(
+                """{"username":"kevin_b","fullName":null}""",
+                Json.encodeToString(UpdateProfileApiModel(username = "kevin_b", fullName = null)),
+            )
+        }
+
         @Test
         fun givenChangePasswordApiModel_whenEncoding_thenUsesTheContractKeys() {
             val body = Json.encodeToString(ChangePasswordApiModel(currentPassword = "old-secret1", newPassword = "new-secret1"))

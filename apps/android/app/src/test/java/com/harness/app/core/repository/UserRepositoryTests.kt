@@ -6,6 +6,9 @@ import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
 import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
+import com.harness.app.core.model.FullName
+import com.harness.app.core.model.Profile
+import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
@@ -49,6 +52,70 @@ private val code = VerificationCode.parse("123456")!!
 
 @RunWith(Enclosed::class)
 class UserRepositoryTests {
+
+    class ProfileCalls {
+        private val storage = SessionStorageMock(storedSession)
+
+        @Test
+        fun givenAProfile_whenReadingIt_thenReturnsItFromTheNetworkService() = runTest {
+            val expected = Profile("ada@example.com", "ada", "Ada Lovelace", null)
+            val service = UserNetworkServiceMock(profileResult = Result.success(expected))
+
+            assertEquals(expected, DefaultUserRepository(service, storage).profile())
+            assertEquals(listOf<Call>(Call.Profile), service.calls)
+        }
+
+        @Test
+        fun givenFields_whenUpdatingTheProfile_thenSendsThemAndReturnsTheSavedProfile() = runTest {
+            val saved = Profile("ada@example.com", "ada", "Ada Lovelace", null)
+            val service = UserNetworkServiceMock(updateProfileResult = Result.success(saved))
+
+            val profile = DefaultUserRepository(service, storage).updateProfile(Username.parse("ada"), FullName.parse("Ada Lovelace"))
+
+            assertEquals(saved, profile)
+            assertEquals(listOf<Call>(Call.UpdateProfile("ada", "Ada Lovelace")), service.calls)
+        }
+
+        @Test
+        fun givenUsernameTaken_whenUpdatingTheProfile_thenThrowsItAndKeepsTheSession() = runTest {
+            val service = UserNetworkServiceMock(updateProfileResult = Result.failure(AuthError.UsernameTaken))
+
+            val error = runCatching { DefaultUserRepository(service, storage).updateProfile(Username.parse("admin"), null) }.exceptionOrNull()
+
+            assertEquals(AuthError.UsernameTaken, error)
+            assertEquals(storedSession, storage.load())
+        }
+
+        @Test
+        fun givenAnExpiredSession_whenReadingTheProfile_thenClearsTheSessionAndRecordsWhy() = runTest {
+            val repository = DefaultUserRepository(UserNetworkServiceMock(profileResult = Result.failure(AuthError.SessionExpired)), storage)
+
+            val error = runCatching { repository.profile() }.exceptionOrNull()
+
+            assertEquals(AuthError.SessionExpired, error)
+            assertNull(storage.load())
+            assertEquals(SignOutReason.SessionExpired, repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenARejectedSession_whenUpdatingTheProfile_thenClearsTheSessionSilently() = runTest {
+            val repository = DefaultUserRepository(UserNetworkServiceMock(updateProfileResult = Result.failure(AuthError.SignedOut)), storage)
+
+            runCatching { repository.updateProfile(null, null) }
+
+            assertNull(storage.load())
+            assertNull(repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenATransportError_whenReadingTheProfile_thenKeepsTheSession() = runTest {
+            val repository = DefaultUserRepository(UserNetworkServiceMock(profileResult = Result.failure(AuthError.Transport)), storage)
+
+            runCatching { repository.profile() }
+
+            assertEquals(storedSession, storage.load())
+        }
+    }
 
     class Refresh {
         private val storage = SessionStorageMock(storedSession)
