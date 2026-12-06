@@ -33,6 +33,11 @@ struct SignedInScreen: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.secondary)
+                Button(action: viewModel.showDevices) {
+                    Text("Devices")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.secondary)
 
                 Button {
                     Task { await viewModel.logOut() }

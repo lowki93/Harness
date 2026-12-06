@@ -1,5 +1,6 @@
 import Foundation
 import SwiftRouting
+import UIKit
 
 /// The composition root, global so the App layer (the app entry point, SwiftUI route destinations) reaches it directly.
 /// View models, repositories and services never read it: they receive their dependencies through `init` (D47).
@@ -81,6 +82,10 @@ final class AppDependencies {
         ConfirmEmailViewModel(repository: makeUserRepository(), clock: ContinuousClock(), router: router)
     }
 
+    func makeDevicesViewModel() -> DevicesViewModel {
+        DevicesViewModel(repository: makeUserRepository())
+    }
+
     #if DEBUG
     func makeEnvironmentPickerViewModel() -> EnvironmentPickerViewModel {
         EnvironmentPickerViewModel(repository: makeEnvironmentRepository())
@@ -130,7 +135,13 @@ final class AppDependencies {
     }
 
     func makeAPIClient() -> some APIClient {
-        DefaultAPIClient(configuration: makeAPIConfigurationProvider(), session: session, tokenProvider: sessionStorage)
+        DefaultAPIClient(configuration: makeAPIConfigurationProvider(), session: session, tokenProvider: sessionStorage, userAgent: makeUserAgent())
+    }
+
+    /// `Harness-iOS/<CFBundleShortVersionString> (<iPhone|iPad>)`.
+    func makeUserAgent() -> String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        return "Harness-iOS/\(version) (\(UIDevice.current.model))"
     }
 
     /// Keeps `activeEnvironment` in step with the repository, for the life of the app.

@@ -15,6 +15,9 @@ actor UserRepositoryMock: UserRepository {
         case cancelEmailChange
         case consumeChangeStatus
         case deleteUser(currentPassword: String)
+        case devices
+        case logOutDevice(id: String)
+        case logOutOtherDevices
     }
 
     private(set) var calls: [Call] = []
@@ -25,6 +28,8 @@ actor UserRepositoryMock: UserRepository {
     private let changeResult: Result<Void, AuthError>
     private let confirmResult: Result<Void, AuthError>?
     private let pendingEmail: String?
+    /// Answers `devices()` in order, the last one again and again.
+    private var devicesResults: [Result<[Device], AuthError>]
     private let changeStatus: ChangeStatus?
     /// Yields once each time a held change call starts waiting.
     nonisolated let heldCallStarted: AsyncStream<Void>
@@ -40,6 +45,7 @@ actor UserRepositoryMock: UserRepository {
         confirmResult: Result<Void, AuthError>? = nil,
         pendingEmail: String? = nil,
         changeStatus: ChangeStatus? = nil,
+        devicesResults: [Result<[Device], AuthError>] = [.success([])],
         holdsChanges: Bool = false
     ) {
         (states, statesContinuation) = AsyncStream.makeStream()
@@ -49,6 +55,7 @@ actor UserRepositoryMock: UserRepository {
         self.changeResult = changeResult
         self.confirmResult = confirmResult
         self.pendingEmail = pendingEmail
+        self.devicesResults = devicesResults
         self.changeStatus = changeStatus
         self.holdsChanges = holdsChanges
     }
@@ -116,6 +123,22 @@ extension UserRepositoryMock {
 
     func deleteUser(currentPassword: String) async throws(AuthError) {
         calls.append(.deleteUser(currentPassword: currentPassword))
+        try await answerChange()
+    }
+
+    func devices() async throws(AuthError) -> [Device] {
+        calls.append(.devices)
+        let result = devicesResults.count > 1 ? devicesResults.removeFirst() : devicesResults[0]
+        return try result.get()
+    }
+
+    func logOutDevice(id: String) async throws(AuthError) {
+        calls.append(.logOutDevice(id: id))
+        try await answerChange()
+    }
+
+    func logOutOtherDevices() async throws(AuthError) {
+        calls.append(.logOutOtherDevices)
         try await answerChange()
     }
 

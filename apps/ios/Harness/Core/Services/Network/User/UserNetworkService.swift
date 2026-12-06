@@ -13,6 +13,12 @@ protocol UserNetworkService: Sendable {
     func resendEmailChange() async throws(AuthError)
     /// `204`: the user is erased. A wrong current password is `.incorrectPassword`, never a `401`.
     func deleteUser(currentPassword: String) async throws(AuthError)
+    /// `200`: the signed-in devices, this one first.
+    func sessions() async throws(AuthError) -> [Device]
+    /// `204`, also when the session is already gone.
+    func logOutSession(id: String) async throws(AuthError)
+    /// `204`: every session but this one is ended.
+    func logOutOtherSessions() async throws(AuthError)
 }
 
 struct DefaultUserNetworkService: UserNetworkService {
@@ -60,6 +66,25 @@ struct DefaultUserNetworkService: UserNetworkService {
 
     func deleteUser(currentPassword: String) async throws(AuthError) {
         try await send(.deleteUser(currentPassword: currentPassword))
+    }
+
+    func sessions() async throws(AuthError) -> [Device] {
+        do {
+            let data = try await apiClient.send(UserEndpoint.sessions)
+            return try decoder.decode(SessionsResponseAPIModel.self, from: data).toModel()
+        } catch let error as APIError {
+            throw AuthError(sessionError: error)
+        } catch {
+            throw .unexpected
+        }
+    }
+
+    func logOutSession(id: String) async throws(AuthError) {
+        try await send(.logOutSession(id: id))
+    }
+
+    func logOutOtherSessions() async throws(AuthError) {
+        try await send(.logOutOtherSessions)
     }
 }
 

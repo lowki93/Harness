@@ -28,6 +28,13 @@ protocol UserRepository: Sendable {
     /// On success the account is gone: clears the local session, recording `.userDeleted` for Log in.
     /// The clear runs here, in the actor, so it completes even if the caller's task is cancelled afterwards.
     func deleteUser(currentPassword: String) async throws(AuthError)
+
+    /// The signed-in devices, this one first. A rejected session is ended like on refresh.
+    func devices() async throws(AuthError) -> [Device]
+    /// Ends another device's session; success also when it is already gone.
+    func logOutDevice(id: String) async throws(AuthError)
+    /// Ends every session but this one, which stays signed in.
+    func logOutOtherDevices() async throws(AuthError)
 }
 
 actor DefaultUserRepository: UserRepository {
@@ -115,6 +122,27 @@ actor DefaultUserRepository: UserRepository {
         }
         pendingEmail = nil
         await endSession(ifGenerationIs: startedAt, reason: .userDeleted)
+    }
+
+    func devices() async throws(AuthError) -> [Device] {
+        let startedAt = await storage.generation()
+        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.sessions()
+        }
+    }
+
+    func logOutDevice(id: String) async throws(AuthError) {
+        let startedAt = await storage.generation()
+        try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.logOutSession(id: id)
+        }
+    }
+
+    func logOutOtherDevices() async throws(AuthError) {
+        let startedAt = await storage.generation()
+        try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.logOutOtherSessions()
+        }
     }
 
     func sessionStates() async -> AsyncStream<SessionState> {

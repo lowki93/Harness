@@ -11,6 +11,9 @@ actor UserNetworkServiceMock: UserNetworkService {
         case confirmEmailChange(code: VerificationCode)
         case resendEmailChange
         case deleteUser(currentPassword: String)
+        case sessions
+        case logOutSession(id: String)
+        case logOutOtherSessions
     }
 
     private(set) var calls: [Call] = []
@@ -19,6 +22,7 @@ actor UserNetworkServiceMock: UserNetworkService {
     private let meResult: Result<User, AuthError>
     private let changeResult: Result<Void, AuthError>
     private let confirmResult: Result<User, AuthError>
+    private let sessionsResult: Result<[Device], AuthError>
     private let holds: Bool
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
@@ -28,12 +32,14 @@ actor UserNetworkServiceMock: UserNetworkService {
         meResult: Result<User, AuthError> = .success(User(email: "ada@example.com")),
         changeResult: Result<Void, AuthError> = .success(()),
         confirmResult: Result<User, AuthError> = .success(User(email: "new@example.com")),
+        sessionsResult: Result<[Device], AuthError> = .success([]),
         holds: Bool = false
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.meResult = meResult
         self.changeResult = changeResult
         self.confirmResult = confirmResult
+        self.sessionsResult = sessionsResult
         self.holds = holds
     }
 
@@ -67,6 +73,21 @@ actor UserNetworkServiceMock: UserNetworkService {
     func deleteUser(currentPassword: String) async throws(AuthError) {
         calls.append(.deleteUser(currentPassword: currentPassword))
         if holds { await hold() }
+        try changeResult.get()
+    }
+
+    func sessions() async throws(AuthError) -> [Device] {
+        calls.append(.sessions)
+        return try sessionsResult.get()
+    }
+
+    func logOutSession(id: String) async throws(AuthError) {
+        calls.append(.logOutSession(id: id))
+        try changeResult.get()
+    }
+
+    func logOutOtherSessions() async throws(AuthError) {
+        calls.append(.logOutOtherSessions)
         try changeResult.get()
     }
 
