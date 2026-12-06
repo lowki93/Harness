@@ -29,6 +29,7 @@ struct ProfileScreen: View {
         }
         .background(Color.background)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(viewModel.isSaving)
         .toolbarBackground(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
         .onChange(of: focus) { old, _ in
