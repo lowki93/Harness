@@ -5,6 +5,7 @@ import { createApp } from "../../../src/app"
 import { ErrorResponse } from "../../../src/shared/errors"
 import type { Mailer } from "../../../src/shared/mailer"
 import { PasswordResetResponse, SessionResponse } from "../../../src/identity/routes/auth-routes"
+import { createInMemoryAvatarStorage } from "../../shared/fakes/in-memory-avatar-storage"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { codeFrom, createRecordingMailer, postJson, signUpVerified } from "../services/support"
 
@@ -19,6 +20,8 @@ const setup = () => {
   // Delegates to the recording mailer until a test swaps in a stub (sign-up needs the recording one to read its code).
   let active: Mailer = recording.mailer
   const repositories = createInMemoryRepositories()
+  const avatars = createInMemoryAvatarStorage()
+  const backgroundTasks: Promise<unknown>[] = []
   const app = createApp({
     checkDatabase: async () => {},
     ...repositories,
@@ -26,9 +29,13 @@ const setup = () => {
     now: () => current,
     cookieSecure: true,
     clientAddress: () => "unknown",
+    avatarStorage: avatars.storage,
+    background: (task) => void backgroundTasks.push(task),
   })
   return {
     app,
+    avatars,
+    settleBackground: async () => void (await Promise.all(backgroundTasks)),
     repositories,
     recording,
     useMailer: (mailer: Mailer) => {
@@ -100,6 +107,42 @@ describe("POST /v1/users/me/delete", () => {
     expect(await codeOf(revoked)).toBe("unauthenticated")
     expect((await me(context, sessionA.token)).status).toBe(401)
     expect((await me(context, stranger.token)).status).toBe(200)
+  })
+
+  test("purges the User's photos in the background and leaves another User's alone", async () => {
+    const context = setup()
+    const { token } = await signUpVerified(context.app, context.recording)
+    const user = await context.repositories.userRepository.findByEmail(email)
+    context.avatars.put(`avatars/${user?.id}/current.jpg`)
+    context.avatars.put(`avatars/${user?.id}/abandoned.webp`)
+    context.avatars.put("avatars/someone-else/theirs.jpg")
+
+    const response = await deleteUser(context, token, { currentPassword: password })
+    await context.settleBackground()
+
+    expect(response.status).toBe(204)
+    expect([...context.avatars.objects.keys()]).toEqual(["avatars/someone-else/theirs.jpg"])
+  })
+
+  test("a storage failure still answers 204 and logs avatar_cleanup_failed", async () => {
+    const context = setup()
+    const { token } = await signUpVerified(context.app, context.recording)
+    const user = await context.repositories.userRepository.findByEmail(email)
+    context.avatars.put(`avatars/${user?.id}/current.jpg`)
+    context.avatars.failWith()
+    const errors = spyOn(console, "error").mockImplementation(() => {})
+
+    try {
+      const response = await deleteUser(context, token, { currentPassword: password })
+      await context.settleBackground()
+
+      expect(response.status).toBe(204)
+      const line = JSON.parse(String(errors.mock.calls[0]?.[0])) as Record<string, unknown>
+      expect(line["message"]).toBe("avatar_cleanup_failed")
+      expect(line["user_id"]).toBe(user?.id)
+    } finally {
+      errors.mockRestore()
+    }
   })
 
   const requestPasswordReset = async (context: ReturnType<typeof setup>) => {
