@@ -81,6 +81,41 @@ class UserEndpointTests {
         }
     }
 
+    class Avatar {
+        @Test
+        fun givenRequestAvatarUpload_thenPostsTheTypeAndLengthAuthenticated() {
+            val endpoint = UserEndpoint.RequestAvatarUpload("image/jpeg", 123_456)
+
+            assertEquals("/v1/users/me/avatar/upload", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals(
+                JsonObject(mapOf("contentType" to JsonPrimitive("image/jpeg"), "contentLength" to JsonPrimitive(123_456))),
+                endpoint.jsonBody(),
+            )
+        }
+
+        @Test
+        fun givenConfirmAvatar_thenPutsTheKeyAuthenticated() {
+            val endpoint = UserEndpoint.ConfirmAvatar("avatars/usr_1/0b9f.jpg")
+
+            assertEquals("/v1/users/me/avatar", endpoint.path)
+            assertEquals(HttpMethod.PUT, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals(JsonObject(mapOf("key" to JsonPrimitive("avatars/usr_1/0b9f.jpg"))), endpoint.jsonBody())
+        }
+
+        @Test
+        fun givenRemoveAvatar_thenDeletesWithoutABodyAuthenticated() {
+            val endpoint = UserEndpoint.RemoveAvatar
+
+            assertEquals("/v1/users/me/avatar", endpoint.path)
+            assertEquals(HttpMethod.DELETE, endpoint.method)
+            assertNull(endpoint.body)
+            assertTrue(endpoint.requiresAuthentication)
+        }
+    }
+
     class DeleteUser {
         private val endpoint = UserEndpoint.DeleteUser("old-secret1")
 

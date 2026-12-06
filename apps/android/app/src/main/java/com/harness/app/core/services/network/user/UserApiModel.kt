@@ -23,6 +23,20 @@ internal fun UserApiModel.toProfile(): Profile = Profile(email = email, username
 @Serializable
 internal data class UpdateProfileApiModel(val username: String?, val fullName: String?)
 
+/** Request body of `POST /v1/users/me/avatar/upload`. */
+@Serializable
+internal data class AvatarUploadRequestApiModel(val contentType: String, val contentLength: Int)
+
+/** `AvatarUploadResponse`; [expiresAt] is not needed: the client uploads at once. */
+@Serializable
+internal data class AvatarUploadApiModel(val uploadUrl: String, val key: String, val expiresAt: String? = null)
+
+internal fun AvatarUploadApiModel.toModel(): AvatarUploadTicket = AvatarUploadTicket(uploadUrl = uploadUrl, key = key)
+
+/** Request body of `PUT /v1/users/me/avatar`. */
+@Serializable
+internal data class ConfirmAvatarApiModel(val key: String)
+
 /** Request body of `POST /v1/users/me/password`. */
 @Serializable
 internal class ChangePasswordApiModel(val currentPassword: String, val newPassword: String) {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.harness.app.R
+import com.harness.app.design.tokens.Opacity
 import com.harness.app.design.tokens.Size
 import com.harness.app.design.tokens.Stroke
 
@@ -39,10 +41,11 @@ internal object AvatarSize {
 /**
  * The profile photo cropped to a circle (centre-cropped, never stretched), or the [initials] on the field colour with
  * an accent ring when there is no photo or it fails to load (AC23, AC26). One accessible "Profile photo" label for
- * both; the initials are not read separately (AC31).
+ * both; the initials are not read separately (AC31). While [loading] a spinner covers it, the photo underneath
+ * unchanged (AC18); the screen announces the progress, so the spinner has no label of its own.
  */
 @Composable
-internal fun Avatar(initials: String, imageUrl: String?, size: Dp, modifier: Modifier = Modifier) {
+internal fun Avatar(initials: String, imageUrl: String?, size: Dp, modifier: Modifier = Modifier, loading: Boolean = false) {
     var failedUrl by remember { mutableStateOf<String?>(null) }
     val label = stringResource(R.string.profile_avatar_description)
     val showsPhoto = imageUrl != null && imageUrl != failedUrl
@@ -78,6 +81,14 @@ internal fun Avatar(initials: String, imageUrl: String?, size: Dp, modifier: Mod
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = (size.value * INITIALS_RATIO).sp, fontWeight = FontWeight.SemiBold),
                 )
+            }
+        }
+        if (loading) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(size).background(MaterialTheme.colorScheme.scrim.copy(alpha = Opacity.Md)),
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(Size.Md), color = MaterialTheme.colorScheme.primary)
             }
         }
     }

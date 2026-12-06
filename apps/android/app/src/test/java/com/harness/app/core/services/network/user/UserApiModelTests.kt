@@ -3,6 +3,7 @@ package com.harness.app.core.services.network.user
 import com.harness.app.core.model.Device
 import com.harness.app.core.model.Profile
 import com.harness.app.core.model.User
+import com.harness.app.mock.fixtures.fixture
 import java.time.Instant
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -34,6 +35,30 @@ class UserApiModelTests {
         @Test
         fun givenOnlyAnEmail_whenMappingToProfile_thenTheOtherFieldsAreNull() {
             assertEquals(Profile("ada@example.com", null, null, null), UserApiModel(email = "ada@example.com").toProfile())
+        }
+    }
+
+    class AvatarModels {
+        @Test
+        fun givenTheAvatarUploadFixture_whenDecodingAndMapping_thenKeepsTheUrlAndTheKey() {
+            val model = Json.decodeFromString<AvatarUploadApiModel>(fixture("avatar-upload.json").decodeToString())
+
+            assertEquals(
+                AvatarUploadTicket(
+                    uploadUrl = "https://account.r2.cloudflarestorage.com/avatars-bucket/avatars/usr_1/0b9f.jpg?X-Amz-Expires=300&X-Amz-Signature=abc",
+                    key = "avatars/usr_1/0b9f.jpg",
+                ),
+                model.toModel(),
+            )
+        }
+
+        @Test
+        fun givenAvatarRequestModels_whenEncoding_thenUseTheContractKeys() {
+            assertEquals(
+                """{"contentType":"image/jpeg","contentLength":42}""",
+                Json.encodeToString(AvatarUploadRequestApiModel("image/jpeg", 42)),
+            )
+            assertEquals("""{"key":"avatars/usr_1/a.jpg"}""", Json.encodeToString(ConfirmAvatarApiModel("avatars/usr_1/a.jpg")))
         }
     }
 

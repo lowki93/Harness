@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
  * A session state the test drives through [states], a fixed refresh result, a one-shot sign-out reason and change status.
  * Every change action is recorded in [calls] and fails with [actionError] when set; [gate] keeps one in flight.
  * [profile] answers the profile read and [updateProfile] the save, both failing with [actionError] when set; a save returns what was sent.
+ * An avatar upload gives the profile a new avatar URL and a removal clears it; both fail with [actionError] when set and are recorded in [calls].
  * [devices] answers the device list; the device log outs are recorded in [calls] and fail with [actionError].
  * A request sets the pending change and a confirm clears it, like the real repository.
  */
@@ -52,6 +53,8 @@ internal class UserRepositoryMock(
         data class DeleteUser(val currentPassword: String) : Call
         data object ReadProfile : Call
         data class UpdateProfile(val username: String?, val fullName: String?) : Call
+        class UploadAvatar(val bytes: ByteArray) : Call
+        data object RemoveAvatar : Call
         data object Devices : Call
         data class LogOutDevice(val id: String) : Call
         data object LogOutOtherDevices : Call
@@ -76,6 +79,20 @@ internal class UserRepositoryMock(
         gate?.await()
         actionError?.let { throw it }
         return profile.copy(username = username?.value, fullName = fullName?.value).also { profile = it }
+    }
+
+    override suspend fun uploadAvatar(jpeg: ByteArray): Profile {
+        recordedCalls += Call.UploadAvatar(jpeg)
+        gate?.await()
+        actionError?.let { throw it }
+        return profile.copy(avatarUrl = "https://media.example.com/avatars/usr_1/new.jpg").also { profile = it }
+    }
+
+    override suspend fun removeAvatar() {
+        recordedCalls += Call.RemoveAvatar
+        gate?.await()
+        actionError?.let { throw it }
+        profile = profile.copy(avatarUrl = null)
     }
 
     override suspend fun consumeSignOutReason(): SignOutReason? = signOutReason.also { signOutReason = null }
