@@ -30,6 +30,7 @@ import com.harness.app.screens.changepassword.ChangePasswordViewModel
 import com.harness.app.screens.checkemail.CheckEmailViewModel
 import com.harness.app.screens.confirmemail.ConfirmEmailViewModel
 import com.harness.app.screens.deleteuser.DeleteUserViewModel
+import com.harness.app.screens.devices.DevicesViewModel
 import com.harness.app.screens.environment.EnvironmentPickerViewModel
 import com.harness.app.screens.forgotpassword.ForgotPasswordViewModel
 import com.harness.app.screens.login.LogInViewModel
@@ -119,6 +120,9 @@ internal class AppDependencies(context: Context) {
     fun makeDeleteUserViewModel(navigator: Navigator<AppRoute>): DeleteUserViewModel =
         DeleteUserViewModel(makeUserRepository(), navigator)
 
+    fun makeDevicesViewModel(navigator: Navigator<AppRoute>): DevicesViewModel =
+        DevicesViewModel(makeUserRepository(), navigator)
+
     // Repositories
 
     fun makeAuthRepository(): AuthRepository = authRepository
@@ -138,7 +142,7 @@ internal class AppDependencies(context: Context) {
         environmentStore.current.value.baseUrl
     }
 
-    fun makeApiClient(): ApiClient = DefaultApiClient(makeApiConfiguration(), httpSession, sessionStorage)
+    fun makeApiClient(): ApiClient = DefaultApiClient(makeApiConfiguration(), httpSession, sessionStorage, "Harness-Android/${BuildConfig.VERSION_NAME}")
 
     fun makeJson(): Json = Json { ignoreUnknownKeys = true }
 }

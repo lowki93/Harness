@@ -4,6 +4,7 @@ package com.harness.app.core.repository
 
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
+import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.Session
@@ -15,6 +16,7 @@ import com.harness.app.mock.services.network.UserNetworkServiceMock.Call
 import com.harness.app.mock.services.network.UserNetworkServiceMock
 import com.harness.app.mock.services.storage.SessionStorageMock
 import java.io.IOException
+import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -494,6 +496,85 @@ class UserRepositoryTests {
             runCatching { repository.confirmEmailChange(code) }
 
             assertNull(repository.pendingEmailChange)
+        }
+    }
+
+    class Devices {
+        private val storage = SessionStorageMock(storedSession)
+        private val devices = listOf(Device("ses_current", "Harness-Android", Instant.EPOCH, Instant.EPOCH, true))
+
+        @Test
+        fun givenSuccess_whenListingDevices_thenReturnsThemAndKeepsTheSession() = runTest {
+            val repository = DefaultUserRepository(UserNetworkServiceMock(devicesResult = Result.success(devices)), storage)
+
+            assertEquals(devices, repository.devices())
+            assertEquals(storedSession, storage.session)
+        }
+
+        @Test
+        fun givenSuccess_whenLoggingOutDevices_thenSendsEachCallAndKeepsTheSession() = runTest {
+            val network = UserNetworkServiceMock()
+            val repository = DefaultUserRepository(network, storage)
+
+            repository.logOutDevice("ses_other")
+            repository.logOutOtherDevices()
+
+            assertEquals(listOf<Call>(Call.LogOutDevice("ses_other"), Call.LogOutOtherDevices), network.calls)
+            assertEquals(storedSession, storage.session)
+        }
+
+        @Test
+        fun givenSessionExpired_whenAnyDeviceCall_thenEndsTheSessionAsExpired() = runTest {
+            val calls = listOf<suspend (UserRepository) -> Unit>(
+                { it.devices() },
+                { it.logOutDevice("ses_other") },
+                { it.logOutOtherDevices() },
+            )
+            for (call in calls) {
+                val storage = SessionStorageMock(storedSession)
+                val network = UserNetworkServiceMock(
+                    actionResult = Result.failure(AuthError.SessionExpired),
+                    devicesResult = Result.failure(AuthError.SessionExpired),
+                )
+                val repository = DefaultUserRepository(network, storage)
+
+                val error = runCatching { call(repository) }.exceptionOrNull()
+
+                assertEquals(AuthError.SessionExpired, error)
+                assertNull(storage.session)
+                assertEquals(SignOutReason.SessionExpired, repository.consumeSignOutReason())
+            }
+        }
+
+        @Test
+        fun givenSignedOut_whenAnyDeviceCall_thenEndsTheSessionSilently() = runTest {
+            val network = UserNetworkServiceMock(
+                actionResult = Result.failure(AuthError.SignedOut),
+                devicesResult = Result.failure(AuthError.SignedOut),
+            )
+            val repository = DefaultUserRepository(network, storage)
+
+            val error = runCatching { repository.devices() }.exceptionOrNull()
+
+            assertEquals(AuthError.SignedOut, error)
+            assertNull(storage.session)
+            assertNull(repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenOtherErrors_whenAnyDeviceCall_thenSurfaceThemAndKeepTheSession() = runTest {
+            for (failure in listOf(AuthError.Transport, AuthError.Unexpected, AuthError.TooManyAttempts)) {
+                val network = UserNetworkServiceMock(
+                    actionResult = Result.failure(failure),
+                    devicesResult = Result.failure(failure),
+                )
+                val repository = DefaultUserRepository(network, storage)
+
+                assertEquals(failure, runCatching { repository.devices() }.exceptionOrNull())
+                assertEquals(failure, runCatching { repository.logOutDevice("ses_other") }.exceptionOrNull())
+                assertEquals(failure, runCatching { repository.logOutOtherDevices() }.exceptionOrNull())
+                assertEquals(storedSession, storage.session)
+            }
         }
     }
 }

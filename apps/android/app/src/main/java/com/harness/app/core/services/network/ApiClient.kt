@@ -23,6 +23,8 @@ internal class DefaultApiClient(
     private val configuration: ApiConfiguration,
     private val session: HttpSession,
     private val tokenProvider: TokenProvider,
+    /** Sent on every request as `User-Agent`, so the API labels this device (`Harness-Android/<versionName>`). */
+    private val userAgent: String,
 ) : ApiClient {
 
     override suspend fun sendForResponse(endpoint: Endpoint): HttpResponse {
@@ -41,7 +43,10 @@ internal class DefaultApiClient(
     }
 
     private suspend fun makeHeaders(endpoint: Endpoint): Map<String, String> {
-        val headers = endpoint.headers.filterKeys { !it.equals(AUTHORIZATION, ignoreCase = true) }.toMutableMap()
+        val headers = endpoint.headers
+            .filterKeys { !it.equals(AUTHORIZATION, ignoreCase = true) && !it.equals(USER_AGENT, ignoreCase = true) }
+            .toMutableMap()
+        headers[USER_AGENT] = userAgent
         if (endpoint.body != null) headers[CONTENT_TYPE] = JSON_MEDIA_TYPE
         if (endpoint.requiresAuthentication) {
             // No token: send as is, the server answers 401.
@@ -80,6 +85,7 @@ internal class DefaultApiClient(
 }
 
 private const val AUTHORIZATION = "Authorization"
+private const val USER_AGENT = "User-Agent"
 private const val CONTENT_TYPE = "Content-Type"
 private const val JSON_MEDIA_TYPE = "application/json"
 

@@ -118,4 +118,40 @@ class UserEndpointTests {
             assertNull(endpoint.body)
         }
     }
+
+    class Sessions {
+        @Test
+        fun givenSessions_thenGetsTheListAuthenticated() {
+            val endpoint = UserEndpoint.Sessions
+
+            assertEquals("/v1/users/me/sessions", endpoint.path)
+            assertEquals(HttpMethod.GET, endpoint.method)
+            assertNull(endpoint.body)
+            assertTrue(endpoint.requiresAuthentication)
+        }
+    }
+
+    class LogOutSession {
+        @Test
+        fun givenLogOutSession_thenPostsToTheSessionIdWithNoBodyAuthenticated() {
+            val endpoint = UserEndpoint.LogOutSession("ses_other")
+
+            assertEquals("/v1/users/me/sessions/ses_other/log-out", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertNull(endpoint.body)
+            assertTrue(endpoint.requiresAuthentication)
+        }
+    }
+
+    class LogOutOtherSessions {
+        @Test
+        fun givenLogOutOtherSessions_thenPostsWithNoBodyAuthenticated() {
+            val endpoint = UserEndpoint.LogOutOtherSessions
+
+            assertEquals("/v1/users/me/sessions/log-out-others", endpoint.path)
+            assertEquals(HttpMethod.POST, endpoint.method)
+            assertNull(endpoint.body)
+            assertTrue(endpoint.requiresAuthentication)
+        }
+    }
 }
