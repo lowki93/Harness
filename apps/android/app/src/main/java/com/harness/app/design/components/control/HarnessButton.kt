@@ -12,6 +12,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,14 @@ internal fun HarnessButton(
                 Stroke.Xs,
                 HarnessTheme.palette.dangerBorder.let { if (isEnabled) it else it.copy(alpha = HarnessButtonDefaults.DisabledAlpha) },
             ),
+            interactionSource = interaction,
+        ) { content() }
+        HarnessButtonVariant.DangerLink -> TextButton(
+            onClick = onClick,
+            modifier = ringed,
+            enabled = isEnabled,
+            shape = shape,
+            colors = colors,
             interactionSource = interaction,
         ) { content() }
         HarnessButtonVariant.Secondary -> OutlinedButton(

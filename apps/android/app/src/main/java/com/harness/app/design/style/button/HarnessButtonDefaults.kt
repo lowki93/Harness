@@ -36,6 +36,12 @@ internal object HarnessButtonDefaults {
                 disabledContainerColor = scheme.errorContainer.copy(alpha = DisabledAlpha),
                 disabledContentColor = scheme.error.copy(alpha = DisabledAlpha),
             )
+            HarnessButtonVariant.DangerLink -> ButtonDefaults.textButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = scheme.error,
+                disabledContainerColor = Color.Transparent,
+                disabledContentColor = scheme.error.copy(alpha = DisabledAlpha),
+            )
             HarnessButtonVariant.Secondary -> ButtonDefaults.outlinedButtonColors(
                 containerColor = Color.Transparent,
                 contentColor = scheme.onSurface,
