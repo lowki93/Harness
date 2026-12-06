@@ -31,6 +31,7 @@ Colours (WCAG AA verified, see Contrast):
 | danger | `#F28B82` | `#B3261E` |
 | danger-bg | `#2A1716` | `#FCEBEA` |
 | danger-border | `#5C2B28` | `#F2B8B5` |
+| scrim | `rgba(0,0,0,0.6)` | `rgba(15,26,23,0.4)` |
 
 Type (system sans and system mono only, no downloaded fonts):
 
