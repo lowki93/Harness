@@ -13,6 +13,33 @@ struct UserEndpointTests {
         #expect(sut.requiresAuthentication)
     }
 
+    @Test func givenSessions_thenGetsAndRequiresAuthentication() {
+        let sut = UserEndpoint.sessions
+
+        #expect(sut.path == "/v1/users/me/sessions")
+        #expect(sut.method == .get)
+        #expect(sut.body == nil)
+        #expect(sut.requiresAuthentication)
+    }
+
+    @Test func givenLogOutSession_thenPostsToItsIdAuthenticated() {
+        let sut = UserEndpoint.logOutSession(id: "7b1f6c1e")
+
+        #expect(sut.path == "/v1/users/me/sessions/7b1f6c1e/log-out")
+        #expect(sut.method == .post)
+        #expect(sut.body == nil)
+        #expect(sut.requiresAuthentication)
+    }
+
+    @Test func givenLogOutOtherSessions_thenPostsAuthenticated() {
+        let sut = UserEndpoint.logOutOtherSessions
+
+        #expect(sut.path == "/v1/users/me/sessions/log-out-others")
+        #expect(sut.method == .post)
+        #expect(sut.body == nil)
+        #expect(sut.requiresAuthentication)
+    }
+
     @Test func givenChangePassword_thenPostsAuthenticatedWithBothPasswords() throws {
         let sut = UserEndpoint.changePassword(currentPassword: "old-secret", newPassword: .fixture("new-secret1"))
 

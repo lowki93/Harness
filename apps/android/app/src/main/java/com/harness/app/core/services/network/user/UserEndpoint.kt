@@ -23,6 +23,12 @@ internal sealed class UserEndpoint : Endpoint {
 
     class DeleteUser(val currentPassword: String) : UserEndpoint()
 
+    data object Sessions : UserEndpoint()
+
+    class LogOutSession(val id: String) : UserEndpoint()
+
+    data object LogOutOtherSessions : UserEndpoint()
+
     override val path: String
         get() = when (this) {
             Me -> "/v1/users/me"
@@ -31,17 +37,21 @@ internal sealed class UserEndpoint : Endpoint {
             is ConfirmEmailChange -> "/v1/users/me/email/verify"
             ResendEmailChange -> "/v1/users/me/email/resend"
             is DeleteUser -> "/v1/users/me/delete"
+            Sessions -> "/v1/users/me/sessions"
+            is LogOutSession -> "/v1/users/me/sessions/$id/log-out"
+            LogOutOtherSessions -> "/v1/users/me/sessions/log-out-others"
         }
 
     override val method: HttpMethod
         get() = when (this) {
-            Me -> HttpMethod.GET
-            is ChangePassword, is RequestEmailChange, is ConfirmEmailChange, ResendEmailChange, is DeleteUser -> HttpMethod.POST
+            Me, Sessions -> HttpMethod.GET
+            is ChangePassword, is RequestEmailChange, is ConfirmEmailChange, ResendEmailChange, is DeleteUser,
+            is LogOutSession, LogOutOtherSessions -> HttpMethod.POST
         }
 
     override val body: ByteArray?
         get() = when (this) {
-            Me, ResendEmailChange -> null
+            Me, ResendEmailChange, Sessions, is LogOutSession, LogOutOtherSessions -> null
             is ChangePassword -> Json.encodeToString(ChangePasswordApiModel(currentPassword, newPassword.value)).toByteArray()
             is RequestEmailChange -> Json.encodeToString(ChangeEmailApiModel(newEmail.value, currentPassword)).toByteArray()
             is ConfirmEmailChange -> Json.encodeToString(ConfirmEmailChangeApiModel(code.value)).toByteArray()

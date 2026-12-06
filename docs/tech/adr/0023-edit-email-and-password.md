@@ -9,7 +9,7 @@
 
 ## Decision
 
-**Scope (D1, D2, D7).** A signed-in User changes their email or their password, nothing else about the profile, on API, web, iOS and Android. Out of scope: forgot-password and reset, log out from all devices as a user feature, User deletion, other profile fields. Email verification is in scope only for the new email (D6). D7 supersedes D3; D6 supersedes D5.
+**Scope (D1, D2, D7).** A signed-in User changes their email or their password, nothing else about the profile, on API, web, iOS and Android. Out of scope: forgot-password and reset, log out from all devices as a user feature (later decided in [ADR-0028](0028-device-list-and-remote-log-out.md)), User deletion, other profile fields. Email verification is in scope only for the new email (D6). D7 supersedes D3; D6 supersedes D5.
 
 **Entry point (D11).** The signed-in screen gets two secondary buttons, Change email and Change password. Each opens its own screen with a Cancel button. No settings screen.
 
@@ -20,7 +20,7 @@
 - Fields: current password, new password (8-128), confirm new password. Messages and validation timing follow sign-up and [ADR-0020](0020-auth-form-validation-timing-and-button-gating.md).
 - A new password equal to the current one is allowed.
 - Success returns to the signed-in screen with a "Password changed" status.
-- Every other session of the User is revoked; the current device stays signed in. Revoked devices land on log in, without a message, on their next request (D9, D19). No user-facing log-out-everywhere button.
+- Every other session of the User is revoked; the current device stays signed in. Revoked devices land on log in, without a message, on their next request (D9, D19). No log-out-everywhere button in this work item (added by [ADR-0028](0028-device-list-and-remote-log-out.md)).
 
 **Change email (D6, D13, D14, D15, D18).**
 
@@ -94,7 +94,7 @@ Both changes are the smallest credential edits that need no reset flow. Asking f
 
 - Leave the new email unverified, as at sign-up before ADR-0022 (D5): rejected, it reopens email squatting now that verification exists (D6).
 - Revoke all sessions including the current one on password change: rejected, a needless log in (D9).
-- A user-facing log-out-everywhere button: out of scope (D7).
+- A user-facing log-out-everywhere button: out of scope (D7); later added by [ADR-0028](0028-device-list-and-remote-log-out.md).
 - A settings screen: rejected, two buttons on the only signed-in screen are the smallest reach (D11).
 - Block the change when the notice fails to send: rejected, delivery must not gate the change (D10).
 
@@ -113,3 +113,4 @@ Both changes are the smallest credential edits that need no reset flow. Asking f
 | 2026-12-04 | Added Technical design (D21-D28): contract, email_changes table, throttling, API code split, concurrency, clients, observability, tests |
 | 2026-12-04 | Forgot-password and reset are now decided in [ADR-0024](0024-password-reset-by-emailed-code.md); the "forgot-password and reset" out-of-scope mention no longer holds |
 | 2026-12-05 | User deletion is now decided in [ADR-0025](0025-user-deletion.md): the "User deletion" out-of-scope mention no longer holds |
+| 2026-12-06 | The "log out from all devices" out-of-scope statements no longer hold: see [ADR-0028](0028-device-list-and-remote-log-out.md) |

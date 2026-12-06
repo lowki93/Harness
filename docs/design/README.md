@@ -7,7 +7,7 @@ The cross-platform design system of the web, iOS and Android apps: tokens, compo
 | What | Where |
 |---|---|
 | Reference mockup canvas | https://claude.ai/artifact/JCN2fvfmbcPzXh4cfnVVHs |
-| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (19 files) |
+| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (23 files) |
 | Icon master | [icon.svg](icon.svg): dark-tile `H_` monogram, 1024 viewBox, shapes only (no font) |
 
 To change the design, edit the files in `mockups/`, then republish them to the canvas as the canvas's `project/` files (Artifact tool, same URL). Commit the sources with the change.
@@ -31,6 +31,7 @@ Colours (WCAG AA verified, see Contrast):
 | danger | `#F28B82` | `#B3261E` |
 | danger-bg | `#2A1716` | `#FCEBEA` |
 | danger-border | `#5C2B28` | `#F2B8B5` |
+| scrim | `rgba(0,0,0,0.6)` | `rgba(15,26,23,0.4)` |
 
 Type (system sans and system mono only, no downloaded fonts):
 
@@ -54,7 +55,7 @@ Spacing, radius, sizes:
 | Button height (primary and secondary) | 52 |
 | Minimum target | 44 pt (iOS) · 48 dp (Android) · 44 px (web) |
 | Focus ring | 2 px accent, 2 px offset, on every interactive element (exception: CodeField on web and iOS, whose focus cue is its active box, none when full, no group ring; Android keeps the last box active when full) |
-| Web token names | Numeric groups are value-only scales, no component names: `--space-xxs…xl` (4–32), `--size-xxxs…xxxl` (8, 16, 20, 32, 40, 44, 48, 52, 88), `--size-code-box` (56, the CodeField box height, a named size outside the value-only scale; iOS `Size.codeBox`, Android `Size.CodeBox`), `--radius-sm/md/lg` (8, 12, 20), `--stroke-xs/sm/md` (1, 1.5, 2), `--opacity-sm/md/lg` (0.4, 0.5, 0.85). Colours and type stay role-named. |
+| Web token names | Numeric groups are value-only scales, no component names: `--space-xxs…xl` (4–32), `--size-xxxs…xxxxl` (8, 16, 20, 32, 40, 44, 48, 52, 88, 400; 400 is the card and dialog max width), `--size-code-box` (56, the CodeField box height, a named size outside the value-only scale; iOS `Size.codeBox`, Android `Size.CodeBox`), `--radius-sm/md/lg` (8, 12, 20), `--stroke-xs/sm/md` (1, 1.5, 2), `--opacity-sm/md/lg` (0.4, 0.5, 0.85). Colours and type stay role-named. |
 
 Monogram (`H_`, mono 600, accent):
 

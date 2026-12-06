@@ -28,7 +28,7 @@ Refresh token: rejected, it needs a second token, a refresh endpoint and replay 
 
 - A stolen session is valid until it expires or its device logs out.
 - A log out whose server call failed leaves that session valid server-side until it expires.
-- No log out from all devices.
+- No log out from other devices (superseded in part: a User can now list their devices and log out one or all others, [ADR-0028](0028-device-list-and-remote-log-out.md)).
 
 ## History
 
@@ -37,3 +37,4 @@ Refresh token: rejected, it needs a second token, a refresh endpoint and replay 
 | 2026-11-28 | Created; supersedes 0011 |
 | 2026-11-29 | Domain term Account session replaced by User session (D38) |
 | 2026-12-04 | A password change revokes every other session of the User, the current device stays signed in ([ADR-0023](0023-edit-email-and-password.md) D9); still no user-facing log out from all devices |
+| 2026-12-06 | "No log out from all devices" no longer holds: see [ADR-0028](0028-device-list-and-remote-log-out.md) |

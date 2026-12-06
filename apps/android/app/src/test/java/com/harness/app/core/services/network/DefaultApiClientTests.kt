@@ -31,7 +31,9 @@ private fun apiClient(
     configuration: ApiConfiguration,
     session: HttpSession,
     tokenProvider: TokenProvider = TokenProviderMock(),
-) = DefaultApiClient(configuration, session, tokenProvider)
+) = DefaultApiClient(configuration, session, tokenProvider, USER_AGENT)
+
+private const val USER_AGENT = "Harness-Android/1.2.3"
 
 @RunWith(Enclosed::class)
 class DefaultApiClientTests {
@@ -144,6 +146,26 @@ class DefaultApiClientTests {
             val request = session.requests.single()
             assertNull(request.body)
             assertFalse(request.headers.containsKey("Content-Type"))
+        }
+    }
+
+    class UserAgent {
+        private val session = HttpSessionMock(statusCode = 200)
+        private val client = apiClient(ApiConfiguration(BASE_URL), session)
+
+        @Test
+        fun givenAnEndpoint_whenSending_thenRequestCarriesTheAppUserAgent() = runTest {
+            client.send(TestEndpoint("/health"))
+
+            assertEquals("Harness-Android/1.2.3", session.requests.single().headers["User-Agent"])
+        }
+
+        @Test
+        fun givenAHandSetUserAgent_whenSending_thenTheAppUserAgentWins() = runTest {
+            client.send(TestEndpoint("/health", headers = mapOf("user-agent" to "forged")))
+
+            val headers = session.requests.single().headers.filterKeys { it.equals("User-Agent", ignoreCase = true) }
+            assertEquals(mapOf("User-Agent" to "Harness-Android/1.2.3"), headers)
         }
     }
 

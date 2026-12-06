@@ -1,5 +1,6 @@
 package com.harness.app.mock.services.network
 
+import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.User
@@ -10,12 +11,13 @@ import kotlinx.coroutines.CompletableDeferred
 /**
  * Replays a fixed result and counts calls; [gate] holds the call in flight until completed.
  * [result] answers `me`; [actionResult] answers the change password, request and resend actions;
- * [confirmResult] answers a confirm. Every call is recorded in [calls].
+ * [confirmResult] answers a confirm; [devicesResult] answers the device list, [actionResult] the device log outs. Every call is recorded in [calls].
  */
 internal class UserNetworkServiceMock(
     private val result: Result<User> = Result.success(User("ada@example.com")),
     private val actionResult: Result<Unit> = Result.success(Unit),
     private val confirmResult: Result<User> = Result.success(User("new@example.com")),
+    private val devicesResult: Result<List<Device>> = Result.success(emptyList()),
 ) : UserNetworkService {
     private val recordedCalls = mutableListOf<Call>()
     val calls: List<Call> get() = recordedCalls
@@ -29,6 +31,9 @@ internal class UserNetworkServiceMock(
         data class ConfirmEmailChange(val code: String) : Call
         data object ResendEmailChange : Call
         data class DeleteUser(val currentPassword: String) : Call
+        data object Devices : Call
+        data class LogOutDevice(val id: String) : Call
+        data object LogOutOtherDevices : Call
     }
 
     override suspend fun me(): User {
@@ -63,6 +68,24 @@ internal class UserNetworkServiceMock(
 
     override suspend fun deleteUser(currentPassword: String) {
         recordedCalls += Call.DeleteUser(currentPassword)
+        gate?.await()
+        actionResult.getOrThrow()
+    }
+
+    override suspend fun devices(): List<Device> {
+        recordedCalls += Call.Devices
+        gate?.await()
+        return devicesResult.getOrThrow()
+    }
+
+    override suspend fun logOutDevice(id: String) {
+        recordedCalls += Call.LogOutDevice(id)
+        gate?.await()
+        actionResult.getOrThrow()
+    }
+
+    override suspend fun logOutOtherDevices() {
+        recordedCalls += Call.LogOutOtherDevices
         gate?.await()
         actionResult.getOrThrow()
     }

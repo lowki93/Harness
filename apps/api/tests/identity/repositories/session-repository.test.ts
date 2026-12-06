@@ -47,7 +47,7 @@ if (databaseUrl === undefined) {
         await held
       })
       await updated
-      const creating = sessionRepository.create({ userId: user.id, tokenHash, now, expectedPasswordHash: "hash" })
+      const creating = sessionRepository.create({ userId: user.id, tokenHash, now, expectedPasswordHash: "hash", deviceLabel: null })
       await new Promise((resolve) => setTimeout(resolve, 200))
       release()
       await reset

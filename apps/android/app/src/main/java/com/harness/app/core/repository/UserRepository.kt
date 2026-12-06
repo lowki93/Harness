@@ -2,6 +2,7 @@ package com.harness.app.core.repository
 
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
+import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.Session
@@ -65,6 +66,16 @@ internal interface UserRepository {
      * The clear survives the caller leaving the screen. Throws [AuthError] only; a failure keeps the session.
      */
     suspend fun deleteUser(currentPassword: String)
+
+    /**
+     * The signed-in devices, this one first. Throws [AuthError] only; a rejected session ends the session like a
+     * refresh does, any other failure keeps it. Same for [logOutDevice] and [logOutOtherDevices].
+     */
+    suspend fun devices(): List<Device>
+
+    suspend fun logOutDevice(id: String)
+
+    suspend fun logOutOtherDevices()
 
     /** What the last change achieved, once: the next call returns `null` (D27). */
     suspend fun consumeChangeStatus(): ChangeStatus?
@@ -162,6 +173,12 @@ internal class DefaultUserRepository(
         // The user is gone on the server: leaving the screen must not leave a dead session behind.
         withContext(NonCancellable) { endSession(startedAt, SignOutReason.UserDeleted) }
     }
+
+    override suspend fun devices(): List<Device> = guarded { networkService.devices() }
+
+    override suspend fun logOutDevice(id: String) = guarded { networkService.logOutDevice(id) }
+
+    override suspend fun logOutOtherDevices() = guarded { networkService.logOutOtherDevices() }
 
     override fun cancelEmailChange() {
         pendingEmailChange = null

@@ -30,9 +30,9 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
 
   // Only the SHA-256 hash of the token is stored. Answers undefined when the user's password hash is no longer
   // `expectedPasswordHash`: a password change landed after the credentials were checked, so no session is opened.
-  const open = async (userId: string, expectedPasswordHash: string) => {
+  const open = async (userId: string, expectedPasswordHash: string, deviceLabel: string | null = null) => {
     const token = randomBytes(32).toString("base64url")
-    const created = await sessions.create({ userId, tokenHash: hashToken(token), now: now(), expectedPasswordHash })
+    const created = await sessions.create({ userId, tokenHash: hashToken(token), now: now(), expectedPasswordHash, deviceLabel })
     return created ? token : undefined
   }
 
@@ -40,7 +40,7 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
     // Opens a session for a user who proved `expectedPasswordHash`; returns its token, or undefined when it changed.
     open,
 
-    logIn: async (credentials: { email: string; password: string }) => {
+    logIn: async (credentials: { email: string; password: string }, deviceLabel: string | null = null) => {
       const email = normaliseEmail(credentials.email)
       // The attempt reserves a slot before the first await, so parallel guesses cannot slip past the limit. It settles
       // below as a failure (wrong password), a success, or nothing (the log in threw).
@@ -67,7 +67,7 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
           attempt.succeed()
           return { ok: true, status: "verification_required", verificationToken, email: user.email } as const
         }
-        const token = await open(user.id, user.passwordHash)
+        const token = await open(user.id, user.passwordHash, deviceLabel)
         if (token === undefined) {
           // The password changed between the check and the session: the checked one no longer holds.
           attempt.fail()
@@ -90,11 +90,11 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
     },
 
     // Confirms the emailed code, then opens a session exactly like log in.
-    verify: async (input: { readonly verificationToken: string; readonly code: string }) => {
+    verify: async (input: { readonly verificationToken: string; readonly code: string }, deviceLabel: string | null = null) => {
       const result = await verification.verify(input)
       if (!result.ok) return result
       // The hash the verification row was bound to: a reset after the code was consumed makes the session insert fail.
-      const token = await open(result.userId, result.passwordHash)
+      const token = await open(result.userId, result.passwordHash, deviceLabel)
       if (token === undefined) return { ok: false, code: "unauthenticated" } as const
       return { ok: true, token, email: result.email } as const
     },
@@ -116,6 +116,36 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
         renewed,
       }
       return { ok: true, session } as const
+    },
+
+    // The caller's sessions used within the session lifetime, the caller's own first, then the latest active.
+    list: async (session: AuthenticatedSession) => {
+      const active = await sessions.listActive(session.userId, new Date(now().getTime() - SESSION_LIFETIME_MS))
+      return active
+        .map((entry) => ({
+          id: entry.sessionId,
+          label: entry.deviceLabel,
+          signedInAt: entry.createdAt,
+          lastActiveAt: entry.lastUsedAt,
+          current: entry.sessionId === session.sessionId,
+        }))
+        .sort(
+          (left, right) =>
+            Number(right.current) - Number(left.current) || right.lastActiveAt.getTime() - left.lastActiveAt.getTime(),
+        )
+    },
+
+    // Ends one of the caller's sessions (possibly the current one). Idempotent: an unknown, ended or foreign id
+    // deletes nothing and logs nothing.
+    revoke: async (session: AuthenticatedSession, sessionId: string) => {
+      const deleted = await sessions.deleteForUser(session.userId, sessionId)
+      if (deleted > 0) logInfo("user_session_revoked", { user_id: session.userId, session_id: sessionId })
+    },
+
+    // Ends every session of the caller except the current one.
+    revokeOthers: async (session: AuthenticatedSession) => {
+      const count = await sessions.deleteOthers(session.userId, session.sessionId)
+      logInfo("other_user_sessions_revoked", { user_id: session.userId, count: String(count) })
     },
 
     logOut: async (session: AuthenticatedSession) => {

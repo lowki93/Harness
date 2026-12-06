@@ -9,6 +9,7 @@ import type {
   signUpRoute,
   verifyRoute,
 } from "../routes/auth-routes"
+import { deviceLabel } from "../domain/device-label"
 import type { ClientAddress } from "../../shared/client-address"
 import type { PasswordResetService } from "../services/password-reset-service"
 import type { SessionService } from "../services/session-service"
@@ -50,7 +51,7 @@ export const createAuthController = ({
   }
 
   const logIn: RouteHandler<typeof logInRoute, SessionEnv> = async (context) => {
-    const result = await sessionService.logIn(context.req.valid("json"))
+    const result = await sessionService.logIn(context.req.valid("json"), deviceLabel(context.req.valid("header")["user-agent"]))
     if (!result.ok) {
       switch (result.code) {
         case "unauthenticated":
@@ -73,7 +74,7 @@ export const createAuthController = ({
   }
 
   const verify: RouteHandler<typeof verifyRoute, SessionEnv> = async (context) => {
-    const result = await sessionService.verify(context.req.valid("json"))
+    const result = await sessionService.verify(context.req.valid("json"), deviceLabel(context.req.valid("header")["user-agent"]))
     if (!result.ok) {
       switch (result.code) {
         case "incorrect_code":
@@ -120,7 +121,11 @@ export const createAuthController = ({
   }
 
   const confirmPasswordReset: RouteHandler<typeof confirmPasswordResetRoute, SessionEnv> = async (context) => {
-    const result = await passwordReset.confirm({ ...context.req.valid("json"), source: clientAddress(context) })
+    const result = await passwordReset.confirm({
+      ...context.req.valid("json"),
+      source: clientAddress(context),
+      deviceLabel: deviceLabel(context.req.valid("header")["user-agent"]),
+    })
     if (!result.ok) {
       switch (result.code) {
         case "incorrect_code":

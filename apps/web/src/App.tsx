@@ -5,6 +5,7 @@ import { ChangeEmailPage } from "./pages/ChangeEmailPage"
 import { ConfirmEmailChangePage } from "./pages/ConfirmEmailChangePage"
 import { ChangePasswordPage } from "./pages/ChangePasswordPage"
 import { CheckEmailPage } from "./pages/CheckEmailPage"
+import { DevicesPage } from "./pages/DevicesPage"
 import { DeleteUserPage } from "./pages/DeleteUserPage"
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage"
 import { LogInPage } from "./pages/LogInPage"
@@ -54,6 +55,8 @@ const Pages = () => {
       return <ChangeEmailPage />
     case "/account/delete":
       return <DeleteUserPage />
+    case "/account/devices":
+      return <DevicesPage />
     case "/account/email/verify":
       return <ConfirmEmailChangePage />
     default:

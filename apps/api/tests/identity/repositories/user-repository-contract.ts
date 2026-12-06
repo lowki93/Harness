@@ -195,7 +195,7 @@ export const describeUserRepositoryContract = (name: string, createHarness: () =
           expiresAt,
         })
         const sessionToken = randomUUID()
-        await sessions.create({ userId: id, tokenHash: sessionToken, now: new Date(), expectedPasswordHash: "hash" })
+        await sessions.create({ userId: id, tokenHash: sessionToken, now: new Date(), expectedPasswordHash: "hash", deviceLabel: null })
         await emailChanges.save({ userId: id, newEmail: uniqueEmail(), codeHash: "code", expiresAt })
         const resetToken = randomUUID()
         await passwordResets.save({ userId: id, tokenHash: resetToken, codeHash: "code", expiresAt })

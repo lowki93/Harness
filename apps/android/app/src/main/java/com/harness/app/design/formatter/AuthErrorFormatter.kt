@@ -10,7 +10,7 @@ import com.harness.app.core.model.Password
 internal object AuthErrorFormatter {
 
     /** Screen the error is shown on; `InvalidInput` reads differently on each. */
-    enum class Context { LogIn, SignUp, Verify, ChangePassword, ChangeEmail, ConfirmEmail }
+    enum class Context { LogIn, SignUp, Verify, ChangePassword, ChangeEmail, ConfirmEmail, Devices }
 
     /** Errors that cannot happen on the screen (an expired session while signing up) read as unexpected. */
     fun message(error: AuthError, context: Context): StringMessage = StringMessage(
@@ -57,6 +57,10 @@ internal object AuthErrorFormatter {
                 AuthError.CodeExpired -> R.string.auth_error_code_expired
                 AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
                 AuthError.EmailTaken -> R.string.auth_error_email_taken
+                else -> R.string.auth_error_unexpected
+            }
+            Context.Devices -> when (error) {
+                AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
                 else -> R.string.auth_error_unexpected
             }
         },

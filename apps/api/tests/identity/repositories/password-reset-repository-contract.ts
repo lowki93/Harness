@@ -105,10 +105,10 @@ export const describePasswordResetRepositoryContract = (name: string, createHarn
           expiresAt,
         })
         await harness.emailChanges.save({ userId: user.id, newEmail: "next@example.com", codeHash: "change", expiresAt })
-        await harness.sessions.create({ userId: user.id, tokenHash: sessionHash, now, expectedPasswordHash: "old-hash" })
+        await harness.sessions.create({ userId: user.id, tokenHash: sessionHash, now, expectedPasswordHash: "old-hash", deviceLabel: null })
         const stranger = await newUser(harness)
         const strangerSession = randomUUID()
-        await harness.sessions.create({ userId: stranger.id, tokenHash: strangerSession, now, expectedPasswordHash: "old-hash" })
+        await harness.sessions.create({ userId: stranger.id, tokenHash: strangerSession, now, expectedPasswordHash: "old-hash", deviceLabel: null })
         return { harness, user, tokenHash, verificationHash, sessionHash, strangerSession }
       }
 

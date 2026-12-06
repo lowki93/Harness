@@ -70,6 +70,7 @@ class AuthNetworkServiceTests {
                     ApiConfiguration("http://10.0.2.2:3000"),
                     HttpSessionMock(statusCode = 400, body = fixture(name)),
                     TokenProviderMock(),
+                    "Harness-Android/1.0",
                 )
 
                 val error = runCatching { DefaultAuthNetworkService(client, json).resetPassword("rtok_abc123", code, password) }
@@ -194,6 +195,7 @@ class AuthNetworkServiceTests {
                     ApiConfiguration("http://10.0.2.2:3000"),
                     HttpSessionMock(statusCode = 400, body = fixture(name)),
                     TokenProviderMock(),
+                    "Harness-Android/1.0",
                 )
 
                 val error = runCatching { DefaultAuthNetworkService(client, json).verify("vtok_abc123", code) }.exceptionOrNull()

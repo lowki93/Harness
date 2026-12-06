@@ -36,6 +36,15 @@ struct AppDependenciesTests {
         #expect(request.url?.absoluteString == "https://harness-staging.kevinbudain.fr/api/v1/users/me")
     }
 
+    @Test func whenSendingARequest_thenItCarriesTheHarnessIOSUserAgent() async throws {
+        _ = try await sut.makeAPIClient().send(UserEndpoint.me)
+
+        let request = try #require(await session.requests.first)
+        let userAgent = try #require(request.value(forHTTPHeaderField: "User-Agent"))
+        #expect(userAgent.hasPrefix("Harness-iOS/"))
+        #expect(userAgent.hasSuffix(")"))
+    }
+
     @Test func givenEnvironmentSwitched_whenMakeUserRepository_thenItIsRebuilt() {
         let before = sut.makeUserRepository() as AnyObject
 

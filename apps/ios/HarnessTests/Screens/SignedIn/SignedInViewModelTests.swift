@@ -96,6 +96,26 @@ struct SignedInViewModelTests {
         }
     }
 
+    enum Devices {
+        @MainActor @Test static func whenShowDevices_thenPushesTheRoute() {
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(router: router)
+
+            sut.showDevices()
+
+            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.devices])
+        }
+
+        @MainActor @Test static func givenShownStatus_whenShowDevices_thenTheStatusGoes() async {
+            let sut = makeSUT(users: UserRepositoryMock(changeStatus: .passwordChanged))
+            await sut.refreshStatus()
+
+            sut.showDevices()
+
+            #expect(sut.status == nil)
+        }
+    }
+
     enum LogOut {
         /// The state change swaps the root (D59): the view model only ends the session.
         @MainActor @Test static func whenLogOut_thenOnlyCallsTheRepository() async {

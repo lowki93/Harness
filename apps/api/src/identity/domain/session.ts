@@ -5,6 +5,14 @@ export interface StoredSession {
   readonly lastUsedAt: Date
 }
 
+// A session as listed to its owner: only the label, never the token hash.
+export interface ActiveSession {
+  readonly sessionId: string
+  readonly deviceLabel: string | null
+  readonly createdAt: Date
+  readonly lastUsedAt: Date
+}
+
 export interface AuthenticatedSession {
   readonly sessionId: string
   readonly userId: string

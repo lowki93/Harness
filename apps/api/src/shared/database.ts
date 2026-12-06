@@ -18,6 +18,7 @@ interface UserSessionsTable {
   token_hash: string
   created_at: Date
   last_used_at: Date
+  device_label: string | null
 }
 
 interface EmailVerificationsTable {

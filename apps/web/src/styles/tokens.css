@@ -15,6 +15,7 @@
   --color-danger: #b3261e;
   --color-danger-bg: #fcebea;
   --color-danger-border: #f2b8b5;
+  --color-scrim: rgba(15, 26, 23, 0.4);
 
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, "Roboto Mono", monospace;
@@ -42,6 +43,7 @@
   --size-xl: 48px;
   --size-xxl: 52px;
   --size-xxxl: 88px;
+  --size-xxxxl: 400px;
   --size-code-box: 56px;
 
   --radius-sm: 8px;
@@ -72,5 +74,6 @@
     --color-danger: #f28b82;
     --color-danger-bg: #2a1716;
     --color-danger-border: #5c2b28;
+    --color-scrim: rgba(0, 0, 0, 0.6);
   }
 }

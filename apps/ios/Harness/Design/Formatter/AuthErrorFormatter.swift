@@ -20,6 +20,7 @@ struct AuthErrorFormatter {
         case changePassword
         case changeEmail
         case deleteUser
+        case devices
         /// The code step of an email change.
         case confirmEmail
     }
