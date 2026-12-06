@@ -6,6 +6,8 @@ struct Avatar: View {
     let initials: String
     let url: URL?
     let size: Size
+    /// A photo is on its way: the current picture stays, dimmed, under a spinner (AC18).
+    var isLoading = false
 
     var body: some View {
         Group {
@@ -19,6 +21,13 @@ struct Avatar: View {
                 }
             } else {
                 initialsView
+            }
+        }
+        .opacity(isLoading ? Opacity.md : 1)
+        .overlay {
+            if isLoading {
+                ProgressView()
+                    .tint(.accent)
             }
         }
         .frame(width: size, height: size)

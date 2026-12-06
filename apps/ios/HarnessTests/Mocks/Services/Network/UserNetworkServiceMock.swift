@@ -16,6 +16,9 @@ actor UserNetworkServiceMock: UserNetworkService {
         case sessions
         case logOutSession(id: String)
         case logOutOtherSessions
+        case requestAvatarUpload(contentLength: Int)
+        case confirmAvatar(key: String)
+        case removeAvatar
     }
 
     private(set) var calls: [Call] = []
@@ -26,6 +29,7 @@ actor UserNetworkServiceMock: UserNetworkService {
     private let changeResult: Result<Void, AuthError>
     private let confirmResult: Result<User, AuthError>
     private let sessionsResult: Result<[Device], AuthError>
+    private let avatarUploadResult: Result<AvatarUpload, AuthError>
     private let holds: Bool
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
@@ -37,6 +41,7 @@ actor UserNetworkServiceMock: UserNetworkService {
         changeResult: Result<Void, AuthError> = .success(()),
         confirmResult: Result<User, AuthError> = .success(User(email: "new@example.com")),
         sessionsResult: Result<[Device], AuthError> = .success([]),
+        avatarUploadResult: Result<AvatarUpload, AuthError> = .success(AvatarUpload(uploadURL: URL(string: "https://r2.example.com/avatars/u1/a.jpg")!, key: "avatars/u1/a.jpg")),
         holds: Bool = false
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
@@ -45,6 +50,7 @@ actor UserNetworkServiceMock: UserNetworkService {
         self.changeResult = changeResult
         self.confirmResult = confirmResult
         self.sessionsResult = sessionsResult
+        self.avatarUploadResult = avatarUploadResult
         self.holds = holds
     }
 
@@ -105,6 +111,21 @@ actor UserNetworkServiceMock: UserNetworkService {
 
     func logOutOtherSessions() async throws(AuthError) {
         calls.append(.logOutOtherSessions)
+        try changeResult.get()
+    }
+
+    func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload {
+        calls.append(.requestAvatarUpload(contentLength: contentLength))
+        return try avatarUploadResult.get()
+    }
+
+    func confirmAvatar(key: String) async throws(AuthError) -> Profile {
+        calls.append(.confirmAvatar(key: key))
+        return try profileResult.get()
+    }
+
+    func removeAvatar() async throws(AuthError) {
+        calls.append(.removeAvatar)
         try changeResult.get()
     }
 

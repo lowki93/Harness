@@ -276,6 +276,62 @@ struct UserRepositoryTests {
         }
     }
 
+    enum AvatarCalls {
+        static let target = AvatarUpload(uploadURL: URL(string: "https://r2.example.com/a.jpg")!, key: "avatars/u1/a.jpg")
+
+        @Test static func givenSession_whenRequestAvatarUpload_thenReturnsTargetAndKeepsSession() async throws {
+            let service = UserNetworkServiceMock(avatarUploadResult: .success(target))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            let upload = try await sut.requestAvatarUpload(contentLength: 10)
+
+            #expect(upload == target)
+            #expect(await service.calls == [.requestAvatarUpload(contentLength: 10)])
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test static func givenSession_whenConfirmAvatar_thenReturnsSavedProfile() async throws {
+            let saved = Profile.fixture(avatarURL: URL(string: "https://cdn.example.com/new.jpg"))
+            let service = UserNetworkServiceMock(profileResult: .success(saved))
+            let sut = DefaultUserRepository(networkService: service, storage: SessionStorageMock(session: UserRepositoryTests.stored))
+
+            let profile = try await sut.confirmAvatar(key: "avatars/u1/a.jpg")
+
+            #expect(profile == saved)
+            #expect(await service.calls == [.confirmAvatar(key: "avatars/u1/a.jpg")])
+        }
+
+        @Test static func givenSession_whenRemoveAvatar_thenCallsNetworkAndKeepsSession() async throws {
+            let service = UserNetworkServiceMock()
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            try await sut.removeAvatar()
+
+            #expect(await service.calls == [.removeAvatar])
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test static func givenThrottled_whenRequestAvatarUpload_thenThrowsAndKeepsSession() async {
+            let service = UserNetworkServiceMock(avatarUploadResult: .failure(.tooManyAttempts))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.tooManyAttempts) { _ = try await sut.requestAvatarUpload(contentLength: 10) }
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test static func givenSessionExpired_whenRemoveAvatar_thenThrowsAndClears() async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.sessionExpired))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.sessionExpired) { try await sut.removeAvatar() }
+            #expect(await storage.session == nil)
+        }
+    }
+
     enum ProfileCalls {
         @Test static func givenSession_whenProfile_thenReturnsItAndKeepsSession() async throws {
             let service = UserNetworkServiceMock(profileResult: .success(.fixture(username: "kevin")))

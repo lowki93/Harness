@@ -1,9 +1,11 @@
+import PhotosUI
 import SwiftUI
 
 struct ProfileScreen: View {
     @State var viewModel: ProfileViewModel
     private let formatter = AuthErrorFormatter()
     @FocusState private var focus: ProfileViewModel.Field?
+    @State private var pickedPhoto: PhotosPickerItem?
 
     var body: some View {
         ScrollView {
@@ -11,10 +13,7 @@ struct ProfileScreen: View {
                 BrandHeader()
                 ScreenTitle("Profile")
 
-                if let profile = viewModel.profile {
-                    Avatar(initials: profile.initials, url: profile.avatarURL, size: .xxxl)
-                        .frame(maxWidth: .infinity)
-                }
+                photoSection
 
                 fieldsSection
 
@@ -36,6 +35,20 @@ struct ProfileScreen: View {
         .onChange(of: focus) { old, _ in
             if let old { viewModel.fieldDidLoseFocus(old) }
         }
+        .onChange(of: pickedPhoto) { _, item in
+            if let item { changePhoto(item) }
+        }
+        .onChange(of: viewModel.photoStatus) { _, status in
+            if let announcement = photoAnnouncement(for: status) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
+        .confirmationDialog("Remove photo?", isPresented: $viewModel.isConfirmingPhotoRemoval, titleVisibility: .visible) {
+            Button("Remove photo", role: .destructive, action: removePhoto)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your profile will show your initials instead.")
+        }
         .onChange(of: fieldAnnouncement) { _, announcement in
             if let announcement {
                 AccessibilityNotification.Announcement(announcement).post()
@@ -45,6 +58,84 @@ struct ProfileScreen: View {
 }
 
 private extension ProfileScreen {
+    @ViewBuilder
+    var photoSection: some View {
+        if let profile = viewModel.profile {
+            VStack(spacing: .md) {
+                Avatar(initials: profile.initials, url: profile.avatarURL, size: .xxxl, isLoading: viewModel.isPhotoBusy)
+
+                if viewModel.photoStatus == .uploading {
+                    Text("Uploading photo…")
+                        .font(.label)
+                        .foregroundStyle(.textSecondary)
+                }
+
+                HStack(spacing: .md) {
+                    PhotosPicker(selection: $pickedPhoto, matching: .images) {
+                        Text("Change photo")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.secondary)
+                    .disabled(viewModel.isPhotoBusy)
+
+                    if viewModel.canRemovePhoto {
+                        Button(action: viewModel.askToRemovePhoto) {
+                            Text("Remove photo")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.secondary)
+                    }
+                }
+
+                if case .failed(let error) = viewModel.photoStatus {
+                    photoError(error)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    func photoError(_ error: AuthError) -> some View {
+        VStack(alignment: .leading, spacing: .sm) {
+            ErrorBanner(message: formatter.string(for: error, context: .photo))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if viewModel.canRetryPhoto {
+                Button(action: retryPhoto) {
+                    Text("Try again")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.secondary)
+            }
+        }
+        .bannerBackground()
+    }
+
+    /// Start, success and removal are read out here; a failure announces itself through its banner.
+    func photoAnnouncement(for status: ProfileViewModel.PhotoStatus) -> String? {
+        switch status {
+        case .uploading: String(localized: "Uploading photo…")
+        case .uploaded: String(localized: "Photo updated")
+        case .removed: String(localized: "Photo removed")
+        case .idle, .removing, .failed: nil
+        }
+    }
+
+    func changePhoto(_ item: PhotosPickerItem) {
+        Task {
+            let data = try? await item.loadTransferable(type: Data.self)
+            pickedPhoto = nil
+            await viewModel.changePhoto(from: data)
+        }
+    }
+
+    func retryPhoto() {
+        Task { await viewModel.retryPhoto() }
+    }
+
+    func removePhoto() {
+        Task { await viewModel.removePhoto() }
+    }
+
     var fieldsSection: some View {
         VStack(alignment: .leading, spacing: .md) {
             VStack(alignment: .leading, spacing: .xxs) {

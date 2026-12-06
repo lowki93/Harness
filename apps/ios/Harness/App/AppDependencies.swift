@@ -67,7 +67,12 @@ final class AppDependencies {
     }
 
     func makeProfileViewModel(router: any RouterModel) -> ProfileViewModel {
-        ProfileViewModel(repository: makeUserRepository(), router: router)
+        ProfileViewModel(
+            repository: makeUserRepository(),
+            imageProcessor: makeAvatarImageProcessor(),
+            uploadService: makeAvatarUploadService(),
+            router: router
+        )
     }
 
     func makeChangePasswordViewModel(router: any RouterModel) -> ChangePasswordViewModel {
@@ -118,6 +123,15 @@ final class AppDependencies {
 
     func makeUserNetworkService() -> some UserNetworkService {
         DefaultUserNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
+    }
+
+    func makeAvatarImageProcessor() -> some AvatarImageProcessor {
+        DefaultAvatarImageProcessor()
+    }
+
+    /// Shares the app's `HTTPSession` but not the API client: the photo goes to storage with no Bearer token (D28).
+    func makeAvatarUploadService() -> some AvatarUploadService {
+        DefaultAvatarUploadService(session: session)
     }
 
     // MARK: - Network
