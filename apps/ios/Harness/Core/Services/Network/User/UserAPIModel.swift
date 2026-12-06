@@ -39,6 +39,30 @@ struct UpdateProfileRequestAPIModel: Encodable, Sendable {
     private enum CodingKeys: String, CodingKey { case username, fullName }
 }
 
+/// `AvatarUploadRequest`: the type and size of the bytes about to be sent to storage.
+struct AvatarUploadRequestAPIModel: Encodable, Sendable {
+    let contentType: String
+    let contentLength: Int
+}
+
+/// `AvatarUploadResponse`. `expiresAt` is not read: the upload starts right away.
+struct AvatarUploadAPIModel: Decodable, Sendable {
+    let uploadUrl: String
+    let key: String
+}
+
+extension AvatarUploadAPIModel: ModelConvertible {
+    func toModel() throws -> AvatarUpload {
+        guard let url = URL(string: uploadUrl), url.scheme != nil else { throw URLError(.badURL) }
+        return AvatarUpload(uploadURL: url, key: key)
+    }
+}
+
+/// `ConfirmAvatarRequest`.
+struct ConfirmAvatarRequestAPIModel: Encodable, Sendable {
+    let key: String
+}
+
 /// `ChangePasswordRequest`. Never printed: both values are passwords.
 struct ChangePasswordRequestAPIModel: Encodable, Sendable {
     let currentPassword: String

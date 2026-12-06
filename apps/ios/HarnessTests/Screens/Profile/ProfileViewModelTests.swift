@@ -1,5 +1,6 @@
 import SwiftRoutingTestSupport
 import Testing
+import UIKit
 @testable import Harness
 
 @MainActor
@@ -256,6 +257,181 @@ struct ProfileViewModelTests {
         }
     }
 
+    enum ChangePhoto {
+        @MainActor @Test static func givenPhoto_whenChangePhoto_thenUploadsJpegWithoutTokenAndSwitchesAvatarAfterConfirm() async throws {
+            let users = UserRepositoryMock()
+            let uploads = AvatarUploadServiceMock()
+            let sut = makeSUT(users: users, uploads: uploads)
+            await sut.load()
+
+            await sut.changePhoto(from: try picture())
+
+            let uploaded = try #require(await uploads.uploads.first)
+            #expect(uploaded.contentType == "image/jpeg")
+            #expect(uploaded.url == URL(string: "https://r2.example.com/avatars/u1/a.jpg"))
+            #expect(Array(uploaded.data.prefix(2)) == [0xFF, 0xD8])
+            #expect(await users.calls == [.profile, .requestAvatarUpload(contentLength: uploaded.data.count), .confirmAvatar(key: "avatars/u1/a.jpg")])
+            #expect(sut.profile?.avatarURL == URL(string: "https://cdn.example.com/avatars/u1/a.jpg"))
+            #expect(sut.photoStatus == .uploaded)
+        }
+
+        @MainActor @Test static func givenUploadInFlight_whenInspected_thenIsUploadingKeepsOldAvatarAndDisablesActions() async throws {
+            let uploads = AvatarUploadServiceMock(holds: true)
+            let sut = makeSUT(uploads: uploads)
+            await sut.load()
+            let data = try picture()
+
+            let task = Task { await sut.changePhoto(from: data) }
+            var started = uploads.heldCallStarted.makeAsyncIterator()
+            await started.next()
+
+            #expect(sut.photoStatus == .uploading)
+            #expect(sut.isPhotoBusy)
+            #expect(sut.profile?.avatarURL == Profile.fixture().avatarURL)
+            await sut.changePhoto(from: data)
+            #expect(await uploads.uploads.count == 1)
+
+            await uploads.release()
+            await task.value
+            #expect(!sut.isPhotoBusy)
+        }
+
+        @MainActor @Test static func givenStorageRejectsThePut_whenChangePhoto_thenKeepsOldAvatarSkipsConfirmAndFails() async throws {
+            let users = UserRepositoryMock()
+            let sut = makeSUT(users: users, uploads: AvatarUploadServiceMock(results: [.failure(.unexpected)]))
+            await sut.load()
+
+            await sut.changePhoto(from: try picture())
+
+            #expect(sut.photoStatus == .failed(.unexpected))
+            #expect(sut.canRetryPhoto)
+            #expect(sut.profile == .fixture())
+            #expect(await users.calls.contains(.confirmAvatar(key: "avatars/u1/a.jpg")) == false)
+        }
+
+        @MainActor @Test static func givenFailedUpload_whenRetryPhoto_thenResendsTheSamePhotoAndSucceeds() async throws {
+            let users = UserRepositoryMock()
+            let uploads = AvatarUploadServiceMock(results: [.failure(.transport), .success(())])
+            let sut = makeSUT(users: users, uploads: uploads)
+            await sut.load()
+            await sut.changePhoto(from: try picture())
+
+            await sut.retryPhoto()
+
+            let sent = await uploads.uploads
+            #expect(sent.count == 2)
+            #expect(sent[0].data == sent[1].data)
+            #expect(sut.photoStatus == .uploaded)
+            #expect(sut.profile?.avatarURL == URL(string: "https://cdn.example.com/avatars/u1/a.jpg"))
+        }
+
+        @MainActor @Test static func givenThrottled_whenChangePhoto_thenFailsWithTooManyAttemptsAndNeverUploads() async throws {
+            let uploads = AvatarUploadServiceMock()
+            let sut = makeSUT(users: UserRepositoryMock(avatarUploadResult: .failure(.tooManyAttempts)), uploads: uploads)
+            await sut.load()
+
+            await sut.changePhoto(from: try picture())
+
+            #expect(sut.photoStatus == .failed(.tooManyAttempts))
+            #expect(sut.profile == .fixture())
+            #expect(await uploads.uploads.isEmpty)
+        }
+
+        @MainActor @Test static func givenConfirmFails_whenChangePhoto_thenKeepsOldAvatar() async throws {
+            let sut = makeSUT(users: UserRepositoryMock(confirmAvatarResult: .failure(.avatarNotUploaded)))
+            await sut.load()
+
+            await sut.changePhoto(from: try picture())
+
+            #expect(sut.photoStatus == .failed(.avatarNotUploaded))
+            #expect(sut.profile == .fixture())
+        }
+
+        @MainActor @Test static func givenUnreadablePhoto_whenChangePhoto_thenFailsWithoutAnyRequestAndOffersNoRetry() async {
+            let users = UserRepositoryMock()
+            let uploads = AvatarUploadServiceMock()
+            let sut = makeSUT(users: users, uploads: uploads)
+            await sut.load()
+
+            await sut.changePhoto(from: Data("not an image".utf8))
+
+            #expect(sut.photoStatus == .failed(.invalidInput))
+            #expect(!sut.canRetryPhoto)
+            #expect(await users.calls == [.profile])
+            #expect(await uploads.uploads.isEmpty)
+        }
+
+        @MainActor @Test static func givenPickerGivesNothing_whenChangePhoto_thenFailsWithoutAnyRequest() async {
+            let users = UserRepositoryMock()
+            let sut = makeSUT(users: users)
+            await sut.load()
+
+            await sut.changePhoto(from: nil)
+
+            #expect(sut.photoStatus == .failed(.invalidInput))
+            #expect(await users.calls == [.profile])
+        }
+
+        @MainActor @Test static func givenSessionEnded_whenChangePhoto_thenShowsNothing() async throws {
+            let sut = makeSUT(users: UserRepositoryMock(avatarUploadResult: .failure(.sessionExpired)))
+            await sut.load()
+
+            await sut.changePhoto(from: try picture())
+
+            #expect(sut.photoStatus == .idle)
+        }
+    }
+
+    enum RemovePhoto {
+        @MainActor @Test static func givenPhoto_whenAskToRemove_thenAsksConfirmationAndSendsNothing() async {
+            let users = UserRepositoryMock()
+            let sut = makeSUT(users: users)
+            await sut.load()
+
+            sut.askToRemovePhoto()
+
+            #expect(sut.isConfirmingPhotoRemoval)
+            #expect(await users.calls == [.profile])
+        }
+
+        @MainActor @Test static func givenConfirmed_whenRemovePhoto_thenDeletesAndShowsInitials() async {
+            let users = UserRepositoryMock()
+            let sut = makeSUT(users: users)
+            await sut.load()
+
+            await sut.removePhoto()
+
+            #expect(await users.calls == [.profile, .removeAvatar])
+            #expect(sut.profile?.avatarURL == nil)
+            #expect(sut.profile?.initials == "AL")
+            #expect(sut.photoStatus == .removed)
+        }
+
+        @MainActor @Test static func givenDeleteFails_whenRemovePhoto_thenKeepsAvatarAndFails() async {
+            let sut = makeSUT(users: UserRepositoryMock(removeAvatarResult: .failure(.storageUnavailable)))
+            await sut.load()
+
+            await sut.removePhoto()
+
+            #expect(sut.profile == .fixture())
+            #expect(sut.photoStatus == .failed(.storageUnavailable))
+        }
+
+        @MainActor @Test static func givenNoPhoto_thenCannotRemove() async {
+            let sut = makeSUT(users: UserRepositoryMock(profileResult: .success(.fixture(avatarURL: nil))))
+            await sut.load()
+
+            #expect(!sut.canRemovePhoto)
+        }
+
+        @MainActor @Test static func givenPhoto_thenCanRemove() async {
+            let sut = makeSUT()
+            await sut.load()
+
+            #expect(sut.canRemovePhoto)
+        }
+    }
+
     enum Navigation {
         @MainActor @Test static func whenCancel_thenPops() {
             let router = RouterSpy(root: AppRoute.home)
@@ -270,7 +446,17 @@ struct ProfileViewModelTests {
 
 @MainActor private func makeSUT(
     users: UserRepositoryMock = UserRepositoryMock(),
+    uploads: AvatarUploadServiceMock = AvatarUploadServiceMock(),
     router: RouterSpy = RouterSpy(root: AppRoute.home)
 ) -> ProfileViewModel {
-    ProfileViewModel(repository: users, router: router)
+    ProfileViewModel(repository: users, imageProcessor: DefaultAvatarImageProcessor(), uploadService: uploads, router: router)
+}
+
+/// A small real PNG, as the picker would hand over.
+private func picture() throws -> Data {
+    let renderer = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 48))
+    return try #require(renderer.image { context in
+        UIColor.systemTeal.setFill()
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
+    }.pngData())
 }

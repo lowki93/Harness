@@ -15,6 +15,13 @@ protocol UserRepository: Sendable {
     /// Saves both fields at once; `nil` clears one. The email of the session is unchanged.
     func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile
 
+    /// A presigned upload for a JPEG of `contentLength` bytes. A rejected session is ended like on refresh.
+    func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload
+    /// Confirms the bytes are in storage; the returned profile carries the new photo.
+    func confirmAvatar(key: String) async throws(AuthError) -> Profile
+    /// Deletes the photo; the profile shows initials again.
+    func removeAvatar() async throws(AuthError)
+
     /// Records `.passwordChanged` on success. Other sessions of the user are revoked by the API; this one stays.
     func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError)
     /// On success a code went to `newEmail`: it is kept in memory as the pending change, replacing any earlier one (D18).
@@ -77,6 +84,27 @@ actor DefaultUserRepository: UserRepository {
         let startedAt = await storage.generation()
         return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
             try await networkService.updateProfile(username: username, fullName: fullName)
+        }
+    }
+
+    func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload {
+        let startedAt = await storage.generation()
+        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.requestAvatarUpload(contentLength: contentLength)
+        }
+    }
+
+    func confirmAvatar(key: String) async throws(AuthError) -> Profile {
+        let startedAt = await storage.generation()
+        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.confirmAvatar(key: key)
+        }
+    }
+
+    func removeAvatar() async throws(AuthError) {
+        let startedAt = await storage.generation()
+        try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.removeAvatar()
         }
     }
 

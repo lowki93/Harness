@@ -92,6 +92,19 @@ struct AuthErrorFormatterTests {
     }
 
     @Test(arguments: [
+        (AuthError.invalidInput, "We can't use that photo. Try another one", "Impossible d'utiliser cette photo. Essayez-en une autre"),
+        (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),
+        (.transport, "Couldn't update your photo. Try again", "Impossible de mettre à jour votre photo. Réessayez"),
+        (.storageUnavailable, "Couldn't update your photo. Try again", "Impossible de mettre à jour votre photo. Réessayez"),
+        (.avatarNotUploaded, "Couldn't update your photo. Try again", "Impossible de mettre à jour votre photo. Réessayez"),
+        (.unexpected, "Couldn't update your photo. Try again", "Impossible de mettre à jour votre photo. Réessayez"),
+    ] as [(AuthError, String, String)])
+    func givenAuthErrorInPhoto_whenString_thenReturnsEnglishAndFrenchCopy(error: AuthError, en: String, fr: String) {
+        #expect(english.string(for: error, context: .photo) == en)
+        #expect(french.string(for: error, context: .photo) == fr)
+    }
+
+    @Test(arguments: [
         (AuthError.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),
         (.transport, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
         (.unexpected, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
