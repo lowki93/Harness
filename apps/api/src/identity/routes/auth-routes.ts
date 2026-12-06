@@ -54,6 +54,11 @@ export const PasswordResetConfirmRequest = z
   })
   .openapi("PasswordResetConfirmRequest")
 
+// Only the first 512 characters are read: the controller turns them into a short device label and drops the rest.
+export const DeviceHeaders = z.object({
+  "user-agent": z.string().overwrite((value) => value.slice(0, 512)).optional(),
+})
+
 export const sessionSecurity = [{ bearerAuth: [] }, { cookieAuth: [] }]
 
 export const signUpRoute = createRoute({
@@ -76,7 +81,10 @@ export const logInRoute = createRoute({
   method: "post",
   tags: [AuthTag],
   path: "/v1/auth/log-in",
-  request: { body: { required: true, content: { "application/json": { schema: LogInRequest } } } },
+  request: {
+    headers: DeviceHeaders,
+    body: { required: true, content: { "application/json": { schema: LogInRequest } } },
+  },
   responses: {
     200: {
       description: "The caller is signed in",
@@ -107,7 +115,10 @@ export const verifyRoute = createRoute({
   method: "post",
   tags: [AuthTag],
   path: "/v1/auth/verify",
-  request: { body: { required: true, content: { "application/json": { schema: VerifyRequest } } } },
+  request: {
+    headers: DeviceHeaders,
+    body: { required: true, content: { "application/json": { schema: VerifyRequest } } },
+  },
   responses: {
     200: {
       description: "The email is verified and the caller is signed in",
@@ -150,7 +161,10 @@ export const confirmPasswordResetRoute = createRoute({
   method: "post",
   tags: [AuthTag],
   path: "/v1/auth/password-reset/confirm",
-  request: { body: { required: true, content: { "application/json": { schema: PasswordResetConfirmRequest } } } },
+  request: {
+    headers: DeviceHeaders,
+    body: { required: true, content: { "application/json": { schema: PasswordResetConfirmRequest } } },
+  },
   responses: {
     200: {
       description: "The password was replaced, the other sessions were revoked and the caller is signed in",

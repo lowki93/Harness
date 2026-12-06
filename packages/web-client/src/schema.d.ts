@@ -126,7 +126,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "user-agent"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -201,7 +203,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "user-agent"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -421,7 +425,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    "user-agent"?: string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -489,6 +495,50 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["CurrentUserResponse"];
+                    };
+                };
+                /** @description There is no valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The caller's sessions used in the last 30 days, the current one first, then the latest active first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserSessionsResponse"];
                     };
                 };
                 /** @description There is no valid session */
@@ -922,6 +972,19 @@ export interface components {
         };
         CurrentUserResponse: {
             email: string;
+        };
+        UserSessionsResponse: {
+            sessions: components["schemas"]["UserSession"][];
+        };
+        UserSession: {
+            /** Format: uuid */
+            id: string;
+            label: string | null;
+            /** Format: date-time */
+            signedInAt: string;
+            /** Format: date-time */
+            lastActiveAt: string;
+            current: boolean;
         };
         ChangePasswordRequest: {
             currentPassword: string;

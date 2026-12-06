@@ -3,6 +3,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi"
 import { createAccountController } from "./controllers/account-controller"
 import { createAuthController } from "./controllers/auth-controller"
 import { createSessionMiddleware, type SessionEnv } from "./controllers/session-middleware"
+import { createSessionController } from "./controllers/session-controller"
 import { createUserController } from "./controllers/user-controller"
 import type { ClientAddress } from "../shared/client-address"
 import type { Mailer } from "../shared/mailer"
@@ -27,6 +28,7 @@ import {
   signUpRoute,
   verifyRoute,
 } from "./routes/auth-routes"
+import { listSessionsRoute } from "./routes/session-routes"
 import { meRoute } from "./routes/user-routes"
 import { createAccountService } from "./services/account-service"
 import { createPasswordResetService } from "./services/password-reset-service"
@@ -88,6 +90,7 @@ export const registerIdentity = (
   })
   const authController = createAuthController({ userService, sessionService, verification, passwordReset, cookieSecure, clientAddress })
   const userController = createUserController(userService)
+  const sessionController = createSessionController(sessionService)
   const accountService = createAccountService({
     users: userRepository,
     sessions: sessionRepository,
@@ -121,6 +124,7 @@ export const registerIdentity = (
   app.openapi(passwordResetRoute, authController.requestPasswordReset)
   app.openapi(confirmPasswordResetRoute, authController.confirmPasswordReset)
   app.openapi(meRoute, userController.me)
+  app.openapi(listSessionsRoute, sessionController.list)
   app.openapi(changePasswordRoute, accountController.changePassword)
   app.openapi(deleteUserRoute, accountController.deleteUser)
   app.openapi(changeEmailRoute, accountController.changeEmail)

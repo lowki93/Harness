@@ -14,6 +14,8 @@ interface SessionRecord {
   readonly id: string
   readonly userId: string
   readonly tokenHash: string
+  readonly deviceLabel: string | null
+  readonly createdAt: Date
   lastUsedAt: Date
 }
 
@@ -82,10 +84,10 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
   }
 
   const sessionRepository: SessionRepository = {
-    create: async ({ userId, tokenHash, now, expectedPasswordHash }) => {
+    create: async ({ userId, tokenHash, now, expectedPasswordHash, deviceLabel }) => {
       if (users.get(userId)?.passwordHash !== expectedPasswordHash) return false
       const id = randomUUID()
-      sessions.set(id, { id, userId, tokenHash, lastUsedAt: now })
+      sessions.set(id, { id, userId, tokenHash, deviceLabel, createdAt: now, lastUsedAt: now })
       return true
     },
     findByTokenHash: async (tokenHash) => {
@@ -94,6 +96,15 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       if (session === undefined || user === undefined) return undefined
       return { sessionId: session.id, userId: user.id, email: user.email, lastUsedAt: session.lastUsedAt }
     },
+    listActive: async (userId, since) =>
+      [...sessions.values()]
+        .filter((session) => session.userId === userId && session.lastUsedAt >= since)
+        .map((session) => ({
+          sessionId: session.id,
+          deviceLabel: session.deviceLabel,
+          createdAt: session.createdAt,
+          lastUsedAt: session.lastUsedAt,
+        })),
     touch: async (sessionId, now) => {
       const session = sessions.get(sessionId)
       if (session !== undefined) session.lastUsedAt = now

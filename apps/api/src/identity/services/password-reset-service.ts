@@ -79,11 +79,13 @@ export const createPasswordResetService = ({
       code,
       newPassword,
       source,
+      deviceLabel = null,
     }: {
       readonly resetToken: string
       readonly code: string
       readonly newPassword: string
       readonly source: string
+      readonly deviceLabel?: string | null
     }) => {
       if (confirmThrottle.isBlocked(source)) {
         logInfo("auth_throttled", { action: "password_reset_confirm" })
@@ -111,7 +113,7 @@ export const createPasswordResetService = ({
       const newPasswordHash = await hashPassword(newPassword)
       const user = await resets.consume({ tokenHash, codeHash: reset.codeHash, newPasswordHash, now: now() })
       if (user === undefined) return { ok: false, code: "incorrect_code" } as const
-      const token = await sessionService.open(user.userId, newPasswordHash)
+      const token = await sessionService.open(user.userId, newPasswordHash, deviceLabel)
       // The password was replaced again between the reset and the session: nothing is opened.
       if (token === undefined) return { ok: false, code: "incorrect_code" } as const
       sessionService.forget(user.email)
