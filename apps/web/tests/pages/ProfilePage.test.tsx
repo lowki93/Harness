@@ -138,7 +138,7 @@ describe("ProfilePage", () => {
     expect(saves(fetch)).toHaveLength(0)
   })
 
-  test("saves both fields in one request and shows the saved lowercase username", async () => {
+  test("saves both fields in one request and goes back to the Signed-in screen showing the saved profile", async () => {
     const fetch = stubApi()
     await openPage()
 
@@ -146,11 +146,28 @@ describe("ProfilePage", () => {
     type("Full name", "Kevin Bacon")
     fireEvent.click(save())
 
-    await waitFor(() => expect(screen.getByLabelText("Username")).toHaveValue("kevin_b"))
+    expect(await screen.findByText("Kevin Bacon")).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/")
     expect(saves(fetch)).toHaveLength(1)
     expect(await (saves(fetch)[0]?.[0] as Request).json()).toEqual({ username: "kevin_b", fullName: "Kevin Bacon" })
-    expect(screen.getByLabelText("Full name")).toHaveValue("Kevin Bacon")
-    await waitFor(() => expect(save()).toHaveAttribute("aria-disabled", "true"))
+  })
+
+  test("shows the Save spinner and stays on Profile while the save is pending", async () => {
+    let finish: (response: Response) => void = () => {}
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve
+    })
+    stubApi(ada, { [profilePath]: () => pending })
+    await openPage()
+
+    type("Full name", "Ada King")
+    fireEvent.click(save())
+
+    await waitFor(() => expect(save()).toHaveAttribute("aria-busy", "true"))
+    expect(save().querySelector("[data-spinner]")).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/profile")
+    finish(Response.json({ ...ada, fullName: "Ada King" }))
+    await waitFor(() => expect(window.location.pathname).toBe("/"))
   })
 
   test("clears a field that is emptied, sending null", async () => {
@@ -224,6 +241,7 @@ describe("ProfilePage", () => {
     expect(await screen.findByText("That username's taken")).toBeInTheDocument()
     expect(screen.getByLabelText("Username")).toHaveAccessibleDescription(/That username's taken/)
     expect(screen.getByLabelText("Full name")).toHaveValue("Ada Lovelace")
+    expect(window.location.pathname).toBe("/account/profile")
   })
 
   test("clears the taken message when the username is edited", async () => {
@@ -246,19 +264,7 @@ describe("ProfilePage", () => {
     fireEvent.click(save())
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
-  })
-
-  test("goes back to the Signed-in screen, which shows the saved profile", async () => {
-    stubApi()
-    await openPage()
-    type("Full name", "Ada King")
-    fireEvent.click(save())
-    await waitFor(() => expect(save()).toHaveAttribute("aria-disabled", "true"))
-
-    fireEvent.click(screen.getByRole("link", { name: /Back/ }))
-
-    expect(await screen.findByText("Ada King")).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
+    expect(window.location.pathname).toBe("/account/profile")
   })
 
   test("goes to Log in when the session has expired", async () => {
@@ -379,6 +385,13 @@ describe("ProfilePage", () => {
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Too many attempts")
       expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", withPhoto.avatarUrl)
+    })
+
+    test("renders Remove photo as the destructive link variant", async () => {
+      stubApi(withPhoto)
+      await openPage()
+
+      expect(screen.getByRole("button", { name: "Remove photo" })).toHaveAttribute("data-variant", "danger-link")
     })
 
     test("asks Remove photo? and shows the initials after confirming", async () => {

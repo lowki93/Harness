@@ -80,6 +80,7 @@ Monogram (`H_`, mono 600, accent):
 | PrimaryButton | default, pressed, disabled, loading (label kept, spinner, disabled) | all |
 | SecondaryButton | default, pressed, disabled (e.g. Log out) | all |
 | DangerButton | `danger` variant of the button, for destructive actions (e.g. Delete account); built from danger, danger-bg and danger-border tokens; states default, pressed, disabled, loading; see [ADR-0025](../tech/adr/0025-user-deletion.md) | all |
+| DangerLinkButton | `danger-link` variant of the button (web `data-variant="danger-link"`, iOS `.dangerLink`, Android `HarnessButtonVariant.DangerLink`): a text link in the `danger` colour for a secondary destructive action that a confirm dialog guards (e.g. "Remove photo"); Body 16 / 600, no border, no background, target at least 44 pt · 48 dp · 44 px, focus ring; states default, pressed (opacity `--opacity-lg`), disabled (opacity `--opacity-md`) | all |
 | AuthSwitchLink | "No account yet? Sign up" / "Already have an account? Log in" | all |
 | Avatar | circular photo crop (centre-cropped, never stretched) at 40 (header, lists), 56 (ProfileCard), 72 (web Profile) and 88 (native Profile); no photo → initials on `field`, accent text (600) and a 2 px accent ring; initials rule: first letters of the first two words of the full name, else the first letter of the username, else the first letter of the email, uppercased; accessible label "Profile photo" (the image role; initials are not read separately); states default, uploading (photo dimmed to `--opacity-md`, Spinner centred, "Uploading photo…" announced politely), photo failed to load (falls back to initials); as an action ("Change photo", "Remove photo") the target is at least 44 pt (iOS) · 48 dp (Android) · 44 px (web) | all |
 | ProfileCard | surface card (md radius) for the Signed-in screen: Avatar 56 on the left, then full name (Headline, only when set), @username (Label, text-secondary, only when set) and email (Mono); falls back to the email alone, so a user with no profile sees the avatar initials and the email | all |
@@ -88,15 +89,15 @@ Monogram (`H_`, mono 600, accent):
 | Startup | Monogram + Spinner on the background | native |
 | ApiStatus | footer status text | web only |
 
-Primary, secondary and danger are named variants of the native control, not separate components.
+Primary, secondary, danger and danger-link are named variants of the native control, not separate components.
 
 ## Conventions per platform
 
 | Platform | Variants and theme | Tokens in |
 |---|---|---|
-| iOS | `ButtonStyle` / `TextFieldStyle` (`.buttonStyle(.primary)`, `.secondary`, `.danger`); colour sets Any/Dark read through generated symbols | `apps/ios/Harness/Resources/Assets.xcassets` (colour sets, `AccentColor`, `AppIcon`), tokens in `Design/Tokens` (numeric tokens `Spacing`, `Size`, `Radius`, `Stroke`, `Opacity` are value-only t-shirt scales used in dot syntax, monogram glyph fonts in Typography), styles in `Design/Style/{Button,TextField}`, components in `Design/Components/{Brand,Field,Feedback,Content}` |
+| iOS | `ButtonStyle` / `TextFieldStyle` (`.buttonStyle(.primary)`, `.secondary`, `.danger`, `.dangerLink`); colour sets Any/Dark read through generated symbols | `apps/ios/Harness/Resources/Assets.xcassets` (colour sets, `AccentColor`, `AppIcon`), tokens in `Design/Tokens` (numeric tokens `Spacing`, `Size`, `Radius`, `Stroke`, `Opacity` are value-only t-shirt scales used in dot syntax, monogram glyph fonts in Typography), styles in `Design/Style/{Button,TextField}`, components in `Design/Components/{Brand,Field,Feedback,Content}` |
 | Android | `HarnessTheme` mapping tokens onto Material 3 roles, follows the system; `HarnessButtonDefaults` + `HarnessButton(variant, loading)` wrapping `Button` / `OutlinedButton` | `app/design/{tokens,theme,style,components}` (tokens, value-only `Spacing` / `Size` / `Radius` / `Stroke` / `Opacity` scales, secondary button 52 dp transparent with a border-field outline, `HarnessTheme`, button / focus / textfield / card styles, components by `brand`, `field`, `feedback`, `content`, `control`, the last matching web's `control/`), icon in `res/` |
-| Web | native `<button data-variant="primary\|secondary\|danger">` styled from CSS variables; dark/light via `prefers-color-scheme` | `apps/web/src/styles` (`tokens`, `button`, `field`, `card`, `feedback`, `layout` `.css`), components in `src/components/{brand,control,field,feedback,content}`, favicon in `public/` |
+| Web | native `<button data-variant="primary\|secondary\|danger\|danger-link">` styled from CSS variables; dark/light via `prefers-color-scheme` | `apps/web/src/styles` (`tokens`, `button`, `field`, `card`, `feedback`, `layout` `.css`), components in `src/components/{brand,control,field,feedback,content}`, favicon in `public/` |
 
 Screens only compose components and never hard-code a colour or size.
 
@@ -105,5 +106,5 @@ Screens only compose components and never hard-code a colour or size.
 | Rule | Detail |
 |---|---|
 | Token sync | Tokens are mirrored by hand on each platform (ADR-0019, D23). Change this README and the mockup first, then the three places. Add a generator if they drift. |
-| Contrast | WCAG AA in light and dark: text 4.5:1, large text and UI boundaries 3:1. Verified pairs: text, text-secondary, text-muted on background / surface; on-accent on accent; danger on danger-bg; border-field on field and background; accent on background; CodeField box borders (accent and danger on field) and `code` text on field. A new pair must be checked before use. |
+| Contrast | WCAG AA in light and dark: text 4.5:1, large text and UI boundaries 3:1. Verified pairs: text, text-secondary, text-muted on background / surface; on-accent on accent; danger on danger-bg; danger on background and on surface (danger-link: light 6.12:1 and 6.54:1, dark 7.90:1 and 7.23:1); border-field on field and background; accent on background; CodeField box borders (accent and danger on field) and `code` text on field. A new pair must be checked before use. |
 | Verification | Each redesign PR attaches light and dark screenshots of the screens it changes (D24). No UI or snapshot test infrastructure; behaviour stays in web page tests and native ViewModel tests. |

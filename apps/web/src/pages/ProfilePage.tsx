@@ -18,7 +18,7 @@ import {
 import { removeAvatar, uploadAvatar } from "../services/requests/avatar"
 import { HttpError } from "../services/requests/errors"
 import { profileKey, profileQuery, updateProfile } from "../services/requests/users"
-import { followLink } from "../services/router"
+import { followLink, navigate } from "../services/router"
 import { useSession } from "../services/session"
 
 type Field = keyof ProfileFields
@@ -106,7 +106,7 @@ const ProfilePhoto = ({ saved }: { readonly saved: Profile }) => {
             Change photo
           </Button>
           {saved.avatarUrl !== null ? (
-            <Button variant="secondary" disabled={busy} onClick={() => setConfirming(true)}>
+            <Button variant="danger-link" disabled={busy} onClick={() => setConfirming(true)}>
               Remove photo
             </Button>
           ) : null}
@@ -150,9 +150,7 @@ const ProfileForm = ({ saved }: { readonly saved: Profile }) => {
     mutationFn: updateProfile,
     onSuccess: (profile) => {
       queryClient.setQueryData(profileKey, profile)
-      setValues(fieldsOf(profile))
-      setEdited(new Set())
-      setShown({})
+      navigate("/")
     },
     onError: dropIfUnauthenticated,
   })

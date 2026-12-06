@@ -36,6 +36,16 @@ button[data-variant="danger"]:hover:not([aria-disabled="true"]) {
   border-color: var(--color-danger);
 }
 
+button[data-variant="danger-link"] {
+  background: transparent;
+  color: var(--color-danger);
+  padding: 0 var(--space-sm);
+}
+
+button[data-variant="danger-link"]:hover:not([aria-disabled="true"]) {
+  text-decoration: underline;
+}
+
 button[data-variant]:active:not([aria-disabled="true"]) {
   opacity: var(--opacity-lg);
 }
