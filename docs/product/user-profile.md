@@ -23,7 +23,7 @@ A header card shows the profile photo, full name, @username and email, then "Edi
 Opened by "Edit profile". Shows the current photo or initials, and username and full name prefilled.
 
 - Username and full name are one form with one Save button. Save is disabled until something changed. Validation timing follows [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md). If one field is invalid, neither is saved and each invalid field shows its own error. No password is asked and no email is sent.
-- "Change photo" opens the platform picker and uploads at once. HEIC photos on iOS and Android are converted to JPEG first. While uploading, a loading indicator shows on the avatar and the photo actions are unavailable. The avatar changes only once the upload is confirmed; the old file is then deleted.
+- "Change photo" opens the platform picker and uploads at once. HEIC photos on iOS and Android 9+ are converted to JPEG first; on Android 8 a HEIC photo gets the photo-limits message. While uploading, a loading indicator shows on the avatar and the photo actions are unavailable. The avatar changes only once the upload is confirmed; the old file is then deleted.
 - If the upload fails, the previous avatar stays, a message is shown and the User can retry.
 - A file over 5 MB or of another type shows a message explaining the limit; the avatar is unchanged.
 - "Remove photo" asks "Remove photo?"; confirming deletes the file and shows initials, cancelling changes nothing.

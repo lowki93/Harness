@@ -70,7 +70,7 @@ A username separate from the email gives the planned friend system a shareable k
 - The Signed-in screen gains a profile card and an "Edit profile" button; each client gains a Profile screen.
 - User deletion now also removes an object outside the database, best effort.
 - Photos are public by link; a User cannot make them private.
-- Known limits: the upload throttle is per isolate on Workers, so it is weak on staging and must be hardened (shared store) before production, like the login throttle. Photos are served from a public URL and cannot be made private. The API depends on R2 being reachable: photo endpoints answer 503 `storage_unavailable` when it is not configured.
+- Known limits: the upload throttle is per isolate on Workers, so it is weak on staging and must be hardened (shared store) before production, like the login throttle. Photos are served from a public URL and cannot be made private. The API depends on R2 being reachable: photo endpoints answer 503 `storage_unavailable` when it is not configured. Android converts HEIC only from Android 9 (API 28, platform HEIF decoding); on Android 8.0–8.1 a HEIC photo gets the photo-limits message (accepted at review, code-review-11).
 - A new pinned dependency per platform (`aws4fetch` in the API, Coil on Android); a first hand-written web `fetch` exception for the direct PUT.
 - Staging gains five secrets, a media custom domain and two buckets (dev, staging) to provision by hand.
 - Out of scope: other Users seeing a profile, search and the friend system, production, crop tools, Gravatar, username at sign-up, a limit on username changes, push of changes to other devices.
@@ -81,3 +81,4 @@ A username separate from the email gives the planned friend system a shareable k
 |---|---|
 | 2026-12-06 | Created |
 | 2026-12-06 | Added the technical design (D18-D31): R2 presigned upload, contract, storage, configuration |
+| 2026-12-06 | Recorded the Android 8 HEIC limit accepted at review |
