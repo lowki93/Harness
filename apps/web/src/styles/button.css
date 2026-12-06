@@ -39,7 +39,6 @@ button[data-variant="danger"]:hover:not([aria-disabled="true"]) {
 button[data-variant="danger-link"] {
   background: transparent;
   color: var(--color-danger);
-  padding: 0 var(--space-sm);
 }
 
 button[data-variant="danger-link"]:hover:not([aria-disabled="true"]) {

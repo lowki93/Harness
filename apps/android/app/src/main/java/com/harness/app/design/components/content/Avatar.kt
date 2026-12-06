@@ -33,7 +33,7 @@ import com.harness.app.design.tokens.Stroke
 /** Avatar sizes of docs/design/README.md: 56 in the ProfileCard, 88 on the native Profile screen. */
 internal object AvatarSize {
     val Card: Dp = Size.Xxxl
-    val Profile: Dp = Size.Xxxxxl
+    val Profile: Dp = Size.Xxxxl
 }
 
 /**

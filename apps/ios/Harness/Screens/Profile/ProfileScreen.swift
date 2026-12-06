@@ -62,7 +62,7 @@ private extension ProfileScreen {
     var photoSection: some View {
         if let profile = viewModel.profile {
             VStack(spacing: .md) {
-                Avatar(initials: profile.initials, url: profile.avatarURL, size: .xxxxxl, isLoading: viewModel.isPhotoBusy)
+                Avatar(initials: profile.initials, url: profile.avatarURL, size: .xxxxl, isLoading: viewModel.isPhotoBusy)
 
                 if viewModel.photoStatus == .uploading {
                     Text("Uploading photo…")

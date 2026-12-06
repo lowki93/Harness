@@ -92,7 +92,7 @@ const ProfilePhoto = ({ saved }: { readonly saved: Profile }) => {
         : undefined
 
   return (
-    <>
+    <div className="profile-photo-section">
       <div className="profile-photo">
         <Avatar
           size="page"
@@ -136,7 +136,7 @@ const ProfilePhoto = ({ saved }: { readonly saved: Profile }) => {
           }}
         />
       ) : null}
-    </>
+    </div>
   )
 }
 
