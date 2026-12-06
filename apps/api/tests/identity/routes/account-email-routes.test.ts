@@ -5,6 +5,7 @@ import { SessionResponse, VerificationRequiredResponse } from "../../../src/iden
 import { CurrentUserResponse } from "../../../src/identity/routes/user-routes"
 import { ErrorResponse } from "../../../src/shared/errors"
 import type { Mailer } from "../../../src/shared/mailer"
+import { createInMemoryAvatarStorage } from "../../shared/fakes/in-memory-avatar-storage"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { codeFrom, createRecordingMailer, postJson, signUpVerified } from "../services/support"
 
@@ -19,9 +20,11 @@ const setup = () => {
   const recording = createRecordingMailer()
   // Delegates to the recording mailer until a test swaps in a stub (sign-up needs the recording one to read its code).
   let active: Mailer = recording.mailer
+  const repositories = createInMemoryRepositories()
   const app = createApp({
     checkDatabase: async () => {},
-    ...createInMemoryRepositories(),
+    ...repositories,
+    avatarStorage: createInMemoryAvatarStorage().storage,
     mailer: { send: (message) => active.send(message) },
     now: () => current,
     cookieSecure: true,
@@ -29,6 +32,7 @@ const setup = () => {
   })
   return {
     app,
+    repositories,
     recording,
     useMailer: (mailer: Mailer) => {
       active = mailer
@@ -305,6 +309,23 @@ describe("POST /v1/users/me/email/verify", () => {
     expect(response.status).toBe(400)
     expect(await codeOf(response)).toBe("code_expired")
     expect((await logIn(context, email)).status).toBe(200)
+  })
+
+  test("answers the whole profile with the public avatar URL when the user has a photo", async () => {
+    const { context, token } = await pending()
+    const user = await context.repositories.userRepository.findByEmail(email)
+    const key = `avatars/${user?.id ?? ""}/11111111-1111-1111-1111-111111111111.jpg`
+    await context.repositories.userRepository.setAvatarKey({ id: user?.id ?? "", avatarKey: key })
+
+    const response = await confirm(context, token, latestCode(context))
+
+    expect(response.status).toBe(200)
+    expect(CurrentUserResponse.parse(await response.json())).toEqual({
+      email: newEmail,
+      username: null,
+      fullName: null,
+      avatarUrl: `https://media.test/${key}`,
+    })
   })
 
   test("returns 400 code_expired with no pending change, including a second verify after a confirm", async () => {

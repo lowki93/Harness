@@ -64,6 +64,7 @@ export default createWorkerHandler((env) => {
   const { app, config } = createRuntime(env, cloudflareClientAddress, {
     poolFor: () => requestPool.pool,
     decorateMailer: requestPool.keepAlive,
+    background: requestPool.background,
   })
   return {
     fetch: (request) => app.fetch(request),

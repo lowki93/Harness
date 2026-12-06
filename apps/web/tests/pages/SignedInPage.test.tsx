@@ -55,12 +55,12 @@ describe("SignedInPage", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
   })
 
-  test("shows Signed in as with the email in a card and Log out as a secondary button", () => {
+  test("shows the email in the card and Log out as a secondary button", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
     renderAt("/")
 
-    expect(screen.getByText("Signed in as")).toBeInTheDocument()
+    expect(screen.getByText("Signed in as")).toHaveClass("sr-only")
     expect(screen.getByText("ada@example.com")).toHaveClass("mono")
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Log out" })).toHaveAttribute("data-variant", "secondary")
@@ -217,9 +217,11 @@ describe("SignedInPage", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
     fireEvent.click(screen.getByRole("button", { name: "Log in" }))
     await screen.findByRole("button", { name: "Log out" })
-    await settle(queryClient)
+    await act(async () => {})
 
-    expect(meCalls(fetch)).toHaveLength(1)
+    // The launch check, plus the profile load of the Signed-in screen shown after logging in; no second launch check.
+    expect(meCalls(fetch)).toHaveLength(2)
+    expect(queryClient.getQueryState(["session"])?.fetchStatus).toBe("fetching")
   })
 
   test("keeps a newer log in when the launch check answers 401 after it", async () => {
@@ -389,5 +391,111 @@ describe("SignedInPage", () => {
     expect(await screen.findByText("Password changed")).toHaveAttribute("role", "status")
     observer.disconnect()
     expect(textsOnInsert).toEqual([""])
+  })
+})
+
+describe("SignedInPage profile card", () => {
+  interface Profile {
+    readonly email: string
+    readonly username: string | null
+    readonly fullName: string | null
+    readonly avatarUrl: string | null
+  }
+  const profile: Profile = { email: "ada@example.com", username: "ada", fullName: "Ada Lovelace", avatarUrl: null }
+
+  // A stateful API: the profile can change between two shows of the screen.
+  const stubProfileApi = (initial = profile) => {
+    let current = initial
+    const fetch = stubApi({ [mePath]: () => Response.json(current) })
+    return { fetch, change: (next: Profile) => (current = next) }
+  }
+
+  beforeEach(() => {
+    localStorage.setItem("harness.email", "ada@example.com")
+  })
+
+  test("shows the initials, full name, @username and email", async () => {
+    stubProfileApi()
+
+    renderAt("/")
+
+    expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument()
+    expect(screen.getByText("@ada")).toBeInTheDocument()
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Profile photo" })).toHaveTextContent("AL")
+  })
+
+  test("shows the photo when the user has one", async () => {
+    stubProfileApi({ ...profile, avatarUrl: "https://cdn.example.com/avatars/a.jpg" })
+
+    renderAt("/")
+
+    await waitFor(() =>
+      expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute(
+        "src",
+        "https://cdn.example.com/avatars/a.jpg",
+      ),
+    )
+  })
+
+  test("shows the email initial and the email only when there is no profile", async () => {
+    stubProfileApi({ ...profile, username: null, fullName: null })
+
+    renderAt("/")
+
+    expect(await screen.findByRole("img", { name: "Profile photo" })).toHaveTextContent("A")
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument()
+    expect(screen.queryByText(/^@/)).not.toBeInTheDocument()
+  })
+
+  test("takes the initials from the username when there is no full name", async () => {
+    stubProfileApi({ ...profile, fullName: null, username: "kevin_b" })
+
+    renderAt("/")
+
+    expect(await screen.findByText("@kevin_b")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Profile photo" })).toHaveTextContent("K")
+  })
+
+  test("shows the email initial and email at once, before the profile answers", () => {
+    stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
+
+    renderAt("/")
+
+    expect(screen.getByRole("img", { name: "Profile photo" })).toHaveTextContent("A")
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument()
+  })
+
+  test("puts Edit profile first, above Change email", async () => {
+    stubProfileApi()
+    renderAt("/")
+
+    const buttons = (await screen.findAllByRole("button")).map((button) => button.textContent)
+
+    expect(buttons).toEqual(["Edit profile", "Change email", "Change password", "Devices", "Log out", "Delete account"])
+    expect(screen.getByRole("button", { name: "Edit profile" })).toHaveAttribute("data-variant", "primary")
+  })
+
+  test("opens the Profile page from Edit profile", async () => {
+    stubProfileApi()
+    renderAt("/")
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }))
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Profile" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/profile")
+  })
+
+  test("reloads the profile each time the screen is shown", async () => {
+    const api = stubProfileApi()
+    renderAt("/")
+    await screen.findByText("Ada Lovelace")
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }))
+    await screen.findByLabelText("Username")
+
+    api.change({ ...profile, fullName: "Ada King" })
+    fireEvent.click(screen.getByRole("link", { name: /Back/ }))
+
+    expect(await screen.findByText("Ada King")).toBeInTheDocument()
   })
 })

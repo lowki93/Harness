@@ -115,3 +115,13 @@ describe("resolveRoute for the devices page", () => {
     expect(resolveRoute("/account/devices", false, false, false)).toBe("/login")
   })
 })
+
+describe("resolveRoute for the profile page", () => {
+  test("keeps a signed-in user on /account/profile", () => {
+    expect(resolveRoute("/account/profile", true, false, false)).toBe("/account/profile")
+  })
+
+  test("sends a signed-out visitor of /account/profile to /login", () => {
+    expect(resolveRoute("/account/profile", false, false, false)).toBe("/login")
+  })
+})

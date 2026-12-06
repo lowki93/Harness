@@ -9,7 +9,7 @@ struct SignedInScreen: View {
             BrandHeader()
 
             VStack(alignment: .leading, spacing: .xs) {
-                InfoCard(label: "Signed in as", value: viewModel.email)
+                ProfileCard(profile: viewModel.profile)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .cardBackground()
 
@@ -23,6 +23,11 @@ struct SignedInScreen: View {
             Spacer()
 
             VStack(spacing: .md) {
+                Button(action: viewModel.showProfile) {
+                    Text("Edit profile")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.secondary)
                 Button(action: viewModel.showChangeEmail) {
                     Text("Change email")
                         .frame(maxWidth: .infinity)
@@ -66,7 +71,12 @@ struct SignedInScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.observeSession() }
         // Shows again after a screen popped back: read the status of the change that just ended.
-        .onAppear { Task { await viewModel.refreshStatus() } }
+        .onAppear {
+            Task {
+                await viewModel.refreshStatus()
+                await viewModel.loadProfile()
+            }
+        }
         .onChange(of: viewModel.status) { _, status in
             // Announced once, when it arrives (D17).
             if let status { AccessibilityNotification.Announcement(formatter.string(for: status)).post() }

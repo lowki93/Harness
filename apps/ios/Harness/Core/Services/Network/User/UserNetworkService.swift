@@ -1,8 +1,24 @@
 import Foundation
 
+/// Where to send the photo bytes, and the key to confirm once they are there.
+struct AvatarUpload: Sendable, Equatable {
+    let uploadURL: URL
+    let key: String
+}
+
 /// Reports failures as `AuthError`; a rejected token means the session is over (D56).
 protocol UserNetworkService: Sendable {
     func me() async throws(AuthError) -> User
+    /// `200`: the full profile, from the same route as `me()`.
+    func profile() async throws(AuthError) -> Profile
+    /// `200`: the saved profile. `nil` clears a field; a held or reserved username is `.usernameTaken`.
+    func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile
+    /// `200`: a presigned URL for a JPEG of `contentLength` bytes. Throttled uploads are `.tooManyAttempts`.
+    func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload
+    /// `200`: the profile with the new photo, once the bytes are in storage. Otherwise `.avatarNotUploaded`.
+    func confirmAvatar(key: String) async throws(AuthError) -> Profile
+    /// `204`, also when there is no photo.
+    func removeAvatar() async throws(AuthError)
     /// `204`. A wrong current password is `.incorrectPassword`, never a `401`.
     func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError)
     /// `204`: a code was emailed to the new address.
@@ -39,6 +55,33 @@ struct DefaultUserNetworkService: UserNetworkService {
         } catch {
             throw .unexpected
         }
+    }
+
+    func profile() async throws(AuthError) -> Profile {
+        try await profile(from: .me)
+    }
+
+    func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile {
+        try await profile(from: .updateProfile(username: username, fullName: fullName))
+    }
+
+    func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload {
+        do {
+            let data = try await apiClient.send(UserEndpoint.requestAvatarUpload(contentType: "image/jpeg", contentLength: contentLength))
+            return try decoder.decode(AvatarUploadAPIModel.self, from: data).toModel()
+        } catch let error as APIError {
+            throw AuthError(sessionError: error)
+        } catch {
+            throw .unexpected
+        }
+    }
+
+    func confirmAvatar(key: String) async throws(AuthError) -> Profile {
+        try await profile(from: .confirmAvatar(key: key))
+    }
+
+    func removeAvatar() async throws(AuthError) {
+        try await send(.removeAvatar)
     }
 
     func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError) {
@@ -89,6 +132,17 @@ struct DefaultUserNetworkService: UserNetworkService {
 }
 
 private extension DefaultUserNetworkService {
+    func profile(from endpoint: UserEndpoint) async throws(AuthError) -> Profile {
+        do {
+            let data = try await apiClient.send(endpoint)
+            return try decoder.decode(ProfileAPIModel.self, from: data).toModel()
+        } catch let error as APIError {
+            throw AuthError(sessionError: error)
+        } catch {
+            throw .unexpected
+        }
+    }
+
     func send(_ endpoint: UserEndpoint) async throws(AuthError) {
         do {
             _ = try await apiClient.send(endpoint)

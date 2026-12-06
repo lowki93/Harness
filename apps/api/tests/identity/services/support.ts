@@ -1,5 +1,6 @@
 import { SessionResponse, VerificationRequiredResponse } from "../../../src/identity/routes/auth-routes"
 import type { MailMessage } from "../../../src/shared/mailer"
+import { createInMemoryAvatarStorage } from "../../shared/fakes/in-memory-avatar-storage"
 import { createRecordingMailer } from "../../shared/fakes/recording-mailer"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { createAccountService } from "../../../src/identity/services/account-service"
@@ -34,6 +35,9 @@ export const setup = () => {
     now,
   })
   const userService = createUserService({ users: repositories.userRepository, verification, now })
+  const avatars = createInMemoryAvatarStorage({ now })
+  // Background tasks the service started, so a test can wait for them like the Worker's waitUntil does.
+  const backgroundTasks: Promise<unknown>[] = []
   const accountService = createAccountService({
     users: repositories.userRepository,
     sessions: repositories.sessionRepository,
@@ -41,10 +45,15 @@ export const setup = () => {
     mailer: recording.mailer,
     now,
     sendThrottle,
+    avatarStorage: avatars.storage,
+    background: (task) => void backgroundTasks.push(task),
   })
   return {
     ...repositories,
     now,
+    avatars,
+    backgroundTasks,
+    settleBackground: async () => void (await Promise.all(backgroundTasks)),
     mailer: recording.mailer,
     accountService,
     sessionService,

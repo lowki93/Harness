@@ -114,3 +114,4 @@ Both changes are the smallest credential edits that need no reset flow. Asking f
 | 2026-12-04 | Forgot-password and reset are now decided in [ADR-0024](0024-password-reset-by-emailed-code.md); the "forgot-password and reset" out-of-scope mention no longer holds |
 | 2026-12-05 | User deletion is now decided in [ADR-0025](0025-user-deletion.md): the "User deletion" out-of-scope mention no longer holds |
 | 2026-12-06 | The "log out from all devices" out-of-scope statements no longer hold: see [ADR-0028](0028-device-list-and-remote-log-out.md) |
+| 2026-12-06 | The "nothing else about the profile" scope no longer holds: username, full name and profile photo are covered by [ADR-0029](0029-user-profile.md) |

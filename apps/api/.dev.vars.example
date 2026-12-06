@@ -2,3 +2,10 @@
 DATABASE_URL=postgres://harness:harness@localhost:5432/harness
 NODE_ENV=development
 COOKIE_SECURE=false
+# Photo storage (Cloudflare R2, see the README "Avatar storage" runbook). Leave all five unset and the photo routes answer 503.
+# Set all five or none: a partial set fails at startup.
+# R2_ACCOUNT_ID=
+# R2_ACCESS_KEY_ID=
+# R2_SECRET_ACCESS_KEY=
+# R2_BUCKET=
+# AVATAR_PUBLIC_BASE_URL=

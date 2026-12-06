@@ -3,6 +3,9 @@ package com.harness.app.core.services.network.user
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
+import com.harness.app.core.model.FullName
+import com.harness.app.core.model.Profile
+import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
@@ -25,6 +28,86 @@ private fun errorCode(name: String): String = Json.decodeFromString<Map<String, 
 @RunWith(Enclosed::class)
 class UserNetworkServiceTests {
 
+    class Avatar {
+        @Test
+        fun givenTheUploadFixture_whenRequestingAnUpload_thenReturnsTheTicketAndSendsTheTypeAndLength() = runTest {
+            val apiClient = ApiClientMock(fixture("avatar-upload.json"))
+
+            val ticket = DefaultUserNetworkService(apiClient, json).requestAvatarUpload("image/jpeg", 1234)
+
+            assertEquals("avatars/usr_1/0b9f.jpg", ticket.key)
+            assertEquals(true, ticket.uploadUrl.startsWith("https://account.r2.cloudflarestorage.com/"))
+            val endpoint = apiClient.endpoints.single() as UserEndpoint.RequestAvatarUpload
+            assertEquals("image/jpeg", endpoint.contentType)
+            assertEquals(1234, endpoint.contentLength)
+        }
+
+        @Test
+        fun givenMeFixture_whenConfirmingTheAvatar_thenReturnsTheProfileWithItsAvatarUrlAndSendsTheKey() = runTest {
+            val apiClient = ApiClientMock(fixture("me.json"))
+
+            val profile = DefaultUserNetworkService(apiClient, json).confirmAvatar("avatars/usr_1/photo.jpg")
+
+            assertEquals("https://media.example.com/avatars/usr_1/photo.jpg", profile.avatarUrl)
+            assertEquals(UserEndpoint.ConfirmAvatar("avatars/usr_1/photo.jpg").path, apiClient.endpoints.single().path)
+            assertEquals("avatars/usr_1/photo.jpg", (apiClient.endpoints.single() as UserEndpoint.ConfirmAvatar).key)
+        }
+
+        @Test
+        fun givenANoContentAnswer_whenRemovingTheAvatar_thenSendsTheDelete() = runTest {
+            val apiClient = ApiClientMock(ByteArray(0), statusCode = 204)
+
+            DefaultUserNetworkService(apiClient, json).removeAvatar()
+
+            assertEquals(UserEndpoint.RemoveAvatar, apiClient.endpoints.single())
+        }
+
+        @Test
+        fun givenAMalformedUploadBody_whenRequestingAnUpload_thenThrowsUnexpected() = runTest {
+            val service = DefaultUserNetworkService(ApiClientMock("not json".toByteArray()), json)
+
+            assertEquals(AuthError.Unexpected, runCatching { service.requestAvatarUpload("image/jpeg", 1) }.exceptionOrNull())
+        }
+
+        @Test
+        fun givenEachErrorFixture_whenUsingThePhotoCalls_thenMapsItToItsDomainError() = runTest {
+            val expectations = mapOf(
+                "error-avatar-not-uploaded.json" to AuthError.AvatarNotUploaded,
+                "error-storage-unavailable.json" to AuthError.StorageUnavailable,
+                "error-too-many-attempts.json" to AuthError.TooManyAttempts,
+                "error-invalid-input.json" to AuthError.InvalidInput,
+            )
+            for ((name, expected) in expectations) {
+                val failure = Result.failure<ByteArray>(ApiError.HttpStatus(400, errorCode(name)))
+                val service = DefaultUserNetworkService(ApiClientMock(failure), json)
+
+                assertEquals(name, expected, runCatching { service.requestAvatarUpload("image/jpeg", 1) }.exceptionOrNull())
+                assertEquals(name, expected, runCatching { service.confirmAvatar("k") }.exceptionOrNull())
+                assertEquals(name, expected, runCatching { service.removeAvatar() }.exceptionOrNull())
+            }
+        }
+
+        @Test
+        fun givenEach401_whenRemovingTheAvatar_thenOnlySessionExpiredShowsAsExpired() = runTest {
+            val expectations = mapOf(
+                ApiError.HttpStatus(401, errorCode("error-session-expired.json")) to AuthError.SessionExpired,
+                ApiError.HttpStatus(401, errorCode("error-unauthenticated.json")) to AuthError.SignedOut,
+            )
+            for ((apiError, expected) in expectations) {
+                val service = DefaultUserNetworkService(ApiClientMock(Result.failure(apiError)), json)
+
+                assertEquals("$apiError", expected, runCatching { service.removeAvatar() }.exceptionOrNull())
+            }
+        }
+
+        @Test
+        fun givenATransportFailure_whenConfirmingTheAvatar_thenThrowsTransport() = runTest {
+            val service = DefaultUserNetworkService(ApiClientMock(Result.failure(ApiError.Transport(IOException()))), json)
+
+            assertEquals(AuthError.Transport, runCatching { service.confirmAvatar("k") }.exceptionOrNull())
+        }
+    }
+
     class Me {
         @Test
         fun givenMeFixture_whenFetchingMe_thenReturnsTheUserAndSendsMe() = runTest {
@@ -43,6 +126,88 @@ class UserNetworkServiceTests {
             val error = runCatching { service.me() }.exceptionOrNull()
 
             assertEquals(AuthError.Unexpected, error)
+        }
+    }
+
+    class ProfileRead {
+        @Test
+        fun givenMeFixture_whenFetchingTheProfile_thenReturnsEveryFieldAndSendsMe() = runTest {
+            val apiClient = ApiClientMock(fixture("me.json"))
+
+            val profile = DefaultUserNetworkService(apiClient, json).profile()
+
+            assertEquals(
+                Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/avatars/usr_1/photo.jpg"),
+                profile,
+            )
+            assertEquals(UserEndpoint.Me, apiClient.endpoints.single())
+        }
+
+        @Test
+        fun givenNullFields_whenFetchingTheProfile_thenTheyStayNull() = runTest {
+            val body = """{"email":"ada@example.com","username":null,"fullName":null,"avatarUrl":null}""".toByteArray()
+
+            val profile = DefaultUserNetworkService(ApiClientMock(body), json).profile()
+
+            assertEquals(Profile("ada@example.com"), profile)
+        }
+
+        @Test
+        fun givenMalformedBody_whenFetchingTheProfile_thenThrowsUnexpected() = runTest {
+            val error = runCatching { DefaultUserNetworkService(ApiClientMock("nope".toByteArray()), json).profile() }.exceptionOrNull()
+
+            assertEquals(AuthError.Unexpected, error)
+        }
+    }
+
+    class ProfileUpdate {
+        @Test
+        fun givenMeFixture_whenUpdatingTheProfile_thenReturnsTheSavedProfileAndSendsBothFields() = runTest {
+            val apiClient = ApiClientMock(fixture("me.json"))
+
+            val profile = DefaultUserNetworkService(apiClient, json).updateProfile(Username.parse("ada"), FullName.parse("Ada Lovelace"))
+
+            assertEquals("Ada Lovelace", profile.fullName)
+            val endpoint = apiClient.endpoints.single() as UserEndpoint.UpdateProfile
+            assertEquals(Username.parse("ada"), endpoint.username)
+            assertEquals(FullName.parse("Ada Lovelace"), endpoint.fullName)
+        }
+
+        @Test
+        fun givenEachErrorFixture_whenUpdatingTheProfile_thenMapsItToItsDomainError() = runTest {
+            val expectations = mapOf(
+                "error-username-taken.json" to AuthError.UsernameTaken,
+                "error-invalid-input.json" to AuthError.InvalidInput,
+                "error-too-many-attempts.json" to AuthError.TooManyAttempts,
+            )
+            for ((name, expected) in expectations) {
+                val failure = Result.failure<ByteArray>(ApiError.HttpStatus(409, errorCode(name)))
+                val service = DefaultUserNetworkService(ApiClientMock(failure), json)
+
+                val error = runCatching { service.updateProfile(null, null) }.exceptionOrNull()
+
+                assertEquals(name, expected, error)
+            }
+        }
+
+        @Test
+        fun givenEach401_whenUpdatingTheProfile_thenOnlySessionExpiredShowsAsExpired() = runTest {
+            val expectations = mapOf(
+                ApiError.HttpStatus(401, errorCode("error-session-expired.json")) to AuthError.SessionExpired,
+                ApiError.HttpStatus(401, errorCode("error-unauthenticated.json")) to AuthError.SignedOut,
+            )
+            for ((apiError, expected) in expectations) {
+                val service = DefaultUserNetworkService(ApiClientMock(Result.failure(apiError)), json)
+
+                assertEquals("$apiError", expected, runCatching { service.updateProfile(null, null) }.exceptionOrNull())
+            }
+        }
+
+        @Test
+        fun givenTransportFailure_whenUpdatingTheProfile_thenThrowsTransport() = runTest {
+            val service = DefaultUserNetworkService(ApiClientMock(Result.failure(ApiError.Transport(IOException("offline")))), json)
+
+            assertEquals(AuthError.Transport, runCatching { service.updateProfile(null, null) }.exceptionOrNull())
         }
     }
 

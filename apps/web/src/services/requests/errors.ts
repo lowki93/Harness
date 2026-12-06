@@ -13,6 +13,9 @@ const knownErrorCodes = {
   code_expired: true,
   incorrect_password: true,
   email_unchanged: true,
+  username_taken: true,
+  avatar_not_uploaded: true,
+  storage_unavailable: true,
   internal_error: true,
 } satisfies Record<ErrorCode, true>
 

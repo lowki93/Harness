@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Web profile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 64px 24px 24px; display: flex; flex-direction: column; align-items: center; background: {{t.bg}}; color: {{t.text}}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<main style="width: 100%; max-width: 400px; box-sizing: border-box; padding: 32px; border-radius: 12px; background: {{t.surface}}; border: 1px solid {{t.border}}; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; min-height: 44px; color: {{t.accent}}; font-size: 16px">‹ Back</div>
+<h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em">Profile</h1>
+<div style="display: flex; align-items: center; gap: 16px">
+<div role="img" aria-label="Profile photo" style="width: 72px; height: 72px; flex: none; box-sizing: border-box; border-radius: 50%; overflow: hidden; border: 2px solid {{t.accent}}; background: linear-gradient(135deg, {{t.accent}} 0%, {{t.surface}} 100%)"></div>
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<button type="button" style="min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid {{t.fieldBorder}}; background: transparent; color: {{t.text}}; font-size: 16px; font-weight: 600; font-family: inherit">Change photo</button>
+<button type="button" style="min-height: 44px; padding: 0 8px; border: 0; background: transparent; font-size: 13px; font-family: inherit; color: {{t.danger}}">Remove photo</button>
+</div>
+</div>
+<span style="margin-top: -16px; font-size: 13px; color: {{t.text2}}">JPEG, PNG or WebP, up to 5 MB</span>
+<form style="display: flex; flex-direction: column; gap: 16px; margin: 0">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="username" style="font-size: 13px; color: {{t.text2}}">Username</label>
+<div style="height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: 1px solid {{t.fieldBorder}}; background: {{t.field}}; display: flex; align-items: center">
+<span style="color: {{t.text2}}; font-size: 16px; margin-right: 2px">@</span><input id="username" type="text" value="ada" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit; outline: none" />
+</div>
+<span style="font-size: 13px; color: {{t.text2}}">3 to 20 characters: a–z, 0–9, - and _</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="fullname" style="font-size: 13px; color: {{t.text2}}">Full name</label>
+<div style="height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: 1px solid {{t.fieldBorder}}; background: {{t.field}}; display: flex; align-items: center">
+<input id="fullname" type="text" value="Ada Lovelace" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit; outline: none" />
+</div>
+<span style="font-size: 13px; color: {{t.text2}}">Optional, up to 50 characters</span>
+</div>
+<button type="button" disabled aria-disabled="true" style="height: 52px; border-radius: 8px; border: 0; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 16px; font-weight: 600; font-family: inherit; opacity: 0.5; margin-top: 8px">Save</button>
+</form>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const T = {
+dark: { bg: '#0E1211', surface: '#161C1A', field: '#1B2220', border: '#26302D', fieldBorder: '#5E716B', text: '#E6F2EE', text2: '#9DB3AC', accent: '#5DCAA5', onAccent: '#04342C', danger: '#F28B82', dangerBg: '#2A1716', dangerBorder: '#5C2B28', scrim: 'rgba(0,0,0,0.6)' },
+light: { bg: '#F5F8F7', surface: '#FFFFFF', field: '#FFFFFF', border: '#D5DEDB', fieldBorder: '#7A8C87', text: '#0F1A17', text2: '#4A5E58', accent: '#0F6E56', onAccent: '#FFFFFF', danger: '#B3261E', dangerBg: '#FCEBEA', dangerBorder: '#F2B8B5', scrim: 'rgba(15,26,23,0.4)' }
+};
+const t = T[this.props.mode ?? 'dark'] ?? T.dark;
+return { t };
+}
+}
+</script>
+</body>
+</html>

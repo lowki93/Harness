@@ -1,7 +1,9 @@
 import type { CredentialsError } from "./credentials-error"
+import type { PhotoError } from "./photo-file"
+import type { ProfileError } from "./profile-input"
 import { HttpError } from "./requests/errors"
 
-export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "devices"
+export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "devices" | "updateProfile"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
 
@@ -23,6 +25,7 @@ const invalidInputMessage = (context: AuthContext) => {
     case "forgotPassword":
     case "resetPassword":
     case "devices":
+    case "updateProfile":
       return genericMessage
     default:
       return context satisfies never
@@ -46,11 +49,15 @@ export const apiErrorMessage = (error: unknown, context: AuthContext) => {
       return "Incorrect password"
     case "email_unchanged":
       return "This is already your email"
+    case "username_taken":
+      return "That username's taken"
     case "too_many_attempts":
       return "Too many attempts, try again later"
     case "invalid_input":
       return invalidInputMessage(context)
     case "session_expired":
+    case "avatar_not_uploaded":
+    case "storage_unavailable":
     case "internal_error":
     case undefined:
       return genericMessage
@@ -76,3 +83,35 @@ export const credentialsMessage = (error: CredentialsError) => {
       return error satisfies never
   }
 }
+
+// Maps a local profile rule failure to its English copy (D8, D9).
+export const profileMessage = (error: ProfileError) => {
+  switch (error) {
+    case "usernameLength":
+      return "Username must be 3 to 20 characters"
+    case "usernameCharacters":
+      return "Username can only use a–z, 0–9, - and _"
+    case "fullNameLength":
+      return "Full name can be up to 50 characters"
+    default:
+      return error satisfies never
+  }
+}
+
+// Maps a local photo rule failure to its English copy (AC17).
+export const photoMessage = (error: PhotoError) => {
+  switch (error) {
+    case "photoType":
+      return "Choose a JPEG, PNG or WebP photo"
+    case "photoSize":
+      return "Photos can be up to 5 MB"
+    default:
+      return error satisfies never
+  }
+}
+
+// A failed upload or removal: the throttle has its own copy, every other failure asks to try again (AC19, AC22).
+export const avatarMessage = (error: unknown) =>
+  error instanceof HttpError && error.code === "too_many_attempts"
+    ? "Too many attempts, try again later"
+    : "Couldn't update your photo, try again"

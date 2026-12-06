@@ -99,3 +99,48 @@ export const parseDocsAccess = (env: Record<string, string | undefined>): DocsAc
   if (!password.success) throw invalid("DOCS_PASSWORD", "at least 16 characters")
   return { mode: "password", password: password.data }
 }
+
+export interface R2Config {
+  readonly accountId: string
+  readonly accessKeyId: string
+  readonly secretAccessKey: string
+  readonly bucket: string
+  readonly publicBaseUrl: string
+}
+
+export type AvatarStorageConfig =
+  | { readonly mode: "unavailable" }
+  | { readonly mode: "r2"; readonly r2: R2Config }
+
+const PublicBaseUrl = z
+  .url({ protocol: /^https?$/ })
+  .transform((value) => value.replace(/\/+$/, ""))
+
+const R2Variables = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "AVATAR_PUBLIC_BASE_URL"] as const
+
+// Photo storage (D30). Outside development every R2 variable is required and startup fails fast, naming the variable.
+// In development none set means "unavailable" (only the photo routes answer 503); a partial set fails fast too.
+export const parseAvatarStorageConfig = (env: Record<string, string | undefined>): AvatarStorageConfig => {
+  const isSet = (name: (typeof R2Variables)[number]) => env[name] !== undefined && env[name] !== ""
+  if (env["NODE_ENV"] === "development" && !R2Variables.some(isSet)) return { mode: "unavailable" }
+  const accountId = NonEmpty.safeParse(env["R2_ACCOUNT_ID"])
+  if (!accountId.success) throw invalid("R2_ACCOUNT_ID", "the Cloudflare account id")
+  const accessKeyId = NonEmpty.safeParse(env["R2_ACCESS_KEY_ID"])
+  if (!accessKeyId.success) throw invalid("R2_ACCESS_KEY_ID", "the R2 access key id")
+  const secretAccessKey = NonEmpty.safeParse(env["R2_SECRET_ACCESS_KEY"])
+  if (!secretAccessKey.success) throw invalid("R2_SECRET_ACCESS_KEY", "the R2 secret access key")
+  const bucket = NonEmpty.safeParse(env["R2_BUCKET"])
+  if (!bucket.success) throw invalid("R2_BUCKET", "the R2 bucket name")
+  const publicBaseUrl = PublicBaseUrl.safeParse(env["AVATAR_PUBLIC_BASE_URL"])
+  if (!publicBaseUrl.success) throw invalid("AVATAR_PUBLIC_BASE_URL", "an http(s) URL")
+  return {
+    mode: "r2",
+    r2: {
+      accountId: accountId.data,
+      accessKeyId: accessKeyId.data,
+      secretAccessKey: secretAccessKey.data,
+      bucket: bucket.data,
+      publicBaseUrl: publicBaseUrl.data,
+    },
+  }
+}

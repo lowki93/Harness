@@ -7,6 +7,8 @@ actor UserRepositoryMock: UserRepository {
         case refreshCurrentUser
         case consumeSignOutReason
         case sessionStates
+        case profile
+        case updateProfile(username: Username?, fullName: FullName?)
         case changePassword(currentPassword: String, newPassword: Password)
         case requestEmailChange(newEmail: Email, currentPassword: String)
         case pendingEmailChange
@@ -18,6 +20,8 @@ actor UserRepositoryMock: UserRepository {
         case devices
         case logOutDevice(id: String)
         case logOutOtherDevices
+        case uploadAvatar(jpeg: Data)
+        case removeAvatar
     }
 
     private(set) var calls: [Call] = []
@@ -25,7 +29,12 @@ actor UserRepositoryMock: UserRepository {
     private let statesContinuation: AsyncStream<SessionState>.Continuation
     private let refreshResult: Result<User, AuthError>
     private let signOutReason: SignOutReason?
+    private let profileResult: Result<Profile, AuthError>
+    private let updateProfileResult: Result<Profile, AuthError>
     private let changeResult: Result<Void, AuthError>
+    /// Answers `uploadAvatar` in order, the last one again and again.
+    private var uploadAvatarResults: [Result<Profile, AuthError>]
+    private let removeAvatarResult: Result<Void, AuthError>
     private let confirmResult: Result<Void, AuthError>?
     private let pendingEmail: String?
     /// Answers `devices()` in order, the last one again and again.
@@ -41,7 +50,11 @@ actor UserRepositoryMock: UserRepository {
     init(
         refreshResult: Result<User, AuthError> = .success(User(email: "ada@example.com")),
         signOutReason: SignOutReason? = nil,
+        profileResult: Result<Profile, AuthError> = .success(.fixture()),
+        updateProfileResult: Result<Profile, AuthError> = .success(.fixture()),
         changeResult: Result<Void, AuthError> = .success(()),
+        uploadAvatarResults: [Result<Profile, AuthError>] = [.success(.fixture(avatarURL: URL(string: "https://cdn.example.com/avatars/u1/a.jpg")))],
+        removeAvatarResult: Result<Void, AuthError> = .success(()),
         confirmResult: Result<Void, AuthError>? = nil,
         pendingEmail: String? = nil,
         changeStatus: ChangeStatus? = nil,
@@ -52,7 +65,11 @@ actor UserRepositoryMock: UserRepository {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.refreshResult = refreshResult
         self.signOutReason = signOutReason
+        self.profileResult = profileResult
+        self.updateProfileResult = updateProfileResult
         self.changeResult = changeResult
+        self.uploadAvatarResults = uploadAvatarResults
+        self.removeAvatarResult = removeAvatarResult
         self.confirmResult = confirmResult
         self.pendingEmail = pendingEmail
         self.devicesResults = devicesResults
@@ -87,6 +104,16 @@ actor UserRepositoryMock: UserRepository {
 }
 
 extension UserRepositoryMock {
+    func profile() async throws(AuthError) -> Profile {
+        calls.append(.profile)
+        return try profileResult.get()
+    }
+
+    func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile {
+        calls.append(.updateProfile(username: username, fullName: fullName))
+        return try updateProfileResult.get()
+    }
+
     func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError) {
         calls.append(.changePassword(currentPassword: currentPassword, newPassword: newPassword))
         try await answerChange()
@@ -142,6 +169,18 @@ extension UserRepositoryMock {
         try await answerChange()
     }
 
+    func uploadAvatar(jpeg: Data) async throws(AuthError) -> Profile {
+        calls.append(.uploadAvatar(jpeg: jpeg))
+        await holdIfNeeded()
+        let result = uploadAvatarResults.count > 1 ? uploadAvatarResults.removeFirst() : uploadAvatarResults[0]
+        return try result.get()
+    }
+
+    func removeAvatar() async throws(AuthError) {
+        calls.append(.removeAvatar)
+        try removeAvatarResult.get()
+    }
+
     /// Resumes the held change call.
     func release() {
         heldContinuation?.resume()
@@ -150,13 +189,17 @@ extension UserRepositoryMock {
 }
 
 private extension UserRepositoryMock {
-    func answerChange(_ override: Result<Void, AuthError>? = nil) async throws(AuthError) {
+    func holdIfNeeded() async {
         if holdsChanges {
             await withCheckedContinuation { continuation in
                 heldContinuation = continuation
                 startedContinuation.yield()
             }
         }
+    }
+
+    func answerChange(_ override: Result<Void, AuthError>? = nil) async throws(AuthError) {
+        await holdIfNeeded()
         try (override ?? changeResult).get()
     }
 }

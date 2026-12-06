@@ -7,7 +7,7 @@ The cross-platform design system of the web, iOS and Android apps: tokens, compo
 | What | Where |
 |---|---|
 | Reference mockup canvas | https://claude.ai/artifact/JCN2fvfmbcPzXh4cfnVVHs |
-| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (23 files) |
+| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (27 files) |
 | Icon master | [icon.svg](icon.svg): dark-tile `H_` monogram, 1024 viewBox, shapes only (no font) |
 
 To change the design, edit the files in `mockups/`, then republish them to the canvas as the canvas's `project/` files (Artifact tool, same URL). Commit the sources with the change.
@@ -51,11 +51,12 @@ Spacing, radius, sizes:
 | Spacing scale | 4 · 8 · 12 · 16 · 24 · 32 |
 | Radius | sm 8 · md 12 · lg 20 (controls and small monogram sm, cards md, large monogram lg) |
 | Field height | 48 |
+| Size scale | 8 · 16 · 20 · 32 · 40 · 44 · 48 · 52 · 56 · 72 · 88, named `xxxs…xxxxxl` on every platform; 56 and 72 are the avatar sizes (card, web Profile), 88 the native Profile avatar and the large monogram |
 | Code box (CodeField) | 48 wide × 56 high; the 56 is the `codeBox` size |
 | Button height (primary and secondary) | 52 |
 | Minimum target | 44 pt (iOS) · 48 dp (Android) · 44 px (web) |
 | Focus ring | 2 px accent, 2 px offset, on every interactive element (exception: CodeField on web and iOS, whose focus cue is its active box, none when full, no group ring; Android keeps the last box active when full) |
-| Web token names | Numeric groups are value-only scales, no component names: `--space-xxs…xl` (4–32), `--size-xxxs…xxxxl` (8, 16, 20, 32, 40, 44, 48, 52, 88, 400; 400 is the card and dialog max width), `--size-code-box` (56, the CodeField box height, a named size outside the value-only scale; iOS `Size.codeBox`, Android `Size.CodeBox`), `--radius-sm/md/lg` (8, 12, 20), `--stroke-xs/sm/md` (1, 1.5, 2), `--opacity-sm/md/lg` (0.4, 0.5, 0.85). Colours and type stay role-named. |
+| Web token names | Numeric groups are value-only scales, no component names: `--space-xxs…xl` (4–32), `--size-xxxs…xxxxxxl` (8, 16, 20, 32, 40, 44, 48, 52, 56, 72, 88, 400; 400 is the card and dialog max width, web only), `--size-code-box` (56, the CodeField box height, a named size outside the value-only scale; iOS `Size.codeBox`, Android `Size.CodeBox`), `--radius-sm/md/lg` (8, 12, 20), `--stroke-xs/sm/md` (1, 1.5, 2), `--opacity-sm/md/lg` (0.4, 0.5, 0.85). Colours and type stay role-named. |
 
 Monogram (`H_`, mono 600, accent):
 
@@ -80,6 +81,8 @@ Monogram (`H_`, mono 600, accent):
 | SecondaryButton | default, pressed, disabled (e.g. Log out) | all |
 | DangerButton | `danger` variant of the button, for destructive actions (e.g. Delete account); built from danger, danger-bg and danger-border tokens; states default, pressed, disabled, loading; see [ADR-0025](../tech/adr/0025-user-deletion.md) | all |
 | AuthSwitchLink | "No account yet? Sign up" / "Already have an account? Log in" | all |
+| Avatar | circular photo crop (centre-cropped, never stretched) at 40 (header, lists), 56 (ProfileCard), 72 (web Profile) and 88 (native Profile); no photo → initials on `field`, accent text (600) and a 2 px accent ring; initials rule: first letters of the first two words of the full name, else the first letter of the username, else the first letter of the email, uppercased; accessible label "Profile photo" (the image role; initials are not read separately); states default, uploading (photo dimmed to `--opacity-md`, Spinner centred, "Uploading photo…" announced politely), photo failed to load (falls back to initials); as an action ("Change photo", "Remove photo") the target is at least 44 pt (iOS) · 48 dp (Android) · 44 px (web) | all |
+| ProfileCard | surface card (md radius) for the Signed-in screen: Avatar 56 on the left, then full name (Headline, only when set), @username (Label, text-secondary, only when set) and email (Mono); falls back to the email alone, so a user with no profile sees the avatar initials and the email | all |
 | InfoCard | surface card, e.g. "Signed in as" + email | all |
 | Spinner | indeterminate, accent | all |
 | Startup | Monogram + Spinner on the background | native |

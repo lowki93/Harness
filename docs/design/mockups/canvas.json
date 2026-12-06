@@ -12,6 +12,9 @@
 "CheckEmailTyping.dc.html":{"x":3760,"y":1000,"w":390,"h":844,"title":"Check your email · typing · dark"},
 "Devices.dc.html":{"x":4230,"y":1000,"w":390,"h":844,"title":"Devices · dark"},
 "DevicesConfirm.dc.html":{"x":4700,"y":1000,"w":390,"h":844,"title":"Devices · log out all others · dark"},
+"Profile.dc.html":{"x":5170,"y":1000,"w":390,"h":844,"title":"Profile · dark"},
+"ProfileUploading.dc.html":{"x":5640,"y":1000,"w":390,"h":844,"title":"Profile · uploading and error · dark"},
+"ProfileRemoveConfirm.dc.html":{"x":6110,"y":1000,"w":390,"h":844,"title":"Profile · remove photo · dark"},
 "StartupLight.dc.html":{"x":0,"y":2200,"w":390,"h":844,"title":"Startup · light"},
 "LogInLight.dc.html":{"x":470,"y":2200,"w":390,"h":844,"title":"Log in · light"},
 "LogInErrorLight.dc.html":{"x":940,"y":2200,"w":390,"h":844,"title":"Log in · error · light"},
@@ -21,13 +24,14 @@
 "DevicesLight.dc.html":{"x":3760,"y":2200,"w":390,"h":844,"title":"Devices · light"},
 "Web.dc.html":{"x":0,"y":3400,"w":1280,"h":800,"title":"Web · log in · dark"},
 "WebLight.dc.html":{"x":1360,"y":3400,"w":1280,"h":800,"title":"Web · log in · light"},
-"WebDevices.dc.html":{"x":2720,"y":3400,"w":1280,"h":800,"title":"Web · devices · dark"}
+"WebDevices.dc.html":{"x":2720,"y":3400,"w":1280,"h":800,"title":"Web · devices · dark"},
+"WebProfile.dc.html":{"x":4080,"y":3400,"w":1280,"h":800,"title":"Web · profile · dark"}
 },
-"order":["Main.dc.html","Startup.dc.html","LogIn.dc.html","LogInError.dc.html","LogInLoading.dc.html","SignUp.dc.html","SignUpErrors.dc.html","SignedIn.dc.html","CheckEmail.dc.html","CheckEmailTyping.dc.html","Devices.dc.html","DevicesConfirm.dc.html","StartupLight.dc.html","LogInLight.dc.html","LogInErrorLight.dc.html","SignUpErrorsLight.dc.html","SignedInLight.dc.html","CheckEmailErrorLight.dc.html","DevicesLight.dc.html","Web.dc.html","WebLight.dc.html","WebDevices.dc.html"],
+"order":["Main.dc.html","Startup.dc.html","LogIn.dc.html","LogInError.dc.html","LogInLoading.dc.html","SignUp.dc.html","SignUpErrors.dc.html","SignedIn.dc.html","CheckEmail.dc.html","CheckEmailTyping.dc.html","Devices.dc.html","DevicesConfirm.dc.html","Profile.dc.html","ProfileUploading.dc.html","ProfileRemoveConfirm.dc.html","StartupLight.dc.html","LogInLight.dc.html","LogInErrorLight.dc.html","SignUpErrorsLight.dc.html","SignedInLight.dc.html","CheckEmailErrorLight.dc.html","DevicesLight.dc.html","Web.dc.html","WebLight.dc.html","WebDevices.dc.html","WebProfile.dc.html"],
 "notes":{
 "t0":{"x":0,"y":-260,"text":"Identity and tokens","kind":"title1","maxW":1200},
-"t1":{"x":0,"y":740,"text":"Mobile (iOS and Android) · dark","kind":"title1","maxW":5090},
+"t1":{"x":0,"y":740,"text":"Mobile (iOS and Android) · dark","kind":"title1","maxW":6560},
 "t2":{"x":0,"y":1940,"text":"Mobile (iOS and Android) · light","kind":"title1","maxW":4150},
-"t3":{"x":0,"y":3140,"text":"Web","kind":"title1","maxW":4000}
+"t3":{"x":0,"y":3140,"text":"Web","kind":"title1","maxW":5360}
 },
 "designSystems":[]}

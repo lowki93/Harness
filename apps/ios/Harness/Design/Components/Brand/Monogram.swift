@@ -23,7 +23,7 @@ struct Monogram: View {
 }
 
 private extension Monogram {
-    var side: Size { scale == .small ? .md : .xxxl }
+    var side: Size { scale == .small ? .md : .xxxxxl }
     var font: Font { scale == .small ? .monogramSmall : .monogramLarge }
     var cornerRadius: Radius { scale == .small ? .sm : .lg }
     var lineWidth: Stroke { scale == .small ? .sm : .md }

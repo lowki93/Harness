@@ -42,8 +42,10 @@
   --size-lg: 44px;
   --size-xl: 48px;
   --size-xxl: 52px;
-  --size-xxxl: 88px;
-  --size-xxxxl: 400px;
+  --size-xxxl: 56px;
+  --size-xxxxl: 72px;
+  --size-xxxxxl: 88px;
+  --size-xxxxxxl: 400px;
   --size-code-box: 56px;
 
   --radius-sm: 8px;

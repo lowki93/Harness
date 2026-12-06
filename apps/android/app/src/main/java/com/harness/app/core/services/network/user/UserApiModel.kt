@@ -1,15 +1,41 @@
 package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.Device
+import com.harness.app.core.model.Profile
 import com.harness.app.core.model.User
 import java.time.Instant
 import kotlinx.serialization.Serializable
 
-/** `MeResponse` of `GET /v1/users/me`. */
+/** `CurrentUserResponse` of `GET /v1/users/me` and `PUT /v1/users/me/profile`. */
 @Serializable
-internal data class UserApiModel(val email: String)
+internal data class UserApiModel(
+    val email: String,
+    val username: String? = null,
+    val fullName: String? = null,
+    val avatarUrl: String? = null,
+)
 
 internal fun UserApiModel.toModel(): User = User(email = email)
+
+internal fun UserApiModel.toProfile(): Profile = Profile(email = email, username = username, fullName = fullName, avatarUrl = avatarUrl)
+
+/** Request body of `PUT /v1/users/me/profile`: no defaults, so a cleared field is sent as an explicit `null`. */
+@Serializable
+internal data class UpdateProfileApiModel(val username: String?, val fullName: String?)
+
+/** Request body of `POST /v1/users/me/avatar/upload`. */
+@Serializable
+internal data class AvatarUploadRequestApiModel(val contentType: String, val contentLength: Int)
+
+/** `AvatarUploadResponse`; [expiresAt] is not needed: the client uploads at once. */
+@Serializable
+internal data class AvatarUploadApiModel(val uploadUrl: String, val key: String, val expiresAt: String? = null)
+
+internal fun AvatarUploadApiModel.toModel(): AvatarUploadTicket = AvatarUploadTicket(uploadUrl = uploadUrl, key = key)
+
+/** Request body of `PUT /v1/users/me/avatar`. */
+@Serializable
+internal data class ConfirmAvatarApiModel(val key: String)
 
 /** Request body of `POST /v1/users/me/password`. */
 @Serializable

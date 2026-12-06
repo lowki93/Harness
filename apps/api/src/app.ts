@@ -11,10 +11,12 @@ import type { EmailVerificationRepository } from "./identity/repositories/email-
 import type { PasswordResetRepository } from "./identity/repositories/password-reset-repository"
 import type { SessionRepository } from "./identity/repositories/session-repository"
 import type { UserRepository } from "./identity/repositories/user-repository"
+import type { AvatarStorage } from "./shared/avatar-storage"
 import type { ClientAddress } from "./shared/client-address"
 import { logError } from "./shared/log"
 import type { Mailer } from "./shared/mailer"
 import { openApiTags } from "./shared/openapi-tags"
+import type { Background } from "./shared/request-pool"
 
 // Who may read /docs and /openapi.json: everyone in development, the password holder on deployments, nobody without a password.
 export type DocsAccess =
@@ -37,6 +39,10 @@ export interface AppDependencies {
   readonly clientAddress: ClientAddress
   // Off unless the caller opens or guards the docs.
   readonly docsAccess?: DocsAccess
+  // Absent means photo storage is unavailable (D30).
+  readonly avatarStorage?: AvatarStorage
+  // Runs best-effort work after the response; the Worker binds it to waitUntil. Absent runs it unawaited.
+  readonly background?: Background
 }
 
 export const openApiInfo = {
@@ -57,6 +63,8 @@ export const createApp = ({
   cookieSecure,
   clientAddress,
   docsAccess = { mode: "off" },
+  avatarStorage,
+  background,
 }: AppDependencies) => {
   const app = new OpenAPIHono<SessionEnv>({
     // Validation failures answer with the uniform {code} body (D34).
@@ -97,6 +105,8 @@ export const createApp = ({
     now,
     cookieSecure,
     clientAddress,
+    ...(avatarStorage === undefined ? {} : { avatarStorage }),
+    ...(background === undefined ? {} : { background }),
   })
 
   if (docsAccess.mode !== "off") {

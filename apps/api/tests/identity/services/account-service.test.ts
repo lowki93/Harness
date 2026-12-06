@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 
 import { createAccountService } from "../../../src/identity/services/account-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
@@ -108,7 +108,7 @@ describe("accountService.requestEmailChange", () => {
     expect(stored?.codeHash).not.toContain(code)
     expect(stored?.newEmail).toBe(newEmail)
     const result = await context.accountService.confirmEmailChange({ session, code })
-    expect(result).toEqual({ ok: true, email: newEmail })
+    expect(result).toMatchObject({ ok: true, profile: { email: newEmail } })
   })
 
   test("answers incorrect_code for a wrong code of the right length without throwing", async () => {
@@ -173,3 +173,89 @@ describe("accountService.deleteUser", () => {
     expect(context.sent).toHaveLength(sentBefore)
   })
 })
+
+describe("accountService.deleteUser: avatar purge", () => {
+  const photo = (userId: string, name: string) => `avatars/${userId}/${name}`
+
+  test("purges every object under the User's prefix in the background, and none of another User's", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    context.avatars.put(photo(session.userId, "current.jpg"))
+    context.avatars.put(photo(session.userId, "abandoned.png"))
+    context.avatars.put(photo("someone-else", "theirs.jpg"))
+
+    const result = await context.accountService.deleteUser({ session, currentPassword: credentials.password })
+    await context.settleBackground()
+
+    expect(result).toEqual({ ok: true })
+    expect([...context.avatars.objects.keys()]).toEqual([photo("someone-else", "theirs.jpg")])
+  })
+
+  test("hands the purge to the background runner, one task per deletion", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    context.avatars.put(photo(session.userId, "current.jpg"))
+
+    await context.accountService.deleteUser({ session, currentPassword: credentials.password })
+
+    expect(context.backgroundTasks).toHaveLength(1)
+  })
+
+  test("a storage failure still answers ok and logs avatar_cleanup_failed with the user id only", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    context.avatars.put(photo(session.userId, "current.jpg"))
+    context.avatars.failWith()
+    const errors = spyOn(console, "error").mockImplementation(() => {})
+
+    try {
+      const result = await context.accountService.deleteUser({ session, currentPassword: credentials.password })
+      await context.settleBackground()
+
+      expect(result).toEqual({ ok: true })
+      expect(await context.userRepository.findById(session.userId)).toBeUndefined()
+      const line = JSON.parse(String(errors.mock.calls[0]?.[0])) as Record<string, unknown>
+      expect(line["message"]).toBe("avatar_cleanup_failed")
+      expect(line["user_id"]).toBe(session.userId)
+      expect(JSON.stringify(line)).not.toContain("current.jpg")
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  test("does not purge when the User was already deleted by another request", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    context.avatars.put(photo(session.userId, "current.jpg"))
+    const racing = createAccountService({
+      users: { ...context.userRepository, deleteById: async () => false },
+      sessions: context.sessionRepository,
+      emailChanges: context.emailChangeRepository,
+      mailer: context.mailer,
+      now: context.now,
+      sendThrottle: createVerificationSendThrottle(context.now),
+      avatarStorage: context.avatars.storage,
+      background: () => {},
+    })
+
+    await racing.deleteUser({ session, currentPassword: credentials.password })
+
+    expect(context.avatars.deleted).toEqual([])
+  })
+
+  test("without storage configured, deleting still works and starts nothing", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const bare = createAccountService({
+      users: context.userRepository,
+      sessions: context.sessionRepository,
+      emailChanges: context.emailChangeRepository,
+      mailer: context.mailer,
+      now: context.now,
+      sendThrottle: createVerificationSendThrottle(context.now),
+    })
+
+    expect(await bare.deleteUser({ session, currentPassword: credentials.password })).toEqual({ ok: true })
+  })
+})
+

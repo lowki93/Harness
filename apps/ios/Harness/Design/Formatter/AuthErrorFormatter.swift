@@ -21,6 +21,10 @@ struct AuthErrorFormatter {
         case changeEmail
         case deleteUser
         case devices
+        /// The Profile form: username and full name.
+        case profile
+        /// The photo actions of the Profile screen: pick, upload, remove.
+        case photo
         /// The code step of an email change.
         case confirmEmail
     }
@@ -50,6 +54,12 @@ struct AuthErrorFormatter {
         case (.changeEmail, .tooManyAttempts): localized("auth.error.tooManyAttempts")
         case (.deleteUser, .incorrectPassword): localized("auth.error.incorrectPassword")
         case (.deleteUser, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.profile, .usernameTaken): localized("profile.error.usernameTaken")
+        case (.profile, .invalidInput): localized("profile.error.invalidInput")
+        case (.profile, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.photo, .invalidInput): localized("profile.error.photoUnsupported")
+        case (.photo, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.photo, _): localized("profile.error.photoFailed")
         case (.confirmEmail, .incorrectCode): localized("auth.error.incorrectCode")
         case (.confirmEmail, .codeExpired): localized("auth.error.codeExpired")
         case (.confirmEmail, .emailTaken): localized("auth.error.emailTaken")
@@ -87,6 +97,8 @@ struct AuthErrorFormatter {
                 Password.maximumLength
             )
         case .passwordsDiffer: localized("auth.error.passwordsDiffer")
+        case .invalidUsername: localized("profile.error.invalidUsername")
+        case .invalidFullName: localized("profile.error.invalidFullName")
         }
     }
 }

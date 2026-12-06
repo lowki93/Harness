@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import {
+  parseAvatarStorageConfig,
   parseConfig,
   parseDocsAccess,
   parseMailerConfig,
@@ -186,5 +187,81 @@ describe("parseDocsAccess", () => {
     const parse = () => parseDocsAccess({ NODE_ENV: "staging", DOCS_PASSWORD: "short-secret" })
     expect(parse).toThrow("DOCS_PASSWORD is missing or invalid")
     expect(parse).not.toThrow("short-secret")
+  })
+})
+
+describe("parseAvatarStorageConfig", () => {
+  const secret = "r2-secret-never-logged"
+  const valid = {
+    R2_ACCOUNT_ID: "acct123",
+    R2_ACCESS_KEY_ID: "AKID",
+    R2_SECRET_ACCESS_KEY: secret,
+    R2_BUCKET: "avatars",
+    AVATAR_PUBLIC_BASE_URL: "https://media.example.com/",
+  }
+  const without = (name: keyof typeof valid) => ({ ...valid, [name]: undefined })
+
+  test("reads the five variables and strips the trailing slash of the public base URL", () => {
+    expect(parseAvatarStorageConfig({ NODE_ENV: "staging", ...valid })).toEqual({
+      mode: "r2",
+      r2: {
+        accountId: "acct123",
+        accessKeyId: "AKID",
+        secretAccessKey: secret,
+        bucket: "avatars",
+        publicBaseUrl: "https://media.example.com",
+      },
+    })
+  })
+
+  test("outside development a missing variable fails startup and names it", () => {
+    for (const name of Object.keys(valid) as (keyof typeof valid)[]) {
+      expect(() => parseAvatarStorageConfig({ NODE_ENV: "staging", ...without(name) })).toThrow(`${name} is missing or invalid`)
+    }
+  })
+
+  test("outside development no variable at all still fails startup", () => {
+    expect(() => parseAvatarStorageConfig({ NODE_ENV: "staging" })).toThrow("R2_ACCOUNT_ID is missing or invalid")
+    expect(() => parseAvatarStorageConfig({})).toThrow("R2_ACCOUNT_ID is missing or invalid")
+  })
+
+  test("outside development an empty variable fails startup", () => {
+    expect(() => parseAvatarStorageConfig({ NODE_ENV: "staging", ...valid, R2_BUCKET: "" })).toThrow("R2_BUCKET is missing or invalid")
+  })
+
+  test("refuses a public base URL that is not an http(s) URL", () => {
+    for (const value of ["media.example.com", "ftp://media.example.com", "not a url"]) {
+      expect(() => parseAvatarStorageConfig({ NODE_ENV: "staging", ...valid, AVATAR_PUBLIC_BASE_URL: value })).toThrow(
+        "AVATAR_PUBLIC_BASE_URL is missing or invalid",
+      )
+    }
+  })
+
+  test("never puts a value in the error", () => {
+    try {
+      parseAvatarStorageConfig({ NODE_ENV: "staging", ...valid, AVATAR_PUBLIC_BASE_URL: "nope" })
+      throw new Error("expected a throw")
+    } catch (error) {
+      expect(String(error)).not.toContain(secret)
+      expect(String(error)).not.toContain("nope")
+    }
+  })
+
+  test("in development with every variable absent, storage is unavailable", () => {
+    expect(parseAvatarStorageConfig({ NODE_ENV: "development" })).toEqual({ mode: "unavailable" })
+    expect(parseAvatarStorageConfig({ NODE_ENV: "development", R2_BUCKET: "" })).toEqual({ mode: "unavailable" })
+  })
+
+  test("in development a partly set configuration fails fast", () => {
+    expect(() => parseAvatarStorageConfig({ NODE_ENV: "development", R2_BUCKET: "avatars" })).toThrow(
+      "R2_ACCOUNT_ID is missing or invalid",
+    )
+    expect(() => parseAvatarStorageConfig({ NODE_ENV: "development", ...without("AVATAR_PUBLIC_BASE_URL") })).toThrow(
+      "AVATAR_PUBLIC_BASE_URL is missing or invalid",
+    )
+  })
+
+  test("in development a full configuration uses R2", () => {
+    expect(parseAvatarStorageConfig({ NODE_ENV: "development", ...valid }).mode).toBe("r2")
   })
 })
