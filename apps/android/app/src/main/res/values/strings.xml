@@ -86,6 +86,7 @@
     <string name="devices_dates_last_active">Signed in %1$s · Last active %2$s</string>
     <string name="devices_dates_active_today">Signed in %1$s · Active today</string>
     <string name="devices_log_out_description">Log out %1$s</string>
+    <string name="devices_log_out_done">Logged out %1$s.</string>
     <string name="devices_log_out_others">Log out of all other devices</string>
     <string name="devices_log_out_others_title">Log out of all other devices?</string>
     <string name="devices_log_out_others_message">You\'ll stay logged in on this device. The others will need to log in again.</string>

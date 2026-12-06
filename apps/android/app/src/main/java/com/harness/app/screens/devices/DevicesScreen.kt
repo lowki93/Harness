@@ -86,6 +86,14 @@ internal fun DevicesScreen(viewModel: DevicesViewModel) {
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
+        state.loggedOutDevice?.let { loggedOut ->
+            Text(
+                text = stringResource(R.string.devices_log_out_done, loggedOut.name ?: stringResource(R.string.devices_unknown)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         if (state.hasOtherDevices) {
             HarnessButton(
                 text = stringResource(R.string.devices_log_out_others),
