@@ -2,6 +2,7 @@ package com.harness.app.screens.devices
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.border
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,6 +26,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import com.harness.app.R
 import com.harness.app.core.model.Device
 import com.harness.app.design.components.brand.BrandHeader
@@ -81,16 +84,16 @@ internal fun DevicesScreen(viewModel: DevicesViewModel) {
         if (state.didLogOutOthers) {
             Text(
                 text = stringResource(R.string.devices_log_out_others_done),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         state.loggedOutDevice?.let { loggedOut ->
             Text(
                 text = stringResource(R.string.devices_log_out_done, loggedOut.name ?: stringResource(R.string.devices_unknown)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
@@ -108,6 +111,9 @@ internal fun DevicesScreen(viewModel: DevicesViewModel) {
     if (state.isConfirmingLogOutOthers) {
         AlertDialog(
             onDismissRequest = viewModel::dismissLogOutOthers,
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurface,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             title = { Text(stringResource(R.string.devices_log_out_others_title)) },
             text = { Text(stringResource(R.string.devices_log_out_others_message)) },
             dismissButton = {
@@ -116,7 +122,11 @@ internal fun DevicesScreen(viewModel: DevicesViewModel) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = viewModel::confirmLogOutOthers, modifier = Modifier.defaultMinSize(minHeight = Size.Xl)) {
+                TextButton(
+                    onClick = viewModel::confirmLogOutOthers,
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.defaultMinSize(minHeight = Size.Xl),
+                ) {
                     Text(stringResource(R.string.auth_log_out))
                 }
             },
@@ -148,8 +158,18 @@ private fun DeviceRow(
         modifier = modifier.cardBackground().padding(Spacing.Md),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xxs), modifier = Modifier.weight(1f)) {
-            Text(text = label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            if (device.isCurrent) ThisDeviceBadge()
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.Xs),
+                verticalArrangement = Arrangement.spacedBy(Spacing.Xxs),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (device.isCurrent) ThisDeviceBadge()
+            }
             Text(text = dates, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!device.isCurrent) {
@@ -169,7 +189,7 @@ private fun DeviceRow(
 private fun ThisDeviceBadge(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(R.string.devices_this_device),
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.primary,
         modifier = modifier
             .border(Stroke.Xs, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
