@@ -29,7 +29,7 @@
 | Log out | Ending this device's User session on the server and clearing local state, even if the server call fails. |
 | Device | A User session as shown to the User on the Devices screen, labelled from the User-Agent of the device that opened it ("Unknown device" if none was recorded) ([ADR-0028](../tech/adr/0028-device-list-and-remote-log-out.md)). |
 | Log out of all other devices | Ending every User session of the User except the current one, with no password; this device stays signed in ([ADR-0028](../tech/adr/0028-device-list-and-remote-log-out.md)). |
-| Signed-in screen | The screen shown while a User session is active: the User email and the actions Change email, Change password, Devices, Log out and Delete account. |
+| Signed-in screen | The screen shown while a User session is active: a profile card (profile photo or initials, full name, @username, email) and the actions Edit profile, Change email, Change password, Devices, Log out and Delete account. |
 | User session | A user's sign-in on one device or browser; it expires after 30 days without use (each use extends it) and otherwise ends on Log out. Distinct from the mobile `HTTPSession` / `HttpSession` network seam. |
 | Session token | The opaque random token that identifies a User session; the client sends it (cookie on web, Bearer header on mobile) and the API stores only its SHA-256 hash. |
 | Design system | The per-platform set of design tokens and reusable components from which every screen is composed ([ADR-0019](../tech/adr/0019-cross-platform-design-system.md)). |
@@ -40,3 +40,8 @@
 | Mailjet template | An email's subject and content, kept in the repository and pushed to Mailjet, filled by the API with variables. |
 | Environment | Where the app runs and which API a client talks to: `dev` (local API, reached by mobile through ngrok) or `staging` (shared deployment). Mobile debug builds switch between them; release builds use staging ([ADR-0027](../tech/adr/0027-staging-on-cloudflare-workers.md)). |
 | Staging | The shared, auto-deployed environment at `https://harness-staging.kevinbudain.fr` (Cloudflare Worker, Neon database, real Mailjet emails), rebuilt from every push to `main` ([ADR-0027](../tech/adr/0027-staging-on-cloudflare-workers.md)). |
+| Username | A User's optional, unique public handle, saved lowercase, 3 to 20 characters from a-z, 0-9, `-` and `_`; the future search key of the friend system, never the email ([ADR-0029](../tech/adr/0029-user-profile.md)). |
+| Full name | A User's optional free-text name (1 to 50 characters, trimmed, not unique) shown on the profile card ([ADR-0029](../tech/adr/0029-user-profile.md)). |
+| Profile photo (avatar) | A User's optional picture (JPEG, PNG or WebP up to 5 MB) shown cropped to a circle; without one, initials from the full name, else the username, else the email are shown ([ADR-0029](../tech/adr/0029-user-profile.md)). |
+| Profile screen | The screen opened by "Edit profile" where a User edits username and full name with one Save and changes or removes the profile photo. |
+| Reserved username | A username that cannot be chosen (admin, support, harness...), refused with the same "That username's taken" message as a taken one ([ADR-0029](../tech/adr/0029-user-profile.md)). |

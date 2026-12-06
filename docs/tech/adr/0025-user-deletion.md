@@ -44,3 +44,4 @@ Self-service erasure meets the legal and store requirements with the smallest fe
 | 2026-12-05 | Created |
 | 2026-12-05 | API shape and client decisions added (D11-D14) |
 | 2026-12-06 | The "log out of all devices" out-of-scope mention no longer holds: see [ADR-0028](0028-device-list-and-remote-log-out.md) |
+| 2026-12-06 | User deletion also deletes the profile photo, best effort: a storage failure is logged with ids only and never blocks the deletion ([ADR-0029](0029-user-profile.md) D14) |

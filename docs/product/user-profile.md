@@ -1,0 +1,50 @@
+# User profile: username, full name and profile photo
+
+Available on web, iOS and Android, backed by the API; staging and local dev only. Decisions: [ADR-0029](../tech/adr/0029-user-profile.md). Part of the Users features, see [users-login-logout.md](users-login-logout.md). Only the User sees their own profile for now; the username prepares a friend system (search by username, never by email).
+
+## Fields
+
+| Field | Rules |
+|---|---|
+| Username | Optional, unique. Saved lowercase whatever is typed. 3 to 20 characters from a-z, 0-9, `-`, `_`. Changeable and clearable at any time, no limit on changes. |
+| Full name | Optional, not unique. Free text (accents, spaces, any script), trimmed, 1 to 50 characters. Empty or only spaces clears it. |
+| Profile photo | Optional. JPEG, PNG or WebP, at most 5 MB. Shown cropped to a circle. |
+
+Reserved usernames (any case): admin, administrator, root, system, support, help, security, staff, moderator, official, harness, api, www, me, null, undefined. They are refused with the same message as a taken username.
+
+Sign-up is unchanged (email and password only); a new User starts with no username, full name or photo.
+
+## Signed-in screen
+
+A header card shows the profile photo, full name, @username and email, then "Edit profile" is the first button, above Change email, Change password, Devices, Log out and Delete account. With no profile at all the card shows initials from the email and the email. Without a photo the initials come from the full name, else the username, else the email. A change made on another device shows at the next time this screen is shown.
+
+## Profile screen
+
+Opened by "Edit profile". Shows the current photo or initials, and username and full name prefilled.
+
+- Username and full name are one form with one Save button. Save is disabled until something changed. Validation timing follows [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md). If one field is invalid, neither is saved and each invalid field shows its own error. No password is asked and no email is sent.
+- "Change photo" opens the platform picker and uploads at once. HEIC photos on iOS and Android are converted to JPEG first. While uploading, a loading indicator shows on the avatar and the photo actions are unavailable. The avatar changes only once the upload is confirmed; the old file is then deleted.
+- If the upload fails, the previous avatar stays, a message is shown and the User can retry.
+- A file over 5 MB or of another type shows a message explaining the limit; the avatar is unchanged.
+- "Remove photo" asks "Remove photo?"; confirming deletes the file and shows initials, cancelling changes nothing.
+- The photo is served from an unguessable public URL: anyone with the link can see it.
+- User deletion deletes the photo too. If the storage delete fails, the User is still deleted and the failure is logged with ids only.
+
+## Errors and messages (English)
+
+| Case | Message |
+|---|---|
+| Username taken or reserved | That username's taken |
+| Username too short, too long or bad characters | A rule error under the field |
+| Full name over 50 characters | A rule error under the field |
+| Photo too large or wrong type | A message stating the limit and accepted types |
+| Upload failed | A message with a retry |
+| More than 10 photo uploads in an hour | Too many attempts |
+
+## Accessibility
+
+The avatar has an accessible label ("Profile photo", or the initials read out when there is no photo). Upload start, success and failure are announced to screen readers. Every Profile control has a target of at least 44 pt / 48 dp / 44 px.
+
+## Out of scope
+
+Other Users seeing a profile, search and the friend system itself; production; in-app crop or edit tools; third-party avatars such as Gravatar; asking for a username or name at sign-up; a limit on username changes; push of profile changes to other devices.
