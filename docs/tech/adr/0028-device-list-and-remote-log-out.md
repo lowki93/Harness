@@ -1,0 +1,47 @@
+# 0028 - Device list and remote log out
+
+**Status:** Accepted
+**Date:** 2026-12-06
+
+## Context
+
+A User session lasts until its device logs out or 30 days without use ([ADR-0013](0013-account-sessions-sliding-30-day-expiry.md)). A User cannot see where they are signed in, and the only way to end other User sessions is a password change or reset ([ADR-0023](0023-edit-email-and-password.md), [ADR-0024](0024-password-reset-by-emailed-code.md)). A lost phone or a browser left open stays valid for up to 30 days. [ADR-0013](0013-account-sessions-sliding-30-day-expiry.md), [ADR-0023](0023-edit-email-and-password.md) and [ADR-0025](0025-user-deletion.md) left a user-facing log out from other devices out of scope. The work item `session-management` settles product and functional behaviour here.
+
+## Decision
+
+- **Scope (D1).** A signed-in User sees their active User sessions as Devices, logs out one other device, and logs out all other devices. API, web, iOS and Android ship together ([ADR-0020](0020-auth-form-validation-timing-and-button-gating.md) spirit: same behaviour everywhere).
+- **Current device stays (D2).** "Log out of all other devices" ends every User session of the User except the current one, like the Password change. This device is logged out with the existing Log out button, which is unchanged.
+- **Device data (D3).** Each User session records a label derived from the User-Agent when it is opened (browser + OS, or the Harness iOS/Android app). The list shows the label, signed-in date, last active date (day precision) and a "This device" marker. No IP address or location is stored. A User session opened before this feature is labelled "Unknown device" (D10).
+- **No password (D5).** Neither action asks for the current password: revoking reduces access, and the worst case is a thief logging the owner out, who logs back in with the password.
+- **Unknown, ended or foreign id (D9).** Logging out a session id that is already ended, unknown or belongs to another User answers success (`204`) and ends nothing of any other User. A User can never read or end another User's session, and the answer leaks nothing about existence.
+- **Behaviour details.**
+  - Confirmation (D6): none for one device; a system dialog "Log out of all other devices?" for the bulk action.
+  - Revoked device (D8): lands on Log in with no message at its next request, as after a password change; no push revocation.
+  - Logs (D12): `user_session_revoked` and `other_user_sessions_revoked`, ids and a count only; no email sent after a revocation.
+  - Copy (D12): the UI says "Log out", never "Sign out"; glossary term "Device".
+- **Not decided here.** The technical shape (routes, migration and columns, label parsing, the client header that carries the app identity on mobile) is decided in the plan.
+
+## Rationale
+
+Closes the known risk of a stolen session staying valid for 30 days without forcing a password change. Same semantics as the Password change keep one mental model. Storing only a UA-derived label avoids new personal data (an IP address) with no retention rule. Idempotent `204` adds no error code and no existence leak.
+
+## Alternatives Considered
+
+- Include the current device in "log out of all": rejected, the User would lose the device they act from (D2).
+- Require the current password: rejected, revoking reduces access (D5).
+- Store IP address or location: rejected, new personal data with no retention rule (D3).
+- Renaming, history of ended sessions, a new-sign-in alert email, instant push revocation: out of scope (D4); revisit if users report stolen-device cases.
+
+## Consequences
+
+- A stolen session can be ended from the Devices screen; the thief's device finds out only at its next request.
+- Pre-feature sessions all show as "Unknown device".
+- "Last active" has day precision, since `last_used_at` is written at most once a day ([ADR-0013](0013-account-sessions-sliding-30-day-expiry.md)).
+- Each client gains a Devices screen and a "Devices" button on the Signed-in screen.
+- The "no log out from all devices" statements of ADR-0013, 0023 and 0025 no longer hold.
+
+## History
+
+| Date | Change |
+|---|---|
+| 2026-12-06 | Created |

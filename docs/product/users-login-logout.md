@@ -1,6 +1,6 @@
 # Users: sign up, log in, log out, edit email and password, reset password, delete
 
-Available on web, iOS and Android, backed by the API. Decisions: [ADR-0026](../tech/adr/0026-email-sending-via-mailjet-send-api-and-templates.md) (emails as Mailjet templates), [ADR-0025](../tech/adr/0025-user-deletion.md) (User deletion), [ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md) (password reset by emailed code), [ADR-0023](../tech/adr/0023-edit-email-and-password.md) (editing email and password), [ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md) (email verification by code), [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md) (form validation timing), [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0014](../tech/adr/0014-auth-mechanism-and-contract.md) (routes: `POST /v1/auth/sign-up`, `POST /v1/auth/log-in`, `POST /v1/auth/log-out`, `GET /v1/users/me`), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
+Available on web, iOS and Android, backed by the API. Decisions: [ADR-0028](../tech/adr/0028-device-list-and-remote-log-out.md) (device list and remote log out), [ADR-0026](../tech/adr/0026-email-sending-via-mailjet-send-api-and-templates.md) (emails as Mailjet templates), [ADR-0025](../tech/adr/0025-user-deletion.md) (User deletion), [ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md) (password reset by emailed code), [ADR-0023](../tech/adr/0023-edit-email-and-password.md) (editing email and password), [ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md) (email verification by code), [ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md) (form validation timing), [ADR-0010](../tech/adr/0010-accounts-email-password-self-sign-up.md), [ADR-0014](../tech/adr/0014-auth-mechanism-and-contract.md) (routes: `POST /v1/auth/sign-up`, `POST /v1/auth/log-in`, `POST /v1/auth/log-out`, `GET /v1/users/me`), [ADR-0013](../tech/adr/0013-account-sessions-sliding-30-day-expiry.md), [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md).
 
 ## Screens
 
@@ -8,7 +8,7 @@ Available on web, iOS and Android, backed by the API. Decisions: [ADR-0026](../t
 - **Log in** (opening screen when signed out): brand header (monogram + "Harness"), labelled email and password fields, password with an eye icon button ("Show password" / "Hide password"), "Forgot password?" link right below the password field (target of at least 44 px / 44 pt / 48 dp), error banner, submit, footer "No account yet? Sign up".
 - **Sign up**: brand header, email, password (hint "8 to 128 characters"), confirm password, submit, footer "Already have an account? Log in" (also on iOS). Success does not sign the person in: it shows the Check your email screen.
 - **Check your email**: shown after sign up, and after a log in or a sign up that needs a code. Brand header, "We sent a 6-digit code to" with the email, six single-digit boxes (one field named "Verification code" for screen readers, focus on the first box), hint "Valid for 15 minutes", error banner, Verify, "Resend code", footer "Wrong email? Back to log in". Digits fill the next box, backspace goes back one box, pasting or autofilling a 6-digit code fills all boxes. Verify is disabled until all six digits are present and never submits by itself. Resend code sends a new code and is disabled for 60 seconds, showing "Resend code in m:ss"; screen readers hear when the countdown starts and ends, not every second. "Back to log in" shows Log in and sends nothing. Leaving the screen any other way (web refresh, killing the app, going back) also lands on Log in. Mockups: `docs/design/mockups/CheckEmail*.dc.html` (light and dark).
-- **Signed-in screen**: brand header, "Signed in as" with the email in monospace in a card, a status line ("Password changed" or "Email changed") after a successful change, and secondary (outlined) buttons Change email, Change password and Log out, and below Log out a danger "Delete account" button. Nothing else is protected yet.
+- **Signed-in screen**: brand header, "Signed in as" with the email in monospace in a card, a status line ("Password changed" or "Email changed") after a successful change, and secondary (outlined) buttons Change email, Change password, Devices and Log out, and below Log out a danger "Delete account" button.
 - **Change password**: current password, new password (hint "8 to 128 characters"), confirm new password, error banner, submit, Cancel back to the signed-in screen. Validation timing as sign-up ([ADR-0020](../tech/adr/0020-auth-form-validation-timing-and-button-gating.md)).
 - **Change email**: new email, current password, error banner, submit, Cancel. Submit opens the Check your email screen for the new address (same screen and rules as sign-up verification); the old email stays shown and valid until the code is confirmed. A right code returns to the signed-in screen with the new email and "Email changed".
 - **Delete account**: opened by "Delete account" on the signed-in screen. A warning that the deletion is permanent and cannot be undone, a "Current password" field, error banner, a danger "Delete account" button (disabled until the password field holds text), Cancel back to the signed-in screen without any change.
@@ -102,6 +102,23 @@ A signed-in user deletes their own User from the app, with no support step ([ADR
 - Observability: the API logs `user_deleted` with the user id only, never the email, password or token.
 - Success signal: a deleted user can no longer log in, their other devices land on Log in, and `user_deleted` is logged.
 
+## Devices
+
+A signed-in User sees where they are signed in and ends other devices ([ADR-0028](../tech/adr/0028-device-list-and-remote-log-out.md)). Same on web, iOS and Android.
+
+- Entry: the secondary "Devices" button on the Signed-in screen, after Change password, opens the Devices screen.
+- The list shows every non-expired User session of the User, never another User's. This device comes first with a "This device" badge and no button; the others follow by last activity, most recent first.
+- Each row shows the label ("Chrome on macOS", "Harness app on iPhone"), "Signed in {date}" and "Last active {date}" (day precision, because last use is written at most once a day). The label comes from the User-Agent sent when the User session was opened. No IP address or location is stored or shown.
+- Sessions opened before this feature show "Unknown device".
+- "Log out" on another device's row ends that User session at once: no password, no dialog; the row disappears.
+- "Log out of all other devices" is a danger button shown only when at least one other device exists. It opens a dialog "Log out of all other devices?" with "You'll stay logged in on this device. The others will need to log in again." and Cancel / Log out. Cancel changes nothing; Log out ends every other User session, no password. This device stays signed in and the status "Logged out of all other devices." shows.
+- This device is logged out with the existing Log out button, unchanged.
+- A logged-out device lands on Log in with no message and local state cleared at its next request, as after a password change. There is no instant push revocation and no email is sent.
+- Logging out a session that is already gone, unknown or another User's answers success and the list refreshes; nothing leaks about other Users.
+- Failures: a network or server error shows the usual banner and keeps the list; an expired session returns to Log in with "Your session has expired, please log in again".
+- Observability: `user_session_revoked` (User id, session id) and `other_user_sessions_revoked` (User id, count); never the email, token or User-Agent.
+- Accessibility: targets of at least 44 pt / 48 dp / 44 px; rows, the "This device" marker, banners and results announced to screen readers; iOS and Android texts in English and French; the UI says "Log out", never "Sign out".
+
 ## Errors and messages (English)
 
 | Case | Message |
@@ -125,6 +142,11 @@ A signed-in user deletes their own User from the app, with no support step ([ADR
 | User deleted (shown on Log in) | Your account was deleted. |
 | Password changed (status on the signed-in screen) | Password changed |
 | Email changed (status on the signed-in screen) | Email changed |
+| Devices screen title, button and badge | Devices; This device |
+| Device row | Signed in {date}; Last active {date}; Log out |
+| Device without a recorded User-Agent | Unknown device |
+| Bulk log out button and dialog | Log out of all other devices; Log out of all other devices? / You'll stay logged in on this device. The others will need to log in again. / Cancel / Log out |
+| Other devices logged out (status on the Devices screen) | Logged out of all other devices. |
 
 On the Check your email and Choose a new password screens, "Too many attempts, try again later" and "Something went wrong, try again later" (network error on verify or resend, screen stays) reuse the banner.
 
@@ -142,9 +164,9 @@ Also: WCAG AA contrast in light and dark, visible teal focus ring (exception on 
 
 ## Out of scope
 
-SSO or social log in, MFA, roles and permissions, profile management beyond email and password, log out from all devices as a user feature, analytics. User deletion exists, see User deletion; out of scope for it: data export before deletion, deletion by an admin or support, a leave-reason survey, a grace period, deactivation, soft delete or restore, and a confirmation dialog on top of the password. Email and password change and password reset exist, see Editing email and password and Password reset. Known limits of password reset: no reset links, SMS or second factor, no security questions, no recovery for a user who lost access to their email, no persistent or distributed throttles, no analytics.
+SSO or social log in, MFA, roles and permissions, profile management beyond email and password, analytics. Devices exists, see Devices; out of scope for it: renaming a device, a history of ended sessions, a new-sign-in alert email, instant push revocation, storing or showing IP address or location, and asking the password to log out devices. User deletion exists, see User deletion; out of scope for it: data export before deletion, deletion by an admin or support, a leave-reason survey, a grace period, deactivation, soft delete or restore, and a confirmation dialog on top of the password. Email and password change and password reset exist, see Editing email and password and Password reset. Known limits of password reset: no reset links, SMS or second factor, no security questions, no recovery for a user who lost access to their email, no persistent or distributed throttles, no analytics.
 
 ## Known risks
 
-- A stolen session stays valid until it expires (30 days without use) or its device logs out; a log out whose server call failed leaves that session valid server-side until it expires.
+- A stolen session stays valid until it expires (30 days without use), its device logs out, or the User logs it out from the Devices screen (the thief's device finds out at its next request); a log out whose server call failed leaves that session valid server-side until it expires.
 - Code send and attempt counters live in memory per API instance and reset on restart; revisit when the API runs on several instances. Password reset counters live in memory like the others. Sign up and Change email still disclose that a verified email exists. Wrong-current-password counters for the edit forms are in memory like the others. After User deletion the in-memory throttle counters for the old email and user id survive until the API restarts (accepted limit of in-memory throttling, [ADR-0012](../tech/adr/0012-login-and-sign-up-throttling.md)).

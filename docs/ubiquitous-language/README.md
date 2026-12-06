@@ -27,7 +27,9 @@
 | User deletion | A signed-in User permanently removing their own User and everything attached, after re-entering their password; the UI says "Delete account" ([ADR-0025](../tech/adr/0025-user-deletion.md)). |
 | Log in | Starting a User session with an email and password. |
 | Log out | Ending this device's User session on the server and clearing local state, even if the server call fails. |
-| Signed-in screen | The screen shown while a User session is active: the User email and a Log out button. |
+| Device | A User session as shown to the User on the Devices screen, labelled from the User-Agent of the device that opened it ("Unknown device" if none was recorded) ([ADR-0028](../tech/adr/0028-device-list-and-remote-log-out.md)). |
+| Log out of all other devices | Ending every User session of the User except the current one, with no password; this device stays signed in ([ADR-0028](../tech/adr/0028-device-list-and-remote-log-out.md)). |
+| Signed-in screen | The screen shown while a User session is active: the User email and the actions Change email, Change password, Devices, Log out and Delete account. |
 | User session | A user's sign-in on one device or browser; it expires after 30 days without use (each use extends it) and otherwise ends on Log out. Distinct from the mobile `HTTPSession` / `HttpSession` network seam. |
 | Session token | The opaque random token that identifies a User session; the client sends it (cookie on web, Bearer header on mobile) and the API stores only its SHA-256 hash. |
 | Design system | The per-platform set of design tokens and reusable components from which every screen is composed ([ADR-0019](../tech/adr/0019-cross-platform-design-system.md)). |
