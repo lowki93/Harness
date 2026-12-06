@@ -276,6 +276,86 @@ struct UserRepositoryTests {
         }
     }
 
+    enum Devices {
+        @Test static func givenSession_whenDevices_thenReturnsThemAndKeepsSession() async throws {
+            let list = [Device.fixture(id: "a", isCurrent: true), .fixture(id: "b")]
+            let service = UserNetworkServiceMock(sessionsResult: .success(list))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            let devices = try await sut.devices()
+
+            #expect(devices == list)
+            #expect(await service.calls == [.sessions])
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test static func givenSession_whenLogOutDevice_thenSendsItsIdAndKeepsSession() async throws {
+            let service = UserNetworkServiceMock()
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            try await sut.logOutDevice(id: "b")
+
+            #expect(await service.calls == [.logOutSession(id: "b")])
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test static func givenSession_whenLogOutOtherDevices_thenCallsTheRouteAndKeepsSession() async throws {
+            let service = UserNetworkServiceMock()
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            try await sut.logOutOtherDevices()
+
+            #expect(await service.calls == [.logOutOtherSessions])
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test static func givenSessionExpired_whenDevices_thenThrowsAndEndsSessionAsExpired() async {
+            let service = UserNetworkServiceMock(sessionsResult: .failure(.sessionExpired))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.sessionExpired) { _ = try await sut.devices() }
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == .sessionExpired)
+        }
+
+        @Test static func givenSignedOut_whenLogOutDevice_thenThrowsAndEndsSessionSilently() async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.signedOut))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.signedOut) { try await sut.logOutDevice(id: "b") }
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == nil)
+        }
+
+        @Test static func givenSessionExpired_whenLogOutOtherDevices_thenThrowsAndEndsSessionAsExpired() async {
+            let service = UserNetworkServiceMock(changeResult: .failure(.sessionExpired))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: AuthError.sessionExpired) { try await sut.logOutOtherDevices() }
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == .sessionExpired)
+        }
+
+        @Test(arguments: [AuthError.transport, .tooManyAttempts, .unexpected])
+        static func givenOtherFailure_whenDeviceCalls_thenThrowsAndKeepsSession(error: AuthError) async {
+            let service = UserNetworkServiceMock(changeResult: .failure(error), sessionsResult: .failure(error))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage)
+
+            await #expect(throws: error) { _ = try await sut.devices() }
+            await #expect(throws: error) { try await sut.logOutDevice(id: "b") }
+            await #expect(throws: error) { try await sut.logOutOtherDevices() }
+            #expect(await storage.session == UserRepositoryTests.stored)
+            #expect(await sut.consumeSignOutReason() == nil)
+        }
+    }
+
     enum EmailChange {
         @Test static func givenRequestSucceeds_whenRequestEmailChange_thenKeepsPendingInMemoryAndWritesNoStorage() async throws {
             let service = UserNetworkServiceMock()

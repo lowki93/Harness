@@ -22,11 +22,14 @@ struct DefaultAPIClient: APIClient {
     private let configurationProvider: any APIConfigurationProvider
     private let session: any HTTPSession
     private let tokenProvider: any TokenProvider
+    /// `Harness-iOS/<version> (<device model>)`, sent on every request so the API can label the session (AC12).
+    private let userAgent: String
 
-    init(configuration: any APIConfigurationProvider, session: any HTTPSession, tokenProvider: any TokenProvider) {
+    init(configuration: any APIConfigurationProvider, session: any HTTPSession, tokenProvider: any TokenProvider, userAgent: String) {
         self.configurationProvider = configuration
         self.session = session
         self.tokenProvider = tokenProvider
+        self.userAgent = userAgent
     }
 
     func response(for endpoint: some Endpoint) async throws(APIError) -> APIResponse {
@@ -72,6 +75,8 @@ private extension DefaultAPIClient {
             // Only the token provider sets Authorization (D48); a hand-set one is ignored.
             request.setValue(value, forHTTPHeaderField: name)
         }
+        // After the endpoint headers: the client's value always wins.
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         if endpoint.requiresAuthentication {
             let token: String?
             do {

@@ -91,6 +91,38 @@ struct DefaultAPIClientTests {
         }
     }
 
+    enum UserAgent {
+        @Test static func givenAuthenticatedEndpoint_whenSend_thenRequestCarriesTheUserAgent() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            _ = try await sut.send(TestEndpoint(requiresAuthentication: true))
+
+            let request = try #require(await session.requests.first)
+            #expect(request.value(forHTTPHeaderField: "User-Agent") == "Harness-iOS/1.2 (iPhone)")
+        }
+
+        @Test static func givenPublicEndpoint_whenSend_thenRequestCarriesTheUserAgent() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            _ = try await sut.send(TestEndpoint(requiresAuthentication: false))
+
+            let request = try #require(await session.requests.first)
+            #expect(request.value(forHTTPHeaderField: "User-Agent") == "Harness-iOS/1.2 (iPhone)")
+        }
+
+        @Test static func givenEndpointWithItsOwnUserAgent_whenSend_thenTheClientValueWins() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            _ = try await sut.send(TestEndpoint(headers: ["User-Agent": "forged"]))
+
+            let request = try #require(await session.requests.first)
+            #expect(request.value(forHTTPHeaderField: "User-Agent") == "Harness-iOS/1.2 (iPhone)")
+        }
+    }
+
     enum Authentication {
         @Test static func givenAuthenticatedEndpointAndToken_whenSend_thenRequestCarriesBearer() async throws {
             let session = HTTPSessionMock(statusCode: 200)
@@ -246,7 +278,8 @@ private extension DefaultAPIClientTests {
         DefaultAPIClient(
             configuration: APIConfiguration(baseURL: URL(string: "http://localhost:3000")!),
             session: session,
-            tokenProvider: tokenProvider
+            tokenProvider: tokenProvider,
+            userAgent: "Harness-iOS/1.2 (iPhone)"
         )
     }
 }

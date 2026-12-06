@@ -8,6 +8,9 @@ enum UserEndpoint: Endpoint, Equatable {
     case confirmEmailChange(code: VerificationCode)
     case resendEmailChange
     case deleteUser(currentPassword: String)
+    case sessions
+    case logOutSession(id: String)
+    case logOutOtherSessions
 
     var path: String {
         switch self {
@@ -17,13 +20,16 @@ enum UserEndpoint: Endpoint, Equatable {
         case .confirmEmailChange: "/v1/users/me/email/verify"
         case .resendEmailChange: "/v1/users/me/email/resend"
         case .deleteUser: "/v1/users/me/delete"
+        case .sessions: "/v1/users/me/sessions"
+        case .logOutSession(let id): "/v1/users/me/sessions/\(id)/log-out"
+        case .logOutOtherSessions: "/v1/users/me/sessions/log-out-others"
         }
     }
 
     var method: HTTPMethod {
         switch self {
-        case .me: .get
-        case .changePassword, .requestEmailChange, .confirmEmailChange, .resendEmailChange, .deleteUser: .post
+        case .me, .sessions: .get
+        case .changePassword, .requestEmailChange, .confirmEmailChange, .resendEmailChange, .deleteUser, .logOutSession, .logOutOtherSessions: .post
         }
     }
 
@@ -37,7 +43,7 @@ enum UserEndpoint: Endpoint, Equatable {
             try? JSONEncoder().encode(ConfirmEmailChangeRequestAPIModel(code: code.rawValue))
         case .deleteUser(let currentPassword):
             try? JSONEncoder().encode(DeleteUserRequestAPIModel(currentPassword: currentPassword))
-        case .me, .resendEmailChange:
+        case .me, .resendEmailChange, .sessions, .logOutSession, .logOutOtherSessions:
             nil
         }
     }
