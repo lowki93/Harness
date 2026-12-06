@@ -70,7 +70,8 @@ Monogram (`H_`, mono 600, accent):
 | Component | Variants / states | Platforms |
 |---|---|---|
 | Monogram | sizes 40 / 88 | all |
-| BrandHeader | Monogram + title (+ subtitle) | all |
+| BrandHeader | Monogram + title (+ subtitle); shown only on the root screens (Log in, Signed in), never on a pushed screen | all |
+| Back bar | a pushed screen's top row: Back at the start and the screen title (Headline 17 / 600) centred on the same line, the title a heading; iOS: the native navigation bar (inline title, native back, hidden while a form is submitting); Android: `BackBar` (Back text button, 48 dp target; the system back does the same); web: `PageBar` ("‹ Back" link, 44 px target). A pushed form has no Cancel button: Back leaves it, and leaving the email-change code screen cancels the pending change | all |
 | TextField | default, focused, filled, error, disabled | all |
 | PasswordField | TextField + show/hide eye button ("Show password" / "Hide password"), masked by default | all |
 | CodeField | six 48×56 boxes, one digit each, `code` style (mono 24), no visible label; states default, active (accent border and caret), filled, error (all six danger-bordered), disabled; one hidden real input named "Verification code" with one-time-code autofill, paste of the whole code and backspace to the previous box; boxes hidden from assistive tech; web: row centred in the field, focus cue = active box, none when full, no group ring; iOS: same focus cue (active box, none when full, no group ring), row sized by the caller; Android: boxes spread across the field width, the last box stays active when full | all |

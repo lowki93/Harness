@@ -17,7 +17,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import com.harness.app.R
-import com.harness.app.design.components.brand.BrandHeader
 import com.harness.app.design.components.content.AuthFooter
 import com.harness.app.design.components.content.FormColumn
 import com.harness.app.design.components.content.ScreenTitle
@@ -42,7 +41,6 @@ internal fun CheckEmailScreen(viewModel: CheckEmailViewModel) {
     LaunchedEffect(Unit) { codeFocus.requestFocus() }
 
     FormColumn(modifier = Modifier.fillMaxSize()) {
-        BrandHeader()
         ScreenTitle(stringResource(R.string.check_email_title))
         Column {
             Text(

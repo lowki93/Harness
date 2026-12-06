@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
+import { PageBar } from "../components/content/PageBar"
 import { Button } from "../components/control/Button"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { PasswordField } from "../components/field/PasswordField"
@@ -8,7 +9,7 @@ import type { CredentialsError } from "../services/credentials-error"
 import { apiErrorMessage, credentialsMessage } from "../services/messages"
 import { HttpError } from "../services/requests/errors"
 import { requestEmailChange } from "../services/requests/users"
-import { navigate } from "../services/router"
+import { followLink, navigate } from "../services/router"
 import { useSession } from "../services/session"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -86,7 +87,7 @@ export const ChangeEmailPage = () => {
 
   return (
     <section className="page">
-      <h1 className="page-title">Change email</h1>
+      <PageBar title="Change email" href="/" onBack={followLink("/")} />
       <form className="page-form" onSubmit={submit} noValidate>
         <TextField
           id="new-email"
@@ -110,9 +111,6 @@ export const ChangeEmailPage = () => {
         {bannerError ? <ErrorBanner>{apiErrorMessage(mutation.error, "changeEmail")}</ErrorBanner> : null}
         <Button type="submit" loading={mutation.isPending} incomplete={!valid}>
           Send code
-        </Button>
-        <Button variant="secondary" onClick={() => navigate("/")}>
-          Cancel
         </Button>
       </form>
     </section>

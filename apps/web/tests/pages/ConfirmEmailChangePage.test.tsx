@@ -170,11 +170,11 @@ describe("ConfirmEmailChangePage", () => {
     expect(verifyButton().querySelector("[data-spinner]")).not.toBeNull()
   })
 
-  test("Cancel clears the pending change and shows the signed-in page with the old email", async () => {
+  test("Back clears the pending change and shows the signed-in page with the old email", async () => {
     stubApi()
     await reachConfirm()
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    fireEvent.click(screen.getByRole("link", { name: "Back" }))
 
     expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()

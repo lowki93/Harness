@@ -260,15 +260,15 @@ struct ConfirmEmailViewModelTests {
     }
 
     enum Navigation {
-        @MainActor @Test static func whenBack_thenClearsThePendingChangeAndPops() async {
+        @MainActor @Test static func whenLeave_thenClearsThePendingChangeWithoutNavigating() async {
             let repository = UserRepositoryMock()
             let test = ConfirmEmailViewModelTests()
             let sut = test.makeSUT(repository)
 
-            await sut.back()
+            await sut.leave()
 
             #expect(await repository.calls == [.cancelEmailChange])
-            #expect(test.router.popCallCount == 1)
+            #expect(test.router.popCallCount == 0)
         }
     }
 }

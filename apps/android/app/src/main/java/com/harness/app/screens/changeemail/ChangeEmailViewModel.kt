@@ -107,7 +107,7 @@ internal class ChangeEmailViewModel(
         }
     }
 
-    fun cancel() = navigator.pop()
+    fun back() = navigator.pop()
 
     /** Replaces this form, so going back from the code screen lands on the signed-in screen (D18). */
     private fun showConfirmEmail() {

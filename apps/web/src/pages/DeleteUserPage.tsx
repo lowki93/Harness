@@ -1,12 +1,13 @@
 import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
+import { PageBar } from "../components/content/PageBar"
 import { Button } from "../components/control/Button"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { PasswordField } from "../components/field/PasswordField"
 import { apiErrorMessage, credentialsMessage, userDeletedMessage } from "../services/messages"
 import { HttpError } from "../services/requests/errors"
 import { deleteUser } from "../services/requests/users"
-import { navigate } from "../services/router"
+import { followLink } from "../services/router"
 import { useSession } from "../services/session"
 
 const isIncorrectPassword = (error: unknown) => error instanceof HttpError && error.code === "incorrect_password"
@@ -48,7 +49,7 @@ export const DeleteUserPage = () => {
 
   return (
     <section className="page">
-      <h1 className="page-title">Delete account</h1>
+      <PageBar title="Delete account" href="/" onBack={followLink("/")} />
       <p>Deleting your account is permanent and cannot be undone. All your data will be erased.</p>
       <form className="page-form" onSubmit={submit} noValidate>
         <PasswordField
@@ -62,9 +63,6 @@ export const DeleteUserPage = () => {
         {bannerError ? <ErrorBanner>{apiErrorMessage(mutation.error, "deleteUser")}</ErrorBanner> : null}
         <Button type="submit" variant="danger" loading={mutation.isPending} incomplete={password.length === 0}>
           Delete account
-        </Button>
-        <Button variant="secondary" onClick={() => navigate("/")}>
-          Cancel
         </Button>
       </form>
     </section>

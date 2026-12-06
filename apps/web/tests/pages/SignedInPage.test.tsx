@@ -331,28 +331,28 @@ describe("SignedInPage", () => {
     expect(window.location.pathname).toBe("/account/devices")
   })
 
-  test("opens the Change password page and Cancel returns to the signed-in page without a request", async () => {
+  test("opens the Change password page and Back returns to the signed-in page without a request", async () => {
     const fetch = stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
     renderAt("/")
 
     fireEvent.click(screen.getByRole("button", { name: "Change password" }))
     expect(await screen.findByRole("heading", { name: "Change password" })).toBeInTheDocument()
     expect(window.location.pathname).toBe("/account/password")
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    fireEvent.click(screen.getByRole("link", { name: "Back" }))
 
     expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
     expect(window.location.pathname).toBe("/")
     expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(0)
   })
 
-  test("opens the Change email page and Cancel returns to the signed-in page without a request", async () => {
+  test("opens the Change email page and Back returns to the signed-in page without a request", async () => {
     const fetch = stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
     renderAt("/")
 
     fireEvent.click(screen.getByRole("button", { name: "Change email" }))
     expect(await screen.findByRole("heading", { name: "Change email" })).toBeInTheDocument()
     expect(window.location.pathname).toBe("/account/email")
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    fireEvent.click(screen.getByRole("link", { name: "Back" }))
 
     expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
     expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(0)

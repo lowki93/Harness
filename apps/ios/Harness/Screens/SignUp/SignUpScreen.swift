@@ -8,9 +8,6 @@ struct SignUpScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .lg) {
-                BrandHeader()
-                ScreenTitle("Sign up")
-
                 VStack(alignment: .leading, spacing: .md) {
                     VStack(alignment: .leading, spacing: .xxs) {
                         LabeledField(title: "Email") {
@@ -88,6 +85,7 @@ struct SignUpScreen: View {
             .padding(.lg)
         }
         .background(Color.background)
+        .navigationTitle("Sign up")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .onChange(of: focus) { old, _ in

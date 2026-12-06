@@ -8,8 +8,6 @@ struct CheckEmailScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .lg) {
-                BrandHeader()
-
                 VStack(alignment: .leading, spacing: .xxs) {
                     ScreenTitle("Check your email")
                     Text("We sent a 6-digit code to")

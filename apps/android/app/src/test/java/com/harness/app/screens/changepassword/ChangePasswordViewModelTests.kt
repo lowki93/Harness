@@ -204,7 +204,7 @@ class ChangePasswordViewModelTests {
             val viewModel = ChangePasswordViewModel(repository, navigator)
             viewModel.fill()
 
-            viewModel.cancel()
+            viewModel.back()
 
             assertEquals(1, navigator.popCount)
             assertTrue(repository.calls.isEmpty())

@@ -26,10 +26,6 @@ final class DeleteUserViewModel {
         self.router = router
     }
 
-    func cancel() {
-        router.pop()
-    }
-
     /// On success the repository clears the session, and the session state swaps the root back to Log in (D59).
     func submit() async {
         guard canSubmit else { return }

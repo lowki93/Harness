@@ -46,10 +46,6 @@ final class ChangePasswordViewModel {
         }
     }
 
-    func cancel() {
-        router.pop()
-    }
-
     func submit() async {
         guard !isSubmitting else { return }
         edited.formUnion(Field.allCases)

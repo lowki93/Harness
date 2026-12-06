@@ -13,7 +13,7 @@ import { ProfilePage } from "./pages/ProfilePage"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage"
 import { SignedInPage } from "./pages/SignedInPage"
 import { SignUpPage } from "./pages/SignUpPage"
-import { navigate, resolveRoute, usePathname } from "./services/router"
+import { navigate, resolveRoute, type Route, usePathname } from "./services/router"
 import { SessionProvider, useSession } from "./services/session"
 
 const Pages = () => {
@@ -37,6 +37,17 @@ const Pages = () => {
     if (leftCodePage) clearEmailChange()
   }, [leftCodePage, clearEmailChange])
 
+  // The brand header shows only on the root screens; pushed screens start with their Back row.
+  const isRoot = route === "/login" || route === "/"
+  return (
+    <>
+      {isRoot ? <BrandHeader /> : null}
+      <Page route={route} />
+    </>
+  )
+}
+
+const Page = ({ route }: { route: Route }) => {
   switch (route) {
     case "/login":
       return <LogInPage />
@@ -71,7 +82,6 @@ export const App = () => (
   <SessionProvider>
     <div className="app-shell">
       <main className="app-card">
-        <BrandHeader />
         <Pages />
       </main>
       <footer className="app-footer">

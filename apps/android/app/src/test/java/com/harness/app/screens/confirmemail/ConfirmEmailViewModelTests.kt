@@ -249,7 +249,7 @@ class ConfirmEmailViewModelTests {
             val repository = repository()
             val navigator = NavigatorMock<AppRoute>()
 
-            ConfirmEmailViewModel(repository, navigator).cancel()
+            ConfirmEmailViewModel(repository, navigator).back()
 
             assertEquals(1, navigator.popCount)
             assertNull(repository.pendingEmailChange)

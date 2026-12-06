@@ -8,10 +8,7 @@ struct ConfirmEmailScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .lg) {
-                BrandHeader()
-
                 VStack(alignment: .leading, spacing: .xxs) {
-                    ScreenTitle("Check your email")
                     Text("We sent a 6-digit code to")
                         .font(.bodyText)
                         .foregroundStyle(.textSecondary)
@@ -57,21 +54,17 @@ struct ConfirmEmailScreen: View {
                     }
                     .buttonStyle(.secondary)
                     .disabled(!viewModel.canResend)
-
-                    Button(action: back) {
-                        Text("Cancel")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.secondary)
-                    .disabled(viewModel.isSending)
                 }
             }
             .padding(.lg)
         }
         .background(Color.background)
+        .navigationTitle("Check your email")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden()
+        .navigationBarBackButtonHidden(viewModel.isSending)
         .toolbarBackground(.hidden, for: .navigationBar)
+        // Leaving by the back button cancels the change on this device (D18).
+        .onDisappear { Task { await viewModel.leave() } }
         .task { await viewModel.load() }
         .onChange(of: viewModel.isCoolingDown) { _, isCoolingDown in
             // Told once when the countdown starts and once when it ends, not every second (D15).
@@ -98,7 +91,4 @@ private extension ConfirmEmailScreen {
         Task { await viewModel.resend() }
     }
 
-    func back() {
-        Task { await viewModel.back() }
-    }
 }

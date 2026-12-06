@@ -72,6 +72,22 @@ describe("App", () => {
     expect(screen.getByRole("heading", { name: "Sign up" })).toBeInTheDocument()
   })
 
+  test("shows the brand header on Log in", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})))
+
+    renderApp("/login")
+
+    expect(screen.getByText("Harness")).toBeInTheDocument()
+  })
+
+  test("hides the brand header on a page pushed from Log in", () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})))
+
+    renderApp("/signup")
+
+    expect(screen.queryByText("Harness")).not.toBeInTheDocument()
+  })
+
   test("shows the API status on the signed-in page", async () => {
     localStorage.setItem("harness.email", "ada@example.com")
     vi.stubGlobal(

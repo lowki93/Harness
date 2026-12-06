@@ -18,9 +18,8 @@ import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.CredentialsError
-import com.harness.app.design.components.brand.BrandHeader
+import com.harness.app.design.components.content.BackBar
 import com.harness.app.design.components.content.FormColumn
-import com.harness.app.design.components.content.ScreenTitle
 import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.components.feedback.FieldError
@@ -28,7 +27,6 @@ import com.harness.app.design.components.field.EmailField
 import com.harness.app.design.components.field.PasswordField
 import com.harness.app.design.formatter.AuthErrorFormatter
 import com.harness.app.design.formatter.stringResource
-import com.harness.app.design.style.button.HarnessButtonVariant
 
 /** Change email: the new email and the current password, Send code and Cancel (D13). */
 @Composable
@@ -39,8 +37,7 @@ internal fun ChangeEmailScreen(viewModel: ChangeEmailViewModel) {
     val serverEmailError = state.emailServerError
 
     FormColumn(modifier = Modifier.fillMaxSize()) {
-        BrandHeader()
-        ScreenTitle(stringResource(R.string.change_email_title))
+        BackBar(stringResource(R.string.change_email_title), onBack = viewModel::back, modifier = Modifier.fillMaxWidth(), backEnabled = !state.isSubmitting)
         EmailField(
             value = state.email,
             onValueChange = viewModel::onEmailChange,
@@ -84,13 +81,6 @@ internal fun ChangeEmailScreen(viewModel: ChangeEmailViewModel) {
             loading = state.isSubmitting,
             enabled = state.canSubmit,
             onClick = viewModel::submit,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        HarnessButton(
-            text = stringResource(R.string.auth_cancel),
-            variant = HarnessButtonVariant.Secondary,
-            enabled = !state.isSubmitting,
-            onClick = viewModel::cancel,
             modifier = Modifier.fillMaxWidth(),
         )
     }

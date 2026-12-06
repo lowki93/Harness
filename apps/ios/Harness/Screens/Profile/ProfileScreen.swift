@@ -10,9 +10,6 @@ struct ProfileScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .lg) {
-                BrandHeader()
-                ScreenTitle("Profile")
-
                 photoSection
 
                 fieldsSection
@@ -28,6 +25,7 @@ struct ProfileScreen: View {
             .padding(.lg)
         }
         .background(Color.background)
+        .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(viewModel.isSaving)
         .toolbarBackground(.hidden, for: .navigationBar)

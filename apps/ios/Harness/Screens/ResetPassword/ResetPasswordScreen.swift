@@ -9,8 +9,6 @@ struct ResetPasswordScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .lg) {
-                BrandHeader()
-
                 VStack(alignment: .leading, spacing: .xxs) {
                     ScreenTitle("Choose a new password")
                     // Same text whether or not the account exists (D6): the email is shown verbatim.

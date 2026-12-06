@@ -8,8 +8,6 @@ struct ForgotPasswordScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .lg) {
-                BrandHeader()
-
                 VStack(alignment: .leading, spacing: .xxs) {
                     ScreenTitle("Reset your password")
                     Text("Enter your email and we will send you a code.")
