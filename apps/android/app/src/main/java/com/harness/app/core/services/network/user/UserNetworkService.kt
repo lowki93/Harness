@@ -1,6 +1,7 @@
 package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.User
@@ -9,6 +10,7 @@ import com.harness.app.core.services.network.ApiClient
 import com.harness.app.core.services.network.ApiError
 import com.harness.app.core.services.network.toAuthError
 import kotlinx.serialization.SerializationException
+import java.time.format.DateTimeParseException
 import kotlinx.serialization.json.Json
 
 /** Throws [AuthError] only; a rejected token means the session is over (D56). */
@@ -28,6 +30,15 @@ internal interface UserNetworkService {
 
     /** Erases the user on the server; nothing local changes here. */
     suspend fun deleteUser(currentPassword: String)
+
+    /** The signed-in devices, this one first (the API's order). */
+    suspend fun devices(): List<Device>
+
+    /** Ends the session [id] on the server; that device lands on Log in at its next request. */
+    suspend fun logOutDevice(id: String)
+
+    /** Ends every session of the user except this one. */
+    suspend fun logOutOtherDevices()
 }
 
 internal class DefaultUserNetworkService(
@@ -54,6 +65,24 @@ internal class DefaultUserNetworkService(
 
     override suspend fun deleteUser(currentPassword: String) {
         send(UserEndpoint.DeleteUser(currentPassword))
+    }
+
+    override suspend fun devices(): List<Device> = try {
+        json.decodeFromString<SessionsApiModel>(send(UserEndpoint.Sessions).decodeToString()).sessions.map { it.toModel() }
+    } catch (error: SerializationException) {
+        throw AuthError.Unexpected
+    } catch (error: IllegalArgumentException) {
+        throw AuthError.Unexpected
+    } catch (error: DateTimeParseException) {
+        throw AuthError.Unexpected
+    }
+
+    override suspend fun logOutDevice(id: String) {
+        send(UserEndpoint.LogOutSession(id))
+    }
+
+    override suspend fun logOutOtherDevices() {
+        send(UserEndpoint.LogOutOtherSessions)
     }
 
     private suspend fun send(endpoint: UserEndpoint): ByteArray = try {

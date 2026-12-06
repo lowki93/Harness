@@ -73,4 +73,19 @@
     <string name="reset_password_message">Si un compte existe pour %1$s, nous avons envoyé un code à 6 chiffres</string>
     <string name="reset_password_submit">Réinitialiser le mot de passe</string>
     <string name="environment_picker_title">Environnement</string>
+
+    <string name="signed_in_devices">Appareils</string>
+    <string name="devices_title">Appareils</string>
+    <string name="devices_back">Retour</string>
+    <string name="devices_hint">Là où vous êtes connecté. Déconnectez tout appareil que vous ne reconnaissez pas.</string>
+    <string name="devices_this_device">Cet appareil</string>
+    <string name="devices_unknown">Appareil inconnu</string>
+    <string name="devices_dates_last_active">Connecté le %1$s · Dernière activité le %2$s</string>
+    <string name="devices_dates_active_today">Connecté le %1$s · Actif aujourd\'hui</string>
+    <string name="devices_log_out_description">Déconnecter %1$s</string>
+    <string name="devices_log_out_others">Se déconnecter de tous les autres appareils</string>
+    <string name="devices_log_out_others_title">Se déconnecter de tous les autres appareils ?</string>
+    <string name="devices_log_out_others_message">Vous resterez connecté sur cet appareil. Les autres devront se reconnecter.</string>
+    <string name="devices_log_out_others_done">Déconnecté de tous les autres appareils.</string>
+    <string name="devices_loading">Chargement des appareils</string>
 </resources>

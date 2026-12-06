@@ -2,6 +2,7 @@ package com.harness.app.mock.repository
 
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
+import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.SessionState
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * A session state the test drives through [states], a fixed refresh result, a one-shot sign-out reason and change status.
  * Every change action is recorded in [calls] and fails with [actionError] when set; [gate] keeps one in flight.
+ * [devices] answers the device list; the device log outs are recorded in [calls] and fail with [actionError].
  * A request sets the pending change and a confirm clears it, like the real repository.
  */
 internal class UserRepositoryMock(
@@ -25,6 +27,7 @@ internal class UserRepositoryMock(
     private var changeStatus: ChangeStatus? = null,
     override var pendingEmailChange: String? = null,
     var actionError: AuthError? = null,
+    var devices: List<Device> = emptyList(),
 ) : UserRepository {
     val states = MutableStateFlow(initial)
     var refreshCount = 0
@@ -41,6 +44,9 @@ internal class UserRepositoryMock(
         data object ResendEmailChange : Call
         data object CancelEmailChange : Call
         data class DeleteUser(val currentPassword: String) : Call
+        data object Devices : Call
+        data class LogOutDevice(val id: String) : Call
+        data object LogOutOtherDevices : Call
     }
 
     override suspend fun sessionStates(): StateFlow<SessionState?> = states
@@ -92,4 +98,23 @@ internal class UserRepositoryMock(
     }
 
     override suspend fun consumeChangeStatus(): ChangeStatus? = changeStatus.also { changeStatus = null }
+
+    override suspend fun devices(): List<Device> {
+        recordedCalls += Call.Devices
+        gate?.await()
+        actionError?.let { throw it }
+        return devices
+    }
+
+    override suspend fun logOutDevice(id: String) {
+        recordedCalls += Call.LogOutDevice(id)
+        gate?.await()
+        actionError?.let { throw it }
+    }
+
+    override suspend fun logOutOtherDevices() {
+        recordedCalls += Call.LogOutOtherDevices
+        gate?.await()
+        actionError?.let { throw it }
+    }
 }

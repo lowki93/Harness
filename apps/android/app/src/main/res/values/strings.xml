@@ -76,4 +76,19 @@
     <string name="reset_password_message">If an account exists for %1$s, we sent a 6-digit code</string>
     <string name="reset_password_submit">Reset password</string>
     <string name="environment_picker_title">Environment</string>
+
+    <string name="signed_in_devices">Devices</string>
+    <string name="devices_title">Devices</string>
+    <string name="devices_back">Back</string>
+    <string name="devices_hint">Where you\'re logged in. Log out any device you don\'t recognise.</string>
+    <string name="devices_this_device">This device</string>
+    <string name="devices_unknown">Unknown device</string>
+    <string name="devices_dates_last_active">Signed in %1$s · Last active %2$s</string>
+    <string name="devices_dates_active_today">Signed in %1$s · Active today</string>
+    <string name="devices_log_out_description">Log out %1$s</string>
+    <string name="devices_log_out_others">Log out of all other devices</string>
+    <string name="devices_log_out_others_title">Log out of all other devices?</string>
+    <string name="devices_log_out_others_message">You\'ll stay logged in on this device. The others will need to log in again.</string>
+    <string name="devices_log_out_others_done">Logged out of all other devices.</string>
+    <string name="devices_loading">Loading devices</string>
 </resources>
