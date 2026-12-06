@@ -893,6 +893,23 @@
         }
       }
     },
+    "devices.loggedOutDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logged out %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appareil déconnecté : %@."
+          }
+        }
+      }
+    },
     "devices.logOutDevice": {
       "extractionState": "manual",
       "localizations": {

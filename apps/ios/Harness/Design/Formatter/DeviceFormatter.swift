@@ -33,6 +33,11 @@ struct DeviceFormatter {
         String(format: localized("devices.logOutDevice"), locale: locale, name(of: device))
     }
 
+    /// "Logged out {device}." once a single log out succeeded.
+    func loggedOut(name: String) -> String {
+        String(format: localized("devices.loggedOutDevice"), locale: locale, name)
+    }
+
     /// One sentence for the whole row.
     func accessibilityLabel(of device: Device) -> String {
         [name(of: device), device.isCurrent ? localized("devices.thisDevice") : nil, signedIn(device), activity(device)]
