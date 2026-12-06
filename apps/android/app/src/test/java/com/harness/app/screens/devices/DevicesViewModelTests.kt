@@ -104,6 +104,30 @@ class DevicesViewModelTests {
             assertEquals(listOf(current, unknown), viewModel.state.value.devices)
             assertFalse(viewModel.state.value.isBusy)
             assertFalse(viewModel.state.value.didLogOutOthers)
+            assertEquals(LoggedOutDevice("Chrome on macOS"), viewModel.state.value.loggedOutDevice)
+        }
+
+        @Test
+        fun givenADeviceWithoutLabel_whenLoggingItOut_thenAnnouncesItWithANullLabel() = runTest {
+            val repository = UserRepositoryMock(devices = listOf(current, unknown))
+            val viewModel = DevicesViewModel(repository, navigator)
+            repository.devices = listOf(current)
+
+            viewModel.logOut("ses_unknown")
+
+            assertEquals(LoggedOutDevice(null), viewModel.state.value.loggedOutDevice)
+        }
+
+        @Test
+        fun givenAStatusShown_whenLoggingOutAgainAndItFails_thenTheStatusClears() = runTest {
+            val repository = UserRepositoryMock(devices = listOf(current, chrome, unknown))
+            val viewModel = DevicesViewModel(repository, navigator)
+            viewModel.logOut("ses_chrome")
+            repository.actionError = AuthError.Transport
+
+            viewModel.logOut("ses_unknown")
+
+            assertNull(viewModel.state.value.loggedOutDevice)
         }
 
         @Test
@@ -117,6 +141,7 @@ class DevicesViewModelTests {
 
                 assertEquals("$failure", failure, viewModel.state.value.error)
                 assertEquals("$failure", listOf(current, chrome), viewModel.state.value.devices)
+                assertNull("$failure", viewModel.state.value.loggedOutDevice)
                 assertFalse("$failure", viewModel.state.value.isBusy)
             }
         }
@@ -248,6 +273,18 @@ class DevicesViewModelTests {
             viewModel.logOut("ses_unknown")
 
             assertFalse(viewModel.state.value.didLogOutOthers)
+        }
+
+        @Test
+        fun givenADeviceStatusShown_whenLoggingOutOthers_thenTheDeviceStatusClears() = runTest {
+            val repository = UserRepositoryMock(devices = listOf(current, chrome, unknown))
+            val viewModel = DevicesViewModel(repository, navigator)
+            viewModel.logOut("ses_chrome")
+
+            viewModel.confirmLogOutOthers()
+
+            assertNull(viewModel.state.value.loggedOutDevice)
+            assertTrue(viewModel.state.value.didLogOutOthers)
         }
     }
 

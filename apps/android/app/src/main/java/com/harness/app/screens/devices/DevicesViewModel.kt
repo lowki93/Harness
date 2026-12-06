@@ -25,10 +25,14 @@ internal data class DevicesUiState(
     val error: AuthError? = null,
     val isConfirmingLogOutOthers: Boolean = false,
     val didLogOutOthers: Boolean = false,
+    /** The status line announced after one device's Log out; [LoggedOutDevice.name] is `null` for an unlabelled device. */
+    val loggedOutDevice: LoggedOutDevice? = null,
 ) {
     /** The danger button shows only when there is another device to log out (AC6). */
     val hasOtherDevices: Boolean get() = devices.any { !it.isCurrent }
 }
+
+internal data class LoggedOutDevice(val name: String?)
 
 internal class DevicesViewModel(
     private val repository: UserRepository,
@@ -46,7 +50,10 @@ internal class DevicesViewModel(
     }
 
     /** One device's Log out has no dialog (D6): send, then reload the list. */
-    fun logOut(id: String) = perform(announcesOthers = false) { repository.logOutDevice(id) }
+    fun logOut(id: String) {
+        val device = LoggedOutDevice(mutableState.value.devices.firstOrNull { it.id == id }?.label)
+        perform(announcesOthers = false, loggedOut = device) { repository.logOutDevice(id) }
+    }
 
     fun requestLogOutOthers() = mutableState.update { it.copy(isConfirmingLogOutOthers = true) }
 
@@ -59,9 +66,9 @@ internal class DevicesViewModel(
 
     fun back() = navigator.pop()
 
-    private fun perform(announcesOthers: Boolean, action: suspend () -> Unit) {
+    private fun perform(announcesOthers: Boolean, loggedOut: LoggedOutDevice? = null, action: suspend () -> Unit) {
         if (mutableState.value.isBusy) return
-        mutableState.update { it.copy(isBusy = true, error = null, didLogOutOthers = false) }
+        mutableState.update { it.copy(isBusy = true, error = null, didLogOutOthers = false, loggedOutDevice = null) }
         viewModelScope.launch {
             var succeeded = false
             val failure = try {
@@ -70,7 +77,14 @@ internal class DevicesViewModel(
             } catch (error: AuthError) {
                 error.shown()
             }
-            mutableState.update { it.copy(isBusy = false, error = failure, didLogOutOthers = announcesOthers && succeeded) }
+            mutableState.update {
+                it.copy(
+                    isBusy = false,
+                    error = failure,
+                    didLogOutOthers = announcesOthers && succeeded,
+                    loggedOutDevice = loggedOut.takeIf { succeeded },
+                )
+            }
         }
     }
 

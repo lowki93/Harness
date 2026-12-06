@@ -77,12 +77,13 @@
     <string name="signed_in_devices">Appareils</string>
     <string name="devices_title">Appareils</string>
     <string name="devices_back">Retour</string>
-    <string name="devices_hint">Là où vous êtes connecté. Déconnectez tout appareil que vous ne reconnaissez pas.</string>
+    <string name="devices_hint">Les appareils sur lesquels vous êtes connecté. Déconnectez ceux que vous ne reconnaissez pas.</string>
     <string name="devices_this_device">Cet appareil</string>
     <string name="devices_unknown">Appareil inconnu</string>
     <string name="devices_dates_last_active">Connecté le %1$s · Dernière activité le %2$s</string>
     <string name="devices_dates_active_today">Connecté le %1$s · Actif aujourd\'hui</string>
     <string name="devices_log_out_description">Déconnecter %1$s</string>
+    <string name="devices_log_out_done">Appareil déconnecté : %1$s.</string>
     <string name="devices_log_out_others">Se déconnecter de tous les autres appareils</string>
     <string name="devices_log_out_others_title">Se déconnecter de tous les autres appareils ?</string>
     <string name="devices_log_out_others_message">Vous resterez connecté sur cet appareil. Les autres devront se reconnecter.</string>
