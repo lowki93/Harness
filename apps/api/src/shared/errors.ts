@@ -10,6 +10,9 @@ export const ErrorCode = z.enum([
   "code_expired",
   "incorrect_password",
   "email_unchanged",
+  "username_taken",
+  "avatar_not_uploaded",
+  "storage_unavailable",
   "internal_error",
 ])
 

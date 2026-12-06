@@ -92,7 +92,16 @@ export const createAccountController = ({
           return result satisfies never
       }
     }
-    return context.json({ email: result.email }, 200)
+    const { profile } = result
+    return context.json(
+      {
+        email: result.email,
+        username: profile?.username ?? null,
+        fullName: profile?.fullName ?? null,
+        avatarUrl: null,
+      },
+      200,
+    )
   }
 
   const resendEmailChange: RouteHandler<typeof resendEmailChangeRoute, SessionEnv> = async (context) => {

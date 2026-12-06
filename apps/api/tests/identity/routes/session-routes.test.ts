@@ -169,7 +169,7 @@ describe("POST /v1/auth/log-out", () => {
     expect(response.status).toBe(204)
     const other = await app.request("/v1/users/me", { headers: { authorization: `Bearer ${second.token}` } })
     expect(other.status).toBe(200)
-    expect(CurrentUserResponse.parse(await other.json())).toEqual({ email: "ada@example.com" })
+    expect(CurrentUserResponse.parse(await other.json())).toEqual({ email: "ada@example.com", username: null, fullName: null, avatarUrl: null })
   })
 
   test("returns 401 unauthenticated without a session", async () => {
@@ -219,7 +219,7 @@ describe("sessions of two users", () => {
     expect((await me(app, userB.token)).status).toBe(401)
     const stillA = await me(app, userA.token)
     expect(stillA.status).toBe(200)
-    expect(CurrentUserResponse.parse(await stillA.json())).toEqual({ email: "ada@example.com" })
+    expect(CurrentUserResponse.parse(await stillA.json())).toEqual({ email: "ada@example.com", username: null, fullName: null, avatarUrl: null })
   })
 
   test("A's token ends A's session only, never B's", async () => {
@@ -231,7 +231,7 @@ describe("sessions of two users", () => {
 
     const stillB = await me(app, userB.token)
     expect(stillB.status).toBe(200)
-    expect(CurrentUserResponse.parse(await stillB.json())).toEqual({ email: "grace@example.com" })
+    expect(CurrentUserResponse.parse(await stillB.json())).toEqual({ email: "grace@example.com", username: null, fullName: null, avatarUrl: null })
   })
 
   test("returns 401 session_expired when logging out with an expired session", async () => {

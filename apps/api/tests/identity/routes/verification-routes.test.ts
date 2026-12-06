@@ -76,7 +76,7 @@ describe("POST /v1/auth/verify", () => {
     expect(cookie).toContain("Secure")
     const me = await app.request("/v1/users/me", { headers: { cookie: `harness_session=${body.token}` } })
     expect(me.status).toBe(200)
-    expect(CurrentUserResponse.parse(await me.json())).toEqual({ email: "ada@example.com" })
+    expect(CurrentUserResponse.parse(await me.json())).toEqual({ email: "ada@example.com", username: null, fullName: null, avatarUrl: null })
     expect((await logIn()).status).toBe(200)
   })
 

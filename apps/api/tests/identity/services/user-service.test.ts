@@ -191,14 +191,20 @@ describe("UserService.signUp racing another re-sign-up", () => {
 })
 
 describe("UserService.currentUser", () => {
-  test("returns the id and email of the authenticated session", async () => {
+  test("returns the stored profile of the authenticated session, empty for a new user", async () => {
     const { signUpAndVerify, userService, sessionService } = setup()
     const signedUp = await signUpAndVerify()
     const authenticated = await sessionService.authenticate(signedUp.token)
     if (!authenticated.ok) throw new Error("unexpected")
 
-    const user = userService.currentUser(authenticated.session)
+    const user = await userService.currentUser(authenticated.session)
 
-    expect(user).toEqual({ id: authenticated.session.userId, email: "ada@example.com" })
+    expect(user).toEqual({
+      id: authenticated.session.userId,
+      email: "ada@example.com",
+      username: null,
+      fullName: null,
+      avatarKey: null,
+    })
   })
 })

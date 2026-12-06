@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 import type { Kysely } from "kysely"
 
 import type { Database } from "../../shared/database"
-import type { UserWithPasswordHash } from "../domain/user"
+import type { UserProfile, UserWithPasswordHash } from "../domain/user"
 import type { UserRepository } from "../repositories/user-repository"
 
 const uniqueViolationCode = "23505"
@@ -21,6 +21,28 @@ const toUser = (row: {
   email: row.email,
   passwordHash: row.password_hash,
   verified: row.email_verified_at !== null,
+})
+
+const usernameConstraint = "users_username_key"
+
+// By constraint name, so a username race is never read as email_taken.
+const isUsernameViolation = (error: unknown) =>
+  isUniqueViolation(error) && typeof error === "object" && error !== null && "constraint" in error && error.constraint === usernameConstraint
+
+const profileColumns = ["id", "email", "username", "full_name", "avatar_key"] as const
+
+const toProfile = (row: {
+  id: string
+  email: string
+  username: string | null
+  full_name: string | null
+  avatar_key: string | null
+}): UserProfile => ({
+  id: row.id,
+  email: row.email,
+  username: row.username,
+  fullName: row.full_name,
+  avatarKey: row.avatar_key,
 })
 
 export const createUserDatabase = (database: Kysely<Database>): UserRepository => ({
@@ -89,6 +111,31 @@ export const createUserDatabase = (database: Kysely<Database>): UserRepository =
   deleteUnverifiedByEmail: async (email) => {
     // One statement; the foreign keys cascade to the sessions and the pending rows.
     await database.deleteFrom("users").where("email", "=", email).where("email_verified_at", "is", null).execute()
+  },
+
+  findProfile: async (id) => {
+    const row = await database.selectFrom("users").select(profileColumns).where("id", "=", id).executeTakeFirst()
+    return row === undefined ? undefined : toProfile(row)
+  },
+
+  updateProfile: async ({ id, username, fullName }) => {
+    try {
+      const row = await database
+        .updateTable("users")
+        .set({ username, full_name: fullName })
+        .where("id", "=", id)
+        .returning(profileColumns)
+        .executeTakeFirst()
+      return row === undefined ? undefined : toProfile(row)
+    } catch (error) {
+      if (isUsernameViolation(error)) return "username_taken"
+      throw error
+    }
+  },
+
+  setAvatarKey: async ({ id, avatarKey }) => {
+    const result = await database.updateTable("users").set({ avatar_key: avatarKey }).where("id", "=", id).executeTakeFirst()
+    return result.numUpdatedRows > 0n
   },
 
   deleteById: async (id) => {

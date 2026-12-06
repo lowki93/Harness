@@ -46,11 +46,15 @@ export const apiErrorMessage = (error: unknown, context: AuthContext) => {
       return "Incorrect password"
     case "email_unchanged":
       return "This is already your email"
+    case "username_taken":
+      return "That username's taken"
     case "too_many_attempts":
       return "Too many attempts, try again later"
     case "invalid_input":
       return invalidInputMessage(context)
     case "session_expired":
+    case "avatar_not_uploaded":
+    case "storage_unavailable":
     case "internal_error":
     case undefined:
       return genericMessage

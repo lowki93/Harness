@@ -33,6 +33,9 @@ describe("apiErrorMessage", () => {
     ["incorrect_password", "Incorrect password"],
     ["email_unchanged", "This is already your email"],
     ["internal_error", "Something went wrong, try again later"],
+    ["username_taken", "That username's taken"],
+    ["avatar_not_uploaded", "Something went wrong, try again later"],
+    ["storage_unavailable", "Something went wrong, try again later"],
   ] as const)("%s reads %s in both contexts", (code, message) => {
     const error = new HttpError(400, code)
 

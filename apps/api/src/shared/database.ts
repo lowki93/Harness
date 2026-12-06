@@ -10,6 +10,10 @@ interface UsersTable {
   created_at: Generated<Date>
   // Null until the email address is confirmed by code.
   email_verified_at: Generated<Date | null>
+  // Profile fields (ADR 0029): null until the user sets them. The username is stored lower-case.
+  username: Generated<string | null>
+  full_name: Generated<string | null>
+  avatar_key: Generated<string | null>
 }
 
 interface UserSessionsTable {

@@ -29,9 +29,10 @@ import {
   verifyRoute,
 } from "./routes/auth-routes"
 import { listSessionsRoute, revokeOtherSessionsRoute, revokeSessionRoute } from "./routes/session-routes"
-import { meRoute } from "./routes/user-routes"
+import { meRoute, updateProfileRoute } from "./routes/user-routes"
 import { createAccountService } from "./services/account-service"
 import { createPasswordResetService } from "./services/password-reset-service"
+import { createProfileService } from "./services/profile-service"
 import { createSessionService } from "./services/session-service"
 import { createVerificationSendThrottle } from "./services/throttle"
 import { createVerificationService } from "./services/verification-service"
@@ -89,7 +90,8 @@ export const registerIdentity = (
     now,
   })
   const authController = createAuthController({ userService, sessionService, verification, passwordReset, cookieSecure, clientAddress })
-  const userController = createUserController(userService)
+  const profileService = createProfileService({ users: userRepository })
+  const userController = createUserController({ userService, profileService })
   const sessionController = createSessionController(sessionService, cookieSecure)
   const accountService = createAccountService({
     users: userRepository,
@@ -124,6 +126,7 @@ export const registerIdentity = (
   app.openapi(passwordResetRoute, authController.requestPasswordReset)
   app.openapi(confirmPasswordResetRoute, authController.confirmPasswordReset)
   app.openapi(meRoute, userController.me)
+  app.openapi(updateProfileRoute, userController.updateProfile)
   app.openapi(listSessionsRoute, sessionController.list)
   app.openapi(revokeSessionRoute, sessionController.revoke)
   app.openapi(revokeOtherSessionsRoute, sessionController.revokeOthers)

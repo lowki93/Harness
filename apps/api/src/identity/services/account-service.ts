@@ -175,7 +175,9 @@ export const createAccountService = ({
       }
       void mailer.send(emailChangedEmail({ to: session.email, changedAt: now() }))
       logInfo("account_email_changed", { user_id: session.userId })
-      return { ok: true, email: updated.email } as const
+      // The route answers with the whole profile, like GET /v1/users/me.
+      const profile = await users.findProfile(session.userId)
+      return { ok: true, email: updated.email, profile } as const
     },
 
     // Replaces the code in place, keeping the address; no pending change answers code_expired (D30).
