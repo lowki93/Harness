@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Spinner } from "../control/Spinner"
 
 interface AvatarProps {
-  // card: 56 px (ProfileCard); page: 72 px (Profile page).
+  // card: 56 px (ProfileCard); page: 88 px (Profile page).
   readonly size: "card" | "page"
   readonly url: string | null
   readonly initials: string

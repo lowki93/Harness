@@ -66,7 +66,7 @@ internal fun HarnessButton(
             ),
             interactionSource = interaction,
         ) { content() }
-        HarnessButtonVariant.DangerLink -> TextButton(
+        HarnessButtonVariant.AccentLink, HarnessButtonVariant.DangerLink -> TextButton(
             onClick = onClick,
             modifier = ringed,
             enabled = isEnabled,

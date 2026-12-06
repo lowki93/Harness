@@ -73,15 +73,13 @@ private extension ProfileScreen {
                 HStack(spacing: .md) {
                     PhotosPicker(selection: $pickedPhoto, matching: .images) {
                         Text("Change photo")
-                            .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.secondary)
+                    .buttonStyle(.accentLink)
                     .disabled(viewModel.isPhotoBusy)
 
                     if viewModel.canRemovePhoto {
                         Button(action: viewModel.askToRemovePhoto) {
                             Text("Remove photo")
-                                .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.dangerLink)
                     }

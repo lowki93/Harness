@@ -102,7 +102,7 @@ const ProfilePhoto = ({ saved }: { readonly saved: Profile }) => {
         />
         <div className="profile-photo-actions">
           <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label="Choose photo" onChange={pick} />
-          <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+          <Button variant="accent-link" disabled={busy} onClick={() => input.current?.click()}>
             Change photo
           </Button>
           {saved.avatarUrl !== null ? (

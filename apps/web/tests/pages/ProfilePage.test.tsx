@@ -394,6 +394,13 @@ describe("ProfilePage", () => {
       expect(screen.getByRole("button", { name: "Remove photo" })).toHaveAttribute("data-variant", "danger-link")
     })
 
+    test("renders Change photo as the accent link variant", async () => {
+      stubApi(withPhoto)
+      await openPage()
+
+      expect(screen.getByRole("button", { name: "Change photo" })).toHaveAttribute("data-variant", "accent-link")
+    })
+
     test("asks Remove photo? and shows the initials after confirming", async () => {
       const fetch = stubApi(withPhoto)
       await openPage()

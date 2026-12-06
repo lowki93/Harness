@@ -195,7 +195,7 @@ private fun PhotoActions(state: ProfileUiState, onChange: () -> Unit, onRemove: 
         HarnessButton(
             text = stringResource(R.string.profile_change_photo),
             onClick = onChange,
-            variant = HarnessButtonVariant.Secondary,
+            variant = HarnessButtonVariant.AccentLink,
             enabled = !state.isPhotoBusy,
             modifier = Modifier.fillMaxWidth(),
         )
