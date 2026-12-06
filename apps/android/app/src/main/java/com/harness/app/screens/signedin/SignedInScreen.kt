@@ -22,7 +22,7 @@ import com.harness.app.R
 import com.harness.app.design.components.brand.BrandHeader
 import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.style.button.HarnessButtonVariant
-import com.harness.app.design.components.content.InfoCard
+import com.harness.app.design.components.content.ProfileCard
 import com.harness.app.design.formatter.AuthErrorFormatter
 import com.harness.app.design.formatter.stringResource
 import com.harness.app.design.tokens.Spacing
@@ -38,7 +38,7 @@ internal fun SignedInScreen(viewModel: SignedInViewModel) {
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(Spacing.Lg),
     ) {
         BrandHeader()
-        InfoCard(label = stringResource(R.string.auth_signed_in_as), value = state.email, modifier = Modifier.fillMaxWidth())
+        ProfileCard(profile = state.profile, modifier = Modifier.fillMaxWidth())
         // Polite live region: TalkBack announces "Password changed" / "Email changed" when it appears (D17, AC17).
         state.status?.let { status ->
             Text(
@@ -49,6 +49,12 @@ internal fun SignedInScreen(viewModel: SignedInViewModel) {
             )
         }
         Spacer(Modifier.weight(1f))
+        HarnessButton(
+            text = stringResource(R.string.signed_in_edit_profile),
+            onClick = viewModel::editProfile,
+            variant = HarnessButtonVariant.Secondary,
+            modifier = Modifier.fillMaxWidth(),
+        )
         HarnessButton(
             text = stringResource(R.string.signed_in_change_email),
             onClick = viewModel::changeEmail,

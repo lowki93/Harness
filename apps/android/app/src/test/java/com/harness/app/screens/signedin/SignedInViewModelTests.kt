@@ -1,7 +1,9 @@
 package com.harness.app.screens.signedin
 
 import com.harness.app.app.main.AppRoute
+import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
+import com.harness.app.core.model.Profile
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.User
 import com.harness.app.mock.app.NavigatorMock
@@ -96,6 +98,78 @@ class SignedInViewModelTests {
         }
     }
 
+    class EditProfileNavigation {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val navigator = NavigatorMock<AppRoute>()
+
+        @Test
+        fun givenEditProfile_thenPushesTheProfileRoute() {
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), navigator)
+
+            viewModel.editProfile()
+
+            assertEquals(listOf(AppRoute.Profile), navigator.pushes)
+        }
+
+        @Test
+        fun givenAShownStatus_whenOpeningTheProfile_thenTheStatusGoesAway() = runTest {
+            val users = UserRepositoryMock(changeStatus = ChangeStatus.PasswordChanged)
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, navigator)
+            viewModel.onShown()
+
+            viewModel.editProfile()
+
+            assertNull(viewModel.state.value.status)
+        }
+    }
+
+    class ProfileCard {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+
+        @Test
+        fun givenSignedInUser_whenCreated_thenTheCardShowsTheEmailAlone() {
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), NavigatorMock())
+
+            assertEquals(Profile("ada@example.com"), viewModel.state.value.profile)
+        }
+
+        @Test
+        fun givenAProfile_whenTheScreenIsShown_thenTheCardShowsIt() = runTest {
+            val saved = Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/a.jpg")
+            val users = UserRepositoryMock(profile = saved)
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+
+            viewModel.onShown()
+
+            assertEquals(saved, viewModel.state.value.profile)
+        }
+
+        @Test
+        fun givenTheProfileChangedOnAnotherClient_whenTheScreenIsShownAgain_thenTheCardReflectsIt() = runTest {
+            val users = UserRepositoryMock(profile = Profile("ada@example.com", "ada", null, null))
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            viewModel.onShown()
+
+            users.profile = Profile("ada@example.com", "ada", "Ada Lovelace", null)
+            viewModel.onShown()
+
+            assertEquals("Ada Lovelace", viewModel.state.value.profile.fullName)
+            assertEquals(2, users.calls.count { it == UserRepositoryMock.Call.ReadProfile })
+        }
+
+        @Test
+        fun givenTheReadFails_whenTheScreenIsShown_thenTheCardKeepsWhatItHad() = runTest {
+            val users = UserRepositoryMock(profileError = AuthError.Transport)
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+
+            viewModel.onShown()
+
+            assertEquals(Profile("ada@example.com"), viewModel.state.value.profile)
+        }
+    }
+
     class DeleteUserNavigation {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()
@@ -182,6 +256,17 @@ class SignedInViewModelTests {
             users.states.value = SessionState.SignedIn(User("new@example.com"))
 
             assertEquals("new@example.com", viewModel.state.value.email)
+        }
+
+        @Test
+        fun givenALoadedProfile_whenTheEmailChanges_thenKeepsTheProfileFieldsWithTheNewEmail() = runTest {
+            val users = UserRepositoryMock(SessionState.SignedIn(User("ada@example.com")), profile = Profile("ada@example.com", "ada", "Ada", null))
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            viewModel.onShown()
+
+            users.states.value = SessionState.SignedIn(User("new@example.com"))
+
+            assertEquals(Profile("new@example.com", "ada", "Ada", null), viewModel.state.value.profile)
         }
 
         @Test

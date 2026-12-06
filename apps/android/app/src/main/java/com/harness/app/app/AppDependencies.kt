@@ -35,6 +35,7 @@ import com.harness.app.screens.environment.EnvironmentPickerViewModel
 import com.harness.app.screens.forgotpassword.ForgotPasswordViewModel
 import com.harness.app.screens.login.LogInViewModel
 import com.harness.app.screens.resetpassword.ResetPasswordViewModel
+import com.harness.app.screens.profile.ProfileViewModel
 import com.harness.app.screens.signedin.SignedInViewModel
 import com.harness.app.screens.signup.SignUpViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -107,6 +108,9 @@ internal class AppDependencies(context: Context) {
 
     fun makeSignedInViewModel(user: User, navigator: Navigator<AppRoute>): SignedInViewModel =
         SignedInViewModel(user, makeAuthRepository(), makeUserRepository(), navigator)
+
+    fun makeProfileViewModel(navigator: Navigator<AppRoute>): ProfileViewModel =
+        ProfileViewModel(makeUserRepository(), navigator)
 
     fun makeChangePasswordViewModel(navigator: Navigator<AppRoute>): ChangePasswordViewModel =
         ChangePasswordViewModel(makeUserRepository(), navigator)

@@ -16,7 +16,7 @@ class AuthErrorFormatterTests {
 
     private companion object {
         /** Every `AuthError` case: a new one must be added to both context maps. */
-        const val ALL_AUTH_ERRORS = 12
+        const val ALL_AUTH_ERRORS = 13
     }
 
     class LogIn {
@@ -35,6 +35,7 @@ class AuthErrorFormatterTests {
                 AuthError.CodeExpired to R.string.auth_error_unexpected,
                 AuthError.IncorrectPassword to R.string.auth_error_unexpected,
                 AuthError.EmailUnchanged to R.string.auth_error_unexpected,
+                AuthError.UsernameTaken to R.string.auth_error_unexpected,
             )
             assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
@@ -67,6 +68,7 @@ class AuthErrorFormatterTests {
                 AuthError.CodeExpired to R.string.auth_error_unexpected,
                 AuthError.IncorrectPassword to R.string.auth_error_unexpected,
                 AuthError.EmailUnchanged to R.string.auth_error_unexpected,
+                AuthError.UsernameTaken to R.string.auth_error_unexpected,
             )
             assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
@@ -99,6 +101,7 @@ class AuthErrorFormatterTests {
                 AuthError.Unexpected to R.string.auth_error_unexpected,
                 AuthError.IncorrectPassword to R.string.auth_error_unexpected,
                 AuthError.EmailUnchanged to R.string.auth_error_unexpected,
+                AuthError.UsernameTaken to R.string.auth_error_unexpected,
             )
             assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
@@ -139,6 +142,7 @@ class AuthErrorFormatterTests {
                 AuthError.Transport to R.string.auth_error_unexpected,
                 AuthError.Unexpected to R.string.auth_error_unexpected,
                 AuthError.EmailUnchanged to R.string.auth_error_unexpected,
+                AuthError.UsernameTaken to R.string.auth_error_unexpected,
             )
             assertEquals(ALL_AUTH_ERRORS, expectations.size)
             for ((error, id) in expectations) {
@@ -184,6 +188,39 @@ class AuthErrorFormatterTests {
         }
     }
 
+    class Profile {
+        @Test
+        fun givenEachAuthError_whenFormattingForProfile_thenUsesItsString() {
+            val expectations = mapOf(
+                AuthError.UsernameTaken to R.string.auth_error_username_taken,
+                AuthError.TooManyAttempts to R.string.auth_error_too_many_attempts,
+                AuthError.InvalidInput to R.string.auth_error_unexpected,
+                AuthError.Transport to R.string.auth_error_unexpected,
+                AuthError.Unexpected to R.string.auth_error_unexpected,
+                AuthError.IncorrectPassword to R.string.auth_error_unexpected,
+            )
+            for ((error, id) in expectations) {
+                assertEquals("$error", StringMessage(id), AuthErrorFormatter.message(error, Context.Profile))
+            }
+        }
+
+        @Test
+        fun givenTheProfileStrings_thenBothLanguagesDefineThem() {
+            val names = listOf(
+                "auth_error_username_taken", "auth_error_invalid_username", "auth_error_invalid_full_name",
+                "signed_in_edit_profile", "profile_title", "profile_back", "profile_username", "profile_username_hint",
+                "profile_full_name", "profile_full_name_hint", "profile_save", "profile_avatar_description",
+                "profile_card_username",
+            )
+            for (folder in listOf("values", "values-fr")) {
+                val xml = java.io.File("src/main/res/$folder/strings.xml").readText()
+                for (name in names) {
+                    assertTrue("$folder is missing $name", xml.contains("name=\"$name\""))
+                }
+            }
+        }
+    }
+
     class ChangeStatuses {
         @Test
         fun givenEachChangeStatus_whenFormatting_thenUsesItsString() {
@@ -218,6 +255,8 @@ class AuthErrorFormatterTests {
                 CredentialsError.InvalidEmail to StringMessage(R.string.auth_error_invalid_email),
                 CredentialsError.InvalidPassword to StringMessage(R.string.auth_error_invalid_password, listOf(8, 128)),
                 CredentialsError.PasswordsDiffer to StringMessage(R.string.auth_error_passwords_differ),
+                CredentialsError.InvalidUsername to StringMessage(R.string.auth_error_invalid_username, listOf(3, 20)),
+                CredentialsError.InvalidFullName to StringMessage(R.string.auth_error_invalid_full_name, listOf(50)),
             )
             for ((error, message) in expectations) {
                 assertEquals("$error", message, AuthErrorFormatter.message(error))

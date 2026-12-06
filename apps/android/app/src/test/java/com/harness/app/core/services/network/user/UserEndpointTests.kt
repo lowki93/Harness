@@ -1,10 +1,13 @@
 package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.Email
+import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.Username
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.HttpMethod
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -29,6 +32,31 @@ class UserEndpointTests {
             assertEquals(HttpMethod.GET, endpoint.method)
             assertNull(endpoint.body)
             assertTrue(endpoint.requiresAuthentication)
+        }
+    }
+
+    class UpdateProfile {
+        @Test
+        fun givenBothFields_thenPutsThemAuthenticated() {
+            val endpoint = UserEndpoint.UpdateProfile(Username.parse("Kevin_B"), FullName.parse("Kevin B"))
+
+            assertEquals("/v1/users/me/profile", endpoint.path)
+            assertEquals(HttpMethod.PUT, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals(
+                JsonObject(mapOf("username" to JsonPrimitive("kevin_b"), "fullName" to JsonPrimitive("Kevin B"))),
+                endpoint.jsonBody(),
+            )
+        }
+
+        @Test
+        fun givenClearedFields_thenSendsExplicitNulls() {
+            val endpoint = UserEndpoint.UpdateProfile(username = null, fullName = null)
+
+            assertEquals(
+                JsonObject(mapOf("username" to JsonNull, "fullName" to JsonNull)),
+                endpoint.jsonBody(),
+            )
         }
     }
 

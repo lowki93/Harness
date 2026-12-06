@@ -19,6 +19,9 @@ internal sealed class AuthError : Exception() {
     /** The current password typed to confirm a change is wrong (shown under that field). */
     data object IncorrectPassword : AuthError()
 
+    /** The username is held by someone else or reserved; the API answers both the same way (D11, AC4). */
+    data object UsernameTaken : AuthError()
+
     /** The new email is the one the account already has (shown under the email field). */
     data object EmailUnchanged : AuthError()
 
