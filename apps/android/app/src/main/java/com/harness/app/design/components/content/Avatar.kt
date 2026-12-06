@@ -22,10 +22,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.harness.app.R
 import com.harness.app.design.tokens.Opacity
@@ -34,8 +32,8 @@ import com.harness.app.design.tokens.Stroke
 
 /** Avatar sizes of docs/design/README.md: 56 in the ProfileCard, 88 on the native Profile screen. */
 internal object AvatarSize {
-    val Card: Dp = 56.dp
-    val Profile: Dp = Size.Xxxl
+    val Card: Dp = Size.Xxxl
+    val Profile: Dp = Size.Xxxxxl
 }
 
 /**
@@ -79,7 +77,7 @@ internal fun Avatar(initials: String, imageUrl: String?, size: Dp, modifier: Mod
                 Text(
                     text = initials,
                     color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = (size.value * INITIALS_RATIO).sp, fontWeight = FontWeight.SemiBold),
+                    style = if (size >= AvatarSize.Profile) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
                 )
             }
         }
@@ -93,5 +91,3 @@ internal fun Avatar(initials: String, imageUrl: String?, size: Dp, modifier: Mod
         }
     }
 }
-
-private const val INITIALS_RATIO = 0.36f
