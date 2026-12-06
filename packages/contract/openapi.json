@@ -4,6 +4,20 @@
     "title": "Harness API",
     "version": "0.0.0"
   },
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Liveness and database reachability"
+    },
+    {
+      "name": "Auth",
+      "description": "Sign up, log in and log out, email verification and password reset"
+    },
+    {
+      "name": "Account",
+      "description": "The signed-in user: profile, password, email and account deletion"
+    }
+  ],
   "components": {
     "securitySchemes": {
       "bearerAuth": {
@@ -309,6 +323,9 @@
   "paths": {
     "/health": {
       "get": {
+        "tags": [
+          "Health"
+        ],
         "responses": {
           "200": {
             "description": "The API and its database are up",
@@ -335,6 +352,9 @@
     },
     "/v1/auth/sign-up": {
       "post": {
+        "tags": [
+          "Auth"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -391,6 +411,9 @@
     },
     "/v1/auth/log-in": {
       "post": {
+        "tags": [
+          "Auth"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -457,6 +480,9 @@
     },
     "/v1/auth/verify": {
       "post": {
+        "tags": [
+          "Auth"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -503,6 +529,9 @@
     },
     "/v1/auth/verification/resend": {
       "post": {
+        "tags": [
+          "Auth"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -552,6 +581,9 @@
     },
     "/v1/auth/log-out": {
       "post": {
+        "tags": [
+          "Auth"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -579,6 +611,9 @@
     },
     "/v1/auth/password-reset": {
       "post": {
+        "tags": [
+          "Auth"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -625,6 +660,9 @@
     },
     "/v1/auth/password-reset/confirm": {
       "post": {
+        "tags": [
+          "Auth"
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -671,6 +709,9 @@
     },
     "/v1/users/me": {
       "get": {
+        "tags": [
+          "Account"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -705,6 +746,9 @@
     },
     "/v1/users/me/password": {
       "post": {
+        "tags": [
+          "Account"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -772,6 +816,9 @@
     },
     "/v1/users/me/delete": {
       "post": {
+        "tags": [
+          "Account"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -839,6 +886,9 @@
     },
     "/v1/users/me/email": {
       "post": {
+        "tags": [
+          "Account"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -916,6 +966,9 @@
     },
     "/v1/users/me/email/verify": {
       "post": {
+        "tags": [
+          "Account"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -980,6 +1033,9 @@
     },
     "/v1/users/me/email/resend": {
       "post": {
+        "tags": [
+          "Account"
+        ],
         "security": [
           {
             "bearerAuth": []

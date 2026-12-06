@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi"
 
 import { errorContent } from "../../shared/errors"
+import { AuthTag } from "../../shared/openapi-tags"
 import { normaliseEmail } from "../domain/email"
 
 export const SessionResponse = z
@@ -57,6 +58,7 @@ export const sessionSecurity = [{ bearerAuth: [] }, { cookieAuth: [] }]
 
 export const signUpRoute = createRoute({
   method: "post",
+  tags: [AuthTag],
   path: "/v1/auth/sign-up",
   request: { body: { required: true, content: { "application/json": { schema: SignUpRequest } } } },
   responses: {
@@ -72,6 +74,7 @@ export const signUpRoute = createRoute({
 
 export const logInRoute = createRoute({
   method: "post",
+  tags: [AuthTag],
   path: "/v1/auth/log-in",
   request: { body: { required: true, content: { "application/json": { schema: LogInRequest } } } },
   responses: {
@@ -91,6 +94,7 @@ export const logInRoute = createRoute({
 
 export const logOutRoute = createRoute({
   method: "post",
+  tags: [AuthTag],
   path: "/v1/auth/log-out",
   security: sessionSecurity,
   responses: {
@@ -101,6 +105,7 @@ export const logOutRoute = createRoute({
 
 export const verifyRoute = createRoute({
   method: "post",
+  tags: [AuthTag],
   path: "/v1/auth/verify",
   request: { body: { required: true, content: { "application/json": { schema: VerifyRequest } } } },
   responses: {
@@ -115,6 +120,7 @@ export const verifyRoute = createRoute({
 
 export const resendVerificationRoute = createRoute({
   method: "post",
+  tags: [AuthTag],
   path: "/v1/auth/verification/resend",
   request: { body: { required: true, content: { "application/json": { schema: ResendVerificationRequest } } } },
   responses: {
@@ -127,6 +133,7 @@ export const resendVerificationRoute = createRoute({
 
 export const passwordResetRoute = createRoute({
   method: "post",
+  tags: [AuthTag],
   path: "/v1/auth/password-reset",
   request: { body: { required: true, content: { "application/json": { schema: PasswordResetRequest } } } },
   responses: {
@@ -141,6 +148,7 @@ export const passwordResetRoute = createRoute({
 
 export const confirmPasswordResetRoute = createRoute({
   method: "post",
+  tags: [AuthTag],
   path: "/v1/auth/password-reset/confirm",
   request: { body: { required: true, content: { "application/json": { schema: PasswordResetConfirmRequest } } } },
   responses: {

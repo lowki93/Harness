@@ -1,5 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi"
 
+import { HealthTag } from "./shared/openapi-tags"
+
 export const HealthResponse = z
   .object({ status: z.literal("ok"), database: z.literal("ok") })
   .openapi("HealthResponse")
@@ -10,6 +12,7 @@ export const HealthDegradedResponse = z
 
 export const healthRoute = createRoute({
   method: "get",
+  tags: [HealthTag],
   path: "/health",
   responses: {
     200: {

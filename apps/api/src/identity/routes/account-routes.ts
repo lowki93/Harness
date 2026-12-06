@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi"
 
 import { errorContent } from "../../shared/errors"
+import { AccountTag } from "../../shared/openapi-tags"
 import { normaliseEmail } from "../domain/email"
 import { sessionSecurity } from "./auth-routes"
 import { CurrentUserResponse } from "./user-routes"
@@ -15,6 +16,7 @@ export const ChangePasswordRequest = z
 
 export const changePasswordRoute = createRoute({
   method: "post",
+  tags: [AccountTag],
   path: "/v1/users/me/password",
   security: sessionSecurity,
   request: { body: { required: true, content: { "application/json": { schema: ChangePasswordRequest } } } },
@@ -33,6 +35,7 @@ export const DeleteUserRequest = z
 
 export const deleteUserRoute = createRoute({
   method: "post",
+  tags: [AccountTag],
   path: "/v1/users/me/delete",
   security: sessionSecurity,
   request: { body: { required: true, content: { "application/json": { schema: DeleteUserRequest } } } },
@@ -59,6 +62,7 @@ export const ConfirmEmailChangeRequest = z
 
 export const changeEmailRoute = createRoute({
   method: "post",
+  tags: [AccountTag],
   path: "/v1/users/me/email",
   security: sessionSecurity,
   request: { body: { required: true, content: { "application/json": { schema: ChangeEmailRequest } } } },
@@ -74,6 +78,7 @@ export const changeEmailRoute = createRoute({
 
 export const confirmEmailChangeRoute = createRoute({
   method: "post",
+  tags: [AccountTag],
   path: "/v1/users/me/email/verify",
   security: sessionSecurity,
   request: { body: { required: true, content: { "application/json": { schema: ConfirmEmailChangeRequest } } } },
@@ -90,6 +95,7 @@ export const confirmEmailChangeRoute = createRoute({
 
 export const resendEmailChangeRoute = createRoute({
   method: "post",
+  tags: [AccountTag],
   path: "/v1/users/me/email/resend",
   security: sessionSecurity,
   responses: {

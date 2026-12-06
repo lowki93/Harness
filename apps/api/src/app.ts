@@ -14,6 +14,7 @@ import type { UserRepository } from "./identity/repositories/user-repository"
 import type { ClientAddress } from "./shared/client-address"
 import { logError } from "./shared/log"
 import type { Mailer } from "./shared/mailer"
+import { openApiTags } from "./shared/openapi-tags"
 
 // Who may read /docs and /openapi.json: everyone in development, the password holder on deployments, nobody without a password.
 export type DocsAccess =
@@ -38,7 +39,11 @@ export interface AppDependencies {
   readonly docsAccess?: DocsAccess
 }
 
-export const openApiInfo = { openapi: "3.1.0", info: { title: "Harness API", version: "0.0.0" } } as const
+export const openApiInfo = {
+  openapi: "3.1.0",
+  info: { title: "Harness API", version: "0.0.0" },
+  tags: openApiTags,
+} as const
 
 export const createApp = ({
   checkDatabase,
