@@ -20,8 +20,7 @@ actor UserRepositoryMock: UserRepository {
         case devices
         case logOutDevice(id: String)
         case logOutOtherDevices
-        case requestAvatarUpload(contentLength: Int)
-        case confirmAvatar(key: String)
+        case uploadAvatar(jpeg: Data)
         case removeAvatar
     }
 
@@ -33,8 +32,8 @@ actor UserRepositoryMock: UserRepository {
     private let profileResult: Result<Profile, AuthError>
     private let updateProfileResult: Result<Profile, AuthError>
     private let changeResult: Result<Void, AuthError>
-    private let avatarUploadResult: Result<AvatarUpload, AuthError>
-    private let confirmAvatarResult: Result<Profile, AuthError>
+    /// Answers `uploadAvatar` in order, the last one again and again.
+    private var uploadAvatarResults: [Result<Profile, AuthError>]
     private let removeAvatarResult: Result<Void, AuthError>
     private let confirmResult: Result<Void, AuthError>?
     private let pendingEmail: String?
@@ -54,8 +53,7 @@ actor UserRepositoryMock: UserRepository {
         profileResult: Result<Profile, AuthError> = .success(.fixture()),
         updateProfileResult: Result<Profile, AuthError> = .success(.fixture()),
         changeResult: Result<Void, AuthError> = .success(()),
-        avatarUploadResult: Result<AvatarUpload, AuthError> = .success(AvatarUpload(uploadURL: URL(string: "https://r2.example.com/avatars/u1/a.jpg")!, key: "avatars/u1/a.jpg")),
-        confirmAvatarResult: Result<Profile, AuthError> = .success(.fixture(avatarURL: URL(string: "https://cdn.example.com/avatars/u1/a.jpg"))),
+        uploadAvatarResults: [Result<Profile, AuthError>] = [.success(.fixture(avatarURL: URL(string: "https://cdn.example.com/avatars/u1/a.jpg")))],
         removeAvatarResult: Result<Void, AuthError> = .success(()),
         confirmResult: Result<Void, AuthError>? = nil,
         pendingEmail: String? = nil,
@@ -70,8 +68,7 @@ actor UserRepositoryMock: UserRepository {
         self.profileResult = profileResult
         self.updateProfileResult = updateProfileResult
         self.changeResult = changeResult
-        self.avatarUploadResult = avatarUploadResult
-        self.confirmAvatarResult = confirmAvatarResult
+        self.uploadAvatarResults = uploadAvatarResults
         self.removeAvatarResult = removeAvatarResult
         self.confirmResult = confirmResult
         self.pendingEmail = pendingEmail
@@ -172,14 +169,11 @@ extension UserRepositoryMock {
         try await answerChange()
     }
 
-    func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload {
-        calls.append(.requestAvatarUpload(contentLength: contentLength))
-        return try avatarUploadResult.get()
-    }
-
-    func confirmAvatar(key: String) async throws(AuthError) -> Profile {
-        calls.append(.confirmAvatar(key: key))
-        return try confirmAvatarResult.get()
+    func uploadAvatar(jpeg: Data) async throws(AuthError) -> Profile {
+        calls.append(.uploadAvatar(jpeg: jpeg))
+        await holdIfNeeded()
+        let result = uploadAvatarResults.count > 1 ? uploadAvatarResults.removeFirst() : uploadAvatarResults[0]
+        return try result.get()
     }
 
     func removeAvatar() async throws(AuthError) {
@@ -195,13 +189,17 @@ extension UserRepositoryMock {
 }
 
 private extension UserRepositoryMock {
-    func answerChange(_ override: Result<Void, AuthError>? = nil) async throws(AuthError) {
+    func holdIfNeeded() async {
         if holdsChanges {
             await withCheckedContinuation { continuation in
                 heldContinuation = continuation
                 startedContinuation.yield()
             }
         }
+    }
+
+    func answerChange(_ override: Result<Void, AuthError>? = nil) async throws(AuthError) {
+        await holdIfNeeded()
         try (override ?? changeResult).get()
     }
 }

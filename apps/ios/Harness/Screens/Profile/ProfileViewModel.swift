@@ -66,18 +66,15 @@ final class ProfileViewModel {
 
     @ObservationIgnored private let repository: any UserRepository
     @ObservationIgnored private let imageProcessor: any AvatarImageProcessor
-    @ObservationIgnored private let uploadService: any AvatarUploadService
     @ObservationIgnored private let router: any RouterModel
 
     init(
         repository: any UserRepository,
         imageProcessor: any AvatarImageProcessor,
-        uploadService: any AvatarUploadService,
         router: any RouterModel
     ) {
         self.repository = repository
         self.imageProcessor = imageProcessor
-        self.uploadService = uploadService
         self.router = router
     }
 
@@ -187,14 +184,12 @@ private extension ProfileViewModel {
         Self.trimmed(fullName).isEmpty || FullName(fullName) != nil ? nil : .invalidFullName
     }
 
-    /// Presign, PUT without the token, confirm. The avatar switches only once the confirm succeeds (D13).
+    /// The repository presigns, uploads and confirms. The avatar switches only once all three succeed (D13).
     func uploadPendingPhoto() async {
         guard let photo = pendingPhoto else { return }
         photoStatus = .uploading
         do {
-            let target = try await repository.requestAvatarUpload(contentLength: photo.count)
-            try await uploadService.upload(photo, to: target.uploadURL, contentType: "image/jpeg")
-            profile = try await repository.confirmAvatar(key: target.key)
+            profile = try await repository.uploadAvatar(jpeg: photo)
             photoStatus = .uploaded
         } catch {
             finishPhoto(with: error)

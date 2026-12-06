@@ -70,7 +70,6 @@ final class AppDependencies {
         ProfileViewModel(
             repository: makeUserRepository(),
             imageProcessor: makeAvatarImageProcessor(),
-            uploadService: makeAvatarUploadService(),
             router: router
         )
     }
@@ -186,7 +185,7 @@ private extension AppDependencies {
         let built = Repositories(
             environment: activeEnvironment.current,
             auth: DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage),
-            user: DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage)
+            user: DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage, uploadService: makeAvatarUploadService())
         )
         repositories = built
         return built
