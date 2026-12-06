@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
 
@@ -7,6 +7,10 @@ type Handler = (request: Request) => Response | Promise<Response>
 
 const mePath = "/api/v1/users/me"
 const profilePath = "/api/v1/users/me/profile"
+const uploadPath = "/api/v1/users/me/avatar/upload"
+const avatarPath = "/api/v1/users/me/avatar"
+const storageHost = "bucket.r2.example.com"
+const photoUrl = "https://cdn.example.com/avatars/u1/new.png"
 
 interface Profile {
   readonly email: string
@@ -20,13 +24,24 @@ const ada: Profile = { email: "ada@example.com", username: "ada", fullName: "Ada
 // A stateful API: GET /me reflects what PUT /profile saved. A taken or reserved username answers 409.
 const stubApi = (initial: Profile = ada, overrides: Record<string, Handler> = {}) => {
   let profile = initial
-  const fetch = vi.fn(async (request: Request) => {
-    const pathname = new URL(request.url).pathname
+  const fetch = vi.fn(async (request: Request | string, _init?: RequestInit) => {
+    const url = new URL(request instanceof Request ? request.url : String(request))
+    const pathname = url.pathname
     const override = overrides[pathname]
-    if (override) return override(request)
+    if (url.host === storageHost) return overrides[storageHost]?.(request as Request) ?? new Response(null, { status: 200 })
+    if (override) return override(request as Request)
+    if (pathname === uploadPath) return Response.json({ uploadUrl: `https://${storageHost}/avatars/u1/new.png?sig=1`, key: "avatars/u1/new.png", expiresAt: "2026-12-06T10:05:00Z" })
+    if (pathname === avatarPath && (request as Request).method === "PUT") {
+      profile = { ...profile, avatarUrl: photoUrl }
+      return Response.json(profile)
+    }
+    if (pathname === avatarPath && (request as Request).method === "DELETE") {
+      profile = { ...profile, avatarUrl: null }
+      return new Response(null, { status: 204 })
+    }
     if (pathname === mePath) return Response.json(profile)
     if (pathname === profilePath) {
-      const body = (await request.clone().json()) as { username: string | null; fullName: string | null }
+      const body = (await (request as Request).clone().json()) as { username: string | null; fullName: string | null }
       if (body.username === "taken") return Response.json({ code: "username_taken" }, { status: 409 })
       profile = { ...profile, username: body.username?.toLowerCase() ?? null, fullName: body.fullName }
       return Response.json(profile)
@@ -38,8 +53,12 @@ const stubApi = (initial: Profile = ada, overrides: Record<string, Handler> = {}
   return fetch
 }
 
-const saves = (fetch: ReturnType<typeof stubApi>) =>
-  fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === profilePath)
+const pathOf = (request: Request | string) => new URL(request instanceof Request ? request.url : request).pathname
+
+const saves = (fetch: ReturnType<typeof stubApi>) => fetch.mock.calls.filter(([request]) => pathOf(request) === profilePath)
+
+const photoCalls = (fetch: ReturnType<typeof stubApi>) =>
+  fetch.mock.calls.filter(([request]) => [uploadPath, avatarPath].includes(pathOf(request)) || new URL(request instanceof Request ? request.url : request).host === storageHost)
 
 const renderAt = (path: string) => {
   window.history.replaceState(null, "", path)
@@ -56,6 +75,12 @@ const openPage = async () => {
 }
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const photoFile = (type = "image/png", size = 1000) => {
+  const file = new File(["x"], "me", { type })
+  Object.defineProperty(file, "size", { value: size })
+  return file
+}
+const pick = (file: File) => fireEvent.change(screen.getByLabelText("Choose photo"), { target: { files: [file] } })
 const save = () => screen.getByRole("button", { name: "Save" })
 
 describe("ProfilePage", () => {
@@ -123,7 +148,7 @@ describe("ProfilePage", () => {
 
     await waitFor(() => expect(screen.getByLabelText("Username")).toHaveValue("kevin_b"))
     expect(saves(fetch)).toHaveLength(1)
-    expect(await saves(fetch)[0]?.[0].json()).toEqual({ username: "kevin_b", fullName: "Kevin Bacon" })
+    expect(await (saves(fetch)[0]?.[0] as Request).json()).toEqual({ username: "kevin_b", fullName: "Kevin Bacon" })
     expect(screen.getByLabelText("Full name")).toHaveValue("Kevin Bacon")
     await waitFor(() => expect(save()).toHaveAttribute("aria-disabled", "true"))
   })
@@ -136,7 +161,7 @@ describe("ProfilePage", () => {
     fireEvent.click(save())
 
     await waitFor(() => expect(saves(fetch)).toHaveLength(1))
-    expect(await saves(fetch)[0]?.[0].json()).toEqual({ username: "ada", fullName: null })
+    expect(await (saves(fetch)[0]?.[0] as Request).json()).toEqual({ username: "ada", fullName: null })
   })
 
   test("shows a field's rule error when leaving it, and clears it as soon as it is valid", async () => {
@@ -251,5 +276,154 @@ describe("ProfilePage", () => {
     renderAt("/account/profile")
 
     expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument()
+  })
+
+  describe("photo", () => {
+    const withPhoto = { ...ada, avatarUrl: "https://cdn.example.com/avatars/u1/old.png" }
+
+    test("uploads a picked PNG and shows the new photo only after the upload is confirmed", async () => {
+      const fetch = stubApi()
+      await openPage()
+
+      pick(photoFile("image/png"))
+
+      await waitFor(() => expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", photoUrl))
+      expect(photoCalls(fetch).map(([request]) => pathOf(request))).toEqual([uploadPath, "/avatars/u1/new.png", avatarPath])
+      expect(await screen.findByText("Photo updated")).toHaveAttribute("role", "status")
+    })
+
+    test("keeps the old photo while the storage put is still pending", async () => {
+      let finishPut = () => {}
+      stubApi(withPhoto, { [storageHost]: () => new Promise<Response>((resolve) => { finishPut = () => resolve(new Response(null, { status: 200 })) }) })
+      await openPage()
+
+      pick(photoFile())
+
+      expect(await screen.findByText("Uploading photo…")).toBeInTheDocument()
+      expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", withPhoto.avatarUrl)
+      finishPut()
+      await waitFor(() => expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", photoUrl))
+    })
+
+    test("shows a spinner and disables the photo actions during the upload", async () => {
+      let finishPut = () => {}
+      stubApi(withPhoto, { [storageHost]: () => new Promise<Response>((resolve) => { finishPut = () => resolve(new Response(null, { status: 200 })) }) })
+      await openPage()
+
+      pick(photoFile())
+
+      await screen.findByText("Uploading photo…")
+      expect(document.querySelector("[data-spinner]")).not.toBeNull()
+      expect(screen.getByRole("button", { name: "Change photo" })).toHaveAttribute("aria-disabled", "true")
+      expect(screen.getByRole("button", { name: "Remove photo" })).toHaveAttribute("aria-disabled", "true")
+      finishPut()
+      await waitFor(() => expect(screen.getByRole("button", { name: "Change photo" })).toHaveAttribute("aria-disabled", "false"))
+      expect(document.querySelector("[data-spinner]")).toBeNull()
+    })
+
+    test.each([
+      ["a HEIC file", photoFile("image/heic"), "Choose a JPEG, PNG or WebP photo"],
+      ["a file over 5 MB", photoFile("image/jpeg", 5 * 1024 * 1024 + 1), "Photos can be up to 5 MB"],
+    ])("shows the limit for %s, sends no request and keeps the avatar", async (_name, file, message) => {
+      const fetch = stubApi(withPhoto)
+      await openPage()
+      const before = fetch.mock.calls.length
+
+      pick(file)
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(message)
+      expect(fetch.mock.calls.length).toBe(before)
+      expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", withPhoto.avatarUrl)
+    })
+
+    test("keeps the old avatar and shows a message when the storage put is rejected, then retry succeeds", async () => {
+      let rejecting = true
+      stubApi(withPhoto, { [storageHost]: () => new Response("denied", { status: rejecting ? 403 : 200 }) })
+      await openPage()
+
+      pick(photoFile())
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't update your photo, try again")
+      expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", withPhoto.avatarUrl)
+      rejecting = false
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+      await waitFor(() => expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", photoUrl))
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    })
+
+    test("keeps the old avatar when the storage put cannot reach the network", async () => {
+      stubApi(withPhoto, { [storageHost]: () => Promise.reject(new TypeError("offline")) })
+      await openPage()
+
+      pick(photoFile())
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't update your photo, try again")
+      expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", withPhoto.avatarUrl)
+    })
+
+    test("keeps the old avatar when the confirm step fails", async () => {
+      stubApi(withPhoto, { [avatarPath]: () => Response.json({ code: "avatar_not_uploaded" }, { status: 400 }) })
+      await openPage()
+
+      pick(photoFile())
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't update your photo, try again")
+      expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", withPhoto.avatarUrl)
+    })
+
+    test("says Too many attempts when the upload is throttled", async () => {
+      stubApi(withPhoto, { [uploadPath]: () => Response.json({ code: "too_many_attempts" }, { status: 429 }) })
+      await openPage()
+
+      pick(photoFile())
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Too many attempts")
+      expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", withPhoto.avatarUrl)
+    })
+
+    test("asks Remove photo? and shows the initials after confirming", async () => {
+      const fetch = stubApi(withPhoto)
+      await openPage()
+
+      fireEvent.click(screen.getByRole("button", { name: "Remove photo" }))
+      expect(await screen.findByRole("dialog", { name: "Remove photo?" })).toBeInTheDocument()
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove photo" }))
+
+      await waitFor(() => expect(screen.getByRole("img", { name: "Profile photo" })).toHaveTextContent("AL"))
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+      expect(fetch.mock.calls.some(([request]) => pathOf(request) === avatarPath && (request as Request).method === "DELETE")).toBe(true)
+    })
+
+    test("leaves the photo and sends nothing when the removal is cancelled", async () => {
+      const fetch = stubApi(withPhoto)
+      await openPage()
+      const before = fetch.mock.calls.length
+
+      fireEvent.click(screen.getByRole("button", { name: "Remove photo" }))
+      fireEvent.click(await screen.findByRole("button", { name: "Cancel" }))
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+      expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", withPhoto.avatarUrl)
+      expect(fetch.mock.calls.length).toBe(before)
+    })
+
+    test("keeps the photo and shows a message when the removal fails", async () => {
+      stubApi(withPhoto, { [avatarPath]: () => Response.json({ code: "storage_unavailable" }, { status: 503 }) })
+      await openPage()
+
+      fireEvent.click(screen.getByRole("button", { name: "Remove photo" }))
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove photo" }))
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't update your photo, try again")
+      expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", withPhoto.avatarUrl)
+    })
+
+    test("offers no Remove photo when there is no photo", async () => {
+      stubApi()
+      await openPage()
+
+      expect(screen.getByRole("button", { name: "Change photo" })).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Remove photo" })).not.toBeInTheDocument()
+    })
   })
 })

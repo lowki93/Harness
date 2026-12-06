@@ -1,4 +1,5 @@
 import type { CredentialsError } from "./credentials-error"
+import type { PhotoError } from "./photo-file"
 import type { ProfileError } from "./profile-input"
 import { HttpError } from "./requests/errors"
 
@@ -96,3 +97,21 @@ export const profileMessage = (error: ProfileError) => {
       return error satisfies never
   }
 }
+
+// Maps a local photo rule failure to its English copy (AC17).
+export const photoMessage = (error: PhotoError) => {
+  switch (error) {
+    case "photoType":
+      return "Choose a JPEG, PNG or WebP photo"
+    case "photoSize":
+      return "Photos can be up to 5 MB"
+    default:
+      return error satisfies never
+  }
+}
+
+// A failed upload or removal: the throttle has its own copy, every other failure asks to try again (AC19, AC22).
+export const avatarMessage = (error: unknown) =>
+  error instanceof HttpError && error.code === "too_many_attempts"
+    ? "Too many attempts, try again later"
+    : "Couldn't update your photo, try again"

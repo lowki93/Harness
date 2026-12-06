@@ -24,4 +24,17 @@ describe("Avatar", () => {
     expect(screen.getByRole("img", { name: "Profile photo" })).toHaveTextContent("AL")
     expect(document.querySelector("img")).toBeNull()
   })
+
+  test("shows a spinner over the avatar while busy", () => {
+    const { container } = render(<Avatar size="page" url={null} initials="AL" busy />)
+
+    expect(container.querySelector("[data-spinner]")).not.toBeNull()
+    expect(screen.getByRole("img", { name: "Profile photo" })).toHaveTextContent("AL")
+  })
+
+  test("shows no spinner when not busy", () => {
+    const { container } = render(<Avatar size="page" url={null} initials="AL" />)
+
+    expect(container.querySelector("[data-spinner]")).toBeNull()
+  })
 })

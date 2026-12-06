@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { apiErrorMessage, credentialsMessage, profileMessage, userDeletedMessage } from "../../src/services/messages"
+import { apiErrorMessage, avatarMessage, credentialsMessage, photoMessage, profileMessage, userDeletedMessage } from "../../src/services/messages"
 import { HttpError, TransportError } from "../../src/services/requests/errors"
 
 describe("credentialsMessage", () => {
@@ -121,5 +121,29 @@ describe("apiErrorMessage in the password reset contexts", () => {
 describe("userDeletedMessage", () => {
   test("tells the user the account was deleted", () => {
     expect(userDeletedMessage).toBe("Your account was deleted.")
+  })
+})
+
+describe("photoMessage", () => {
+  test.each([
+    ["photoType", "Choose a JPEG, PNG or WebP photo"],
+    ["photoSize", "Photos can be up to 5 MB"],
+  ] as const)("%s reads %s", (error, message) => {
+    expect(photoMessage(error)).toBe(message)
+  })
+})
+
+describe("avatarMessage", () => {
+  test("says Too many attempts on a 429", () => {
+    expect(avatarMessage(new HttpError(429, "too_many_attempts"))).toBe("Too many attempts, try again later")
+  })
+
+  test.each([
+    new HttpError(400, "avatar_not_uploaded"),
+    new HttpError(503, "storage_unavailable"),
+    new HttpError(403),
+    new TransportError(new TypeError("offline")),
+  ])("asks to try again for %s", (error) => {
+    expect(avatarMessage(error)).toBe("Couldn't update your photo, try again")
   })
 })
