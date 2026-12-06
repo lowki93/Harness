@@ -47,7 +47,7 @@ describe("resolveRoute with a pending verification", () => {
 })
 
 describe("resolveRoute for the account pages", () => {
-  test.each(["/account/password", "/account/email", "/account/delete"] as const)("keeps a signed-in user on %s", (path) => {
+  test.each(["/account/password", "/account/email", "/account/delete", "/account/devices"] as const)("keeps a signed-in user on %s", (path) => {
     expect(resolveRoute(path, true, false, false)).toBe(path)
   })
 
@@ -107,5 +107,11 @@ describe("navigate", () => {
 
     expect(window.location.pathname).toBe("/")
     expect(window.history.length).toBe(length)
+  })
+})
+
+describe("resolveRoute for the devices page", () => {
+  test("sends a signed-out visitor of /account/devices to /login", () => {
+    expect(resolveRoute("/account/devices", false, false, false)).toBe("/login")
   })
 })

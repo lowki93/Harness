@@ -1,7 +1,7 @@
 import type { CredentialsError } from "./credentials-error"
 import { HttpError } from "./requests/errors"
 
-export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword"
+export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "devices"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
 
@@ -22,6 +22,7 @@ const invalidInputMessage = (context: AuthContext) => {
     case "confirmEmail":
     case "forgotPassword":
     case "resetPassword":
+    case "devices":
       return genericMessage
     default:
       return context satisfies never
