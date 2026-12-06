@@ -83,7 +83,7 @@ private extension ProfileScreen {
                             Text("Remove photo")
                                 .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.secondary)
+                        .buttonStyle(.dangerLink)
                     }
                 }
 
