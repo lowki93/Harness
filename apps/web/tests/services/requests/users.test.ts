@@ -7,6 +7,7 @@ import {
   fetchCurrentUser,
   requestEmailChange,
   resendEmailChange,
+  updateProfile,
 } from "../../../src/services/requests/users"
 
 describe("fetchCurrentUser", () => {
@@ -140,5 +141,52 @@ describe("confirmEmailChange decoding", () => {
     stubFetch(async () => new Response("not json", { status: 200, headers: { "content-type": "application/json" } }))
 
     await expect(confirmEmailChange({ code: "482971" })).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
+describe("fetchCurrentUser profile", () => {
+  test("resolves to the email, username, full name and avatar URL", async () => {
+    const profile = { email: "ada@example.com", username: "ada", fullName: "Ada Lovelace", avatarUrl: null }
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(profile)))
+
+    await expect(fetchCurrentUser()).resolves.toEqual(profile)
+  })
+})
+
+describe("updateProfile", () => {
+  const saved = { email: "ada@example.com", username: "kevin_b", fullName: null, avatarUrl: null }
+
+  test("sends PUT /api/v1/users/me/profile with both fields and resolves to the saved profile", async () => {
+    const fetchStub = vi.fn(async (_request: Request) => Response.json(saved))
+    vi.stubGlobal("fetch", fetchStub)
+
+    await expect(updateProfile({ username: "Kevin_B", fullName: null })).resolves.toEqual(saved)
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(request?.method).toBe("PUT")
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/users/me/profile")
+    expect(await request?.json()).toEqual({ username: "Kevin_B", fullName: null })
+  })
+
+  test("throws a TransportError when the fetch rejects", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("network down"))))
+
+    await expect(updateProfile({ username: null, fullName: null })).rejects.toBeInstanceOf(TransportError)
+  })
+
+  test("throws an HttpError with the username_taken code on 409", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ code: "username_taken" }, { status: 409 })))
+
+    await expect(updateProfile({ username: "admin", fullName: null })).rejects.toMatchObject({
+      name: "HttpError",
+      status: 409,
+      code: "username_taken",
+    })
+  })
+
+  test("throws a DecodingError when the body cannot be parsed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 200 })))
+
+    await expect(updateProfile({ username: null, fullName: null })).rejects.toBeInstanceOf(DecodingError)
   })
 })

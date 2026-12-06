@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { apiErrorMessage, credentialsMessage, userDeletedMessage } from "../../src/services/messages"
+import { apiErrorMessage, credentialsMessage, profileMessage, userDeletedMessage } from "../../src/services/messages"
 import { HttpError, TransportError } from "../../src/services/requests/errors"
 
 describe("credentialsMessage", () => {
@@ -14,7 +14,25 @@ describe("credentialsMessage", () => {
   })
 })
 
+describe("profileMessage", () => {
+  test.each([
+    ["usernameLength", "Username must be 3 to 20 characters"],
+    ["usernameCharacters", "Username can only use a–z, 0–9, - and _"],
+    ["fullNameLength", "Full name can be up to 50 characters"],
+  ] as const)("%s reads %s", (error, message) => {
+    expect(profileMessage(error)).toBe(message)
+  })
+})
+
 describe("apiErrorMessage", () => {
+  test("username_taken reads That username's taken", () => {
+    expect(apiErrorMessage(new HttpError(409, "username_taken"), "updateProfile")).toBe("That username's taken")
+  })
+
+  test("invalid_input on the profile page is the generic message", () => {
+    expect(apiErrorMessage(new HttpError(400, "invalid_input"), "updateProfile")).toBe("Something went wrong, try again later")
+  })
+
   test("invalid_input on the devices page is the generic message", () => {
     expect(apiErrorMessage(new HttpError(400, "invalid_input"), "devices")).toBe("Something went wrong, try again later")
   })
