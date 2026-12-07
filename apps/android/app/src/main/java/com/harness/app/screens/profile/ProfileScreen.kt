@@ -4,13 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.text.style.TextAlign
-import com.harness.app.core.services.image.PickedPhoto
-import com.harness.app.design.style.button.HarnessButtonVariant
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,21 +29,24 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import com.harness.app.R
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.CredentialsError
 import com.harness.app.core.model.FullName
-import com.harness.app.design.components.brand.BrandHeader
+import com.harness.app.core.services.image.PickedPhoto
 import com.harness.app.design.components.content.Avatar
 import com.harness.app.design.components.content.AvatarSize
+import com.harness.app.design.components.content.BackBar
 import com.harness.app.design.components.content.FormColumn
-import com.harness.app.design.components.content.ScreenTitle
 import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.components.feedback.FieldError
@@ -57,6 +55,7 @@ import com.harness.app.design.components.field.LabeledField
 import com.harness.app.design.components.field.onFocusLost
 import com.harness.app.design.formatter.AuthErrorFormatter
 import com.harness.app.design.formatter.stringResource
+import com.harness.app.design.style.button.HarnessButtonVariant
 import com.harness.app.design.style.textfield.harnessTextFieldColors
 import com.harness.app.design.tokens.Size
 import com.harness.app.design.tokens.Spacing
@@ -75,11 +74,7 @@ internal fun ProfileScreen(viewModel: ProfileViewModel) {
     }
 
     FormColumn(modifier = Modifier.fillMaxSize()) {
-        BrandHeader()
-        TextButton(onClick = viewModel::back, modifier = Modifier.defaultMinSize(minHeight = Size.Xl)) {
-            Text(stringResource(R.string.profile_back))
-        }
-        ScreenTitle(stringResource(R.string.profile_title))
+        BackBar(stringResource(R.string.profile_title), onBack = viewModel::back, modifier = Modifier.fillMaxWidth(), backEnabled = !state.isSubmitting)
         state.profile?.let {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
                 Avatar(initials = it.initials, imageUrl = it.avatarUrl, size = AvatarSize.Profile, loading = state.isPhotoBusy)

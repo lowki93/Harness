@@ -90,7 +90,7 @@ internal class ConfirmEmailViewModel(
     }
 
     /** Drops the pending change on this device and goes back (D18); the old email keeps working. */
-    fun cancel() {
+    fun back() {
         repository.cancelEmailChange()
         navigator.pop()
     }

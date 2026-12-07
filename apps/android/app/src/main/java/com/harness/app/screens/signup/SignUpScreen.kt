@@ -18,7 +18,6 @@ import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
 import com.harness.app.core.model.CredentialsError
 import com.harness.app.design.components.content.AuthFooter
-import com.harness.app.design.components.brand.BrandHeader
 import com.harness.app.design.components.content.ScreenTitle
 import com.harness.app.design.components.field.EmailField
 import com.harness.app.design.components.feedback.FieldHint
@@ -39,7 +38,6 @@ internal fun SignUpScreen(viewModel: SignUpViewModel) {
     val confirmationFocus = remember { FocusRequester() }
 
     FormColumn(modifier = Modifier.fillMaxSize()) {
-        BrandHeader()
         ScreenTitle(stringResource(R.string.auth_sign_up))
         EmailField(
             value = state.email,

@@ -7,9 +7,6 @@ struct DeleteUserScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .lg) {
-                BrandHeader()
-                ScreenTitle("Delete account")
-
                 Text("Deleting your account is permanent and cannot be undone. Your account and everything attached to it are erased at once.")
                     .font(.bodyText)
                     .foregroundStyle(.textSecondary)
@@ -48,20 +45,14 @@ struct DeleteUserScreen: View {
                     }
                     .buttonStyle(.danger)
                     .disabled(!viewModel.canSubmit)
-
-                    Button(action: viewModel.cancel) {
-                        Text("Cancel")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.secondary)
-                    .disabled(viewModel.isSubmitting)
                 }
             }
             .padding(.lg)
         }
         .background(Color.background)
+        .navigationTitle("Delete account")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden()
+        .navigationBarBackButtonHidden(viewModel.isSubmitting)
         .toolbarBackground(.hidden, for: .navigationBar)
         .onChange(of: fieldAnnouncement) { _, announcement in
             if let announcement {

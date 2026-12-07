@@ -15,16 +15,15 @@ body{margin:0}
 </helmet>
 <div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 64px 24px 24px; display: flex; flex-direction: column; align-items: center; background: {{t.bg}}; color: {{t.text}}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
 <main style="width: 100%; max-width: 400px; box-sizing: border-box; padding: 32px; border-radius: 12px; background: {{t.surface}}; border: 1px solid {{t.border}}; display: flex; flex-direction: column; gap: 24px">
-<div style="display: flex; align-items: center; min-height: 44px; color: {{t.accent}}; font-size: 16px">‹ Back</div>
-<h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em">Profile</h1>
-<div style="display: flex; align-items: center; gap: 16px">
+<div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px"><span style="justify-self: start; color: {{t.accent}}; font-size: 16px">‹ Back</span><h1 style="grid-column: 2; margin: 0; font-size: 17px; font-weight: 600">Profile</h1></div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 8px">
 <div role="img" aria-label="Profile photo" style="width: 88px; height: 88px; flex: none; box-sizing: border-box; border-radius: 50%; overflow: hidden; border: 2px solid {{t.accent}}; background: linear-gradient(135deg, {{t.accent}} 0%, {{t.surface}} 100%)"></div>
-<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px">
+<div style="display: flex; justify-content: center; gap: 8px">
 <button type="button" style="min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: {{t.accent}}; font-size: 16px; font-weight: 600; font-family: inherit">Change photo</button>
 <button type="button" style="min-height: 44px; padding: 0 16px; border: 0; background: transparent; font-size: 16px; font-weight: 600; font-family: inherit; color: {{t.danger}}">Remove photo</button>
 </div>
 </div>
-<span style="margin-top: -16px; font-size: 13px; color: {{t.text2}}">JPEG, PNG or WebP, up to 5 MB</span>
+<span style="margin-top: -16px; font-size: 13px; color: {{t.text2}}; text-align: center">JPEG, PNG or WebP, up to 5 MB</span>
 <form style="display: flex; flex-direction: column; gap: 16px; margin: 0">
 <div style="display: flex; flex-direction: column; gap: 6px">
 <label for="username" style="font-size: 13px; color: {{t.text2}}">Username</label>

@@ -85,9 +85,8 @@ final class ConfirmEmailViewModel {
     }
 
     /// Leaving the code screen cancels the change on this device; the old email keeps working (D18).
-    func back() async {
+    func leave() async {
         await repository.cancelEmailChange()
-        router.pop()
     }
 }
 

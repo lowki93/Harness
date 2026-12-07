@@ -1,5 +1,6 @@
 package com.harness.app.screens.confirmemail
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,9 +18,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import com.harness.app.R
-import com.harness.app.design.components.brand.BrandHeader
+import com.harness.app.design.components.content.BackBar
 import com.harness.app.design.components.content.FormColumn
-import com.harness.app.design.components.content.ScreenTitle
 import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.components.feedback.FieldError
@@ -39,10 +39,11 @@ internal fun ConfirmEmailScreen(viewModel: ConfirmEmailViewModel) {
     val state by viewModel.state.collectAsState()
     val codeFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { codeFocus.requestFocus() }
+    // The system back leaves like the Back button: it cancels the change on this device (D18).
+    BackHandler(onBack = viewModel::back)
 
     FormColumn(modifier = Modifier.fillMaxSize()) {
-        BrandHeader()
-        ScreenTitle(stringResource(R.string.confirm_email_title))
+        BackBar(stringResource(R.string.confirm_email_title), onBack = viewModel::back, modifier = Modifier.fillMaxWidth(), backEnabled = !state.isSending)
         Column {
             Text(
                 text = stringResource(R.string.confirm_email_message),
@@ -92,13 +93,6 @@ internal fun ConfirmEmailScreen(viewModel: ConfirmEmailViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         CountdownAnnouncer(state.countdownAnnouncement)
-        HarnessButton(
-            text = stringResource(R.string.auth_cancel),
-            variant = HarnessButtonVariant.Secondary,
-            enabled = !state.isSending,
-            onClick = viewModel::cancel,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 

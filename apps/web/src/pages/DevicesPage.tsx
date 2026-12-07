@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useId, useRef, useState } from "react"
 import { ConfirmDialog } from "../components/content/ConfirmDialog"
+import { PageBar } from "../components/content/PageBar"
 import { Button } from "../components/control/Button"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { apiErrorMessage } from "../services/messages"
@@ -95,10 +96,7 @@ export const DevicesPage = () => {
 
   return (
     <section className="page">
-      <a className="back-link" href="/" onClick={followLink("/")}>
-        <span aria-hidden="true">‹ </span>Back
-      </a>
-      <h1 className="page-title">Devices</h1>
+      <PageBar title="Devices" href="/" onBack={followLink("/")} />
       <p className="page-hint">Where you're logged in. Log out any device you don't recognise.</p>
       {error ? <ErrorBanner>{apiErrorMessage(error, "devices")}</ErrorBanner> : null}
       {list.isPending ? <p className="page-hint">Loading devices</p> : null}

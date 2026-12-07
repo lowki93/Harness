@@ -1,5 +1,6 @@
 package com.harness.app.screens.devices
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.border
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,9 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import com.harness.app.R
 import com.harness.app.core.model.Device
-import com.harness.app.design.components.brand.BrandHeader
+import com.harness.app.design.components.content.BackBar
 import com.harness.app.design.components.content.FormColumn
-import com.harness.app.design.components.content.ScreenTitle
 import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.components.feedback.FieldHint
@@ -56,11 +55,7 @@ internal fun DevicesScreen(viewModel: DevicesViewModel) {
     val now = Instant.now()
 
     FormColumn(modifier = Modifier.fillMaxSize()) {
-        BrandHeader()
-        TextButton(onClick = viewModel::back, modifier = Modifier.defaultMinSize(minHeight = Size.Xl)) {
-            Text(stringResource(R.string.devices_back))
-        }
-        ScreenTitle(stringResource(R.string.devices_title))
+        BackBar(stringResource(R.string.devices_title), onBack = viewModel::back, modifier = Modifier.fillMaxWidth())
         FieldHint(stringResource(R.string.devices_hint))
         state.error?.let {
             ErrorBanner(stringResource(AuthErrorFormatter.message(it, AuthErrorFormatter.Context.Devices)), Modifier.fillMaxWidth())

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react"
 import { Avatar } from "../components/content/Avatar"
 import { ConfirmDialog } from "../components/content/ConfirmDialog"
+import { PageBar } from "../components/content/PageBar"
 import { Button } from "../components/control/Button"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { TextField } from "../components/field/TextField"
@@ -235,10 +236,7 @@ export const ProfilePage = () => {
 
   return (
     <section className="page">
-      <a className="back-link" href="/" onClick={followLink("/")}>
-        <span aria-hidden="true">‹ </span>Back
-      </a>
-      <h1 className="page-title">Profile</h1>
+      <PageBar title="Profile" href="/" onBack={followLink("/")} />
       {profile.isPending ? <p className="page-hint">Loading profile</p> : null}
       {profile.isError ? <ErrorBanner>{apiErrorMessage(profile.error, "updateProfile")}</ErrorBanner> : null}
       {profile.data ? <ProfileForm saved={profile.data} /> : null}

@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.harness.app.R
 import com.harness.app.core.model.CredentialsError
-import com.harness.app.design.components.brand.BrandHeader
 import com.harness.app.design.components.content.AuthFooter
 import com.harness.app.design.components.content.FormColumn
 import com.harness.app.design.components.content.ScreenTitle
@@ -28,7 +27,6 @@ internal fun ForgotPasswordScreen(viewModel: ForgotPasswordViewModel) {
     val state by viewModel.state.collectAsState()
 
     FormColumn(modifier = Modifier.fillMaxSize()) {
-        BrandHeader()
         ScreenTitle(stringResource(R.string.forgot_password_title))
         Text(
             text = stringResource(R.string.forgot_password_message),

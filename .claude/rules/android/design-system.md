@@ -21,6 +21,7 @@ How Android screens use the shared design system. Source of truth for tokens, co
 
 ## 3) Compose components
 
+- Pushed screens show no `BrandHeader` (root screens only: Log in, Signed in) and no Cancel button: they open with `BackBar(title, onBack)` (Back and the title centred on one row); the system back does the same.
 - Components live in `design/components/{brand,field,feedback,content,control}`, are stateless, `internal`, with `Modifier` as the first optional parameter (conventions 5).
 - Components never size themselves: the outer layout of a `design/components` composable takes its size only from the caller's `modifier` (no `fillMaxWidth` / `fillMaxSize` on it). Inside, a child may fill its parent when that parent is sized by the caller (e.g. `LabeledField`'s field fills a column sized with `IntrinsicSize.Max`). Card and banner fills are `Modifier` extensions in `design/style/card` applied after the caller's size.
 - Styles (button defaults, focus ring, text field colours, card modifiers) live in `design/style/{button,focus,textfield,card}`.

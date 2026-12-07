@@ -56,7 +56,7 @@ internal class DeleteUserViewModel(
         }
     }
 
-    fun cancel() = navigator.pop()
+    fun back() = navigator.pop()
 
     private fun fail(error: AuthError) {
         when (error) {

@@ -108,6 +108,26 @@ a:hover {
   font-weight: 600;
 }
 
+/* A pushed page's top row: Back on the left, the title centred on the same line. */
+.page-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.page-bar > .back-link {
+  justify-self: start;
+  align-self: center;
+}
+
+.page-bar-title {
+  grid-column: 2;
+  margin: 0;
+  font-size: var(--text-headline);
+  font-weight: 600;
+}
+
 .page-form {
   display: flex;
   flex-direction: column;

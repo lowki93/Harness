@@ -16,9 +16,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
 import com.harness.app.core.model.AuthError
-import com.harness.app.design.components.brand.BrandHeader
+import com.harness.app.design.components.content.BackBar
 import com.harness.app.design.components.content.FormColumn
-import com.harness.app.design.components.content.ScreenTitle
 import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.components.feedback.FieldError
@@ -37,8 +36,7 @@ internal fun DeleteUserScreen(viewModel: DeleteUserViewModel) {
     var isPasswordRevealed by rememberSaveable { mutableStateOf(false) }
 
     FormColumn(modifier = Modifier.fillMaxSize()) {
-        BrandHeader()
-        ScreenTitle(stringResource(R.string.delete_user_title))
+        BackBar(stringResource(R.string.delete_user_title), onBack = viewModel::back, modifier = Modifier.fillMaxWidth(), backEnabled = !state.isSubmitting)
         Text(
             text = stringResource(R.string.delete_user_warning),
             style = MaterialTheme.typography.bodyMedium,
@@ -73,13 +71,6 @@ internal fun DeleteUserScreen(viewModel: DeleteUserViewModel) {
             loading = state.isSubmitting,
             enabled = state.canSubmit,
             onClick = viewModel::submit,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        HarnessButton(
-            text = stringResource(R.string.auth_cancel),
-            variant = HarnessButtonVariant.Secondary,
-            enabled = !state.isSubmitting,
-            onClick = viewModel::cancel,
             modifier = Modifier.fillMaxWidth(),
         )
     }

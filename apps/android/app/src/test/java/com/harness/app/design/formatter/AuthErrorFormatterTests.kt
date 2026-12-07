@@ -220,7 +220,7 @@ class AuthErrorFormatterTests {
         fun givenTheProfileStrings_thenBothLanguagesDefineThem() {
             val names = listOf(
                 "auth_error_username_taken", "auth_error_invalid_username", "auth_error_invalid_full_name",
-                "signed_in_edit_profile", "profile_title", "profile_back", "profile_username", "profile_username_hint",
+                "signed_in_edit_profile", "profile_title", "back", "profile_username", "profile_username_hint",
                 "profile_full_name", "profile_full_name_hint", "profile_save", "profile_avatar_description",
                 "profile_card_username",
             )

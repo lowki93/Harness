@@ -152,19 +152,6 @@ struct ChangeEmailViewModelTests {
             #expect(!sut.isSubmitting)
         }
     }
-
-    enum Navigation {
-        @MainActor @Test static func whenCancel_thenPopsWithoutCallingTheRepository() async {
-            let repository = UserRepositoryMock()
-            let test = ChangeEmailViewModelTests()
-            let sut = test.makeSUT(repository)
-
-            sut.cancel()
-
-            #expect(test.router.popCallCount == 1)
-            #expect(await repository.calls.isEmpty)
-        }
-    }
 }
 
 private extension ChangeEmailViewModelTests {

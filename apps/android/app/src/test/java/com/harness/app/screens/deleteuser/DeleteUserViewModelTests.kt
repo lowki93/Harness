@@ -173,7 +173,7 @@ class DeleteUserViewModelTests {
             val repository = UserRepositoryMock()
             val navigator = NavigatorMock<AppRoute>()
 
-            DeleteUserViewModel(repository, navigator).cancel()
+            DeleteUserViewModel(repository, navigator).back()
 
             assertEquals(1, navigator.popCount)
             assertTrue(repository.calls.isEmpty())

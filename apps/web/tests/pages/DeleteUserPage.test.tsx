@@ -43,7 +43,7 @@ describe("DeleteUserPage", () => {
     localStorage.setItem("harness.email", "ada@example.com")
   })
 
-  test("shows the permanent warning, the field, a danger submit disabled while empty and a secondary Cancel", () => {
+  test("shows the permanent warning, the field, a danger submit disabled while empty and a Back link", () => {
     stubApi()
     renderAt("/account/delete")
 
@@ -52,7 +52,8 @@ describe("DeleteUserPage", () => {
     expect(password()).toBeInTheDocument()
     expect(submitButton()).toHaveAttribute("data-variant", "danger")
     expect(submitButton()).toHaveAttribute("aria-disabled", "true")
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveAttribute("data-variant", "secondary")
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/")
 
     fill()
 
@@ -70,12 +71,12 @@ describe("DeleteUserPage", () => {
     expect(callsTo(fetch, deletePath)).toHaveLength(0)
   })
 
-  test("Cancel goes back to the signed-in page and sends nothing", async () => {
+  test("Back goes to the signed-in page and sends nothing", async () => {
     const fetch = stubApi()
     renderAt("/account/delete")
     fill()
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    fireEvent.click(screen.getByRole("link", { name: "Back" }))
 
     expect(await screen.findByText("ada@example.com")).toBeInTheDocument()
     expect(window.location.pathname).toBe("/")

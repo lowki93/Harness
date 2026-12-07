@@ -8,8 +8,6 @@ struct DevicesScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .lg) {
-                ScreenTitle("Devices")
-
                 Text("Where you're logged in. Log out any device you don't recognise.")
                     .font(.label)
                     .foregroundStyle(.textSecondary)
@@ -50,6 +48,7 @@ struct DevicesScreen: View {
             .padding(.lg)
         }
         .background(Color.background)
+        .navigationTitle("Devices")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .task { await viewModel.load() }

@@ -23,7 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
 import com.harness.app.core.model.CredentialsError
-import com.harness.app.design.components.brand.BrandHeader
 import com.harness.app.design.components.content.AuthFooter
 import com.harness.app.design.components.content.FormColumn
 import com.harness.app.design.components.content.ScreenTitle
@@ -48,7 +47,6 @@ internal fun ResetPasswordScreen(viewModel: ResetPasswordViewModel) {
     LaunchedEffect(Unit) { codeFocus.requestFocus() }
 
     FormColumn(modifier = Modifier.fillMaxSize()) {
-        BrandHeader()
         ScreenTitle(stringResource(R.string.reset_password_title))
         Text(
             text = stringResource(R.string.reset_password_message, state.email),

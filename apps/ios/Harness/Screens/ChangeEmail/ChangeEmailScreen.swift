@@ -8,9 +8,6 @@ struct ChangeEmailScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: .lg) {
-                BrandHeader()
-                ScreenTitle("Change email")
-
                 VStack(alignment: .leading, spacing: .md) {
                     VStack(alignment: .leading, spacing: .xxs) {
                         LabeledField(title: "New email") {
@@ -66,20 +63,14 @@ struct ChangeEmailScreen: View {
                     }
                     .buttonStyle(.primary)
                     .disabled(!viewModel.canSubmit)
-
-                    Button(action: viewModel.cancel) {
-                        Text("Cancel")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.secondary)
-                    .disabled(viewModel.isSubmitting)
                 }
             }
             .padding(.lg)
         }
         .background(Color.background)
+        .navigationTitle("Change email")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden()
+        .navigationBarBackButtonHidden(viewModel.isSubmitting)
         .toolbarBackground(.hidden, for: .navigationBar)
         .onChange(of: focus) { old, _ in
             if let old { viewModel.fieldDidLoseFocus(old) }

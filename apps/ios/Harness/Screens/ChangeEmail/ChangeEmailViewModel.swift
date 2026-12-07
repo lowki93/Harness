@@ -42,10 +42,6 @@ final class ChangeEmailViewModel {
         }
     }
 
-    func cancel() {
-        router.pop()
-    }
-
     func submit() async {
         guard !isSubmitting else { return }
         edited.insert(.email)

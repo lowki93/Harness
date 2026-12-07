@@ -1,12 +1,13 @@
 import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, useEffect, useState } from "react"
+import { PageBar } from "../components/content/PageBar"
 import { Button } from "../components/control/Button"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { CodeField, codeLength } from "../components/field/CodeField"
 import { apiErrorMessage } from "../services/messages"
 import { HttpError } from "../services/requests/errors"
 import { confirmEmailChange, resendEmailChange } from "../services/requests/users"
-import { navigate } from "../services/router"
+import { followLink, navigate } from "../services/router"
 import { useSession } from "../services/session"
 
 const cooldownSeconds = 60
@@ -17,7 +18,7 @@ const formatCountdown = (seconds: number) => `${Math.floor(seconds / 60)}:${Stri
 const isCodeError = (error: unknown) => error instanceof HttpError && (error.code === "incorrect_code" || error.code === "code_expired")
 
 export const ConfirmEmailChangePage = () => {
-  const { pendingEmailChange, clearEmailChange, confirmEmailChange: storeEmail, dropIfUnauthenticated } = useSession()
+  const { pendingEmailChange, confirmEmailChange: storeEmail, dropIfUnauthenticated } = useSession()
   const [code, setCode] = useState("")
   const [endsAt, setEndsAt] = useState(() => Date.now() + cooldownSeconds * 1000)
   const [remaining, setRemaining] = useState(cooldownSeconds)
@@ -71,18 +72,13 @@ export const ConfirmEmailChangePage = () => {
     resend.mutate()
   }
 
-  const cancel = () => {
-    clearEmailChange()
-    navigate("/")
-  }
-
   const fieldError = confirmation.isError && isCodeError(confirmation.error) ? apiErrorMessage(confirmation.error, "confirmEmail") : undefined
   const bannerError = [confirmation, resend].find((mutation) => mutation.isError && !isCodeError(mutation.error))
   const counting = remaining > 0
 
   return (
     <section className="page">
-      <h1 className="page-title">Check your email</h1>
+      <PageBar title="Check your email" href="/" onBack={followLink("/")} />
       <p className="page-lead">
         We sent a 6-digit code to <span className="page-email">{email}</span>
       </p>
@@ -94,9 +90,6 @@ export const ConfirmEmailChangePage = () => {
         </Button>
         <Button variant="secondary" disabled={counting} loading={resend.isPending} onClick={sendAgain}>
           {counting ? `Resend code in ${formatCountdown(remaining)}` : "Resend code"}
-        </Button>
-        <Button variant="secondary" onClick={cancel}>
-          Cancel
         </Button>
         <p className="sr-only" role="status">
           {counting ? `You can request a new code in ${cooldownSeconds} seconds` : "You can request a new code now"}
