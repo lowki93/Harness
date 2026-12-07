@@ -24,7 +24,7 @@ A signed-in User is known only by their email: the Signed-in screen says "Signed
 - **Signed-in screen (D10).** A header card with the avatar, full name, @username and email, then "Edit profile" as the first button above Change email, Change password, Devices, Log out and Delete account. Missing parts are left out; the email is always shown; no photo shows initials.
 - **Replace and remove (D13, D16).** A new photo replaces the old one, which is deleted; the avatar changes only once the upload is confirmed, a loading indicator shows meanwhile, and on failure the old photo stays with a retry. "Remove photo" asks "Remove photo?" first, then deletes the file and shows initials.
 - **User deletion (D14).** The photo is deleted with the User ([ADR-0025](0025-user-deletion.md)). If the storage delete fails the deletion still succeeds with the same response, and the failure is logged with ids only so the orphan stays traceable.
-- **Visibility of the photo, freshness, limits (D15).** The photo is served from a random, unguessable public URL (anyone with the link sees it). Other devices see a change at their next Signed-in load, with no push. Photo uploads are limited to 10 per hour per User ("Too many attempts"). No limit on username changes for now.
+- **Visibility of the photo, freshness, limits (D15).** The photo is served from a random, unguessable public URL (anyone with the link sees it). ~~Other devices see a change at their next Signed-in load, with no push.~~ Superseded 2026-12-07: a profile change is pushed live to the User's other open clients (see Live updates in [user-profile.md](../../product/user-profile.md)); the transport design is ADR-0030, written at planning. Photo uploads are limited to 10 per hour per User ("Too many attempts"). No limit on username changes for now.
 - **Accessibility (D17).** The avatar has an accessible label ("Profile photo", or the initials read out); upload progress and errors are announced to screen readers; touch targets of at least 44 pt / 48 dp / 44 px.
 
 ## Technical design
@@ -73,7 +73,7 @@ A username separate from the email gives the planned friend system a shareable k
 - Known limits: the upload throttle is per isolate on Workers, so it is weak on staging and must be hardened (shared store) before production, like the login throttle. Photos are served from a public URL and cannot be made private. The API depends on R2 being reachable: photo endpoints answer 503 `storage_unavailable` when it is not configured. Android converts HEIC only from Android 9 (API 28, platform HEIF decoding); on Android 8.0–8.1 a HEIC photo gets the photo-limits message (accepted at review, code-review-11).
 - A new pinned dependency per platform (`aws4fetch` in the API, Coil on Android); a first hand-written web `fetch` exception for the direct PUT.
 - Staging gains five secrets, a media custom domain and two buckets (dev, staging) to provision by hand.
-- Out of scope: other Users seeing a profile, search and the friend system, production, crop tools, Gravatar, username at sign-up, a limit on username changes, push of changes to other devices.
+- Out of scope: other Users seeing a profile, search and the friend system, production, crop tools, Gravatar, username at sign-up, a limit on username changes, push of email change or remote log out.
 
 ## History
 
@@ -82,3 +82,4 @@ A username separate from the email gives the planned friend system a shareable k
 | 2026-12-06 | Created |
 | 2026-12-06 | Added the technical design (D18-D31): R2 presigned upload, contract, storage, configuration |
 | 2026-12-06 | Recorded the Android 8 HEIC limit accepted at review |
+| 2026-12-07 | D15 "no push" superseded by live profile updates on web, iOS and Android (product decision; transport design in ADR-0030, pending) |

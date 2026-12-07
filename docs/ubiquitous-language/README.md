@@ -45,3 +45,4 @@
 | Profile photo (avatar) | A User's optional picture (JPEG, PNG or WebP up to 5 MB) shown cropped to a circle; without one, initials from the full name, else the username, else the email are shown ([ADR-0029](../tech/adr/0029-user-profile.md)). |
 | Profile screen | The screen opened by "Edit profile" where a User edits username and full name with one Save and changes or removes the profile photo. |
 | Reserved username | A username that cannot be chosen (admin, support, harness...), refused with the same "That username's taken" message as a taken one ([ADR-0029](../tech/adr/0029-user-profile.md)). |
+| Live update | A profile change pushed to the User's other open clients (web tabs, iOS, Android) without a refresh; falls back to reload-on-show when disconnected ([ADR-0029](../tech/adr/0029-user-profile.md)). |

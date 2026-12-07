@@ -16,7 +16,7 @@ Sign-up is unchanged (email and password only); a new User starts with no userna
 
 ## Signed-in screen
 
-A header card shows the profile photo, full name, @username and email, then "Edit profile" is the first button, above Change email, Change password, Devices, Log out and Delete account. With no profile at all the card shows initials from the email and the email. Without a photo the initials come from the full name, else the username, else the email. A change made on another device shows at the next time this screen is shown.
+A header card shows the profile photo, full name, @username and email, then "Edit profile" is the first button, above Change email, Change password, Devices, Log out and Delete account. With no profile at all the card shows initials from the email and the email. Without a photo the initials come from the full name, else the username, else the email. A profile change made on another device or tab shows here live, see Live updates.
 
 ## Profile screen
 
@@ -29,6 +29,17 @@ Opened by "Edit profile". Shows the current photo or initials, and username and 
 - "Remove photo" asks "Remove photo?"; confirming deletes the file and shows initials, cancelling changes nothing.
 - The photo is served from an unguessable public URL: anyone with the link can see it.
 - User deletion deletes the photo too. If the storage delete fails, the User is still deleted and the failure is logged with ids only.
+
+## Live updates
+
+A profile change (username, full name or profile photo) made on one device or tab shows on all the User's other open web tabs and iOS and Android devices without a refresh, on the Signed-in screen and on the Profile screen. Dev and staging only.
+
+- The Profile screen keeps what the User has typed and not saved; a live update does not overwrite it. If two devices save, the last save wins.
+- Mobile apps connect only while in the foreground; on return to the foreground they catch up once.
+- With no connection the profile is reloaded when the screen is shown, as before. Nothing is shown to the User: no message, no focus move, no screen reader announcement (no aria-live).
+- A lost connection reconnects by itself with a growing delay, and fetches the profile once when it is back.
+- The connection needs a valid User session and is closed when the session is revoked or expires, or the User is deleted.
+- Email change and remote log out are not pushed; revisit when a second realtime event is requested.
 
 ## Errors and messages (English)
 
@@ -47,4 +58,4 @@ The avatar has an accessible label ("Profile photo", or the initials read out wh
 
 ## Out of scope
 
-Other Users seeing a profile, search and the friend system itself; production; in-app crop or edit tools; third-party avatars such as Gravatar; asking for a username or name at sign-up; a limit on username changes; push of profile changes to other devices.
+Other Users seeing a profile, search and the friend system itself; production; in-app crop or edit tools; third-party avatars such as Gravatar; asking for a username or name at sign-up; a limit on username changes; push of email change or remote log out (revisit when a second realtime event is requested).
