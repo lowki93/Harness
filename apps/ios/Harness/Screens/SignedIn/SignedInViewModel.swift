@@ -57,9 +57,9 @@ final class SignedInViewModel {
         router.push(AppRoute.profile)
     }
 
-    func showChangePassword() {
+    func showSecurity() {
         status = nil
-        router.push(AppRoute.changePassword)
+        router.push(AppRoute.security)
     }
 
     func showDeleteUser() {
@@ -70,11 +70,6 @@ final class SignedInViewModel {
     func showDevices() {
         status = nil
         router.push(AppRoute.devices)
-    }
-
-    func showChangeEmail() {
-        status = nil
-        router.push(AppRoute.changeEmail)
     }
 
     /// The repository always clears the local session, even when the API call fails;

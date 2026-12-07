@@ -9,6 +9,7 @@ enum AppRoute: Route {
     case confirmEmail
     case deleteUser
     case devices
+    case security
 
     var name: String {
         switch self {
@@ -19,6 +20,7 @@ enum AppRoute: Route {
         case .confirmEmail: "confirmEmail"
         case .deleteUser: "deleteUser"
         case .devices: "devices"
+        case .security: "security"
         }
     }
 }
