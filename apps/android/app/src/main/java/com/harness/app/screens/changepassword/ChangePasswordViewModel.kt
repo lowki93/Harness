@@ -109,7 +109,7 @@ internal class ChangePasswordViewModel(
         viewModelScope.launch {
             try {
                 repository.changePassword(current.currentPassword, newPassword)
-                navigator.pop()
+                navigator.popToRoot()
             } catch (error: AuthError) {
                 fail(error)
             } finally {
