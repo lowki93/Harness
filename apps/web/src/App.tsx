@@ -11,6 +11,7 @@ import { ForgotPasswordPage } from "./pages/ForgotPasswordPage"
 import { LogInPage } from "./pages/LogInPage"
 import { ProfilePage } from "./pages/ProfilePage"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage"
+import { SecurityPage } from "./pages/SecurityPage"
 import { SignedInPage } from "./pages/SignedInPage"
 import { SignUpPage } from "./pages/SignUpPage"
 import { navigate, resolveRoute, type Route, usePathname } from "./services/router"
@@ -71,6 +72,8 @@ const Page = ({ route }: { route: Route }) => {
       return <DevicesPage />
     case "/account/profile":
       return <ProfilePage />
+    case "/account/security":
+      return <SecurityPage />
     case "/account/email/verify":
       return <ConfirmEmailChangePage />
     default:
