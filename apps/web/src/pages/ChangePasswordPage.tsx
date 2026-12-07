@@ -87,7 +87,7 @@ export const ChangePasswordPage = () => {
 
   return (
     <section className="page">
-      <PageBar title="Change password" href="/" onBack={followLink("/")} />
+      <PageBar title="Change password" href="/account/security" onBack={followLink("/account/security")} />
       <form className="page-form" onSubmit={submit} noValidate>
         <PasswordField
           id="current"

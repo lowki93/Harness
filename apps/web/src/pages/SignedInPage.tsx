@@ -21,7 +21,7 @@ export const SignedInPage = () => {
     if (status) setShown(status)
   }, [status])
 
-  const open = (path: "/account/profile" | "/account/email" | "/account/password" | "/account/devices" | "/account/delete") => {
+  const open = (path: "/account/profile" | "/account/security" | "/account/devices" | "/account/delete") => {
     clearStatus()
     navigate(path)
   }
@@ -40,11 +40,8 @@ export const SignedInPage = () => {
         </p>
       </ProfileCard>
       <Button onClick={() => open("/account/profile")}>Edit profile</Button>
-      <Button variant="secondary" onClick={() => open("/account/email")}>
-        Change email
-      </Button>
-      <Button variant="secondary" onClick={() => open("/account/password")}>
-        Change password
+      <Button variant="secondary" onClick={() => open("/account/security")}>
+        Sign-in & security
       </Button>
       <Button variant="secondary" onClick={() => open("/account/devices")}>
         Devices
