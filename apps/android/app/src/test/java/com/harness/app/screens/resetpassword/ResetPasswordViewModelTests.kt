@@ -33,8 +33,11 @@ private fun repository(result: Result<Unit> = Result.success(Unit), requestResul
 class ResetPasswordViewModelTests {
 
     class Typing {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+
         private val repository = repository()
-        private val viewModel = ResetPasswordViewModel(repository, NavigatorMock())
+        private val viewModel by lazy { ResetPasswordViewModel(repository, NavigatorMock()) }
 
         @Test
         fun givenThePendingReset_whenCreated_thenShowsItsEmail() {
@@ -105,6 +108,7 @@ class ResetPasswordViewModelTests {
             viewModel.onCodeChange("123456")
             viewModel.onPasswordChange("newsecret1")
             viewModel.submit()
+            assertEquals(AuthError.IncorrectCode, viewModel.state.value.codeError)
 
             viewModel.onCodeChange("12345")
 
@@ -334,6 +338,9 @@ class ResetPasswordViewModelTests {
     }
 
     class Navigation {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+
         @Test
         fun whenGoingBackToLogIn_thenDropsThePendingResetAndPops() {
             val repository = repository()
