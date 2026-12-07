@@ -12,6 +12,7 @@ import com.harness.app.screens.confirmemail.ConfirmEmailScreen
 import com.harness.app.screens.deleteuser.DeleteUserScreen
 import com.harness.app.screens.devices.DevicesScreen
 import com.harness.app.screens.profile.ProfileScreen
+import com.harness.app.screens.security.SecurityScreen
 import com.harness.app.screens.signedin.SignedInScreen
 
 /**
@@ -30,6 +31,7 @@ internal fun AppFlow(user: User) {
             AppRoute.ConfirmEmail -> ConfirmEmailScreen(viewModel { dependencies.makeConfirmEmailViewModel(router) })
             AppRoute.DeleteUser -> DeleteUserScreen(viewModel { dependencies.makeDeleteUserViewModel(router) })
             AppRoute.Profile -> ProfileScreen(viewModel { dependencies.makeProfileViewModel(router) })
+            AppRoute.Security -> SecurityScreen(viewModel { dependencies.makeSecurityViewModel(router) })
             AppRoute.Devices -> DevicesScreen(viewModel { dependencies.makeDevicesViewModel(router) })
         }
     }

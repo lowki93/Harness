@@ -46,6 +46,7 @@
     <string name="auth_new_password">Nouveau mot de passe</string>
     <string name="auth_confirm_new_password">Confirmez le nouveau mot de passe</string>
     <string name="auth_new_email">Nouvel e-mail</string>
+    <string name="security_title">Connexion et sécurité</string>
     <string name="signed_in_change_email">Changer d\'e-mail</string>
     <string name="signed_in_change_password">Changer le mot de passe</string>
     <string name="change_password_title">Changer le mot de passe</string>

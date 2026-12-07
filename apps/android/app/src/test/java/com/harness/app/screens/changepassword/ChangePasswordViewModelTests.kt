@@ -107,7 +107,7 @@ class ChangePasswordViewModelTests {
         private val navigator = NavigatorMock<AppRoute>()
 
         @Test
-        fun givenAValidForm_whenSubmitting_thenCallsTheRepositoryAndPops() = runTest {
+        fun givenAValidForm_whenSubmitting_thenCallsTheRepositoryAndPopsToTheRoot() = runTest {
             val repository = UserRepositoryMock()
             val viewModel = ChangePasswordViewModel(repository, navigator)
             viewModel.fill()
@@ -115,7 +115,8 @@ class ChangePasswordViewModelTests {
             viewModel.submit()
 
             assertEquals(listOf<Call>(Call.ChangePassword("old-secret1", "new-secret1")), repository.calls)
-            assertEquals(1, navigator.popCount)
+            assertEquals(1, navigator.popToRootCount)
+            assertEquals(0, navigator.popCount)
             assertFalse(viewModel.state.value.isSubmitting)
         }
 
