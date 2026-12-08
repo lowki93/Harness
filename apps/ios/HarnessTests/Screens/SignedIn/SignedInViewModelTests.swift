@@ -255,6 +255,25 @@ struct SignedInViewModelTests {
             #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.confirmEmail])
         }
 
+        @MainActor @Test static func givenLoadedTwice_whenLinkArrives_thenItIsHandledOnce() async {
+            let users = UserRepositoryMock(pendingEmail: "new@example.com")
+            let auth = AuthRepositoryMock()
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(auth: auth, users: users, router: router)
+            sut.load()
+            sut.load()
+
+            await users.emitLink(.confirmEmail(code))
+
+            await users.finishLinks()
+            await auth.finishLinks()
+            await sut.linksFinished()
+
+            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.confirmEmail])
+            #expect(await users.calls.filter { $0 == .incomingLinks }.count == 1)
+            #expect(await auth.calls.filter { $0 == .incomingLinks }.count == 1)
+        }
+
         @MainActor @Test static func givenLoadTaskCancelledByAPush_whenLinkArrivesWithAnotherScreenShown_thenPopsToRootAndShowsTheNotice() async {
             let users = UserRepositoryMock(pendingEmail: nil)
             let auth = AuthRepositoryMock()

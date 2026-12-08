@@ -450,6 +450,8 @@ struct LogInViewModelTests {
             await sut.linksFinished()
 
             #expect(test.router.pushedRoutes.map { $0 as? AuthRoute } == [.checkEmail])
+            #expect(await repository.calls.filter { $0 == .incomingLinks }.count == 1)
+            #expect(await test.users.calls.filter { $0 == .incomingLinks }.count == 1)
         }
 
         @MainActor @Test(arguments: [
