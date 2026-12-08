@@ -1,5 +1,7 @@
-name: Deploy staging
+name: Main
 
+# Everything that runs on a push to main: the same checks as on pull requests,
+# the staging deploy, and the iOS and Android builds when mobile code changed.
 on:
   push:
     branches: [main]
@@ -8,13 +10,8 @@ on:
 permissions:
   contents: read
 
-# Queue deploys instead of cancelling one that is already running.
-concurrency:
-  group: deploy-staging
-  cancel-in-progress: false
-
 jobs:
-  # The same checks as on pull requests, in parallel; the deploy waits for all three.
+  # The deploy waits for these three; they run in parallel.
   api:
     uses: ./.github/workflows/api.yml
   web:
@@ -22,10 +19,44 @@ jobs:
   docs:
     uses: ./.github/workflows/docs.yml
 
+  # Mobile builds only when the push touches mobile code or their workflows (manual runs: always).
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      mobile: ${{ steps.diff.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qE '^(apps/(ios|android)/|\.github/workflows/(ios|android|main)\.yml$)'; then
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "mobile=false" >> "$GITHUB_OUTPUT"
+          fi
+  ios:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    uses: ./.github/workflows/ios.yml
+  android:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    uses: ./.github/workflows/android.yml
+
   deploy:
     needs: [api, web, docs]
     # workflow_dispatch from another branch skips the job.
     if: github.ref == 'refs/heads/main'
+    # Queue deploys instead of cancelling one that is already running.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment:
       name: staging

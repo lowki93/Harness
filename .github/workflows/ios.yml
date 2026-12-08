@@ -5,7 +5,7 @@ on:
     paths:
       - "apps/ios/**"
       - ".github/workflows/ios.yml"
-  # On main the mobile workflow calls this one.
+  # On main the Main workflow calls this one.
   workflow_call:
 
 permissions:

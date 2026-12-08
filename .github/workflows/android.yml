@@ -5,7 +5,7 @@ on:
     paths:
       - "apps/android/**"
       - ".github/workflows/android.yml"
-  # On main the mobile workflow calls this one.
+  # On main the Main workflow calls this one.
   workflow_call:
 
 permissions:

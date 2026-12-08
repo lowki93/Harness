@@ -11,7 +11,7 @@ on:
       - "bun.lock"
       - "compose.yaml"
       - ".github/workflows/api.yml"
-  # On main the deploy pipeline calls this workflow before deploying staging.
+  # On main the Main workflow calls this one before deploying staging.
   workflow_call:
 
 permissions:
