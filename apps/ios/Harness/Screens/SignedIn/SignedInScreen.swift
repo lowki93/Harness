@@ -1,5 +1,4 @@
 import SwiftUI
-import URLRouting
 
 struct SignedInScreen: View {
     @State var viewModel: SignedInViewModel
@@ -58,11 +57,7 @@ struct SignedInScreen: View {
         .padding(.lg)
         .background(Color.background)
         .toolbar(.hidden, for: .navigationBar)
-        .onOpenURL { url in
-            // Anything that is not a code link is ignored (D10).
-            guard let link = try? Link.router.match(url: url) else { return }
-            Task { await viewModel.open(link) }
-        }
+        .task { await viewModel.observeLinks() }
         .task { await viewModel.observeSession() }
         .task { await viewModel.observeProfile() }
         // Shows again after a screen popped back: read the status of the change that just ended.

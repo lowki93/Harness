@@ -68,12 +68,46 @@ final class SignedInViewModel {
         }
     }
 
-    /// A code link: the repository checks it against the pending email change, and the code screen on top sets its code (D26).
-    /// No match, or a link of the signed-out flow: back to this screen, with the notice (D9, D27).
-    func open(_ link: Link) async {
-        if case .app(let appLink) = link, await userRepository.open(appLink) { return }
-        status = .codeLinkNotUsed
-        router.popToRoot()
+    /// Reads the links the repositories keep, the one kept before this screen existed included (cold launch, D32),
+    /// until the streams end or the caller is cancelled.
+    func observeLinks() async {
+        let appLinks = await userRepository.incomingLinks()
+        let authLinks = await authRepository.incomingLinks()
+        async let first: Void = followAppLinks(appLinks)
+        async let second: Void = followAuthLinks(authLinks)
+        _ = await (first, second)
+    }
+
+    private func followAuthLinks(_ events: AsyncStream<LinkEvent<AuthLink>>) async {
+        for await event in events { await handle(event) }
+    }
+
+    private func followAppLinks(_ events: AsyncStream<LinkEvent<AppLink>>) async {
+        for await event in events { await handle(event) }
+    }
+
+    /// A link of the signed-in flow. A pending email change goes to its code screen: the one shown takes the code itself,
+    /// otherwise it is pushed again and reads the kept link (D30). Anything else is not used (D31, AC4, AC5).
+    func handle(_ event: LinkEvent<AppLink>) async {
+        switch event {
+        case .link(.confirmEmail):
+            if await userRepository.pendingEmailChange() != nil {
+                if currentRoute != .confirmEmail { router.push(AppRoute.confirmEmail) }
+            } else {
+                await notUsed(isMalformed: false, discard: userRepository.discardLink)
+            }
+        case .malformed: await notUsed(isMalformed: true, discard: userRepository.discardLink)
+        case .unused: break
+        }
+    }
+
+    /// A link of the signed-out flow: never used here (D31).
+    func handle(_ event: LinkEvent<AuthLink>) async {
+        switch event {
+        case .link: await notUsed(isMalformed: false, discard: authRepository.discardLink)
+        case .malformed: await notUsed(isMalformed: true, discard: authRepository.discardLink)
+        case .unused: break
+        }
     }
 
     func showProfile() {
@@ -97,5 +131,21 @@ final class SignedInViewModel {
         guard !isLoggingOut else { return }
         isLoggingOut = true
         await authRepository.logOut()
+    }
+}
+
+private extension SignedInViewModel {
+    var currentRoute: AppRoute? { router.currentRoute.wrapped as? AppRoute }
+
+    /// With Confirm email shown nothing is popped, so leaving it does not cancel the change: it takes the notice for a link of
+    /// another flow and nothing for a malformed one. Without it: back to this screen with the notice (AC4, AC5, AC7).
+    func notUsed(isMalformed: Bool, discard: () async -> Void) async {
+        await discard()
+        if currentRoute == .confirmEmail {
+            if !isMalformed { await userRepository.reportUnusedLink() }
+        } else {
+            status = .codeLinkNotUsed
+            router.popToRoot()
+        }
     }
 }

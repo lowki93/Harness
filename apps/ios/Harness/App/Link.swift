@@ -58,9 +58,20 @@ private struct CodeConversion: Conversion {
     }
 }
 
-/// Hands each published link to every subscriber that is listening now; nothing is replayed to a late one,
-/// so a link only reaches a code screen that is on screen (D26).
-actor LinkBroadcast<Element: Sendable> {
+/// What the repositories hand to the screens that listen for links (D32).
+enum LinkEvent<Kind: Sendable & Equatable>: Sendable, Equatable {
+    /// A parsed link of this flow's kind.
+    case link(Kind)
+    /// A URL under `/code-link/` that did not parse (AC7); no code is filled in.
+    case malformed
+    /// Sent to the code screen on top when a link was not used, so it shows the notice (D31). Never kept.
+    case unused
+}
+
+/// Keeps the latest event until a screen has read it and hands each new one to every listener: a listener that starts late
+/// (cold launch from a link, a code screen pushed by it) first gets the kept event (D30, D32).
+actor LinkSlot<Element: Sendable> {
+    private var kept: Element?
     private var continuations: [UUID: AsyncStream<Element>.Continuation] = [:]
 
     func stream() -> AsyncStream<Element> {
@@ -70,13 +81,25 @@ actor LinkBroadcast<Element: Sendable> {
         continuation.onTermination = { [weak self] _ in
             Task { await self?.remove(id) }
         }
+        if let kept { continuation.yield(kept) }
         return stream
     }
 
+    /// Replaces the kept event, so only the latest one is replayed.
+    func keep(_ element: Element) {
+        kept = element
+        publish(element)
+    }
+
+    /// Delivered to the listeners now, not kept.
     func publish(_ element: Element) {
         for continuation in continuations.values {
             continuation.yield(element)
         }
+    }
+
+    func discard() {
+        kept = nil
     }
 
     private func remove(_ id: UUID) {

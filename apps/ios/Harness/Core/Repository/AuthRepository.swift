@@ -32,12 +32,15 @@ protocol AuthRepository: Sendable {
     /// "Back to log in": forgets the pending reset and the prefill.
     func dropPasswordReset() async
 
-    /// Whether the link matches a pending flow of its kind (a verification for `.verifyEmail`, a reset for `.resetPassword`).
-    /// On a match the link is published to `incomingLinks()`; otherwise nothing changes and the pending flows are left untouched (D26).
-    @discardableResult
-    func open(_ link: AuthLink) async -> Bool
-    /// The links that matched a pending flow, as they arrive; the code screens set their code from them and never verify.
-    func incomingLinks() async -> AsyncStream<AuthLink>
+    /// Keeps the link, replacing an earlier one, until a screen has read it (D32). Whether a flow is pending is checked by the readers.
+    func open(_ link: AuthLink) async
+    /// The kept link first, if any, then each new one; the log in view model routes it, the code screens fill their code from it
+    /// and never verify.
+    func incomingLinks() async -> AsyncStream<LinkEvent<AuthLink>>
+    /// The kept link has been read: nothing is replayed to the next listener.
+    func discardLink() async
+    /// Tells the code screens listening that a link was not used, so the one shown takes the notice (D31).
+    func reportUnusedLink() async
 }
 
 final class DefaultAuthRepository: AuthRepository {
@@ -45,7 +48,7 @@ final class DefaultAuthRepository: AuthRepository {
     private let storage: any SessionStorage
     private let pending = PendingVerificationStore()
     private let passwordReset = PendingPasswordResetStore()
-    private let links = LinkBroadcast<AuthLink>()
+    private let links = LinkSlot<LinkEvent<AuthLink>>()
 
     init(networkService: any AuthNetworkService, storage: any SessionStorage) {
         self.networkService = networkService
@@ -141,18 +144,20 @@ final class DefaultAuthRepository: AuthRepository {
         await passwordReset.clear()
     }
 
-    func open(_ link: AuthLink) async -> Bool {
-        let matches = switch link {
-        case .verifyEmail: await pending.current != nil
-        case .resetPassword: await passwordReset.current != nil
-        }
-        guard matches else { return false }
-        await links.publish(link)
-        return true
+    func open(_ link: AuthLink) async {
+        await links.keep(.link(link))
     }
 
-    func incomingLinks() async -> AsyncStream<AuthLink> {
+    func incomingLinks() async -> AsyncStream<LinkEvent<AuthLink>> {
         await links.stream()
+    }
+
+    func discardLink() async {
+        await links.discard()
+    }
+
+    func reportUnusedLink() async {
+        await links.publish(.unused)
     }
 }
 

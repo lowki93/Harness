@@ -19,6 +19,8 @@ final class ConfirmEmailViewModel {
     private(set) var codeError: AuthError?
     /// Everything else (email taken, too many attempts, network), shown in the banner above Verify.
     private(set) var error: AuthError?
+    /// A link was not used while this screen was shown: the notice tells the user to open it where the code was asked (D31).
+    private(set) var linkNotice = false
     private(set) var isSending = false
     private(set) var isResending = false
     /// 0 when the code can be sent again.
@@ -95,12 +97,19 @@ final class ConfirmEmailViewModel {
 
 private extension ConfirmEmailViewModel {
     /// Follows the links that matched the pending flow: the code of the link replaces the field, and verifying stays the user's tap (D8, D10).
-    func observeIncomingLinks(_ links: AsyncStream<AppLink>) {
+    func observeIncomingLinks(_ links: AsyncStream<LinkEvent<AppLink>>) {
         incomingLinks?.cancel()
         incomingLinks = Task { [weak self] in
-            for await link in links {
+            for await event in links {
                 guard let self else { return }
-                if case .confirmEmail(let incoming) = link { code = incoming.rawValue }
+                switch event {
+                case .link(.confirmEmail(let incoming)):
+                    code = incoming.rawValue
+                    linkNotice = false
+                    await repository.discardLink()
+                case .unused: linkNotice = true
+                default: break
+                }
             }
         }
     }

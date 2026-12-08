@@ -57,12 +57,17 @@ protocol UserRepository: Sendable {
     /// Ends every session but this one, which stays signed in.
     func logOutOtherDevices() async throws(AuthError)
 
-    /// Whether the link matches the pending email change; on a match it is published to `incomingLinks()`,
-    /// otherwise nothing changes (D26).
-    @discardableResult
-    func open(_ link: AppLink) async -> Bool
-    /// The links that matched the pending email change, as they arrive; the code screen sets its code from them and never confirms.
-    func incomingLinks() async -> AsyncStream<AppLink>
+    /// Keeps the link, replacing an earlier one, until a screen has read it (D32). Whether a change is pending is checked by the readers.
+    func open(_ link: AppLink) async
+    /// Keeps a `/code-link/` URL that did not parse, so the root screen takes AC7 (a notice unless a code screen is shown).
+    func openMalformedLink() async
+    /// The kept link first, if any, then each new one; the log in and signed-in view models route it, the code screen fills its code
+    /// from it and never confirms.
+    func incomingLinks() async -> AsyncStream<LinkEvent<AppLink>>
+    /// The kept link has been read: nothing is replayed to the next listener.
+    func discardLink() async
+    /// Tells the code screen listening that a link was not used, so it shows the notice (D31).
+    func reportUnusedLink() async
 }
 
 actor DefaultUserRepository: UserRepository {
@@ -77,7 +82,7 @@ actor DefaultUserRepository: UserRepository {
     private var pendingEmail: String?
     /// Whether `followProfileEvents()` is connected: the stream keeps the store current, so no fetch is needed (D10).
     private var isLive = false
-    private let links = LinkBroadcast<AppLink>()
+    private let links = LinkSlot<LinkEvent<AppLink>>()
 
     init(networkService: any UserNetworkService, storage: any SessionStorage, uploadService: any AvatarUploadService) {
         self.networkService = networkService
@@ -249,14 +254,24 @@ actor DefaultUserRepository: UserRepository {
         await storage.states()
     }
 
-    func open(_ link: AppLink) async -> Bool {
-        guard case .confirmEmail = link, pendingEmail != nil else { return false }
-        await links.publish(link)
-        return true
+    func open(_ link: AppLink) async {
+        await links.keep(.link(link))
     }
 
-    func incomingLinks() async -> AsyncStream<AppLink> {
+    func openMalformedLink() async {
+        await links.keep(.malformed)
+    }
+
+    func incomingLinks() async -> AsyncStream<LinkEvent<AppLink>> {
         await links.stream()
+    }
+
+    func discardLink() async {
+        await links.discard()
+    }
+
+    func reportUnusedLink() async {
+        await links.publish(.unused)
     }
 
     func consumeSignOutReason() async -> SignOutReason? {

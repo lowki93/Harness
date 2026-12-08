@@ -90,17 +90,70 @@ final class LogInViewModel {
         router.push(AuthRoute.signUp)
     }
 
-    /// A code link: the repository checks it against the pending flow, and the code screen on top sets its code (D26).
-    /// No match, or a link of the signed-in flow: back to this screen, with the notice (D9, D27).
-    func open(_ link: Link) async {
-        if case .auth(let authLink) = link, await authRepository.open(authLink) { return }
-        error = nil
-        notice = .codeLinkNotUsed
-        router.popToRoot()
+    /// Reads the links the repositories keep, the one kept before this screen existed included (cold launch, D32),
+    /// until the streams end or the caller is cancelled.
+    func observeLinks() async {
+        let authLinks = await authRepository.incomingLinks()
+        let appLinks = await userRepository.incomingLinks()
+        async let first: Void = followAuthLinks(authLinks)
+        async let second: Void = followAppLinks(appLinks)
+        _ = await (first, second)
+    }
+
+    private func followAuthLinks(_ events: AsyncStream<LinkEvent<AuthLink>>) async {
+        for await event in events { await handle(event) }
+    }
+
+    private func followAppLinks(_ events: AsyncStream<LinkEvent<AppLink>>) async {
+        for await event in events { await handle(event) }
+    }
+
+    /// A link of the signed-out flow. A pending flow of its kind goes to its code screen: the one shown takes the code itself,
+    /// otherwise it is pushed again and reads the kept link (D30). Anything else is not used (D31, AC4, AC5).
+    func handle(_ event: LinkEvent<AuthLink>) async {
+        guard case .link(let link) = event else {
+            if case .malformed = event { await notUsed(isMalformed: true, discard: authRepository.discardLink) }
+            return
+        }
+        let (route, isPending): (AuthRoute, Bool) = switch link {
+        case .verifyEmail: (.checkEmail, await authRepository.pendingEmail() != nil)
+        case .resetPassword: (.resetPassword, await authRepository.pendingResetEmail() != nil)
+        }
+        if isPending {
+            if currentRoute != route { router.push(route) }
+        } else {
+            await notUsed(isMalformed: false, discard: authRepository.discardLink)
+        }
+    }
+
+    /// A link of the signed-in flow, or a malformed one: never used here (AC7, D31).
+    func handle(_ event: LinkEvent<AppLink>) async {
+        switch event {
+        case .link: await notUsed(isMalformed: false, discard: userRepository.discardLink)
+        case .malformed: await notUsed(isMalformed: true, discard: userRepository.discardLink)
+        case .unused: break
+        }
     }
 }
 
 private extension LogInViewModel {
+    var currentRoute: AuthRoute? { router.currentRoute.wrapped as? AuthRoute }
+
+    var isCodeScreenShown: Bool { currentRoute == .checkEmail || currentRoute == .resetPassword }
+
+    /// With a code screen shown nothing is popped, so the pending flow stays: the screen takes the notice for a link of
+    /// another flow and nothing for a malformed one. Without one: back to this screen with the notice (AC4, AC7).
+    func notUsed(isMalformed: Bool, discard: () async -> Void) async {
+        await discard()
+        if isCodeScreenShown {
+            if !isMalformed { await authRepository.reportUnusedLink() }
+        } else {
+            error = nil
+            notice = .codeLinkNotUsed
+            router.popToRoot()
+        }
+    }
+
     func valueDidChange(_ field: Field, from oldValue: String, to value: String) {
         guard value != oldValue else { return }
         edited.insert(field)

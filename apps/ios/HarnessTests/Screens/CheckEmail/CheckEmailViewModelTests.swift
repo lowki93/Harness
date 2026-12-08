@@ -356,6 +356,48 @@ struct CheckEmailViewModelTests {
 
             #expect(sut.code == "482971")
         }
+
+        @MainActor @Test static func givenLinkKeptBeforeTheScreenLoads_whenLoad_thenShowsItsCodeAndConsumesIt() async {
+            let repository = AuthRepositoryMock()
+            let test = CheckEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await repository.emitLink(.verifyEmail(code))
+
+            await sut.load()
+            await test.settle { sut.code == "482971" }
+
+            #expect(sut.code == "482971")
+            #expect(await repository.calls.contains(.discardLink))
+        }
+
+        @MainActor @Test static func givenUnusedLinkReport_whenItArrives_thenShowsTheNoticeAndKeepsTheCode() async {
+            let repository = AuthRepositoryMock()
+            let test = CheckEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+            sut.code = "123456"
+
+            await repository.emit(.unused)
+            await test.settle { sut.linkNotice }
+
+            #expect(sut.linkNotice)
+            #expect(sut.code == "123456")
+        }
+
+        @MainActor @Test static func givenNotice_whenMatchedLinkArrives_thenClearsTheNotice() async {
+            let repository = AuthRepositoryMock()
+            let test = CheckEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+            await repository.emit(.unused)
+            await test.settle { sut.linkNotice }
+
+            await repository.emitLink(.verifyEmail(code))
+            await test.settle { sut.code == "482971" }
+
+            #expect(sut.code == "482971")
+            #expect(!sut.linkNotice)
+        }
     }
 }
 

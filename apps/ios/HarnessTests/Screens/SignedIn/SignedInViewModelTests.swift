@@ -1,3 +1,4 @@
+import SwiftRouting
 import SwiftRoutingTestSupport
 import Testing
 @testable import Harness
@@ -238,43 +239,115 @@ struct SignedInViewModelTests {
     enum OpenLink {
         private static let code = VerificationCode("482971")!
 
-        @MainActor @Test static func givenPendingEmailChange_whenOpenAppLink_thenHandsItToTheRepositoryAndStaysPut() async {
-            let users = UserRepositoryMock(opensLinks: true)
+        @MainActor @Test static func givenLinkKeptBeforeStart_whenObserveLinks_thenReadsItAndPushesTheCodeScreen() async {
+            let users = UserRepositoryMock(pendingEmail: "new@example.com")
+            let auth = AuthRepositoryMock()
             let router = RouterSpy(root: AppRoute.home)
-            let sut = makeSUT(users: users, router: router)
+            let sut = makeSUT(auth: auth, users: users, router: router)
+            await users.emitLink(.confirmEmail(code))
+            await users.finishLinks()
+            await auth.finishLinks()
 
-            await sut.open(.app(.confirmEmail(code)))
+            await sut.observeLinks()
 
-            #expect(await users.calls == [.open(.confirmEmail(code))])
-            #expect(router.popToRootCallCount == 0)
-            #expect(sut.status == nil)
+            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.confirmEmail])
         }
 
-        @MainActor @Test static func givenNoPendingEmailChange_whenOpenAppLink_thenPopsToRootAndShowsTheNotice() async {
-            let users = UserRepositoryMock(opensLinks: false)
+        /// D30: the confirm screen is not shown, the email change is pending: the link opens it again.
+        @MainActor @Test static func givenPendingEmailChangeWithoutItsCodeScreen_whenLink_thenPushesConfirmEmailAndKeepsTheLink() async {
+            let users = UserRepositoryMock(pendingEmail: "new@example.com")
             let router = RouterSpy(root: AppRoute.home)
             let sut = makeSUT(users: users, router: router)
 
-            await sut.open(.app(.confirmEmail(code)))
+            await sut.handle(LinkEvent.link(AppLink.confirmEmail(code)))
 
-            #expect(await users.calls == [.open(.confirmEmail(code))])
+            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.confirmEmail])
+            #expect(router.popToRootCallCount == 0)
+            #expect(sut.status == nil)
+            #expect(await users.calls.contains(.discardLink) == false)
+        }
+
+        @MainActor @Test static func givenPendingEmailChangeWithItsCodeScreenShown_whenLink_thenLeavesItToTheCodeScreen() async {
+            let users = UserRepositoryMock(pendingEmail: "new@example.com")
+            let router = RouterSpy(root: AppRoute.home)
+            router.currentRoute = AnyRoute(AppRoute.confirmEmail)
+            let sut = makeSUT(users: users, router: router)
+
+            await sut.handle(LinkEvent.link(AppLink.confirmEmail(code)))
+
+            #expect(router.pushedRoutes.isEmpty)
+            #expect(router.popToRootCallCount == 0)
+            #expect(await users.calls.contains(.discardLink) == false)
+        }
+
+        @MainActor @Test static func givenNoPendingEmailChangeAndNoCodeScreen_whenLink_thenPopsToRootShowsTheNoticeAndDiscardsTheLink() async {
+            let users = UserRepositoryMock(pendingEmail: nil)
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(users: users, router: router)
+
+            await sut.handle(LinkEvent.link(AppLink.confirmEmail(code)))
+
             #expect(router.popToRootCallCount == 1)
             #expect(sut.status == .codeLinkNotUsed)
+            #expect(await users.calls.contains(.discardLink))
+        }
+
+        /// super-review-1, D31, AC5: Confirm email is shown with a change pending and a link of the signed-out flow arrives.
+        /// Nothing is popped, so the screen stays and the change is not cancelled; the notice shows on that screen.
+        @MainActor @Test(arguments: [AuthLink.verifyEmail(code), .resetPassword(code)])
+        static func givenConfirmEmailShown_whenLinkOfTheSignedOutFlow_thenKeepsTheStackAndReportsTheNoticeToIt(link: AuthLink) async {
+            let auth = AuthRepositoryMock()
+            let users = UserRepositoryMock(pendingEmail: "new@example.com")
+            let router = RouterSpy(root: AppRoute.home)
+            router.currentRoute = AnyRoute(AppRoute.confirmEmail)
+            let sut = makeSUT(auth: auth, users: users, router: router)
+
+            await sut.handle(LinkEvent.link(link))
+
+            #expect(router.popToRootCallCount == 0)
+            #expect(router.pushedRoutes.isEmpty)
+            #expect(sut.status == nil)
+            #expect(await users.calls == [.reportUnusedLink])
+            #expect(await users.calls.contains(.cancelEmailChange) == false)
+            #expect(await auth.calls == [.discardLink])
         }
 
         @MainActor @Test(arguments: [AuthLink.verifyEmail(code), .resetPassword(code)])
-        static func givenLinkOfTheSignedOutFlow_whenOpen_thenPopsToRootAndShowsTheNoticeWithoutAskingTheRepository(link: AuthLink) async {
+        static func givenNoCodeScreen_whenLinkOfTheSignedOutFlow_thenPopsToRootAndShowsTheNotice(link: AuthLink) async {
             let auth = AuthRepositoryMock()
-            let users = UserRepositoryMock()
             let router = RouterSpy(root: AppRoute.home)
-            let sut = makeSUT(auth: auth, users: users, router: router)
+            let sut = makeSUT(auth: auth, router: router)
 
-            await sut.open(.auth(link))
+            await sut.handle(LinkEvent.link(link))
 
-            #expect(await auth.calls.isEmpty)
-            #expect(await users.calls.isEmpty)
             #expect(router.popToRootCallCount == 1)
             #expect(sut.status == .codeLinkNotUsed)
+            #expect(await auth.calls == [.discardLink])
+        }
+
+        @MainActor @Test static func givenMalformedLinkAndNoCodeScreen_whenHandle_thenPopsToRootAndShowsTheNotice() async {
+            let users = UserRepositoryMock()
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(users: users, router: router)
+
+            await sut.handle(LinkEvent<AppLink>.malformed)
+
+            #expect(router.popToRootCallCount == 1)
+            #expect(sut.status == .codeLinkNotUsed)
+            #expect(await users.calls == [.discardLink])
+        }
+
+        @MainActor @Test static func givenMalformedLinkAndConfirmEmailShown_whenHandle_thenChangesNothing() async {
+            let users = UserRepositoryMock(pendingEmail: "new@example.com")
+            let router = RouterSpy(root: AppRoute.home)
+            router.currentRoute = AnyRoute(AppRoute.confirmEmail)
+            let sut = makeSUT(users: users, router: router)
+
+            await sut.handle(LinkEvent<AppLink>.malformed)
+
+            #expect(router.popToRootCallCount == 0)
+            #expect(sut.status == nil)
+            #expect(await users.calls == [.discardLink])
         }
     }
 }

@@ -41,7 +41,7 @@ final class AppDependencies {
     // MARK: - ViewModels
 
     func makeRootViewModel() -> RootViewModel {
-        RootViewModel(repository: makeUserRepository())
+        RootViewModel(repository: makeUserRepository(), authRepository: makeAuthRepository())
     }
 
     func makeLogInViewModel(router: any RouterModel) -> LogInViewModel {

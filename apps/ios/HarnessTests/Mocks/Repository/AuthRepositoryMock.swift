@@ -19,6 +19,8 @@ actor AuthRepositoryMock: AuthRepository {
         case dropPasswordReset
         case open(AuthLink)
         case incomingLinks
+        case discardLink
+        case reportUnusedLink
     }
 
     private(set) var calls: [Call] = []
@@ -36,9 +38,8 @@ actor AuthRepositoryMock: AuthRepository {
     private let prefill: String?
     private let holdsAuthentication: Bool
     private let holdsLogOut: Bool
-    private let opensLinks: Bool
-    private let links: AsyncStream<AuthLink>
-    private let linksContinuation: AsyncStream<AuthLink>.Continuation
+    private let links: AsyncStream<LinkEvent<AuthLink>>
+    private let linksContinuation: AsyncStream<LinkEvent<AuthLink>>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
 
     init(
@@ -51,11 +52,9 @@ actor AuthRepositoryMock: AuthRepository {
         pendingResetEmail: String? = "ada@example.com",
         resetEmailPrefill: String? = nil,
         holdsAuthentication: Bool = false,
-        holdsLogOut: Bool = false,
-        opensLinks: Bool = true
+        holdsLogOut: Bool = false
     ) {
         (links, linksContinuation) = AsyncStream.makeStream()
-        self.opensLinks = opensLinks
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.authResult = authResult
         self.verifyResult = verifyResult
@@ -125,20 +124,31 @@ actor AuthRepositoryMock: AuthRepository {
         calls.append(.dropPasswordReset)
     }
 
-    /// `opensLinks` answers whether a pending flow matched.
-    func open(_ link: AuthLink) async -> Bool {
+    func open(_ link: AuthLink) async {
         calls.append(.open(link))
-        return opensLinks
     }
 
-    func incomingLinks() async -> AsyncStream<AuthLink> {
+    /// A stream made at init: a link emitted before the subscriber starts waits in it, like the repository's kept link.
+    func incomingLinks() async -> AsyncStream<LinkEvent<AuthLink>> {
         calls.append(.incomingLinks)
         return links
     }
 
+    func discardLink() async {
+        calls.append(.discardLink)
+    }
+
+    func reportUnusedLink() async {
+        calls.append(.reportUnusedLink)
+    }
+
     /// Publishes a matched link to the one subscriber.
     func emitLink(_ link: AuthLink) {
-        linksContinuation.yield(link)
+        linksContinuation.yield(.link(link))
+    }
+
+    func emit(_ event: LinkEvent<AuthLink>) {
+        linksContinuation.yield(event)
     }
 
     /// Ends the published stream, so a subscriber's loop returns once it has applied every link.

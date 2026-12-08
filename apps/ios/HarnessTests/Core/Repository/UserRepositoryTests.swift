@@ -861,29 +861,48 @@ struct UserRepositoryTests {
         private static let code = VerificationCode("482971")!
         private static let other = VerificationCode("113355")!
 
-        @Test static func givenPendingEmailChange_whenOpenConfirmLink_thenMatchesAndPublishesIt() async throws {
-            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: SessionStorageMock(session: UserRepositoryTests.stored), uploadService: AvatarUploadServiceMock())
+        private static func makeSUT() -> DefaultUserRepository {
+            DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: SessionStorageMock(session: UserRepositoryTests.stored), uploadService: AvatarUploadServiceMock())
+        }
+
+        @Test static func givenNoSubscriber_whenOpenLinkThenSubscribe_thenTheKeptLinkIsReplayed() async {
+            let sut = makeSUT()
+
+            await sut.open(.confirmEmail(code))
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            #expect(await links.next() == .link(.confirmEmail(code)))
+        }
+
+        @Test static func givenSubscriber_whenOpenLink_thenItReceivesItAndThePendingChangeStays() async throws {
+            let sut = makeSUT()
             try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
             var links = await sut.incomingLinks().makeAsyncIterator()
 
-            let matched = await sut.open(.confirmEmail(code))
+            await sut.open(.confirmEmail(other))
 
-            #expect(matched)
-            #expect(await links.next() == .confirmEmail(code))
+            #expect(await links.next() == .link(.confirmEmail(other)))
             #expect(await sut.pendingEmailChange() == "new@example.com")
         }
 
-        @Test static func givenNoPendingEmailChange_whenOpenConfirmLink_thenDoesNotMatchAndPublishesNothing() async throws {
-            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: SessionStorageMock(session: UserRepositoryTests.stored), uploadService: AvatarUploadServiceMock())
+        @Test static func givenNoSubscriber_whenOpenMalformedLinkThenSubscribe_thenItIsReplayed() async {
+            let sut = makeSUT()
+
+            await sut.openMalformedLink()
             var links = await sut.incomingLinks().makeAsyncIterator()
 
-            let matched = await sut.open(.confirmEmail(code))
-            // Only a later match reaches the subscriber: the earlier link published nothing.
-            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
-            _ = await sut.open(.confirmEmail(other))
+            #expect(await links.next() == .malformed)
+        }
 
-            #expect(!matched)
-            #expect(await links.next() == .confirmEmail(other))
+        @Test static func givenKeptLink_whenDiscard_thenNothingIsReplayed() async {
+            let sut = makeSUT()
+            await sut.open(.confirmEmail(code))
+
+            await sut.discardLink()
+            var links = await sut.incomingLinks().makeAsyncIterator()
+            await sut.reportUnusedLink()
+
+            #expect(await links.next() == .unused)
         }
     }
 }
