@@ -48,8 +48,11 @@ internal interface SessionStorage {
      */
     fun profileStates(): StateFlow<Profile?>
 
-    /** Publishes [profile]. Dropped once the session was cleared, so a late answer never outlives its session. */
-    suspend fun saveProfile(profile: Profile)
+    /**
+     * Publishes [profile] only when no save or clear happened since [ifGenerationIs] was read; returns whether it did.
+     * A late answer never outlives its session, even when another user signed in meanwhile (D22).
+     */
+    suspend fun saveProfile(profile: Profile, ifGenerationIs: Int): Boolean
 }
 
 /**
@@ -98,8 +101,10 @@ internal class KeystoreSessionStorage(
 
     override fun profileStates(): StateFlow<Profile?> = profileState.asStateFlow()
 
-    override suspend fun saveProfile(profile: Profile) = mutex.withLock {
-        if (state.value != SessionState.SignedOut) profileState.value = profile
+    override suspend fun saveProfile(profile: Profile, ifGenerationIs: Int): Boolean = mutex.withLock {
+        if (currentGeneration != ifGenerationIs) return@withLock false
+        profileState.value = profile
+        true
     }
 
     /** Same rules as [load]: half a session or an unrecoverable token is no token, and is removed. */

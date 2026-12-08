@@ -173,14 +173,15 @@ internal class DefaultUserRepository(
 
     override fun profileStates(): StateFlow<Profile?> = storage.profileStates()
 
-    override suspend fun profile(): Profile = guarded { networkService.profile().also { storage.saveProfile(it) } }
+    override suspend fun profile(): Profile =
+        guarded { generation -> networkService.profile().also { storage.saveProfile(it, generation) } }
 
     override suspend fun followProfileEvents() {
         try {
-            guarded {
+            guarded { generation ->
                 networkService.profileEvents().collect { profile ->
                     isLive.set(true)
-                    storage.saveProfile(profile)
+                    storage.saveProfile(profile, generation)
                 }
             }
         } finally {
@@ -193,22 +194,22 @@ internal class DefaultUserRepository(
     }
 
     override suspend fun updateProfile(username: Username?, fullName: FullName?): Profile =
-        guarded { networkService.updateProfile(username, fullName).also { storage.saveProfile(it) } }
+        guarded { generation -> networkService.updateProfile(username, fullName).also { storage.saveProfile(it, generation) } }
 
     override suspend fun uploadAvatar(jpeg: ByteArray): Profile {
         if (jpeg.isEmpty() || jpeg.size > AVATAR_MAX_BYTES) throw AuthError.UnsupportedPhoto
-        return guarded {
+        return guarded { generation ->
             val ticket = networkService.requestAvatarUpload(AVATAR_CONTENT_TYPE, jpeg.size)
             avatarUploader.put(ticket.uploadUrl, AVATAR_CONTENT_TYPE, jpeg)
-            networkService.confirmAvatar(ticket.key).also { storage.saveProfile(it) }
+            networkService.confirmAvatar(ticket.key).also { storage.saveProfile(it, generation) }
         }
     }
 
     /** The store drops the avatar at once, without waiting for the stream's event (it is the same answer). */
-    override suspend fun removeAvatar() = guarded {
+    override suspend fun removeAvatar() = guarded { generation ->
         networkService.removeAvatar()
         val stored = storage.profileStates().value
-        if (stored != null) storage.saveProfile(stored.copy(avatarUrl = null))
+        if (stored != null) storage.saveProfile(stored.copy(avatarUrl = null), generation)
     }
 
     override suspend fun claimLaunchCheck(): Boolean = !isLaunchClaimed.getAndSet(true)
@@ -287,10 +288,11 @@ internal class DefaultUserRepository(
     private suspend fun recordStatus(status: ChangeStatus) = mutex.withLock { changeStatus = status }
 
     /** A rejected session ends the session exactly like a refresh does (D16, D19); any other failure keeps it. */
-    private suspend fun <T> guarded(startedAt: Int? = null, request: suspend () -> T): T {
+    /** Runs [request] with the generation read before it, so a late answer can be dropped by the store. */
+    private suspend fun <T> guarded(startedAt: Int? = null, request: suspend (generation: Int) -> T): T {
         val generation = startedAt ?: storage.generation()
         try {
-            return request()
+            return request(generation)
         } catch (error: AuthError) {
             when (error) {
                 AuthError.SessionExpired -> endSession(generation, SignOutReason.SessionExpired)

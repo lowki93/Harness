@@ -13,8 +13,9 @@ import java.net.URLStreamHandler
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -110,6 +111,50 @@ private class RecordingConnection(url: URL, private val real: HttpURLConnection)
         disconnectCount++
         real.disconnect()
     }
+}
+
+/**
+ * A stream that sends one line then stays silent, like a server holding an SSE connection open. Only [disconnect]
+ * ends the blocked read (as `HttpURLConnection.disconnect` does on Android), so no real time is involved.
+ */
+private class SilentStreamConnection(url: URL) : HttpURLConnection(url) {
+    private val disconnected = CountDownLatch(1)
+    var disconnectCount = 0
+        private set
+
+    override fun getResponseCode(): Int = 200
+
+    override fun getInputStream(): InputStream = object : InputStream() {
+        private var pending: ByteArray? = "first\n".toByteArray()
+
+        override fun read(): Int = throw UnsupportedOperationException()
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            val line = pending
+            if (line == null) {
+                disconnected.await()
+                throw IOException("Socket closed")
+            }
+            pending = null
+            line.copyInto(buffer, offset)
+            return line.size
+        }
+    }
+
+    override fun connect() = Unit
+
+    override fun usingProxy(): Boolean = false
+
+    override fun disconnect() {
+        disconnectCount++
+        disconnected.countDown()
+    }
+}
+
+private class SilentStreamHandler : URLStreamHandler() {
+    val connection = SilentStreamConnection(URL("http://silent.test/"))
+
+    override fun openConnection(url: URL): URLConnection = connection
 }
 
 private class RecordingHandler : URLStreamHandler() {
@@ -289,17 +334,13 @@ class UrlConnectionHttpSessionTests {
         }
 
         @Test
-        fun givenAServerThatKeepsTheStreamOpen_whenReadingTheFirstLine_thenItArrivesBeforeTheStreamEnds() = runTest {
-            val release = CountDownLatch(1)
-            val local = serve {
-                it.stream(listOf("first"))
-                release.await(10, TimeUnit.SECONDS)
-            }
+        fun givenAStreamThatStaysOpen_whenReadingTheFirstLine_thenItArrivesAndTheConnectionIsClosed() = runTest {
+            val silent = SilentStreamHandler()
 
-            val first = session.lines(HttpRequest(local.url(), HttpMethod.GET)).first()
-            release.countDown()
+            val first = session.lines(HttpRequest(URL(null, "http://silent.test/", silent), HttpMethod.GET)).first()
 
             assertEquals("first", first)
+            assertEquals(1, silent.connection.disconnectCount)
         }
 
         @Test
@@ -332,28 +373,31 @@ class UrlConnectionHttpSessionTests {
         }
 
         @Test
-        fun givenTheStream_whenReadingLines_thenTheReadHasNoTimeoutAndTheConnectHasOne() = runTest {
+        fun givenTheStream_whenReadingLines_thenTheReadTimesOutAfterSixtySecondsAndTheConnectAfterTen() = runTest {
             val local = serve { it.stream(listOf("x")) }
 
             session.lines(HttpRequest(URL(null, local.url().toString(), handler), HttpMethod.GET)).toList()
 
-            assertEquals(0, handler.connection!!.readTimeout)
+            assertEquals(60_000, handler.connection!!.readTimeout)
             assertEquals(10_000, handler.connection!!.connectTimeout)
             assertEquals(false, handler.connection!!.useCaches)
         }
 
         @Test
-        fun givenTheCollectorStopsEarly_whenReadingLines_thenTheConnectionIsClosed() = runTest {
-            val release = CountDownLatch(1)
-            val local = serve {
-                it.stream(listOf("first"))
-                release.await(10, TimeUnit.SECONDS)
+        fun givenTheCollectorIsCancelled_whenTheStreamIsSilent_thenTheConnectionIsClosedAtOnce() = runTest {
+            val silent = SilentStreamHandler()
+            val received = CompletableDeferred<String>()
+            val job = launch(Dispatchers.IO) {
+                session.lines(HttpRequest(URL(null, "http://silent.test/", silent), HttpMethod.GET))
+                    .collect { received.complete(it) }
             }
+            received.await()
 
-            session.lines(HttpRequest(URL(null, local.url().toString(), handler), HttpMethod.GET)).first()
-            release.countDown()
+            job.cancel()
+            job.join()
 
-            assertEquals(1, handler.connection!!.disconnectCount)
+            // The stream never ends by itself: only the cancellation can have closed the connection.
+            assertEquals(1, silent.connection.disconnectCount)
         }
 
         @Test

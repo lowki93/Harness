@@ -38,7 +38,7 @@ internal fun SignedInScreen(viewModel: SignedInViewModel) {
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(Spacing.Lg),
     ) {
         BrandHeader()
-        ProfileCard(email = state.email, profile = state.profile, modifier = Modifier.fillMaxWidth())
+        ProfileCard(email = state.email, profile = state.profile, isLoading = state.isLoading, modifier = Modifier.fillMaxWidth())
         // Polite live region: TalkBack announces "Password changed" / "Email changed" when it appears (D17, AC17).
         state.status?.let { status ->
             Text(

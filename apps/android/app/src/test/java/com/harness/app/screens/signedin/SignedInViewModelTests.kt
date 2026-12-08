@@ -179,13 +179,15 @@ class SignedInViewModelTests {
         }
 
         @Test
-        fun givenTheReadFails_whenTheScreenIsShown_thenTheCardKeepsWhatItHad() = runTest {
+        fun givenTheFirstReadFails_whenTheScreenIsShown_thenTheCardFallsBackToTheEmail() = runTest {
             val users = UserRepositoryMock(profileError = AuthError.Transport)
             val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
 
             viewModel.onShown()
 
-            assertTrue(viewModel.state.value.isLoading)
+            assertFalse(viewModel.state.value.isLoading)
+            assertNull(viewModel.state.value.profile)
+            assertEquals("ada@example.com", viewModel.state.value.email)
         }
     }
 
