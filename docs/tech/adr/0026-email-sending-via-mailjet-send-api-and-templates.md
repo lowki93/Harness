@@ -91,3 +91,4 @@ Templates are native to the Send API (variables, JSON error status, sandbox mode
 | 2026-12-05 | The six template ids are code constants, not environment variables (D20, see [0027](0027-staging-on-cloudflare-workers.md)) |
 | 2026-12-06 | An accepted send logs `mail_sent` with the template and the Mailjet message id and uuid |
 | 2026-12-08 | The three code emails will gain a link variable besides `code` and `expiresInMinutes` (D4, D13); name and shape pending the tech design of [ADR-0031](0031-code-emails-carry-a-link-that-prefills-the-code.md) |
+| 2026-12-08 | The three code emails carry the `link` variable (built from `APP_BASE_URL`, D14) and are sent with Mailjet click tracking disabled so the link is not rewritten (D18); see [ADR-0031](0031-code-emails-carry-a-link-that-prefills-the-code.md) |
