@@ -37,53 +37,90 @@ struct SignedInViewModelTests {
     }
 
     enum ProfileCard {
-        @MainActor @Test static func givenNothingLoaded_whenCreated_thenCardHasOnlyTheEmail() {
+        /// AC18: nothing in the store yet, the card shows its loading variant with the email alone.
+        @MainActor @Test static func givenEmptyStore_whenCreated_thenCardIsLoadingWithOnlyTheEmail() {
             let sut = makeSUT(user: User(email: "ada@example.com"))
 
+            #expect(sut.isLoadingProfile)
             #expect(sut.profile == Profile(email: "ada@example.com"))
         }
 
-        @MainActor @Test static func givenProfile_whenLoadProfile_thenCardShowsIt() async {
-            let repository = UserRepositoryMock(profileResult: .success(.fixture()))
+        /// AC1-AC3, AC17: a change from another device reaches the card with no action.
+        @MainActor @Test static func givenStoreChange_whenObserving_thenCardShowsItWithNoAction() async {
+            let repository = UserRepositoryMock()
             let sut = makeSUT(users: repository)
+            let observing = Task { await sut.observeProfile() }
+            await repository.emitProfile(.fixture())
+            await waitUntil { sut.profile == .fixture() }
 
-            await sut.loadProfile()
+            await repository.emitProfile(.fixture(username: "ada2"))
+            await waitUntil { sut.profile.username == "ada2" }
+            observing.cancel()
 
-            #expect(sut.profile == .fixture())
-            #expect(await repository.calls == [.profile])
-        }
-
-        /// AC27: each appear reads the profile again, so a change from another client shows.
-        @MainActor @Test static func givenLoadedProfile_whenLoadProfileAgain_thenCardFollowsTheServer() async {
-            let repository = UserRepositoryMock(profileResult: .success(.fixture(username: "ada2")))
-            let sut = makeSUT(users: repository)
-
-            await sut.loadProfile()
-            await sut.loadProfile()
-
+            #expect(!sut.isLoadingProfile)
             #expect(sut.profile.username == "ada2")
-            #expect(await repository.calls == [.profile, .profile])
+            #expect(await repository.calls.contains(.profile) == false)
         }
 
-        @MainActor @Test static func givenLoadedProfile_whenReloadFails_thenKeepsTheLastProfile() async {
-            let sut = makeSUT(users: UserRepositoryMock(profileResult: .success(.fixture())))
-            await sut.loadProfile()
-            let failing = makeSUT(users: UserRepositoryMock(profileResult: .failure(.transport)))
+        @MainActor @Test static func givenLoadedProfile_whenStoreEmpties_thenCardIsLoadingAgain() async {
+            let repository = UserRepositoryMock()
+            let sut = makeSUT(users: repository)
+            let observing = Task { await sut.observeProfile() }
+            await repository.emitProfile(.fixture())
+            await waitUntil { !sut.isLoadingProfile }
 
-            await failing.loadProfile()
+            await repository.emitProfile(nil)
+            await waitUntil { sut.isLoadingProfile }
+            observing.cancel()
+
+            #expect(sut.isLoadingProfile)
+        }
+
+        /// AC7: each appear asks the repository, which makes no request while the stream is live.
+        @MainActor @Test static func givenScreenShown_whenRefreshProfile_thenAsksTheRepositoryUnlessLive() async {
+            let repository = UserRepositoryMock()
+            let sut = makeSUT(users: repository)
+
+            await sut.refreshProfile()
+            await sut.refreshProfile()
+
+            #expect(await repository.calls == [.refreshProfileUnlessLive, .refreshProfileUnlessLive])
+        }
+
+        /// Consistency with web: a failed read with an empty store ends the loading card, it does not stay forever.
+        @MainActor @Test static func givenEmptyStore_whenRefreshFails_thenCardFallsBackToTheEmail() async {
+            let sut = makeSUT(users: UserRepositoryMock(refreshProfileResult: .failure(.transport)))
+
+            await sut.refreshProfile()
+
+            #expect(!sut.isLoadingProfile)
+            #expect(sut.profile == Profile(email: "ada@example.com"))
+        }
+
+        @MainActor @Test static func givenLoadedProfile_whenRefreshFails_thenKeepsTheLastProfile() async {
+            let repository = UserRepositoryMock(refreshProfileResult: .failure(.transport))
+            let sut = makeSUT(users: repository)
+            let observing = Task { await sut.observeProfile() }
+            await repository.emitProfile(.fixture())
+            await waitUntil { sut.profile == .fixture() }
+
+            await sut.refreshProfile()
+            observing.cancel()
 
             #expect(sut.profile == .fixture())
-            #expect(failing.profile == Profile(email: "ada@example.com"))
         }
 
         @MainActor @Test static func givenLoadedProfile_whenSessionEmitsNewEmail_thenCardShowsTheNewEmail() async {
-            let repository = UserRepositoryMock(profileResult: .success(.fixture()))
+            let repository = UserRepositoryMock()
             let sut = makeSUT(users: repository)
-            await sut.loadProfile()
+            let observing = Task { await sut.observeProfile() }
+            await repository.emitProfile(.fixture())
+            await waitUntil { sut.profile == .fixture() }
             await repository.emit(.signedIn(User(email: "new@example.com")))
             await repository.finishStates()
 
             await sut.observeSession()
+            observing.cancel()
 
             #expect(sut.profile.email == "new@example.com")
             #expect(sut.profile.username == "ada")
@@ -230,4 +267,11 @@ struct SignedInViewModelTests {
     router: RouterSpy = RouterSpy(root: AppRoute.home)
 ) -> SignedInViewModel {
     SignedInViewModel(user: user, authRepository: auth, userRepository: users, router: router)
+}
+
+/// Waits for a main-actor condition that an observing task will make true.
+@MainActor private func waitUntil(_ condition: @MainActor () -> Bool) async {
+    for _ in 0..<400 where !condition() {
+        try? await Task.sleep(for: .milliseconds(5))
+    }
 }

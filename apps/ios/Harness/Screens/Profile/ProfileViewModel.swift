@@ -81,14 +81,17 @@ final class ProfileViewModel {
     /// Prefills the form from the API (AC11).
     func load() async {
         do {
-            let loaded = try await repository.profile()
-            profile = loaded
-            // Prefilling is not an edit: set the fields without touching errors or the edited set.
-            username = loaded.username ?? ""
-            fullName = loaded.fullName ?? ""
-            edited = []
+            apply(try await repository.profile())
         } catch {
             show(error)
+        }
+    }
+
+    /// Follows the profile store until the caller is cancelled: a change from another device updates the fields the user
+    /// has not edited and leaves the others alone, with no focus change (D9, D14, AC4, AC5, AC15).
+    func observeProfile() async {
+        for await stored in await repository.profileStates() {
+            if let stored { apply(stored) }
         }
     }
 
@@ -198,6 +201,15 @@ private extension ProfileViewModel {
         case .sessionExpired, .signedOut: photoStatus = .idle
         default: photoStatus = .failed(error)
         }
+    }
+
+    /// Prefilling is not an edit: the fields are set without touching errors, and an edited field keeps its input.
+    func apply(_ stored: Profile) {
+        profile = stored
+        let kept = edited
+        if !kept.contains(.username) { username = stored.username ?? "" }
+        if !kept.contains(.fullName) { fullName = stored.fullName ?? "" }
+        edited = kept
     }
 
     func show(_ error: AuthError) {
