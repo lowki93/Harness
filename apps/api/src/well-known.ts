@@ -1,4 +1,4 @@
-import type { Hono } from "hono"
+import type { Env, Hono } from "hono"
 
 // Lets the OS open the apps from the code links (ADR-0031). Plain routes: kept out of the OpenAPI document (D15).
 const appleAppSiteAssociation = {
@@ -19,7 +19,7 @@ const assetLinks = [
   },
 ]
 
-export const registerWellKnown = (app: Hono<any>) => {
+export const registerWellKnown = <E extends Env>(app: Hono<E>) => {
   app.get("/.well-known/apple-app-site-association", (context) => context.json(appleAppSiteAssociation))
   app.get("/.well-known/assetlinks.json", (context) => context.json(assetLinks))
 }
