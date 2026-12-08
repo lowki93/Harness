@@ -17,6 +17,9 @@ protocol UserNetworkService: Sendable {
     func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload
     /// `200`: the profile with the new photo, once the bytes are in storage. Otherwise `.avatarNotUploaded`.
     func confirmAvatar(key: String) async throws(AuthError) -> Profile
+    /// `200`: the current profile first, then one profile per change, until the stream ends (server close, lifetime or connection lost).
+    /// The stream fails with an `AuthError`: `.transport` when the connection drops, `.unexpected` on an event that does not decode.
+    func profileEvents() async throws(AuthError) -> AsyncThrowingStream<Profile, any Error>
     /// `204`, also when there is no photo.
     func removeAvatar() async throws(AuthError)
     /// `204`. A wrong current password is `.incorrectPassword`, never a `401`.
@@ -63,6 +66,37 @@ struct DefaultUserNetworkService: UserNetworkService {
 
     func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile {
         try await profile(from: .updateProfile(username: username, fullName: fullName))
+    }
+
+    func profileEvents() async throws(AuthError) -> AsyncThrowingStream<Profile, any Error> {
+        let lines: AsyncThrowingStream<String, any Error>
+        do {
+            lines = try await apiClient.lines(for: UserEndpoint.events)
+        } catch {
+            throw AuthError(sessionError: error)
+        }
+        let decoder = decoder
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                var parser = ServerSentEventParser()
+                do {
+                    for try await line in lines {
+                        guard let event = parser.feed(line), event.name == "profile" else { continue }
+                        continuation.yield(try decoder.decode(ProfileAPIModel.self, from: Data(event.data.utf8)).toModel())
+                    }
+                    continuation.finish()
+                } catch let error as AuthError {
+                    continuation.finish(throwing: error)
+                } catch is URLError {
+                    continuation.finish(throwing: AuthError.transport)
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: AuthError.unexpected)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 
     func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload {

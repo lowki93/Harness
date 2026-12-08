@@ -7,6 +7,7 @@ actor UserNetworkServiceMock: UserNetworkService {
     enum Call: Equatable {
         case me
         case profile
+        case profileEvents
         case updateProfile(username: Username?, fullName: FullName?)
         case changePassword(currentPassword: String, newPassword: Password)
         case requestEmailChange(newEmail: Email, currentPassword: String)
@@ -31,6 +32,9 @@ actor UserNetworkServiceMock: UserNetworkService {
     private let sessionsResult: Result<[Device], AuthError>
     private let avatarUploadResult: Result<AvatarUpload, AuthError>
     private let holds: Bool
+    private let eventsError: AuthError?
+    private let events: AsyncThrowingStream<Profile, any Error>
+    private let eventsContinuation: AsyncThrowingStream<Profile, any Error>.Continuation
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
 
@@ -42,9 +46,12 @@ actor UserNetworkServiceMock: UserNetworkService {
         confirmResult: Result<User, AuthError> = .success(User(email: "new@example.com")),
         sessionsResult: Result<[Device], AuthError> = .success([]),
         avatarUploadResult: Result<AvatarUpload, AuthError> = .success(AvatarUpload(uploadURL: URL(string: "https://r2.example.com/avatars/u1/a.jpg")!, key: "avatars/u1/a.jpg")),
-        holds: Bool = false
+        holds: Bool = false,
+        eventsError: AuthError? = nil
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
+        (events, eventsContinuation) = AsyncThrowingStream.makeStream()
+        self.eventsError = eventsError
         self.meResult = meResult
         self.profileResult = profileResult
         self.changeResult = changeResult
@@ -64,6 +71,23 @@ actor UserNetworkServiceMock: UserNetworkService {
         calls.append(.profile)
         if holds { await hold() }
         return try profileResult.get()
+    }
+
+    /// One stream for the whole mock: `emit` feeds it, `finishEvents` ends it. `eventsError` fails the call itself.
+    func profileEvents() async throws(AuthError) -> AsyncThrowingStream<Profile, any Error> {
+        calls.append(.profileEvents)
+        if let eventsError { throw eventsError }
+        return events
+    }
+
+    /// Sends a profile event down the stream.
+    func emit(_ profile: Profile) {
+        eventsContinuation.yield(profile)
+    }
+
+    /// Ends the stream, as a server close would, or fails it like a lost connection.
+    func finishEvents(throwing error: AuthError? = nil) {
+        eventsContinuation.finish(throwing: error)
     }
 
     func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile {

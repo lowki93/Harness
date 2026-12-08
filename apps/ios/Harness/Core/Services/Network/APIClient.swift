@@ -9,6 +9,9 @@ struct APIResponse: Sendable, Equatable {
 /// Sends requests and returns the raw response body. Decoding is the job of the network services.
 protocol APIClient: Sendable {
     func response(for endpoint: some Endpoint) async throws(APIError) -> APIResponse
+    /// The body of a 2xx answer line by line as it arrives, for a stream that stays open. A non-2xx answer throws
+    /// `.httpStatus` before any line. Cancelling the task that reads the stream closes the connection.
+    func lines(for endpoint: some Endpoint) async throws(APIError) -> AsyncThrowingStream<String, any Error>
 }
 
 extension APIClient {
@@ -21,13 +24,16 @@ extension APIClient {
 struct DefaultAPIClient: APIClient {
     private let configurationProvider: any APIConfigurationProvider
     private let session: any HTTPSession
+    /// Carries the streams: its timeouts must outlast the server's pings (D26). The app session when not given.
+    private let streamSession: any HTTPSession
     private let tokenProvider: any TokenProvider
     /// `Harness-iOS/<version> (<device model>)`, sent on every request so the API can label the session (AC12).
     private let userAgent: String
 
-    init(configuration: any APIConfigurationProvider, session: any HTTPSession, tokenProvider: any TokenProvider, userAgent: String) {
+    init(configuration: any APIConfigurationProvider, session: any HTTPSession, streamSession: (any HTTPSession)? = nil, tokenProvider: any TokenProvider, userAgent: String) {
         self.configurationProvider = configuration
         self.session = session
+        self.streamSession = streamSession ?? session
         self.tokenProvider = tokenProvider
         self.userAgent = userAgent
     }
@@ -54,6 +60,35 @@ struct DefaultAPIClient: APIClient {
             throw .httpStatus(httpResponse.statusCode, code: code)
         }
         return APIResponse(data: data, statusCode: httpResponse.statusCode)
+    }
+
+    func lines(for endpoint: some Endpoint) async throws(APIError) -> AsyncThrowingStream<String, any Error> {
+        let request = try await makeRequest(for: endpoint)
+        let lines: AsyncThrowingStream<String, any Error>
+        let response: URLResponse
+        do {
+            (lines, response) = try await streamSession.lines(for: request)
+        } catch let error as URLError {
+            throw .transport(error)
+        } catch is CancellationError {
+            throw .transport(URLError(.cancelled))
+        } catch {
+            throw .transport(URLError(.unknown))
+        }
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw .invalidResponse
+        }
+        guard (200..<300).contains(httpResponse.statusCode) else {
+            // The error body is a short JSON object: read it whole to find the `{code}`.
+            var body = ""
+            do {
+                for try await line in lines { body += line }
+            } catch {}
+            let code = (try? JSONDecoder().decode(ErrorAPIModel.self, from: Data(body.utf8)))?.code
+            throw .httpStatus(httpResponse.statusCode, code: code)
+        }
+        return lines
     }
 }
 

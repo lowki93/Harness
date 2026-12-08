@@ -303,4 +303,75 @@ struct UserNetworkServiceTests {
             await #expect(throws: AuthError.transport) { try await action.run(sut) }
         }
     }
+
+    enum ProfileEvents {
+        private static let ada = #"data: {"email":"ada@example.com","username":"ada","fullName":"Ada Lovelace","avatarUrl":"https://cdn.example.com/avatars/ada.jpg"}"#
+
+        @Test static func givenProfileEvents_whenProfileEvents_thenYieldsEachProfile() async throws {
+            let renamed = #"data: {"email":"ada@example.com","username":null,"fullName":null,"avatarUrl":null}"#
+            let client = APIClientMock(result: .success(Data()), lines: ["event: profile", ada, ": ping", "event: profile", renamed])
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            let events = try await sut.profileEvents()
+
+            var received: [Profile] = []
+            for try await profile in events { received.append(profile) }
+            #expect(received == [.fixture(), Profile(email: "ada@example.com")])
+            #expect(await client.endpoints as? [UserEndpoint] == [.events])
+        }
+
+        @Test static func givenOtherEventName_whenProfileEvents_thenIgnoresIt() async throws {
+            let client = APIClientMock(result: .success(Data()), lines: ["event: other", ada, "event: profile", ada])
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            let events = try await sut.profileEvents()
+
+            var received: [Profile] = []
+            for try await profile in events { received.append(profile) }
+            #expect(received == [.fixture()])
+        }
+
+        @Test static func givenUndecodableData_whenProfileEvents_thenStreamFailsUnexpected() async throws {
+            let client = APIClientMock(result: .success(Data()), lines: ["event: profile", "data: nope"])
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            let events = try await sut.profileEvents()
+
+            await #expect(throws: AuthError.unexpected) {
+                for try await _ in events {}
+            }
+        }
+
+        @Test static func givenSessionExpired_whenProfileEvents_thenThrowsSessionExpired() async {
+            let client = APIClientMock(result: .failure(.httpStatus(401, code: "session_expired")))
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            await #expect(throws: AuthError.sessionExpired) { _ = try await sut.profileEvents() }
+        }
+
+        @Test static func givenOtherUnauthorized_whenProfileEvents_thenThrowsSignedOut() async {
+            let client = APIClientMock(result: .failure(.httpStatus(401, code: "unauthenticated")))
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            await #expect(throws: AuthError.signedOut) { _ = try await sut.profileEvents() }
+        }
+
+        @Test static func givenTransportError_whenProfileEvents_thenThrowsTransport() async {
+            let client = APIClientMock(result: .failure(.transport(URLError(.notConnectedToInternet))))
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            await #expect(throws: AuthError.transport) { _ = try await sut.profileEvents() }
+        }
+
+        @Test static func givenConnectionLostMidStream_whenIterating_thenStreamFailsTransport() async throws {
+            let client = APIClientMock(result: .success(Data()), lines: ["event: profile", ada], linesError: URLError(.networkConnectionLost))
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            let events = try await sut.profileEvents()
+
+            await #expect(throws: AuthError.transport) {
+                for try await _ in events {}
+            }
+        }
+    }
 }
