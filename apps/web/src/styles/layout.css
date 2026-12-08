@@ -103,6 +103,13 @@ a:hover {
   gap: var(--space-lg);
 }
 
+/* Sets a destructive action apart from the actions above it. */
+.page-danger {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-lg);
+}
+
 .page-title {
   font-size: var(--text-title);
   font-weight: 600;

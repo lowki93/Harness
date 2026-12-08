@@ -53,7 +53,7 @@ describe("DeleteUserPage", () => {
     expect(submitButton()).toHaveAttribute("data-variant", "danger")
     expect(submitButton()).toHaveAttribute("aria-disabled", "true")
     expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/")
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("href", "/account/security")
 
     fill()
 
@@ -71,15 +71,15 @@ describe("DeleteUserPage", () => {
     expect(callsTo(fetch, deletePath)).toHaveLength(0)
   })
 
-  test("Back goes to the signed-in page and sends nothing", async () => {
+  test("Back goes to Sign-in & security and sends nothing", async () => {
     const fetch = stubApi()
     renderAt("/account/delete")
     fill()
 
     fireEvent.click(screen.getByRole("link", { name: "Back" }))
 
-    expect(await screen.findByText("ada@example.com")).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign-in & security" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/security")
     expect(callsTo(fetch, deletePath)).toHaveLength(0)
   })
 
