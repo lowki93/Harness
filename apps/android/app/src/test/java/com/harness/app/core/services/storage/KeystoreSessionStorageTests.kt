@@ -2,6 +2,7 @@
 
 package com.harness.app.core.services.storage
 
+import com.harness.app.core.model.Profile
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.User
@@ -37,8 +38,103 @@ private class Subject(initial: Map<String, String> = emptyMap()) {
 /** What a session saved by the app looks like on disk. */
 private val storedSession = mapOf(TOKEN_KEY to TokenCipherFake().encrypt("tok_abc123"), EMAIL_KEY to "ada@example.com")
 
+private val profile = Profile("ada@example.com", "ada", "Ada Lovelace", null)
+
 @RunWith(Enclosed::class)
 class KeystoreSessionStorageTests {
+
+    class ProfileStore {
+        private val subject = Subject()
+        private val storage = subject.storage
+
+        @Test
+        fun givenNothingSaved_whenReadingProfileStates_thenNull() {
+            assertNull(storage.profileStates().value)
+        }
+
+        @Test
+        fun givenASavedProfile_whenReadingProfileStates_thenPublishesIt() = runTest {
+            storage.save(session)
+
+            storage.saveProfile(profile)
+
+            assertEquals(profile, storage.profileStates().value)
+        }
+
+        @Test
+        fun givenASecondProfile_whenSaving_thenPublishesTheLatest() = runTest {
+            val changed = profile.copy(username = "countess")
+            storage.save(session)
+            storage.saveProfile(profile)
+
+            storage.saveProfile(changed)
+
+            assertEquals(changed, storage.profileStates().value)
+        }
+
+        @Test
+        fun givenASavedProfile_whenClearing_thenItIsGone() = runTest {
+            storage.save(session)
+            storage.saveProfile(profile)
+
+            storage.clear()
+
+            assertNull(storage.profileStates().value)
+        }
+
+        @Test
+        fun givenASavedProfile_whenClearingIfTheGenerationMatches_thenItIsGone() = runTest {
+            storage.save(session)
+            storage.saveProfile(profile)
+
+            storage.clear(ifGenerationIs = storage.generation())
+
+            assertNull(storage.profileStates().value)
+        }
+
+        @Test
+        fun givenASavedProfile_whenTheSessionIsSavedAgain_thenTheProfileStays() = runTest {
+            storage.save(session)
+            storage.saveProfile(profile)
+
+            storage.save(session.copy(email = "new@example.com"))
+
+            assertEquals(profile, storage.profileStates().value)
+        }
+
+        @Test
+        fun givenTheSessionWasCleared_whenALateProfileArrives_thenItIsDropped() = runTest {
+            storage.save(session)
+            storage.clear()
+
+            storage.saveProfile(profile)
+
+            assertNull(storage.profileStates().value)
+        }
+
+        @Test
+        fun givenAProfile_whenSaving_thenNothingIsWrittenToTheStore() = runTest {
+            storage.save(session)
+            val before = subject.store.values
+
+            storage.saveProfile(profile)
+
+            assertEquals(before, subject.store.values)
+        }
+
+        @Test
+        fun givenCollectors_whenTheProfileChangesAndIsCleared_thenTheyReceiveEachState() = runTest(UnconfinedTestDispatcher()) {
+            storage.save(session)
+            val received = mutableListOf<Profile?>()
+            val job = launch { storage.profileStates().collect { received += it } }
+
+            storage.saveProfile(profile)
+            storage.clear()
+            job.cancel()
+
+            assertEquals(listOf(null, profile, null), received)
+        }
+    }
 
     class LoadAndSave {
         private val subject = Subject()

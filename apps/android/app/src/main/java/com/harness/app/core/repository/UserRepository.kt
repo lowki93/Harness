@@ -41,6 +41,21 @@ internal interface UserRepository {
      */
     suspend fun profile(): Profile
 
+    /**
+     * The profile every screen observes (D22): `null` until a read, a save or a stream event writes it, and again after
+     * the session ends. Every [profile], [updateProfile], [uploadAvatar], [removeAvatar] and stream event writes to it.
+     */
+    fun profileStates(): StateFlow<Profile?>
+
+    /**
+     * Follows the live profile stream (D23): writes each event to the store, and returns when the server ends the
+     * stream or the caller is cancelled. Throws [AuthError] only; a rejected session ends the session like any call.
+     */
+    suspend fun followProfileEvents()
+
+    /** Reads the profile into the store unless the stream is live, where the next event does it (AC7, AC9). Throws [AuthError] only. */
+    suspend fun refreshProfileUnlessLive()
+
     /** Saves both fields at once, a `null` clearing it. Throws [AuthError.UsernameTaken] for a taken or reserved username. */
     suspend fun updateProfile(username: Username?, fullName: FullName?): Profile
 
@@ -153,21 +168,48 @@ internal class DefaultUserRepository(
         }
     }
 
-    override suspend fun profile(): Profile = guarded { networkService.profile() }
+    /** Live from the stream's first event until it ends or fails; read by [refreshProfileUnlessLive]. */
+    private val isLive = AtomicBoolean(false)
+
+    override fun profileStates(): StateFlow<Profile?> = storage.profileStates()
+
+    override suspend fun profile(): Profile = guarded { networkService.profile().also { storage.saveProfile(it) } }
+
+    override suspend fun followProfileEvents() {
+        try {
+            guarded {
+                networkService.profileEvents().collect { profile ->
+                    isLive.set(true)
+                    storage.saveProfile(profile)
+                }
+            }
+        } finally {
+            isLive.set(false)
+        }
+    }
+
+    override suspend fun refreshProfileUnlessLive() {
+        if (!isLive.get()) profile()
+    }
 
     override suspend fun updateProfile(username: Username?, fullName: FullName?): Profile =
-        guarded { networkService.updateProfile(username, fullName) }
+        guarded { networkService.updateProfile(username, fullName).also { storage.saveProfile(it) } }
 
     override suspend fun uploadAvatar(jpeg: ByteArray): Profile {
         if (jpeg.isEmpty() || jpeg.size > AVATAR_MAX_BYTES) throw AuthError.UnsupportedPhoto
         return guarded {
             val ticket = networkService.requestAvatarUpload(AVATAR_CONTENT_TYPE, jpeg.size)
             avatarUploader.put(ticket.uploadUrl, AVATAR_CONTENT_TYPE, jpeg)
-            networkService.confirmAvatar(ticket.key)
+            networkService.confirmAvatar(ticket.key).also { storage.saveProfile(it) }
         }
     }
 
-    override suspend fun removeAvatar() = guarded { networkService.removeAvatar() }
+    /** The store drops the avatar at once, without waiting for the stream's event (it is the same answer). */
+    override suspend fun removeAvatar() = guarded {
+        networkService.removeAvatar()
+        val stored = storage.profileStates().value
+        if (stored != null) storage.saveProfile(stored.copy(avatarUrl = null))
+    }
 
     override suspend fun claimLaunchCheck(): Boolean = !isLaunchClaimed.getAndSet(true)
 

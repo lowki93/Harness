@@ -10,7 +10,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.harness.app.BuildConfig
 import com.harness.app.design.theme.HarnessTheme
 import com.harness.app.screens.environment.EnvironmentPickerSheet
@@ -20,6 +19,15 @@ class MainActivity : ComponentActivity() {
 
     /** Debug builds only: shaking the device opens the environment picker (D9). */
     private var shakeDetector: ShakeDetector? = null
+
+    /** Owned here, not by the composition, so `onStart` and `onStop` can open and close the live profile connection (D25). */
+    private val rootViewModel by viewModels<RootViewModel> {
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                (application as HarnessApplication).dependencies.makeRootViewModel() as T
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,12 +50,22 @@ class MainActivity : ComponentActivity() {
             HarnessTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     CompositionLocalProvider(LocalAppDependencies provides dependencies) {
-                        RootScreen(viewModel { dependencies.makeRootViewModel() })
+                        RootScreen(rootViewModel)
                         picker?.let { EnvironmentPickerSheet(it) }
                     }
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        rootViewModel.setForeground(true)
+    }
+
+    override fun onStop() {
+        rootViewModel.setForeground(false)
+        super.onStop()
     }
 
     override fun onResume() {

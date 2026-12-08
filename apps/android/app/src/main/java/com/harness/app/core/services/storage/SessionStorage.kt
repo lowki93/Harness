@@ -1,5 +1,6 @@
 package com.harness.app.core.services.storage
 
+import com.harness.app.core.model.Profile
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.User
@@ -40,6 +41,15 @@ internal interface SessionStorage {
      * Being a `StateFlow`, an unchanged state is never emitted twice.
      */
     suspend fun states(): StateFlow<SessionState?>
+
+    /**
+     * The signed-in user's profile, the one local source screens observe (D22): `null` until a profile is saved and
+     * again after [clear]. In memory only, never persisted. Being a `StateFlow`, an unchanged profile is never emitted twice.
+     */
+    fun profileStates(): StateFlow<Profile?>
+
+    /** Publishes [profile]. Dropped once the session was cleared, so a late answer never outlives its session. */
+    suspend fun saveProfile(profile: Profile)
 }
 
 /**
@@ -59,6 +69,7 @@ internal class KeystoreSessionStorage(
     /** Set while a clear's commit has failed: the session left on disk is never read again by this process. */
     private var isClearPending = false
     private val state = MutableStateFlow<SessionState?>(null)
+    private val profileState = MutableStateFlow<Profile?>(null)
 
     override suspend fun load(): Session? = mutex.withLock { loadLocked() }
 
@@ -83,6 +94,12 @@ internal class KeystoreSessionStorage(
     override suspend fun states(): StateFlow<SessionState?> = mutex.withLock {
         if (state.value == null) state.value = currentStateLocked()
         state.asStateFlow()
+    }
+
+    override fun profileStates(): StateFlow<Profile?> = profileState.asStateFlow()
+
+    override suspend fun saveProfile(profile: Profile) = mutex.withLock {
+        if (state.value != SessionState.SignedOut) profileState.value = profile
     }
 
     /** Same rules as [load]: half a session or an unrecoverable token is no token, and is removed. */
@@ -124,6 +141,7 @@ internal class KeystoreSessionStorage(
     private suspend fun clearLocked() {
         currentGeneration++
         removeLocked()
+        profileState.value = null
         state.value = SessionState.SignedOut
     }
 

@@ -1,5 +1,6 @@
 package com.harness.app.mock.services.storage
 
+import com.harness.app.core.model.Profile
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.User
@@ -23,6 +24,7 @@ internal class SessionStorageMock(initial: Session? = null) : SessionStorage {
         private set
     private var currentGeneration = 0
     private val state = MutableStateFlow<SessionState?>(null)
+    private val profile = MutableStateFlow<Profile?>(null)
 
     override suspend fun load(): Session? {
         loadError?.let { throw it }
@@ -49,6 +51,7 @@ internal class SessionStorageMock(initial: Session? = null) : SessionStorage {
         clearError?.let { throw it }
         clearCount++
         session = null
+        profile.value = null
         currentGeneration++
         state.value = SessionState.SignedOut
     }
@@ -66,5 +69,12 @@ internal class SessionStorageMock(initial: Session? = null) : SessionStorage {
             state.value = session?.let { SessionState.SignedIn(User(it.email)) } ?: SessionState.SignedOut
         }
         return state
+    }
+
+    override fun profileStates(): StateFlow<Profile?> = profile
+
+    /** Like the real storage: a profile arriving after a clear is dropped. */
+    override suspend fun saveProfile(profile: Profile) {
+        if (state.value != SessionState.SignedOut) this.profile.value = profile
     }
 }

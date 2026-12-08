@@ -12,7 +12,11 @@ import java.net.URLConnection
 import java.net.URLStreamHandler
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -258,6 +262,107 @@ class UrlConnectionHttpSessionTests {
             val error = runCatching {
                 UrlConnectionHttpSession(Dispatchers.IO).execute(HttpRequest(url, HttpMethod.GET))
             }.exceptionOrNull()
+
+            assertTrue(error is IOException)
+        }
+    }
+
+    class Lines : ServerTest() {
+        private val session = UrlConnectionHttpSession(Dispatchers.IO)
+        private val handler = RecordingHandler()
+
+        private fun HttpExchange.stream(lines: List<String>) {
+            sendResponseHeaders(200, 0)
+            lines.forEach {
+                responseBody.write("$it\n".toByteArray())
+                responseBody.flush()
+            }
+        }
+
+        @Test
+        fun givenAStreamingResponse_whenReadingLines_thenEmitsEveryLineIncludingBlankOnes() = runTest {
+            val local = serve { it.stream(listOf("event: profile", "data: {}", "", ": ping")) }
+
+            val lines = session.lines(HttpRequest(local.url(), HttpMethod.GET)).toList()
+
+            assertEquals(listOf("event: profile", "data: {}", "", ": ping"), lines)
+        }
+
+        @Test
+        fun givenAServerThatKeepsTheStreamOpen_whenReadingTheFirstLine_thenItArrivesBeforeTheStreamEnds() = runTest {
+            val release = CountDownLatch(1)
+            val local = serve {
+                it.stream(listOf("first"))
+                release.await(10, TimeUnit.SECONDS)
+            }
+
+            val first = session.lines(HttpRequest(local.url(), HttpMethod.GET)).first()
+            release.countDown()
+
+            assertEquals("first", first)
+        }
+
+        @Test
+        fun givenANon2xxResponse_whenReadingLines_thenFailsWithTheStatusAndBodyBeforeAnyLine() = runTest {
+            val body = """{"code":"unauthenticated"}""".toByteArray()
+            val local = serve { it.reply(401, body) }
+            val lines = mutableListOf<String>()
+
+            val error = runCatching {
+                session.lines(HttpRequest(local.url(), HttpMethod.GET)).collect { lines += it }
+            }.exceptionOrNull()
+
+            assertTrue(error is HttpStatusException)
+            assertEquals(401, (error as HttpStatusException).statusCode)
+            assertArrayEquals(body, error.body)
+            assertTrue(lines.isEmpty())
+        }
+
+        @Test
+        fun givenHeaders_whenReadingLines_thenServerReceivesThem() = runTest {
+            var received: String? = null
+            val local = serve {
+                received = it.requestHeaders.getFirst("Authorization")
+                it.stream(listOf("x"))
+            }
+
+            session.lines(HttpRequest(local.url(), HttpMethod.GET, headers = mapOf("Authorization" to "Bearer tok"))).toList()
+
+            assertEquals("Bearer tok", received)
+        }
+
+        @Test
+        fun givenTheStream_whenReadingLines_thenTheReadHasNoTimeoutAndTheConnectHasOne() = runTest {
+            val local = serve { it.stream(listOf("x")) }
+
+            session.lines(HttpRequest(URL(null, local.url().toString(), handler), HttpMethod.GET)).toList()
+
+            assertEquals(0, handler.connection!!.readTimeout)
+            assertEquals(10_000, handler.connection!!.connectTimeout)
+            assertEquals(false, handler.connection!!.useCaches)
+        }
+
+        @Test
+        fun givenTheCollectorStopsEarly_whenReadingLines_thenTheConnectionIsClosed() = runTest {
+            val release = CountDownLatch(1)
+            val local = serve {
+                it.stream(listOf("first"))
+                release.await(10, TimeUnit.SECONDS)
+            }
+
+            session.lines(HttpRequest(URL(null, local.url().toString(), handler), HttpMethod.GET)).first()
+            release.countDown()
+
+            assertEquals(1, handler.connection!!.disconnectCount)
+        }
+
+        @Test
+        fun givenUnreachableServer_whenReadingLines_thenIoExceptionPropagates() = runTest {
+            val local = serve { it.reply(200) }
+            val url = local.url()
+            local.stop()
+
+            val error = runCatching { session.lines(HttpRequest(url, HttpMethod.GET)).toList() }.exceptionOrNull()
 
             assertTrue(error is IOException)
         }
