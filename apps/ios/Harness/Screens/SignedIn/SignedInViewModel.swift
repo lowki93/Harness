@@ -7,16 +7,23 @@ final class SignedInViewModel {
     /// From the signed-in state that shows this screen, so it is there on the first frame;
     /// then it follows the session state, since the flow keeps this view model across an email change (D27).
     private(set) var email: String
-    /// The last profile read from the API; `nil` until the first load succeeds.
-    private var loadedProfile: Profile?
+    /// What the profile store holds (D22); `nil` until a read, a save or a stream event writes it.
+    private var storedProfile: Profile?
+    /// The read failed with the store still empty: the card shows the plain email card instead of loading for ever (D24).
+    private var loadFailed = false
     private(set) var isLoggingOut = false
     /// What the last change came to, announced under the email card.
     private(set) var status: ChangeStatus?
 
-    /// What the card shows: the loaded profile, or only the email until there is one. The email always follows the session.
+    /// What the card shows: the stored profile, or only the email until there is one. The email always follows the session.
     var profile: Profile {
-        guard let loadedProfile else { return Profile(email: email) }
-        return Profile(email: email, username: loadedProfile.username, fullName: loadedProfile.fullName, avatarURL: loadedProfile.avatarURL)
+        guard let storedProfile else { return Profile(email: email) }
+        return Profile(email: email, username: storedProfile.username, fullName: storedProfile.fullName, avatarURL: storedProfile.avatarURL)
+    }
+
+    /// The store is empty and the read has not failed: the card shows its static loading variant (D24, AC18).
+    var isLoadingProfile: Bool {
+        storedProfile == nil && !loadFailed
     }
 
     @ObservationIgnored private let authRepository: any AuthRepository
@@ -37,11 +44,20 @@ final class SignedInViewModel {
         }
     }
 
-    /// Reads the profile again; the screen calls it each time it appears (D15). A failure keeps what the card shows:
-    /// a rejected session is ended by the repository, anything else is not worth a message on a card.
-    func loadProfile() async {
-        if let profile = try? await userRepository.profile() {
-            loadedProfile = profile
+    /// Follows the profile store until the stream ends or the caller is cancelled: another device's change shows with no action (D22).
+    func observeProfile() async {
+        for await profile in await userRepository.profileStates() {
+            storedProfile = profile
+        }
+    }
+
+    /// Asks for the profile each time the screen appears; the repository makes no request while the stream is live (D10, AC7).
+    /// A failure with an empty store ends the loading card; a rejected session is ended by the repository.
+    func refreshProfile() async {
+        do {
+            try await userRepository.refreshProfileUnlessLive()
+        } catch {
+            loadFailed = storedProfile == nil
         }
     }
 
