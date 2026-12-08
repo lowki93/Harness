@@ -93,6 +93,13 @@ internal data class ProfileUiState(
         edited = ProfileViewModel.Field.entries.toSet(),
     )
 
+    /** [stored] becomes the saved profile; a field the user has not edited shows its value, an edited one keeps the input. */
+    internal fun applying(stored: Profile): ProfileUiState = copy(
+        profile = stored,
+        username = if (ProfileViewModel.Field.Username in edited) username else stored.username.orEmpty(),
+        fullName = if (ProfileViewModel.Field.FullName in edited) fullName else stored.fullName.orEmpty(),
+    )
+
     internal val isValid: Boolean get() = usernameRule == null && fullNameRule == null
 }
 
@@ -108,12 +115,13 @@ internal class ProfileViewModel(
     val state: StateFlow<ProfileUiState> = mutableState.asStateFlow()
 
     init {
+        // A change from another device or a stream event: untouched fields follow it, edited ones are kept (D9, AC4, AC5).
+        viewModelScope.launch {
+            repository.profileStates().collect { stored -> if (stored != null) mutableState.update { it.applying(stored) } }
+        }
         viewModelScope.launch {
             try {
-                val profile = repository.profile()
-                mutableState.update {
-                    it.copy(profile = profile, username = profile.username.orEmpty(), fullName = profile.fullName.orEmpty())
-                }
+                repository.profile()
             } catch (error: AuthError) {
                 fail(error)
             } finally {
