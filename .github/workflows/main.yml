@@ -1,0 +1,149 @@
+name: Main
+
+# Everything that runs on a push to main: the checks of the parts the push touched,
+# then the staging deploy when the API or the web app changed.
+on:
+  push:
+    branches: [main]
+  # Manual run from main: tick the parts to run. Ticking api or web also deploys staging.
+  workflow_dispatch:
+    inputs:
+      api: { description: "api checks (then deploy)", type: boolean, default: true }
+      web: { description: "web checks (then deploy)", type: boolean, default: true }
+      docs: { description: "docs checks", type: boolean, default: true }
+      ios: { description: "iOS build and tests", type: boolean, default: true }
+      android: { description: "Android build and tests", type: boolean, default: true }
+
+permissions:
+  contents: read
+
+jobs:
+  # Which parts to run: on a push, the parts it touched (same paths as the pull request
+  # triggers; an unknown base or a change to this file runs everything); on a manual run, the ticked ones.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.diff.outputs.api }}
+      web: ${{ steps.diff.outputs.web }}
+      docs: ${{ steps.diff.outputs.docs }}
+      ios: ${{ steps.diff.outputs.ios }}
+      android: ${{ steps.diff.outputs.android }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            for part in api web docs ios android; do
+              echo "$part=$(jq -r --arg p "$part" '.[$p] // false' <<< "$INPUTS")" >> "$GITHUB_OUTPUT"
+            done
+            cat "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          all=false
+          files=""
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            all=true
+          else
+            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            if grep -qx '.github/workflows/main.yml' <<< "$files"; then all=true; fi
+          fi
+          flag() {
+            if [ "$all" = true ] || grep -qE "$2" <<< "$files"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"
+          }
+          flag api '^(apps/api/|packages/(contract|web-client)/|package\.json$|tsconfig\.base\.json$|bun\.lock$|compose\.yaml$|\.github/workflows/api\.yml$)'
+          flag web '^(apps/web/|packages/(contract|web-client)/|package\.json$|tsconfig\.base\.json$|bun\.lock$|\.github/workflows/web\.yml$)'
+          flag docs '^(docs/|\.claude/rules/|README\.md$|scripts/check-docs\.ts$|\.github/workflows/docs\.yml$)'
+          flag ios '^(apps/ios/|\.github/workflows/ios\.yml$)'
+          flag android '^(apps/android/|\.github/workflows/android\.yml$)'
+          cat "$GITHUB_OUTPUT"
+
+  # The same checks as on pull requests, each only when its part changed.
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    uses: ./.github/workflows/api.yml
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/web.yml
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    uses: ./.github/workflows/docs.yml
+  ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    uses: ./.github/workflows/ios.yml
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android.yml
+
+  # Deploys when the API or the web app changed (or api or web was ticked), once every check that ran passed
+  # (skipped checks do not block it). Mobile builds never hold it up.
+  deploy:
+    needs: [changes, api, web, docs]
+    # workflow_dispatch from another branch skips the job.
+    if: >-
+      github.ref == 'refs/heads/main' && !failure() && !cancelled() &&
+      (needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true')
+    # Queue deploys instead of cancelling one that is already running.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://harness-staging.kevinbudain.fr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: make install
+      - run: make build
+      # Only this step sees the staging secret, so the tests never reach staging.
+      - name: Migrate staging
+        run: make migrate
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/api
+          wranglerVersion: "4.171.0"
+          environment: staging
+          command: deploy --env staging
+          secrets: |
+            DATABASE_URL
+            MAILJET_API_KEY
+            MAILJET_API_SECRET
+            DOCS_PASSWORD
+            R2_ACCOUNT_ID
+            R2_ACCESS_KEY_ID
+            R2_SECRET_ACCESS_KEY
+            R2_BUCKET
+          vars: |
+            SERVICE_REVISION
+            MAIL_FROM
+            AVATAR_PUBLIC_BASE_URL
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          MAILJET_API_KEY: ${{ secrets.MAILJET_API_KEY }}
+          MAILJET_API_SECRET: ${{ secrets.MAILJET_API_SECRET }}
+          DOCS_PASSWORD: ${{ secrets.DOCS_PASSWORD }}
+          SERVICE_REVISION: ${{ github.sha }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          AVATAR_PUBLIC_BASE_URL: ${{ secrets.AVATAR_PUBLIC_BASE_URL }}
+      - name: Smoke test
+        run: curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors https://harness-staging.kevinbudain.fr/api/health
