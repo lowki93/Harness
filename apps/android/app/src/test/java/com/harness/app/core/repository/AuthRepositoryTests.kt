@@ -2,6 +2,7 @@
 
 package com.harness.app.core.repository
 
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.Email
@@ -20,9 +21,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -471,6 +477,92 @@ class AuthRepositoryTests {
 
             assertEquals(1, storage.clearCount)
             assertNull(storage.session)
+        }
+    }
+
+    /** A code link is worth something only where its flow is pending: the repository holds the pending flows (D26). */
+    class IncomingLinks {
+        private val storage = SessionStorageMock()
+
+        private fun TestScope.collectIncoming(repository: AuthRepository): List<AuthLink> {
+            val received = mutableListOf<AuthLink>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.incomingLinks.collect { received += it } }
+            return received
+        }
+
+        @Test
+        fun givenAPendingVerification_whenOpeningAVerifyLink_thenPublishesItAndMatches() = runTest {
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(result = verificationRequired), storage)
+            repository.logIn(email, "secret123")
+            val received = collectIncoming(repository)
+
+            val matched = repository.open(AuthLink.VerifyEmail("654321"))
+
+            assertTrue(matched)
+            assertEquals(listOf<AuthLink>(AuthLink.VerifyEmail("654321")), received)
+            assertEquals(pending, repository.pendingVerification)
+        }
+
+        @Test
+        fun givenAPendingReset_whenOpeningAResetLink_thenPublishesItAndMatches() = runTest {
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(), storage)
+            repository.requestPasswordReset(email)
+            val received = collectIncoming(repository)
+
+            val matched = repository.open(AuthLink.ResetPassword("654321"))
+
+            assertTrue(matched)
+            assertEquals(listOf<AuthLink>(AuthLink.ResetPassword("654321")), received)
+            assertEquals(pendingReset, repository.pendingPasswordReset)
+        }
+
+        @Test
+        fun givenNoPendingFlow_whenOpeningALink_thenNoMatchAndTheNoticeIsKept() = runTest {
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(), storage)
+            val received = collectIncoming(repository)
+
+            val matched = repository.open(AuthLink.VerifyEmail("654321"))
+
+            assertFalse(matched)
+            assertTrue(received.isEmpty())
+            // Kept until a root screen collects it, so a cold start still shows the notice (D9).
+            repository.unmatchedLinks.first()
+        }
+
+        @Test
+        fun givenAPendingResetOnly_whenOpeningAVerifyLink_thenNoMatchAndThePendingResetIsUntouched() = runTest {
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(), storage)
+            repository.requestPasswordReset(email)
+            val received = collectIncoming(repository)
+
+            val matched = repository.open(AuthLink.VerifyEmail("654321"))
+
+            assertFalse(matched)
+            assertTrue(received.isEmpty())
+            assertEquals(pendingReset, repository.pendingPasswordReset)
+            repository.unmatchedLinks.first()
+        }
+
+        @Test
+        fun givenAPendingVerificationOnly_whenOpeningAResetLink_thenNoMatchAndThePendingVerificationIsUntouched() = runTest {
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(result = verificationRequired), storage)
+            repository.logIn(email, "secret123")
+
+            val matched = repository.open(AuthLink.ResetPassword("654321"))
+
+            assertFalse(matched)
+            assertEquals(pending, repository.pendingVerification)
+        }
+
+        @Test
+        fun givenAMatch_whenOpening_thenNoNoticeIsKept() = runTest {
+            val repository = DefaultAuthRepository(AuthNetworkServiceMock(), storage)
+            repository.requestPasswordReset(email)
+            repository.open(AuthLink.ResetPassword("654321"))
+
+            val notice = withTimeoutOrNull(1) { repository.unmatchedLinks.first() }
+
+            assertNull(notice)
         }
     }
 }

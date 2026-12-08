@@ -1,5 +1,6 @@
 package com.harness.app.mock.repository
 
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
@@ -8,6 +9,8 @@ import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.repository.AuthRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 /**
  * Records each action and replays [result]; [gate] keeps an action in flight until completed.
@@ -27,7 +30,19 @@ internal class AuthRepositoryMock(
     val calls: List<Call> get() = recordedCalls
     var gate: CompletableDeferred<Unit>? = null
 
+    /** Drive the screens: a test emits a link a pending flow matched, or one that matched none. */
+    val incoming = MutableSharedFlow<AuthLink>(extraBufferCapacity = 1)
+    val unmatched = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val incomingLinks: Flow<AuthLink> = incoming
+    override val unmatchedLinks: Flow<Unit> = unmatched
+
+    override fun open(link: AuthLink): Boolean {
+        recordedCalls += Call.Open(link)
+        return true
+    }
+
     sealed interface Call {
+        data class Open(val link: AuthLink) : Call
         data class SignUp(val email: String, val password: String) : Call
         data class LogIn(val email: String, val password: String) : Call
         data class Verify(val code: String) : Call

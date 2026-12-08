@@ -3,6 +3,7 @@ package com.harness.app.screens.confirmemail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.harness.app.app.Navigator
+import com.harness.app.app.main.AppLink
 import com.harness.app.app.main.AppRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.VerificationCode
@@ -12,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -50,6 +52,10 @@ internal class ConfirmEmailViewModel(
     // A code was just sent to reach this screen, so Resend code waits 60 s from the start (D13).
     init {
         startCountdown()
+        // A link sets the code, replacing the text, and never confirms (D8, AC3, AC6).
+        viewModelScope.launch {
+            repository.incomingLinks.filterIsInstance<AppLink.ConfirmEmail>().collect { onCodeChange(it.code) }
+        }
     }
 
     /** Keeps the digits of what was typed, pasted or autofilled, at most six. */

@@ -274,4 +274,41 @@ class SignedInViewModelTests {
             assertEquals("ada@example.com", viewModel.state.value.email)
         }
     }
+
+    class UnmatchedLink {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val auth = AuthRepositoryMock()
+        private val users = UserRepositoryMock()
+        private val navigator = NavigatorMock<AppRoute>()
+        private val viewModel by lazy { SignedInViewModel(User("ada@example.com"), auth, users, navigator) }
+
+        @Test
+        fun givenALinkThatMatchedNoEmailChange_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {
+            viewModel
+            users.unmatched.tryEmit(Unit)
+
+            assertEquals(1, navigator.popToRootCount)
+            assertTrue(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenALinkOfTheOtherFlow_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {
+            viewModel
+            auth.unmatched.tryEmit(Unit)
+
+            assertEquals(1, navigator.popToRootCount)
+            assertTrue(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenTheLinkNotice_whenOpeningAScreen_thenTheNoticeGoes() {
+            viewModel
+            users.unmatched.tryEmit(Unit)
+
+            viewModel.security()
+
+            assertFalse(viewModel.state.value.showsLinkNotice)
+        }
+    }
 }

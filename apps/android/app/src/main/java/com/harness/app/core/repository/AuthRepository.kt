@@ -1,5 +1,6 @@
 package com.harness.app.core.repository
 
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.Email
@@ -13,6 +14,11 @@ import com.harness.app.core.services.network.auth.AuthNetworkService
 import com.harness.app.core.services.storage.SessionStorage
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.withContext
 
 /**
@@ -28,6 +34,18 @@ internal interface AuthRepository {
 
     /** The email typed on Log in, to prefill Reset your password; empty when none was handed over (D9). */
     val resetEmailSuggestion: String
+
+    /** The links that matched a pending flow, for the code screens to prefill their code (D8, D26). */
+    val incomingLinks: Flow<AuthLink>
+
+    /** One element per link that matched no pending flow, kept until a root screen collects it, for the notice (D9). */
+    val unmatchedLinks: Flow<Unit>
+
+    /**
+     * Hands a code link to the pending flow of its kind: `true` and published on [incomingLinks] when that flow is pending,
+     * else `false` and kept on [unmatchedLinks]. The pending flows are untouched either way (AC4, AC5).
+     */
+    fun open(link: AuthLink): Boolean
 
     suspend fun signUp(email: Email, password: Password): AuthOutcome
     suspend fun logIn(email: Email, password: String): AuthOutcome
@@ -72,6 +90,21 @@ internal class DefaultAuthRepository(
     @Volatile
     override var resetEmailSuggestion: String = ""
         private set
+
+    private val incoming = MutableSharedFlow<AuthLink>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val unmatched = Channel<Unit>(Channel.CONFLATED)
+
+    override val incomingLinks: Flow<AuthLink> = incoming
+    override val unmatchedLinks: Flow<Unit> = unmatched.receiveAsFlow()
+
+    override fun open(link: AuthLink): Boolean {
+        val isPending = when (link) {
+            is AuthLink.VerifyEmail -> pendingVerification != null
+            is AuthLink.ResetPassword -> pendingPasswordReset != null
+        }
+        if (isPending) incoming.tryEmit(link) else unmatched.trySend(Unit)
+        return isPending
+    }
 
     override suspend fun signUp(email: Email, password: Password): AuthOutcome = authenticate { networkService.signUp(email, password) }
 

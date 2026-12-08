@@ -3,6 +3,7 @@ package com.harness.app.screens.resetpassword
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.harness.app.app.Navigator
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.CredentialsError
@@ -14,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -71,6 +73,10 @@ internal class ResetPasswordViewModel(
     // A code was just requested to reach this screen, so Resend code waits 60 s from the start (D11).
     init {
         startCountdown()
+        // A link of this flow sets the code, replacing the text, and never submits (D8, AC2, AC6).
+        viewModelScope.launch {
+            repository.incomingLinks.filterIsInstance<AuthLink.ResetPassword>().collect { onCodeChange(it.code) }
+        }
     }
 
     /** Keeps the digits of what was typed, pasted or autofilled, at most six. */

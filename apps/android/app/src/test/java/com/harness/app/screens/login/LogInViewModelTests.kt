@@ -1,5 +1,6 @@
 package com.harness.app.screens.login
 
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.AuthOutcome
@@ -407,6 +408,51 @@ class LogInViewModelTests {
 
             assertFalse(state.toString().contains("hunter2-secret"))
             assertTrue(state.toString().contains("ada@example.com"))
+        }
+    }
+
+    class UnmatchedLink {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val auth = AuthRepositoryMock()
+        private val users = UserRepositoryMock()
+        private val navigator = NavigatorMock<AuthRoute>()
+        private val viewModel by lazy { LogInViewModel(auth, users, navigator) }
+
+        @Test
+        fun givenALinkThatMatchedNoAuthFlow_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {
+            viewModel
+            auth.unmatched.tryEmit(Unit)
+
+            assertEquals(1, navigator.popToRootCount)
+            assertTrue(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenALinkOfTheOtherFlow_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {
+            viewModel
+            users.unmatched.tryEmit(Unit)
+
+            assertEquals(1, navigator.popToRootCount)
+            assertTrue(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenNoLink_whenCreated_thenShowsNoLinkNotice() {
+            viewModel
+            assertFalse(viewModel.state.value.showsLinkNotice)
+            assertEquals(0, navigator.popToRootCount)
+        }
+
+        @Test
+        fun givenTheLinkNotice_whenSubmitting_thenTheNoticeGoes() = runTest {
+            viewModel
+            auth.unmatched.tryEmit(Unit)
+            viewModel.fill("ada@example.com", "secret123")
+
+            viewModel.submit()
+
+            assertFalse(viewModel.state.value.showsLinkNotice)
         }
     }
 }

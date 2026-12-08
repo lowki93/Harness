@@ -14,6 +14,7 @@ import com.harness.app.core.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -24,6 +25,8 @@ internal data class LogInUiState(
     val error: AuthError? = null,
     /** Why the session ended when it is not a failure, shown in the banner (D12). */
     val notice: SignOutReason? = null,
+    /** A code link matched no pending flow here: open it where the code was asked for, or type the code (D9). */
+    val showsLinkNotice: Boolean = false,
     /** Shown under the email field once it was edited and left empty (or after a submit). */
     val emailError: CredentialsError? = null,
     /** Shown under the password field once it was edited and left empty (or after a submit). */
@@ -63,7 +66,7 @@ internal data class LogInUiState(
 
     /** Never prints the typed password. */
     override fun toString(): String =
-        "LogInUiState(email=$email, password=redacted, error=$error, notice=$notice, emailError=$emailError, " +
+        "LogInUiState(email=$email, password=redacted, error=$error, notice=$notice, showsLinkNotice=$showsLinkNotice, emailError=$emailError, " +
             "passwordError=$passwordError, isSending=$isSending)"
 }
 
@@ -85,6 +88,13 @@ internal class LogInViewModel(
                 null -> Unit
             }
         }
+        // A link that matched no pending flow, of this flow or the other: back to the root with the notice (D9, D28).
+        viewModelScope.launch {
+            merge(authRepository.unmatchedLinks, userRepository.unmatchedLinks).collect {
+                navigator.popToRoot()
+                mutableState.update { it.copy(showsLinkNotice = true) }
+            }
+        }
     }
 
     fun onEmailChange(email: String) = mutableState.update { it.withEmail(email) }
@@ -101,7 +111,7 @@ internal class LogInViewModel(
         if (current.isSending) return
         // Keyboard submit on an invalid form shows every missing field's error and sends nothing (D7).
         if (!current.canSubmit) {
-            mutableState.update { it.withAllErrors().copy(error = null, notice = null) }
+            mutableState.update { it.withAllErrors().copy(error = null, notice = null, showsLinkNotice = false) }
             return
         }
         // No account can have a malformed email, so answer like the API would, without a request.
@@ -110,7 +120,7 @@ internal class LogInViewModel(
             mutableState.update { it.copy(error = AuthError.InvalidCredentials) }
             return
         }
-        mutableState.update { it.copy(error = null, notice = null, isSending = true) }
+        mutableState.update { it.copy(error = null, notice = null, showsLinkNotice = false, isSending = true) }
         viewModelScope.launch {
             try {
                 // A saved session changes the session state, which swaps the root (D59): no navigation then.

@@ -1,5 +1,6 @@
 package com.harness.app.screens.confirmemail
 
+import com.harness.app.app.main.AppLink
 import com.harness.app.app.main.AppRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.mock.app.NavigatorMock
@@ -265,6 +266,31 @@ class ConfirmEmailViewModelTests {
 
             assertFalse(state.toString().contains("987654"))
             assertTrue(state.toString().contains("new@example.com"))
+        }
+    }
+
+    class IncomingLink {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val repository = repository()
+        private val viewModel by lazy { ConfirmEmailViewModel(repository, NavigatorMock()) }
+
+        @Test
+        fun givenAnEmailChangeLink_whenItArrives_thenSetsItsCodeWithoutConfirming() {
+            viewModel
+            repository.incoming.tryEmit(AppLink.ConfirmEmail("654321"))
+
+            assertEquals("654321", viewModel.state.value.code)
+            assertTrue(repository.calls.none { it is UserRepositoryMock.Call.ConfirmEmailChange })
+        }
+
+        @Test
+        fun givenTypedText_whenALinkArrives_thenTheCodeReplacesIt() {
+            viewModel.onCodeChange("12")
+
+            repository.incoming.tryEmit(AppLink.ConfirmEmail("654321"))
+
+            assertEquals("654321", viewModel.state.value.code)
         }
     }
 }

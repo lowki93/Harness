@@ -1,5 +1,6 @@
 package com.harness.app.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -33,6 +34,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val dependencies = (application as HarnessApplication).dependencies
+        // A recreated activity (rotation) gets its launch intent again: only a fresh launch carries a new link.
+        if (savedInstanceState == null) open(intent)
         val picker: EnvironmentPickerViewModel? = if (BuildConfig.DEBUG) {
             val viewModel by viewModels<EnvironmentPickerViewModel> {
                 object : ViewModelProvider.Factory {
@@ -55,6 +58,23 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** `singleTop`: a link tapped while the app is open arrives here, not in a new activity (D28). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        open(intent)
+    }
+
+    /** Parses the link and hands it to the repository of its flow, which holds the pending flow it must match (D26, D28). */
+    private fun open(intent: Intent) {
+        val dependencies = (application as HarnessApplication).dependencies
+        when (val link = Link.parse(intent.data?.toString())) {
+            is Link.Auth -> dependencies.makeAuthRepository().open(link.link)
+            is Link.App -> dependencies.makeUserRepository().open(link.link)
+            null -> Unit
         }
     }
 

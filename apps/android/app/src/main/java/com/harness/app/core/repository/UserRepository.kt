@@ -1,5 +1,6 @@
 package com.harness.app.core.repository
 
+import com.harness.app.app.main.AppLink
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
 import com.harness.app.core.model.Device
@@ -19,6 +20,11 @@ import com.harness.app.core.services.storage.SessionStorage
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -84,6 +90,18 @@ internal interface UserRepository {
      */
     val pendingEmailChange: String?
 
+    /** The links that matched the pending email change, for the Confirm email screen to prefill its code (D8, D26). */
+    val incomingLinks: Flow<AppLink>
+
+    /** One element per link that matched no pending flow, kept until a root screen collects it, for the notice (D9). */
+    val unmatchedLinks: Flow<Unit>
+
+    /**
+     * Hands a code link to the pending flow of its kind: `true` and published on [incomingLinks] when the email change is
+     * pending, else `false` and kept on [unmatchedLinks]. The pending change is untouched either way (AC4, AC5).
+     */
+    fun open(link: AppLink): Boolean
+
     /** Throws [AuthError] only. Other sessions are revoked by the API; this one stays signed in. */
     suspend fun changePassword(currentPassword: String, newPassword: Password)
 
@@ -134,6 +152,20 @@ internal class DefaultUserRepository(
     @Volatile
     override var pendingEmailChange: String? = null
         private set
+
+    private val incoming = MutableSharedFlow<AppLink>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val unmatched = Channel<Unit>(Channel.CONFLATED)
+
+    override val incomingLinks: Flow<AppLink> = incoming
+    override val unmatchedLinks: Flow<Unit> = unmatched.receiveAsFlow()
+
+    override fun open(link: AppLink): Boolean {
+        val isPending = when (link) {
+            is AppLink.ConfirmEmail -> pendingEmailChange != null
+        }
+        if (isPending) incoming.tryEmit(link) else unmatched.trySend(Unit)
+        return isPending
+    }
 
     /** Guarded by [mutex], like [signOutReason]. */
     private var changeStatus: ChangeStatus? = null

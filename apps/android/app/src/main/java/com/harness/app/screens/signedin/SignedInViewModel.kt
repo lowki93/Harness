@@ -14,6 +14,7 @@ import com.harness.app.core.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -29,6 +30,8 @@ internal data class SignedInUiState(
     val isLoggingOut: Boolean = false,
     val status: ChangeStatus? = null,
     val loadFailed: Boolean = false,
+    /** A code link matched no pending flow here: open it where the code was asked for, or type the code (D9). */
+    val showsLinkNotice: Boolean = false,
 ) {
     val isLoading: Boolean get() = profile == null && !loadFailed
 }
@@ -48,6 +51,12 @@ internal class SignedInViewModel(
     init {
         viewModelScope.launch {
             userRepository.profileStates().collect { profile -> mutableState.update { it.copy(profile = profile) } }
+        }
+        viewModelScope.launch {
+            merge(authRepository.unmatchedLinks, userRepository.unmatchedLinks).collect {
+                navigator.popToRoot()
+                mutableState.update { it.copy(showsLinkNotice = true) }
+            }
         }
         viewModelScope.launch {
             userRepository.sessionStates().collect { sessionState ->
@@ -84,7 +93,7 @@ internal class SignedInViewModel(
     }
 
     private fun open(route: AppRoute) {
-        mutableState.update { it.copy(status = null) }
+        mutableState.update { it.copy(status = null, showsLinkNotice = false) }
         navigator.push(route)
     }
 

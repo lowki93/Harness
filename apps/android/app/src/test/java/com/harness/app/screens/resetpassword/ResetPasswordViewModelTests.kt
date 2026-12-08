@@ -1,5 +1,6 @@
 package com.harness.app.screens.resetpassword
 
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.CredentialsError
@@ -361,6 +362,39 @@ class ResetPasswordViewModelTests {
             assertFalse(state.toString().contains("987654"))
             assertFalse(state.toString().contains("hunter2hunter2"))
             assertTrue(state.toString().contains("ada@example.com"))
+        }
+    }
+
+    class IncomingLink {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val repository = repository()
+        private val viewModel by lazy { ResetPasswordViewModel(repository, NavigatorMock()) }
+
+        @Test
+        fun givenAResetLink_whenItArrives_thenSetsItsCodeWithoutResetting() {
+            viewModel
+            repository.incoming.tryEmit(AuthLink.ResetPassword("654321"))
+
+            assertEquals("654321", viewModel.state.value.code)
+            assertTrue(repository.calls.none { it is AuthRepositoryMock.Call.ResetPassword })
+        }
+
+        @Test
+        fun givenTypedText_whenALinkArrives_thenTheCodeReplacesIt() {
+            viewModel.onCodeChange("12")
+
+            repository.incoming.tryEmit(AuthLink.ResetPassword("654321"))
+
+            assertEquals("654321", viewModel.state.value.code)
+        }
+
+        @Test
+        fun givenAVerifyLink_whenItArrives_thenIsIgnored() {
+            viewModel
+            repository.incoming.tryEmit(AuthLink.VerifyEmail("654321"))
+
+            assertEquals("", viewModel.state.value.code)
         }
     }
 }
