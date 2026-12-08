@@ -248,20 +248,27 @@ struct SignedInViewModelTests {
 
             sut.load()
 
-            await waitUntil { !router.pushedRoutes.isEmpty }
+            await users.finishLinks()
+            await auth.finishLinks()
+            await sut.linksFinished()
+
             #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.confirmEmail])
         }
 
         @MainActor @Test static func givenLoadTaskCancelledByAPush_whenLinkArrivesWithAnotherScreenShown_thenPopsToRootAndShowsTheNotice() async {
             let users = UserRepositoryMock(pendingEmail: nil)
+            let auth = AuthRepositoryMock()
             let router = RouterSpy(root: AppRoute.home)
-            let sut = makeSUT(users: users, router: router)
+            let sut = makeSUT(auth: auth, users: users, router: router)
             sut.load()
             router.currentRoute = AnyRoute(AppRoute.security)
 
             await users.emitLink(.confirmEmail(code))
 
-            await waitUntil { router.popToRootCallCount == 1 }
+            await users.finishLinks()
+            await auth.finishLinks()
+            await sut.linksFinished()
+
             #expect(sut.status == .codeLinkNotUsed)
         }
 
@@ -275,7 +282,11 @@ struct SignedInViewModelTests {
 
             await auth.emitLink(.verifyEmail(code))
 
-            await waitUntil { await users.calls.contains(.reportUnusedLink) }
+            await users.finishLinks()
+            await auth.finishLinks()
+            await sut.linksFinished()
+
+            #expect(await users.calls.contains(.reportUnusedLink))
             #expect(router.popToRootCallCount == 0)
         }
 

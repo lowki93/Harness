@@ -120,6 +120,11 @@ final class LinkObserver {
         task = Task { await body() }
     }
 
+    /// Returns once `body` has returned, that is once the streams it follows have ended. Lets a test await every applied event.
+    func finished() async {
+        await task?.value
+    }
+
     deinit {
         task?.cancel()
     }

@@ -81,6 +81,11 @@ final class SignedInViewModel {
         }
     }
 
+    /// Returns once the link streams have ended and every event has been handled.
+    func linksFinished() async {
+        await linkObserver.finished()
+    }
+
     private func linkStreams() async -> (app: AsyncStream<LinkEvent<AppLink>>, auth: AsyncStream<LinkEvent<AuthLink>>) {
         (await userRepository.incomingLinks(), await authRepository.incomingLinks())
     }

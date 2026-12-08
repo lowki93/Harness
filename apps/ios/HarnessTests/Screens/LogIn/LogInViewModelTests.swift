@@ -6,6 +6,7 @@ import Testing
 @MainActor
 struct LogInViewModelTests {
     let router = RouterSpy(root: AuthRoute.logIn)
+    let users = UserRepositoryMock()
 
     enum ForgotPassword {
         @MainActor @Test static func givenTypedEmail_whenShowForgotPassword_thenHandsItToTheRepositoryAndPushesForgotPassword() async {
@@ -389,7 +390,10 @@ struct LogInViewModelTests {
 
             await sut.load()
 
-            await waitUntil { !test.router.pushedRoutes.isEmpty }
+            await repository.finishLinks()
+            await users.finishLinks()
+            await sut.linksFinished()
+
             #expect(test.router.pushedRoutes.map { $0 as? AuthRoute } == [.checkEmail])
         }
 
@@ -406,7 +410,10 @@ struct LogInViewModelTests {
 
             await repository.emitLink(.verifyEmail(code))
 
-            await waitUntil { test.router.popToRootCallCount == 1 }
+            await repository.finishLinks()
+            await test.users.finishLinks()
+            await sut.linksFinished()
+
             #expect(sut.notice == .codeLinkNotUsed)
         }
 
@@ -421,7 +428,11 @@ struct LogInViewModelTests {
 
             await repository.emitLink(.verifyEmail(code))
 
-            await waitUntil { await repository.calls.contains(.reportUnusedLink) }
+            await repository.finishLinks()
+            await test.users.finishLinks()
+            await sut.linksFinished()
+
+            #expect(await repository.calls.contains(.reportUnusedLink))
             #expect(test.router.popToRootCallCount == 0)
         }
 
@@ -434,8 +445,10 @@ struct LogInViewModelTests {
 
             await repository.emitLink(.verifyEmail(code))
 
-            await waitUntil { !test.router.pushedRoutes.isEmpty }
-            try? await Task.sleep(for: .milliseconds(50))
+            await repository.finishLinks()
+            await test.users.finishLinks()
+            await sut.linksFinished()
+
             #expect(test.router.pushedRoutes.map { $0 as? AuthRoute } == [.checkEmail])
         }
 
@@ -569,20 +582,12 @@ struct LogInViewModelTests {
 }
 
 private extension LogInViewModelTests {
-    func makeSUT(_ repository: AuthRepositoryMock, users: UserRepositoryMock = UserRepositoryMock()) -> LogInViewModel {
-        LogInViewModel(authRepository: repository, userRepository: users, router: router)
+    func makeSUT(_ repository: AuthRepositoryMock, users: UserRepositoryMock? = nil) -> LogInViewModel {
+        LogInViewModel(authRepository: repository, userRepository: users ?? self.users, router: router)
     }
 
     /// Log in never navigates by itself: the session state swaps the root (D59).
     var didNavigate: Bool {
         !router.updatedRoots.isEmpty || !router.pushedRoutes.isEmpty
-    }
-}
-
-/// Polls until the condition holds, up to two seconds; the caller's expectation reports a failure.
-@MainActor func waitUntil(_ condition: @MainActor () async -> Bool) async {
-    for _ in 0..<200 {
-        if await condition() { return }
-        try? await Task.sleep(for: .milliseconds(10))
     }
 }
