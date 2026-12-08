@@ -587,6 +587,58 @@ describe("SignedInPage live profile", () => {
     expect(meCalls(fetch)).toHaveLength(before)
   })
 
+  test("keeps the cached profile for the whole session: no fetch on return after 6 minutes away", async () => {
+    const fetch = stubApi({ [mePath]: () => Response.json(ada) })
+    const queryClient = renderAt("/")
+    await screen.findByText("Ada Lovelace")
+    act(() => live().emitProfile(ada))
+    await settle(queryClient)
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    fireEvent.click(screen.getByRole("button", { name: "Devices" }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6 * 60 * 1000)
+    })
+    vi.useRealTimers()
+    await screen.findByRole("heading", { name: "Devices" })
+    const before = meCalls(fetch).length
+
+    fireEvent.click(screen.getByRole("link", { name: /Back/ }))
+    expect(screen.queryByRole("group", { name: "Loading profile" })).not.toBeInTheDocument()
+    await screen.findByRole("button", { name: "Edit profile" })
+    await settle(queryClient)
+
+    expect(meCalls(fetch)).toHaveLength(before)
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument()
+  })
+
+  test("shows the confirmed email on the card while the stream is live", async () => {
+    const verifyPath = "/api/v1/users/me/email/verify"
+    stubApi({
+      [mePath]: () => Response.json(ada),
+      "/api/v1/users/me/email": () => new Response(null, { status: 204 }),
+      [verifyPath]: () => Response.json({ ...ada, email: "new@example.com" }),
+    })
+    const queryClient = renderAt("/")
+    await screen.findByText("Ada Lovelace")
+    act(() => live().emitProfile(ada))
+    await settle(queryClient)
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument()
+
+    window.history.pushState(null, "", "/account/email")
+    act(() => window.dispatchEvent(new PopStateEvent("popstate")))
+    fireEvent.change(await screen.findByLabelText("New email"), { target: { value: "new@example.com" } })
+    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "old password" } })
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }))
+    await screen.findByRole("heading", { name: "Check your email" })
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "482971" } })
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }))
+    await screen.findByRole("button", { name: "Edit profile" })
+    await settle(queryClient)
+
+    expect(screen.getByText("new@example.com")).toBeInTheDocument()
+    expect(screen.queryByText("ada@example.com")).not.toBeInTheDocument()
+  })
+
   test("asks GET /users/me when the screen is shown again and the stream is not live", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json(ada) })
     const queryClient = renderAt("/")

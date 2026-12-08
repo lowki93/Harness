@@ -105,8 +105,8 @@ const accountActions = [
     call: () => confirmEmailChange({ code: "482971" }),
     path: "/api/v1/users/me/email/verify",
     body: { code: "482971" },
-    success: () => Response.json({ email: "new@example.com" }),
-    result: { email: "new@example.com" },
+    success: () => Response.json({ email: "new@example.com", username: "ada", fullName: null, avatarUrl: null }),
+    result: { email: "new@example.com", username: "ada", fullName: null, avatarUrl: null },
   },
   {
     name: "resendEmailChange",
@@ -203,7 +203,7 @@ describe("profileQuery", () => {
 
   test("reloads on mount when the stream is not live and is kept in the cache", () => {
     expect(refetchOnMount()).toBe("always")
-    expect(profileQuery(new QueryClient())).not.toHaveProperty("gcTime")
+    expect(profileQuery(new QueryClient()).gcTime).toBe(Infinity)
   })
 
   test("does not reload on mount while the stream is live", () => {

@@ -24,22 +24,21 @@ export const deleteUser = (input: DeleteUserRequest) =>
 export const requestEmailChange = (input: ChangeEmailRequest) =>
   unwrapNoContent(apiClient.POST("/v1/users/me/email", { body: input }))
 
-export const confirmEmailChange = async (input: ConfirmEmailChangeRequest) => {
-  const { email } = await unwrap(apiClient.POST("/v1/users/me/email/verify", { body: input }))
-  return { email }
-}
+export const confirmEmailChange = (input: ConfirmEmailChangeRequest) =>
+  unwrap(apiClient.POST("/v1/users/me/email/verify", { body: input }))
 
 export const resendEmailChange = () => unwrapNoContent(apiClient.POST("/v1/users/me/email/resend"))
 
 export const profileKey = ["profile"] as const
 
-// The profile shown on Signed-in and Profile: kept while signed in and written by the live stream. Shown again, it is
+// The profile shown on Signed-in and Profile: kept for the whole signed-in session (gcTime Infinity; sign-in and sign-out clear it) and written by the live stream. Shown again, it is
 // reloaded only when the stream is not live (AC7, AC9).
 // It goes through the ["session"] query so the launch check and this read share one request while it is in flight.
 export const profileQuery = (queryClient: QueryClient) => ({
   queryKey: profileKey,
   queryFn: () => queryClient.fetchQuery({ queryKey: ["session"], queryFn: fetchCurrentUser, staleTime: 0 }),
   retry: false,
+  gcTime: Infinity,
   refetchOnMount: () => (isProfileLive() ? false : ("always" as const)),
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
