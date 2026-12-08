@@ -19,6 +19,7 @@ import type { Mailer } from "./shared/mailer"
 import type { ProfileEvents } from "./shared/profile-events"
 import { openApiTags } from "./shared/openapi-tags"
 import type { Background } from "./shared/request-pool"
+import { registerWellKnown } from "./well-known"
 
 // Who may read /docs and /openapi.json: everyone in development, the password holder on deployments, nobody without a password.
 export type DocsAccess =
@@ -102,6 +103,8 @@ export const createApp = ({
       return context.json({ status: "degraded" as const, database: "unreachable" as const }, 503)
     }
   })
+
+  registerWellKnown(app)
 
   registerIdentity(app, {
     userRepository,
