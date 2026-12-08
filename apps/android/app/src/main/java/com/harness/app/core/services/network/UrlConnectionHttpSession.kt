@@ -1,15 +1,24 @@
 package com.harness.app.core.services.network
 
+import java.io.IOException
 import java.net.HttpURLConnection
-import kotlinx.coroutines.Job
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal const val TIMEOUT_MILLIS = 10_000
+
+/** Above the server's 25 s ping: a stream silent for this long is dead, and the read fails so the caller reconnects. */
+internal const val STREAM_READ_TIMEOUT_MILLIS = 60_000
 
 /**
  * Blocking `HttpURLConnection` work runs on the injected [dispatcher] (`Dispatchers.IO` in production).
@@ -41,24 +50,46 @@ internal class UrlConnectionHttpSession(
 
     override fun lines(request: HttpRequest): Flow<String> = flow {
         val connection = request.url.openConnection() as HttpURLConnection
-        // A blocked read cannot be interrupted: closing the connection is what ends it once the collector is cancelled.
-        val closer = requireNotNull(currentCoroutineContext()[Job]).invokeOnCompletion { connection.disconnect() }
+        val isClosed = AtomicBoolean(false)
+        fun close() {
+            if (isClosed.compareAndSet(false, true)) connection.disconnect()
+        }
         try {
-            connection.requestMethod = request.method.name
-            connection.connectTimeout = TIMEOUT_MILLIS
-            connection.readTimeout = 0
-            connection.useCaches = false
-            request.headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
-            val statusCode = connection.responseCode
-            if (statusCode !in 200..299) {
-                throw HttpStatusException(statusCode, connection.errorStream?.use { it.readBytes() } ?: ByteArray(0))
-            }
-            connection.inputStream.bufferedReader().use { reader ->
-                while (true) emit(reader.readLine() ?: break)
+            coroutineScope {
+                // A blocked read cannot be interrupted: closing the connection is what ends it, and it must happen as
+                // soon as the collector is cancelled, not once the read returns. Unconfined runs it on the cancelling thread.
+                val watcher = launch(Dispatchers.Unconfined) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        close()
+                    }
+                }
+                connection.requestMethod = request.method.name
+                connection.connectTimeout = TIMEOUT_MILLIS
+                connection.readTimeout = STREAM_READ_TIMEOUT_MILLIS
+                connection.useCaches = false
+                request.headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+                val statusCode = connection.responseCode
+                if (statusCode !in 200..299) {
+                    throw HttpStatusException(statusCode, connection.errorStream?.use { it.readBytes() } ?: ByteArray(0))
+                }
+                connection.inputStream.bufferedReader().use { reader ->
+                    try {
+                        while (true) emit(reader.readLine() ?: break)
+                    } catch (error: IOException) {
+                        // Closing the connection to cancel fails the blocked read: that is a cancellation, not a transport error.
+                        coroutineContext.ensureActive()
+                        throw error
+                    } finally {
+                        // Before the reader closes: closing a stream still open would wait for the rest of it.
+                        close()
+                    }
+                }
+                watcher.cancel()
             }
         } finally {
-            closer.dispose()
-            connection.disconnect()
+            close()
         }
     }.flowOn(dispatcher)
 }

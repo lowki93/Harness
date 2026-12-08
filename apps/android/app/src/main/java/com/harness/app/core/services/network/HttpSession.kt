@@ -25,7 +25,8 @@ internal interface HttpSession {
 
     /**
      * The response lines of a long-lived request (`text/event-stream`), each emitted as it arrives, blank ones included.
-     * No read timeout: the connection stays silent between pings. Fails with [HttpStatusException] before the first line
+     * The read times out after 60 s of silence (the server pings every 25 s), so a dead
+     * connection fails with `SocketTimeoutException` instead of hanging. Fails with [HttpStatusException] before the first line
      * on a non-2xx status and with `IOException` on transport failure; cancelling the collector closes the connection.
      */
     fun lines(request: HttpRequest): Flow<String>

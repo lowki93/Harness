@@ -56,7 +56,7 @@ class KeystoreSessionStorageTests {
         fun givenASavedProfile_whenReadingProfileStates_thenPublishesIt() = runTest {
             storage.save(session)
 
-            storage.saveProfile(profile)
+            storage.saveProfile(profile, storage.generation())
 
             assertEquals(profile, storage.profileStates().value)
         }
@@ -65,9 +65,9 @@ class KeystoreSessionStorageTests {
         fun givenASecondProfile_whenSaving_thenPublishesTheLatest() = runTest {
             val changed = profile.copy(username = "countess")
             storage.save(session)
-            storage.saveProfile(profile)
+            storage.saveProfile(profile, storage.generation())
 
-            storage.saveProfile(changed)
+            storage.saveProfile(changed, storage.generation())
 
             assertEquals(changed, storage.profileStates().value)
         }
@@ -75,7 +75,7 @@ class KeystoreSessionStorageTests {
         @Test
         fun givenASavedProfile_whenClearing_thenItIsGone() = runTest {
             storage.save(session)
-            storage.saveProfile(profile)
+            storage.saveProfile(profile, storage.generation())
 
             storage.clear()
 
@@ -85,7 +85,7 @@ class KeystoreSessionStorageTests {
         @Test
         fun givenASavedProfile_whenClearingIfTheGenerationMatches_thenItIsGone() = runTest {
             storage.save(session)
-            storage.saveProfile(profile)
+            storage.saveProfile(profile, storage.generation())
 
             storage.clear(ifGenerationIs = storage.generation())
 
@@ -95,7 +95,7 @@ class KeystoreSessionStorageTests {
         @Test
         fun givenASavedProfile_whenTheSessionIsSavedAgain_thenTheProfileStays() = runTest {
             storage.save(session)
-            storage.saveProfile(profile)
+            storage.saveProfile(profile, storage.generation())
 
             storage.save(session.copy(email = "new@example.com"))
 
@@ -105,11 +105,35 @@ class KeystoreSessionStorageTests {
         @Test
         fun givenTheSessionWasCleared_whenALateProfileArrives_thenItIsDropped() = runTest {
             storage.save(session)
+            val startedAt = storage.generation()
             storage.clear()
 
-            storage.saveProfile(profile)
+            val saved = storage.saveProfile(profile, startedAt)
 
+            assertFalse(saved)
             assertNull(storage.profileStates().value)
+        }
+
+        @Test
+        fun givenAnotherUserSignedInMeanwhile_whenALateProfileArrives_thenItIsDropped() = runTest {
+            storage.save(session)
+            val startedAt = storage.generation()
+            storage.clear()
+            storage.save(session.copy(email = "grace@example.com"))
+
+            val saved = storage.saveProfile(profile, startedAt)
+
+            assertFalse(saved)
+            assertNull(storage.profileStates().value)
+        }
+
+        @Test
+        fun givenTheCurrentGeneration_whenSavingAProfile_thenItReportsSaved() = runTest {
+            storage.save(session)
+
+            val saved = storage.saveProfile(profile, storage.generation())
+
+            assertTrue(saved)
         }
 
         @Test
@@ -117,7 +141,7 @@ class KeystoreSessionStorageTests {
             storage.save(session)
             val before = subject.store.values
 
-            storage.saveProfile(profile)
+            storage.saveProfile(profile, storage.generation())
 
             assertEquals(before, subject.store.values)
         }
@@ -128,7 +152,7 @@ class KeystoreSessionStorageTests {
             val received = mutableListOf<Profile?>()
             val job = launch { storage.profileStates().collect { received += it } }
 
-            storage.saveProfile(profile)
+            storage.saveProfile(profile, storage.generation())
             storage.clear()
             job.cancel()
 

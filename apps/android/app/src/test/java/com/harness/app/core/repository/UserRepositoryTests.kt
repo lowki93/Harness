@@ -114,7 +114,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenAStoredProfile_whenRemovingTheAvatar_thenTheStoreDropsTheAvatarWithoutAnEvent() = runTest {
-            storage.saveProfile(ada)
+            storage.saveProfile(ada, storage.generation())
 
             makeRepository(UserNetworkServiceMock(), storage).removeAvatar()
 
@@ -123,7 +123,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenAFailedRemoval_whenRemovingTheAvatar_thenTheStoreKeepsIt() = runTest {
-            storage.saveProfile(ada)
+            storage.saveProfile(ada, storage.generation())
             val service = UserNetworkServiceMock(removeAvatarResult = Result.failure(AuthError.Transport))
 
             runCatching { makeRepository(service, storage).removeAvatar() }
@@ -272,7 +272,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenATransportFailure_whenFollowing_thenItIsThrownAndTheSessionAndProfileStay() = runTest {
-            storage.saveProfile(ada)
+            storage.saveProfile(ada, storage.generation())
             val service = UserNetworkServiceMock().apply { eventsFlow = flow { throw AuthError.Transport } }
 
             val error = runCatching { makeRepository(service, storage).followProfileEvents() }.exceptionOrNull()
@@ -280,6 +280,21 @@ class UserRepositoryTests {
             assertEquals(AuthError.Transport, error)
             assertEquals(storedSession, storage.session)
             assertEquals(ada, storage.profileStates().value)
+        }
+
+        @Test
+        fun givenAnotherUserSignedInMeanwhile_whenALateEventArrives_thenTheStoreStaysEmpty() = runTest {
+            val service = UserNetworkServiceMock().apply {
+                eventsFlow = flow {
+                    storage.clear()
+                    storage.save(Session(token = "other", email = "grace@example.com"))
+                    emit(ada)
+                }
+            }
+
+            makeRepository(service, storage).followProfileEvents()
+
+            assertNull(storage.profileStates().value)
         }
 
         @Test

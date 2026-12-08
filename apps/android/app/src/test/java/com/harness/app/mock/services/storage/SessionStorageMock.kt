@@ -73,8 +73,10 @@ internal class SessionStorageMock(initial: Session? = null) : SessionStorage {
 
     override fun profileStates(): StateFlow<Profile?> = profile
 
-    /** Like the real storage: a profile arriving after a clear is dropped. */
-    override suspend fun saveProfile(profile: Profile) {
-        if (state.value != SessionState.SignedOut) this.profile.value = profile
+    /** Like the real storage: a profile from a replaced or cleared session is dropped. */
+    override suspend fun saveProfile(profile: Profile, ifGenerationIs: Int): Boolean {
+        if (currentGeneration != ifGenerationIs) return false
+        this.profile.value = profile
+        return true
     }
 }
