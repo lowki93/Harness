@@ -4,13 +4,16 @@ import { createApp } from "../../../src/app"
 import { ErrorResponse } from "../../../src/shared/errors"
 import { CurrentUserResponse, ProfileEvent } from "../../../src/identity/routes/user-routes"
 import { createInProcessProfileEvents } from "../../../src/shared/in-process-profile-events"
+import type { ProfileEvents } from "../../../src/shared/profile-events"
 import { ProfileHub } from "../../../src/shared/profile-hub"
 import { createFakeTimers } from "../../shared/fakes/fake-timers"
 import { createInMemoryAvatarStorage } from "../../shared/fakes/in-memory-avatar-storage"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { createRecordingMailer, signUpVerified } from "../services/support"
 
-const setup = () => {
+type Repositories = ReturnType<typeof createInMemoryRepositories>
+
+const setup = (wrapEvents: (events: ProfileEvents, repositories: Repositories) => ProfileEvents = (events) => events) => {
   let current = new Date("2026-01-01T00:00:00Z")
   const recording = createRecordingMailer()
   const repositories = createInMemoryRepositories()
@@ -24,7 +27,7 @@ const setup = () => {
     cookieSecure: true,
     clientAddress: () => "unknown",
     avatarStorage: avatars.storage,
-    profileEvents: createInProcessProfileEvents(hub),
+    profileEvents: wrapEvents(createInProcessProfileEvents(hub), repositories),
   })
   return {
     app,
@@ -128,6 +131,27 @@ describe("GET /v1/users/me/events", () => {
     expect(response.status).toBe(200)
     expect(response.headers.get("set-cookie") ?? "").toContain(`harness_session=${token}`)
     await response.body?.cancel()
+  })
+
+  test("answers 401 and cancels the stream when the session ends while the stream is being registered", async () => {
+    let opened: ReadableStream<Uint8Array> | undefined
+    const context = setup((events, repositories) => ({
+      ...events,
+      open: async (input) => {
+        // The session ends after the middleware check and before the stream is registered: its close misses the stream.
+        await repositories.sessionRepository.delete(input.sessionId)
+        opened = await events.open(input)
+        return opened
+      },
+    }))
+    const { token } = await context.signUpAs("ada@example.com")
+
+    const response = await openEvents(context, bearer(token))
+
+    expect(response.status).toBe(401)
+    expect(ErrorResponse.parse(await response.json())).toEqual({ code: "unauthenticated" })
+    // A cancelled stream is over: reading it ends at once instead of waiting for an event.
+    expect(await opened?.getReader().read()).toEqual({ done: true, value: undefined })
   })
 
   test("the first event has the exact body of GET /v1/users/me", async () => {
