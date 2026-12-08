@@ -326,3 +326,60 @@ describe("SessionService.verify against a password reset", () => {
     expect(await harness.sessionRepository.findByTokenHash(attempted[0] ?? "")).toBeUndefined()
   })
 })
+
+describe("SessionService live stream closing", () => {
+  const twoSessions = async () => {
+    const context = setup()
+    const first = await context.signUpAndVerify()
+    const second = await context.sessionService.logIn(credentials)
+    if (!second.ok || second.status !== "signed_in") throw new Error("unexpected")
+    const session = await context.sessionService.authenticate(first.token)
+    const other = await context.sessionService.authenticate(second.token)
+    if (!session.ok || !other.ok) throw new Error("unexpected")
+    return { ...context, session: session.session, other: other.session }
+  }
+
+  test("revoke closes the streams of that session", async () => {
+    const { sessionService, session, other, profileEvents } = await twoSessions()
+
+    await sessionService.revoke(session, other.sessionId)
+
+    expect(profileEvents.closed).toEqual([{ userId: session.userId, scope: { kind: "session", sessionId: other.sessionId } }])
+  })
+
+  test("revoke of an unknown session closes nothing", async () => {
+    const { sessionService, session, profileEvents } = await twoSessions()
+
+    await sessionService.revoke(session, "unknown")
+
+    expect(profileEvents.closed).toEqual([])
+  })
+
+  test("revokeOthers closes every stream but the caller's", async () => {
+    const { sessionService, session, profileEvents } = await twoSessions()
+
+    await sessionService.revokeOthers(session)
+
+    expect(profileEvents.closed).toEqual([{ userId: session.userId, scope: { kind: "others", keepSessionId: session.sessionId } }])
+  })
+
+  test("logOut closes the streams of the session", async () => {
+    const { sessionService, session, profileEvents } = await twoSessions()
+
+    await sessionService.logOut(session)
+
+    expect(profileEvents.closed).toEqual([{ userId: session.userId, scope: { kind: "session", sessionId: session.sessionId } }])
+  })
+
+  test("a failing adapter is logged and the session is still ended", async () => {
+    const { sessionService, session, profileEvents } = await twoSessions()
+    profileEvents.failWith(new Error("hub down"))
+    const failed = spyOn(console, "error").mockImplementation(() => {})
+
+    await sessionService.logOut(session)
+
+    expect(JSON.parse(String(failed.mock.calls[0]?.[0]))).toMatchObject({ message: "profile_stream_close_failed", user_id: session.userId })
+    failed.mockRestore()
+    expect(await sessionService.authenticate(session.token)).toEqual({ ok: false, code: "unauthenticated" })
+  })
+})

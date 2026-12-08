@@ -13,7 +13,11 @@ afterEach(() => {
 
 const profileSetup = async () => {
   const harness = setup()
-  const profiles = createProfileService({ users: harness.userRepository })
+  const profiles = createProfileService({
+    users: harness.userRepository,
+    avatarStorage: harness.avatars.storage,
+    profileEvents: harness.profileEvents.events,
+  })
   const signUpAs = async (email: string) => {
     const signedUp = await harness.signUpAndVerify({ email, password: "correct horse" })
     const authenticated = await harness.sessionService.authenticate(signedUp.token)
@@ -165,5 +169,46 @@ describe("ProfileService.update logging", () => {
     expect(JSON.parse(line ?? "{}")).toMatchObject({ message: "profile_updated", user_id: userId })
     expect(lines.join("\n")).not.toContain("kevin_b")
     expect(lines.join("\n")).not.toContain("Kevin Bacon")
+  })
+})
+
+describe("ProfileService.update live events", () => {
+  test("publishes the saved profile in the GET /v1/users/me shape after a successful write", async () => {
+    const { profiles, signUpAs, profileEvents } = await profileSetup()
+    const userId = await signUpAs("ada@example.com")
+
+    await profiles.update({ userId, username: "Kevin_B", fullName: "Kevin" })
+
+    expect(profileEvents.published).toEqual([
+      { userId, profile: { email: "ada@example.com", username: "kevin_b", fullName: "Kevin", avatarUrl: null } },
+    ])
+  })
+
+  test("publishes nothing on invalid input or a taken username", async () => {
+    const { profiles, signUpAs, profileEvents } = await profileSetup()
+    const ada = await signUpAs("ada@example.com")
+    const grace = await signUpAs("grace@example.com")
+    await profiles.update({ userId: ada, username: "kevin_b", fullName: null })
+    profileEvents.published.length = 0
+
+    await profiles.update({ userId: grace, username: "ab", fullName: null })
+    await profiles.update({ userId: grace, username: "kevin_b", fullName: null })
+
+    expect(profileEvents.published).toEqual([])
+  })
+
+  test("a failing adapter is logged as profile_event_publish_failed with the user id and the write still succeeds", async () => {
+    const { profiles, signUpAs, profileEvents, userRepository } = await profileSetup()
+    const userId = await signUpAs("ada@example.com")
+    profileEvents.failWith(new Error("hub down"))
+    const failed = spyOn(console, "error").mockImplementation(() => {})
+
+    const result = await profiles.update({ userId, username: "kevin_b", fullName: null })
+
+    const line = JSON.parse(String(failed.mock.calls[0]?.[0])) as Record<string, string>
+    failed.mockRestore()
+    expect(result).toMatchObject({ ok: true })
+    expect(await userRepository.findProfile(userId)).toMatchObject({ username: "kevin_b" })
+    expect(line).toMatchObject({ message: "profile_event_publish_failed", user_id: userId })
   })
 })

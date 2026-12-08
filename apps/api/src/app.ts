@@ -14,7 +14,9 @@ import type { UserRepository } from "./identity/repositories/user-repository"
 import type { AvatarStorage } from "./shared/avatar-storage"
 import type { ClientAddress } from "./shared/client-address"
 import { logError } from "./shared/log"
+import { createInProcessProfileEvents } from "./shared/in-process-profile-events"
 import type { Mailer } from "./shared/mailer"
+import type { ProfileEvents } from "./shared/profile-events"
 import { openApiTags } from "./shared/openapi-tags"
 import type { Background } from "./shared/request-pool"
 
@@ -43,6 +45,8 @@ export interface AppDependencies {
   readonly avatarStorage?: AvatarStorage
   // Runs best-effort work after the response; the Worker binds it to waitUntil. Absent runs it unawaited.
   readonly background?: Background
+  // Fan-out of live profile events (D16). Absent means one in-process hub, as on Bun.
+  readonly profileEvents?: ProfileEvents
 }
 
 export const openApiInfo = {
@@ -65,6 +69,7 @@ export const createApp = ({
   docsAccess = { mode: "off" },
   avatarStorage,
   background,
+  profileEvents = createInProcessProfileEvents(),
 }: AppDependencies) => {
   const app = new OpenAPIHono<SessionEnv>({
     // Validation failures answer with the uniform {code} body (D34).
@@ -105,6 +110,7 @@ export const createApp = ({
     now,
     cookieSecure,
     clientAddress,
+    profileEvents,
     ...(avatarStorage === undefined ? {} : { avatarStorage }),
     ...(background === undefined ? {} : { background }),
   })

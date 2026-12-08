@@ -259,3 +259,34 @@ describe("accountService.deleteUser: avatar purge", () => {
   })
 })
 
+
+describe("accountService live stream closing", () => {
+  test("changePassword closes the other streams and keeps the caller's", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+
+    await context.accountService.changePassword({ session, currentPassword: credentials.password, newPassword: "a brand new secret" })
+
+    expect(context.profileEvents.closed).toEqual([
+      { userId: session.userId, scope: { kind: "others", keepSessionId: session.sessionId } },
+    ])
+  })
+
+  test("a wrong current password closes nothing", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+
+    await context.accountService.changePassword({ session, currentPassword: "wrong password", newPassword: "a brand new secret" })
+
+    expect(context.profileEvents.closed).toEqual([])
+  })
+
+  test("deleteUser closes every stream of the user", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+
+    await context.accountService.deleteUser({ session, currentPassword: credentials.password })
+
+    expect(context.profileEvents.closed).toEqual([{ userId: session.userId, scope: { kind: "all" } }])
+  })
+})

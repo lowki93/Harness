@@ -582,6 +582,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A Server-Sent Events stream. Each `profile` event carries the whole profile: first the current one, then one per change. A `: ping` comment arrives every 25 seconds. The server ends the stream after 30 minutes or when the session ends. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": components["schemas"]["ProfileEvent"];
+                    };
+                };
+                /** @description There is no valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/avatar/upload": {
         parameters: {
             query?: never;
@@ -1316,6 +1360,12 @@ export interface components {
         UpdateProfileRequest: {
             username: string | null;
             fullName: string | null;
+        };
+        ProfileEvent: {
+            email: string;
+            username: string | null;
+            fullName: string | null;
+            avatarUrl: string | null;
         };
         AvatarUploadResponse: {
             uploadUrl: string;

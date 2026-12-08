@@ -1,30 +1,26 @@
 import type { RouteHandler } from "@hono/zod-openapi"
 
 import type { AvatarStorage } from "../../shared/avatar-storage"
+import type { ProfileEvents } from "../../shared/profile-events"
 import type { UserProfile } from "../domain/user"
-import type { meRoute, updateProfileRoute } from "../routes/user-routes"
+import type { meRoute, profileEventsRoute, updateProfileRoute } from "../routes/user-routes"
 import type { ProfileService } from "../services/profile-service"
+import { toProfileView } from "../services/profile-view"
 import type { UserService } from "../services/user-service"
 import type { SessionEnv } from "./session-middleware"
-
-// The avatar URL is the public base URL plus the key; null without a photo or without storage (D30).
-export const toCurrentUserResponse = (profile: UserProfile, avatarStorage: AvatarStorage | undefined) => ({
-  email: profile.email,
-  username: profile.username,
-  fullName: profile.fullName,
-  avatarUrl: profile.avatarKey === null || avatarStorage === undefined ? null : avatarStorage.publicUrl(profile.avatarKey),
-})
 
 export const createUserController = ({
   userService,
   profileService,
   avatarStorage,
+  profileEvents,
 }: {
   readonly userService: UserService
   readonly profileService: ProfileService
   readonly avatarStorage: AvatarStorage | undefined
+  readonly profileEvents: ProfileEvents
 }) => {
-  const toResponse = (profile: UserProfile) => toCurrentUserResponse(profile, avatarStorage)
+  const toResponse = (profile: UserProfile) => toProfileView(profile, avatarStorage)
 
   const me: RouteHandler<typeof meRoute, SessionEnv> = async (context) => {
     const profile = await userService.currentUser(context.get("session"))
@@ -52,5 +48,23 @@ export const createUserController = ({
     return context.json(toResponse(result.profile), 200)
   }
 
-  return { me, updateProfile }
+  // The session middleware already answered 401 JSON without a session; the stream starts only after the profile is read.
+  // context.body keeps the renewal cookie the middleware set.
+  const events: RouteHandler<typeof profileEventsRoute, SessionEnv> = async (context) => {
+    const session = context.get("session")
+    const profile = await userService.currentUser(session)
+    if (profile === undefined) return context.json({ code: "unauthenticated" } as const, 401)
+    const stream = await profileEvents.open({
+      userId: session.userId,
+      sessionId: session.sessionId,
+      profile: toResponse(profile),
+    })
+    return context.body(stream, 200, {
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache",
+      "x-accel-buffering": "no",
+    })
+  }
+
+  return { me, updateProfile, events }
 }

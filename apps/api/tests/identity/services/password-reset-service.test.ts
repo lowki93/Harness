@@ -29,6 +29,7 @@ const build = (wrapResets: (inner: PasswordResetRepository) => PasswordResetRepo
     verification: context.verification,
     mailer: context.mailer,
     now: context.now,
+    profileEvents: context.profileEvents.events,
   })
   const resetMails = (to = email) => context.sentTo(to).filter((message) => message.template === "password-reset-code")
   return { ...context, service, resets, resetMails }
@@ -144,5 +145,33 @@ describe("PasswordResetService.confirm", () => {
     expect(await context.sessionService.authenticate(result.token)).toMatchObject({ ok: true, session: { email } })
     expect(context.sent.at(-1)?.template).toBe("password-changed")
     expect((await context.sessionService.logIn({ email, password: newPassword })).ok).toBe(true)
+  })
+})
+
+describe("PasswordResetService.confirm live stream closing", () => {
+  const requested = async (context: ReturnType<typeof build>) => {
+    await context.signUpAndVerify()
+    const result = await context.service.request({ email, source })
+    if (!result.ok) throw new Error("unexpected")
+    return { resetToken: result.resetToken, code: codeFrom(context.resetMails().at(-1)) }
+  }
+
+  test("closes every stream of the user after a successful reset", async () => {
+    const context = build()
+    const { resetToken, code } = await requested(context)
+    const user = await context.userRepository.findByEmail(email)
+
+    await context.service.confirm({ resetToken, code, newPassword, source })
+
+    expect(context.profileEvents.closed).toEqual([{ userId: user?.id ?? "", scope: { kind: "all" } }])
+  })
+
+  test("closes nothing when the code is wrong", async () => {
+    const context = build()
+    const { resetToken, code } = await requested(context)
+
+    await context.service.confirm({ resetToken, code: wrongCodeOf(code), newPassword, source })
+
+    expect(context.profileEvents.closed).toEqual([])
   })
 })

@@ -2,6 +2,7 @@ import { SessionResponse, VerificationRequiredResponse } from "../../../src/iden
 import type { MailMessage } from "../../../src/shared/mailer"
 import { createInMemoryAvatarStorage } from "../../shared/fakes/in-memory-avatar-storage"
 import { createRecordingMailer } from "../../shared/fakes/recording-mailer"
+import { createRecordingProfileEvents } from "../../shared/fakes/recording-profile-events"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { createAccountService } from "../../../src/identity/services/account-service"
 import { createSessionService } from "../../../src/identity/services/session-service"
@@ -9,7 +10,7 @@ import { createUserService } from "../../../src/identity/services/user-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
 import { createVerificationService } from "../../../src/identity/services/verification-service"
 
-export { createRecordingMailer }
+export { createRecordingMailer, createRecordingProfileEvents }
 
 export const DAY = 24 * 60 * 60 * 1000
 export const start = new Date("2026-01-01T00:00:00Z")
@@ -19,6 +20,7 @@ export const setup = () => {
   let current = start
   const repositories = createInMemoryRepositories()
   const recording = createRecordingMailer()
+  const profileEvents = createRecordingProfileEvents()
   const now = () => current
   const sendThrottle = createVerificationSendThrottle(now)
   const verification = createVerificationService({
@@ -33,6 +35,7 @@ export const setup = () => {
     sessions: repositories.sessionRepository,
     verification,
     now,
+    profileEvents: profileEvents.events,
   })
   const userService = createUserService({ users: repositories.userRepository, verification, now })
   const avatars = createInMemoryAvatarStorage({ now })
@@ -45,6 +48,7 @@ export const setup = () => {
     mailer: recording.mailer,
     now,
     sendThrottle,
+    profileEvents: profileEvents.events,
     avatarStorage: avatars.storage,
     background: (task) => void backgroundTasks.push(task),
   })
@@ -52,6 +56,7 @@ export const setup = () => {
     ...repositories,
     now,
     avatars,
+    profileEvents,
     backgroundTasks,
     settleBackground: async () => void (await Promise.all(backgroundTasks)),
     mailer: recording.mailer,

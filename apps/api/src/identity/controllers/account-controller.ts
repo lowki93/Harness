@@ -9,8 +9,8 @@ import type {
   resendEmailChangeRoute,
 } from "../routes/account-routes"
 import type { AccountService } from "../services/account-service"
+import { toProfileView } from "../services/profile-view"
 import { clearSessionCookie, type SessionEnv } from "./session-middleware"
-import { toCurrentUserResponse } from "./user-controller"
 
 export const createAccountController = ({
   accountService,
@@ -98,7 +98,7 @@ export const createAccountController = ({
           return result satisfies never
       }
     }
-    return context.json(toCurrentUserResponse(result.profile, avatarStorage), 200)
+    return context.json(toProfileView(result.profile, avatarStorage), 200)
   }
 
   const resendEmailChange: RouteHandler<typeof resendEmailChangeRoute, SessionEnv> = async (context) => {

@@ -27,6 +27,7 @@ const avatarSetup = async (options: { storage?: boolean } = {}) => {
   const service = createAvatarService({
     users: harness.userRepository,
     now: harness.now,
+    profileEvents: harness.profileEvents.events,
     ...(options.storage === false ? {} : { avatarStorage: avatars.storage }),
     background: (task) => void tasks.push(task),
   })
@@ -259,5 +260,51 @@ describe("AvatarService.remove", () => {
     const { service, userId } = await avatarSetup({ storage: false })
 
     expect(await service.remove({ userId })).toEqual({ ok: false, code: "storage_unavailable" })
+  })
+})
+
+describe("AvatarService live events", () => {
+  const key = (userId: string) => `avatars/${userId}/11111111-1111-1111-1111-111111111111.jpg`
+
+  test("confirm publishes the profile with the new avatar url", async () => {
+    const { service, userId, avatars, profileEvents } = await avatarSetup()
+    avatars.put(key(userId))
+
+    await service.confirm({ userId, key: key(userId) })
+
+    expect(profileEvents.published).toEqual([
+      { userId, profile: { email: "ada@example.com", username: null, fullName: null, avatarUrl: `https://media.test/${key(userId)}` } },
+    ])
+  })
+
+  test("remove publishes the profile with a null avatar url", async () => {
+    const { service, userId, profileEvents } = await avatarSetup()
+
+    await service.remove({ userId })
+
+    expect(profileEvents.published).toEqual([
+      { userId, profile: { email: "ada@example.com", username: null, fullName: null, avatarUrl: null } },
+    ])
+  })
+
+  test("publishes nothing when confirm is refused or storage is unavailable", async () => {
+    const { service, userId, profileEvents } = await avatarSetup()
+    await service.confirm({ userId, key: key(userId) })
+    const bare = await avatarSetup({ storage: false })
+    await bare.service.remove({ userId: bare.userId })
+
+    expect(profileEvents.published).toEqual([])
+    expect(bare.profileEvents.published).toEqual([])
+  })
+
+  test("a failing adapter is logged and the write still succeeds", async () => {
+    const { service, userId, avatars, profileEvents } = await avatarSetup()
+    avatars.put(key(userId))
+    profileEvents.failWith(new Error("hub down"))
+
+    const result = await service.confirm({ userId, key: key(userId) })
+
+    expect(result).toMatchObject({ ok: true })
+    expect(lines(error).find((entry) => entry["message"] === "profile_event_publish_failed")).toMatchObject({ user_id: userId })
   })
 })

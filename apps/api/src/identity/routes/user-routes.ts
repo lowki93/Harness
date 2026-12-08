@@ -13,6 +13,16 @@ export const CurrentUserResponse = z
   })
   .openapi("CurrentUserResponse")
 
+// The data of every `profile` event of GET /v1/users/me/events: exactly the GET /v1/users/me body.
+export const ProfileEvent = z
+  .object({
+    email: z.string(),
+    username: z.string().nullable(),
+    fullName: z.string().nullable(),
+    avatarUrl: z.string().nullable(),
+  })
+  .openapi("ProfileEvent")
+
 // Raw strings, only bounded here: the username and full name rules live in the profile service.
 export const UpdateProfileRequest = z
   .object({
@@ -49,5 +59,20 @@ export const updateProfileRoute = createRoute({
     400: errorContent("A field breaks its rule; nothing was saved"),
     401: errorContent("There is no valid session"),
     409: errorContent("The username is taken or reserved"),
+  },
+})
+
+export const profileEventsRoute = createRoute({
+  method: "get",
+  tags: [AccountTag],
+  path: "/v1/users/me/events",
+  security: sessionSecurity,
+  responses: {
+    200: {
+      description:
+        "A Server-Sent Events stream. Each `profile` event carries the whole profile: first the current one, then one per change. A `: ping` comment arrives every 25 seconds. The server ends the stream after 30 minutes or when the session ends.",
+      content: { "text/event-stream": { schema: ProfileEvent } },
+    },
+    401: errorContent("There is no valid session"),
   },
 })

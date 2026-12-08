@@ -9,6 +9,7 @@ import { createUserController } from "./controllers/user-controller"
 import type { AvatarStorage } from "../shared/avatar-storage"
 import type { ClientAddress } from "../shared/client-address"
 import type { Mailer } from "../shared/mailer"
+import type { ProfileEvents } from "../shared/profile-events"
 import type { Background } from "../shared/request-pool"
 import type { EmailChangeRepository } from "./repositories/email-change-repository"
 import type { EmailVerificationRepository } from "./repositories/email-verification-repository"
@@ -33,7 +34,7 @@ import {
 } from "./routes/auth-routes"
 import { confirmAvatarRoute, removeAvatarRoute, requestAvatarUploadRoute } from "./routes/avatar-routes"
 import { listSessionsRoute, revokeOtherSessionsRoute, revokeSessionRoute } from "./routes/session-routes"
-import { meRoute, updateProfileRoute } from "./routes/user-routes"
+import { meRoute, profileEventsRoute, updateProfileRoute } from "./routes/user-routes"
 import { createAccountService } from "./services/account-service"
 import { createAvatarService } from "./services/avatar-service"
 import { createPasswordResetService } from "./services/password-reset-service"
@@ -55,6 +56,7 @@ export interface IdentityDependencies {
   readonly clientAddress: ClientAddress
   readonly avatarStorage?: AvatarStorage
   readonly background?: Background
+  readonly profileEvents: ProfileEvents
 }
 
 // Wires repositories -> services -> controllers -> routes for the identity context.
@@ -72,6 +74,7 @@ export const registerIdentity = (
     clientAddress,
     avatarStorage,
     background,
+    profileEvents,
   }: IdentityDependencies,
 ) => {
   // One send cap per address, shared by sign-up verification and the email change (D23).
@@ -88,6 +91,7 @@ export const registerIdentity = (
     sessions: sessionRepository,
     verification,
     now,
+    profileEvents,
   })
   const userService = createUserService({ users: userRepository, verification, now })
   const passwordReset = createPasswordResetService({
@@ -97,13 +101,19 @@ export const registerIdentity = (
     verification,
     mailer,
     now,
+    profileEvents,
   })
   const authController = createAuthController({ userService, sessionService, verification, passwordReset, cookieSecure, clientAddress })
-  const profileService = createProfileService({ users: userRepository })
-  const userController = createUserController({ userService, profileService, avatarStorage })
+  const profileService = createProfileService({
+    users: userRepository,
+    profileEvents,
+    ...(avatarStorage === undefined ? {} : { avatarStorage }),
+  })
+  const userController = createUserController({ userService, profileService, avatarStorage, profileEvents })
   const avatarService = createAvatarService({
     users: userRepository,
     now,
+    profileEvents,
     ...(avatarStorage === undefined ? {} : { avatarStorage }),
     ...(background === undefined ? {} : { background }),
   })
@@ -116,6 +126,7 @@ export const registerIdentity = (
     mailer,
     now,
     sendThrottle,
+    profileEvents,
     ...(avatarStorage === undefined ? {} : { avatarStorage }),
     ...(background === undefined ? {} : { background }),
   })
@@ -145,6 +156,7 @@ export const registerIdentity = (
   app.openapi(confirmPasswordResetRoute, authController.confirmPasswordReset)
   app.openapi(meRoute, userController.me)
   app.openapi(updateProfileRoute, userController.updateProfile)
+  app.openapi(profileEventsRoute, userController.events)
   app.openapi(requestAvatarUploadRoute, avatarController.requestUpload)
   app.openapi(confirmAvatarRoute, avatarController.confirm)
   app.openapi(removeAvatarRoute, avatarController.remove)
