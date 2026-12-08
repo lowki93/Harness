@@ -7,8 +7,11 @@ protocol SessionStorage: Sendable {
     func save(_ session: Session) async throws
     /// Saves only when no save or clear happened since `generation` was read; returns whether it saved.
     func save(_ session: Session, ifGenerationIs generation: Int) async throws -> Bool
+    /// Writes only the email beside the token and publishes it, without bumping the generation: the session is the same,
+    /// so a profile stream tied to it keeps writing (D22, D30). Only when no save or clear happened since `generation` was read.
+    func updateEmail(_ email: String, ifGenerationIs generation: Int) async throws -> Bool
     func clear() async
-    /// Bumped on every save and clear, so a caller can tell its session was replaced or removed meanwhile (D16, D57).
+    /// Bumped on every save and clear (not on `updateEmail`), so a caller can tell its session was replaced or removed meanwhile (D16, D57).
     func generation() async -> Int
     /// Clears only when no save or clear happened since `generation` was read; returns whether it cleared.
     func clear(ifGenerationIs generation: Int) async -> Bool
@@ -110,6 +113,13 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
     func save(_ session: Session, ifGenerationIs generation: Int) async throws -> Bool {
         guard currentGeneration == generation else { return false }
         try await save(session)
+        return true
+    }
+
+    func updateEmail(_ email: String, ifGenerationIs generation: Int) async throws -> Bool {
+        guard currentGeneration == generation else { return false }
+        defaults.set(email, forKey: Self.emailKey)
+        publish(.signedIn(User(email: email)))
         return true
     }
 }
