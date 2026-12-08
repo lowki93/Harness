@@ -360,6 +360,20 @@ describe("ResetPasswordPage with a code link from another tab", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect code")
   })
 
+  test("a pending reset tab that is on Reset your password goes to the code page, fills the code and acks", async () => {
+    stubApi()
+    await reachChoosePassword()
+    act(() => navigate("/password-reset"))
+    expect(await screen.findByRole("heading", { name: "Reset your password" })).toBeInTheDocument()
+
+    const replies = sendLink({ kind: "auth", link: { kind: "resetPassword", code: "482971" } })
+    await waitFor(() => expect(codeInput()).toHaveValue("482971"))
+    await flush()
+
+    expect(window.location.pathname).toBe("/password-reset/confirm")
+    expect(replies).toEqual([{ type: "ack" }])
+  })
+
   test("ignores a link of another flow: no change, no ack", async () => {
     stubApi()
     await reachChoosePassword()
