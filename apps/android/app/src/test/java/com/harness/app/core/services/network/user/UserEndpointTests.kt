@@ -182,6 +182,19 @@ class UserEndpointTests {
         }
     }
 
+    class Events {
+        @Test
+        fun givenEvents_thenGetsTheStreamAuthenticatedAcceptingEventStream() {
+            val endpoint = UserEndpoint.Events
+
+            assertEquals("/v1/users/me/events", endpoint.path)
+            assertEquals(HttpMethod.GET, endpoint.method)
+            assertNull(endpoint.body)
+            assertTrue(endpoint.requiresAuthentication)
+            assertEquals("text/event-stream", endpoint.headers["Accept"])
+        }
+    }
+
     class Sessions {
         @Test
         fun givenSessions_thenGetsTheListAuthenticated() {

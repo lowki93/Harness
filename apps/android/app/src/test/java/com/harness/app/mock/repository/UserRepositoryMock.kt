@@ -14,6 +14,7 @@ import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.repository.UserRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -44,6 +45,17 @@ internal class UserRepositoryMock(
     val calls: List<Call> get() = recordedCalls
     var gate: CompletableDeferred<Unit>? = null
 
+    /** The profile store screens observe; the profile read, save and avatar calls write to it like the real repository. */
+    val profileStore = MutableStateFlow<Profile?>(null)
+
+    /** Whether the stream counts as live: [refreshProfileUnlessLive] fetches only when it is not. */
+    var isLive = false
+
+    /** What [followProfileEvents] runs: by default it stays connected until cancelled; a test scripts a stream or a failure. */
+    var followHandler: suspend () -> Unit = { awaitCancellation() }
+    var followCount = 0
+        private set
+
     sealed interface Call {
         data class ChangePassword(val currentPassword: String, val newPassword: String) : Call
         data class RequestEmailChange(val newEmail: String, val currentPassword: String) : Call
@@ -52,6 +64,7 @@ internal class UserRepositoryMock(
         data object CancelEmailChange : Call
         data class DeleteUser(val currentPassword: String) : Call
         data object ReadProfile : Call
+        data object RefreshProfileUnlessLive : Call
         data class UpdateProfile(val username: String?, val fullName: String?) : Call
         class UploadAvatar(val bytes: ByteArray) : Call
         data object RemoveAvatar : Call
@@ -71,21 +84,43 @@ internal class UserRepositoryMock(
         recordedCalls += Call.ReadProfile
         gate?.await()
         profileError?.let { throw it }
+        profileStore.value = profile
         return profile
+    }
+
+    override fun profileStates(): StateFlow<Profile?> = profileStore
+
+    override suspend fun followProfileEvents() {
+        followCount++
+        followHandler()
+    }
+
+    override suspend fun refreshProfileUnlessLive() {
+        recordedCalls += Call.RefreshProfileUnlessLive
+        if (isLive) return
+        gate?.await()
+        profileError?.let { throw it }
+        profileStore.value = profile
     }
 
     override suspend fun updateProfile(username: Username?, fullName: FullName?): Profile {
         recordedCalls += Call.UpdateProfile(username?.value, fullName?.value)
         gate?.await()
         actionError?.let { throw it }
-        return profile.copy(username = username?.value, fullName = fullName?.value).also { profile = it }
+        return profile.copy(username = username?.value, fullName = fullName?.value).also {
+            profile = it
+            profileStore.value = it
+        }
     }
 
     override suspend fun uploadAvatar(jpeg: ByteArray): Profile {
         recordedCalls += Call.UploadAvatar(jpeg)
         gate?.await()
         actionError?.let { throw it }
-        return profile.copy(avatarUrl = "https://media.example.com/avatars/usr_1/new.jpg").also { profile = it }
+        return profile.copy(avatarUrl = "https://media.example.com/avatars/usr_1/new.jpg").also {
+            profile = it
+            profileStore.value = it
+        }
     }
 
     override suspend fun removeAvatar() {
@@ -93,6 +128,7 @@ internal class UserRepositoryMock(
         gate?.await()
         actionError?.let { throw it }
         profile = profile.copy(avatarUrl = null)
+        profileStore.value = profileStore.value?.copy(avatarUrl = null)
     }
 
     override suspend fun consumeSignOutReason(): SignOutReason? = signOutReason.also { signOutReason = null }

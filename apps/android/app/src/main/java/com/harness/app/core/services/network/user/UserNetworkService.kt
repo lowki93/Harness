@@ -11,7 +11,12 @@ import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.ApiClient
 import com.harness.app.core.services.network.ApiError
+import com.harness.app.core.services.network.serverSentEvents
 import com.harness.app.core.services.network.toAuthError
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerializationException
 import java.time.format.DateTimeParseException
 import kotlinx.serialization.json.Json
@@ -60,6 +65,12 @@ internal interface UserNetworkService {
 
     /** Ends every session of the user except this one. */
     suspend fun logOutOtherDevices()
+
+    /**
+     * The live profile: the current one first, then one per change (D23), until the server closes the stream or the
+     * collector is cancelled. Fails with [AuthError] only, before the first profile on a rejected session.
+     */
+    fun profileEvents(): Flow<Profile>
 }
 
 internal class DefaultUserNetworkService(
@@ -125,6 +136,12 @@ internal class DefaultUserNetworkService(
         send(UserEndpoint.LogOutOtherSessions)
     }
 
+    override fun profileEvents(): Flow<Profile> = apiClient.lines(UserEndpoint.Events)
+        .serverSentEvents()
+        .filter { it.name == PROFILE_EVENT }
+        .map { decodeProfile(it.data.toByteArray()) }
+        .catch { error -> throw if (error is ApiError) error.toSessionError() else error }
+
     private suspend fun send(endpoint: UserEndpoint): ByteArray = try {
         apiClient.send(endpoint)
     } catch (error: ApiError) {
@@ -154,3 +171,5 @@ private fun ApiError.toSessionError(): AuthError = when (this) {
     is ApiError.HttpStatus if code == 401 -> AuthError.SignedOut
     else -> toAuthError()
 }
+
+private const val PROFILE_EVENT = "profile"

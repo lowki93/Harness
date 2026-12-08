@@ -6,6 +6,10 @@ import java.net.URISyntaxException
 import java.net.URL
 import java.net.URLEncoder
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -16,6 +20,12 @@ internal interface ApiClient {
 
     /** Like [send] but also exposes the 2xx status, for the one call whose status tells the answer apart (D30). Throws [ApiError]. */
     suspend fun sendForResponse(endpoint: Endpoint): HttpResponse
+
+    /**
+     * The response lines of a long-lived endpoint (SSE), each as it arrives. Same request building as [send].
+     * Fails with [ApiError] before the first line on a non-2xx status or a transport failure; the collector's cancellation closes it.
+     */
+    fun lines(endpoint: Endpoint): Flow<String>
 }
 
 /** Adds the Bearer token from [tokenProvider] to authenticated endpoints only; a hand-set `Authorization` is dropped (D48). */
@@ -40,6 +50,19 @@ internal class DefaultApiClient(
             throw ApiError.HttpStatus(response.statusCode, response.body.errorCode())
         }
         return response
+    }
+
+    override fun lines(endpoint: Endpoint): Flow<String> = flow {
+        val request = HttpRequest(makeUrl(endpoint), endpoint.method, makeHeaders(endpoint), endpoint.body)
+        emitAll(
+            session.lines(request).catch { error ->
+                throw when (error) {
+                    is HttpStatusException -> ApiError.HttpStatus(error.statusCode, error.body.errorCode())
+                    is ApiError -> error
+                    else -> ApiError.Transport(error)
+                }
+            },
+        )
     }
 
     private suspend fun makeHeaders(endpoint: Endpoint): Map<String, String> {
