@@ -64,8 +64,6 @@ internal class SignedInViewModel(
 
     fun editProfile() = open(AppRoute.Profile)
 
-    fun deleteUser() = open(AppRoute.DeleteUser)
-
     /**
      * Called each time the screen shows: reads the one-shot status a change screen left (D27) and asks for the profile
      * unless the stream is live, where the next event does it (AC7). A failed read keeps the card as it was, or

@@ -46,7 +46,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
 
-/** Devices: this device first, then the others with a Log out each, and "Log out of all other devices" (AC2 to AC7). */
+/** Devices: this device first, then the others with a Log out danger link each, and "Log out of all other devices" (AC2 to AC7). */
 @Composable
 internal fun DevicesScreen(viewModel: DevicesViewModel) {
     val state by viewModel.state.collectAsState()
@@ -172,7 +172,7 @@ private fun DeviceRow(
             HarnessButton(
                 text = stringResource(R.string.auth_log_out),
                 onClick = onLogOut,
-                variant = HarnessButtonVariant.Secondary,
+                variant = HarnessButtonVariant.DangerLink,
                 enabled = enabled,
                 modifier = Modifier.semantics { contentDescription = description },
             )
