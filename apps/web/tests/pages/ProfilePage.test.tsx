@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
+import { installFakeEventSource, openSources } from "../support/fake-event-source"
 
 type Handler = (request: Request) => Response | Promise<Response>
 
@@ -445,5 +446,74 @@ describe("ProfilePage", () => {
       expect(screen.getByRole("button", { name: "Change photo" })).toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "Remove photo" })).not.toBeInTheDocument()
     })
+  })
+})
+
+describe("ProfilePage live updates", () => {
+  beforeEach(() => {
+    localStorage.setItem("harness.email", "ada@example.com")
+    installFakeEventSource()
+  })
+
+  const push = (profile: Profile) => act(() => openSources()[0]?.emitProfile(profile))
+
+  test("shows every new value in untouched fields", async () => {
+    stubApi()
+    await openPage()
+
+    push({ ...ada, username: "countess", fullName: "Ada King" })
+
+    await waitFor(() => expect(screen.getByLabelText("Username")).toHaveValue("countess"))
+    expect(screen.getByLabelText("Full name")).toHaveValue("Ada King")
+  })
+
+  test("keeps an edited field and updates the untouched one", async () => {
+    stubApi()
+    await openPage()
+    type("Full name", "Ada B")
+
+    push({ ...ada, username: "countess", fullName: "Ada King" })
+
+    await waitFor(() => expect(screen.getByLabelText("Username")).toHaveValue("countess"))
+    expect(screen.getByLabelText("Full name")).toHaveValue("Ada B")
+  })
+
+  test("saves the user's edited value together with the field that arrived", async () => {
+    const fetch = stubApi()
+    await openPage()
+    type("Full name", "Ada B")
+    push({ ...ada, username: "countess" })
+    await waitFor(() => expect(screen.getByLabelText("Username")).toHaveValue("countess"))
+
+    fireEvent.click(save())
+
+    await waitFor(() => expect(saves(fetch)).toHaveLength(1))
+    const body = await (saves(fetch)[0]?.[0] as Request).clone().json()
+    expect(body).toEqual({ username: "countess", fullName: "Ada B" })
+  })
+
+  test("keeps focus where it was and adds no live region", async () => {
+    stubApi()
+    await openPage()
+    const field = screen.getByLabelText("Full name")
+    field.focus()
+    const regions = document.querySelectorAll("[aria-live]").length
+    const statuses = screen.getAllByRole("status").length
+
+    push({ ...ada, username: "countess" })
+    await waitFor(() => expect(screen.getByLabelText("Username")).toHaveValue("countess"))
+
+    expect(field).toHaveFocus()
+    expect(document.querySelectorAll("[aria-live]")).toHaveLength(regions)
+    expect(screen.getAllByRole("status")).toHaveLength(statuses)
+  })
+
+  test("shows a removed photo as the initials", async () => {
+    stubApi({ ...ada, avatarUrl: photoUrl })
+    await openPage()
+
+    push({ ...ada, avatarUrl: null })
+
+    await waitFor(() => expect(screen.getByRole("img", { name: "Profile photo" })).toHaveTextContent("AL"))
   })
 })

@@ -160,6 +160,25 @@
   color: var(--color-text-secondary);
 }
 
+.profile-card-placeholder {
+  border-color: var(--color-border);
+}
+
+.profile-card-bar {
+  display: block;
+  height: var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--color-field);
+}
+
+.profile-card-bar[data-width="name"] {
+  width: var(--size-xxxxl);
+}
+
+.profile-card-bar[data-width="username"] {
+  width: var(--size-xxxl);
+}
+
 .avatar {
   display: flex;
   flex: none;

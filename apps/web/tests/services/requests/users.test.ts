@@ -1,10 +1,14 @@
+import { QueryClient } from "@tanstack/react-query"
 import { describe, expect, test, vi } from "vitest"
+import { openProfileEvents } from "../../../src/services/profile-events"
+import { FakeEventSource, installFakeEventSource } from "../../support/fake-event-source"
 import { DecodingError, HttpError, TransportError } from "../../../src/services/requests/errors"
 import {
   changePassword,
   confirmEmailChange,
   deleteUser,
   fetchCurrentUser,
+  profileQuery,
   requestEmailChange,
   resendEmailChange,
   updateProfile,
@@ -188,5 +192,27 @@ describe("updateProfile", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 200 })))
 
     await expect(updateProfile({ username: null, fullName: null })).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
+describe("profileQuery", () => {
+  const refetchOnMount = () => {
+    const option = profileQuery(new QueryClient()).refetchOnMount
+    return (option as () => unknown)()
+  }
+
+  test("reloads on mount when the stream is not live and is kept in the cache", () => {
+    expect(refetchOnMount()).toBe("always")
+    expect(profileQuery(new QueryClient())).not.toHaveProperty("gcTime")
+  })
+
+  test("does not reload on mount while the stream is live", () => {
+    installFakeEventSource()
+    const close = openProfileEvents({ onProfile: () => {} })
+    FakeEventSource.instances[0]?.emitProfile({ email: "a@b.c", username: null, fullName: null, avatarUrl: null })
+
+    expect(refetchOnMount()).toBe(false)
+
+    close()
   })
 })

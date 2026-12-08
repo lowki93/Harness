@@ -144,7 +144,9 @@ const ProfilePhoto = ({ saved }: { readonly saved: Profile }) => {
 const ProfileForm = ({ saved }: { readonly saved: Profile }) => {
   const { dropIfUnauthenticated } = useSession()
   const queryClient = useQueryClient()
-  const [values, setValues] = useState(fieldsOf(saved))
+  // Only what the user typed is kept; every other field follows the saved profile, live updates included (D9).
+  const [drafts, setDrafts] = useState<Partial<ProfileFields>>({})
+  const values: ProfileFields = { ...fieldsOf(saved), ...drafts }
   const [edited, setEdited] = useState<ReadonlySet<Field>>(new Set())
   const [shown, setShown] = useState<FieldErrors>({})
   const mutation = useMutation({
@@ -162,7 +164,7 @@ const ProfileForm = ({ saved }: { readonly saved: Profile }) => {
 
   const change = (field: Field, value: string) => {
     const updated = { ...values, [field]: value }
-    setValues(updated)
+    setDrafts((previous) => ({ ...previous, [field]: value }))
     setEdited((previous) => new Set(previous).add(field))
     if (!validate(updated)[field]) setShown((previous) => ({ ...previous, [field]: undefined }))
     mutation.reset()
