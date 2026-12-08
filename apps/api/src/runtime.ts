@@ -12,6 +12,7 @@ import { createCheckDatabase, createDatabase, createPool, type DelegatePool } fr
 import { configureLog } from "./shared/log"
 import type { Mailer } from "./shared/mailer"
 import { createMailjetMailer } from "./shared/mailjet-mailer"
+import type { ProfileEvents } from "./shared/profile-events"
 import type { Background } from "./shared/request-pool"
 
 // Wiring shared by the Bun entry and the Worker (both build it once; the Worker once per isolate): env record -> config, log, pool, app.
@@ -25,9 +26,11 @@ export const createRuntime = (
     readonly decorateMailer?: (mailer: Mailer) => Mailer
     // The Worker passes a runner bound to the request's waitUntil, for work that outlives the response (photo purges).
     readonly background?: Background
+    // The Worker passes the Durable Object adapter; without it the app uses the in-process hub.
+    readonly profileEvents?: ProfileEvents
   } = {},
 ) => {
-  const { poolFor = createPool, decorateMailer = (mailer: Mailer) => mailer, background } = options
+  const { poolFor = createPool, decorateMailer = (mailer: Mailer) => mailer, background, profileEvents } = options
   const config = parseConfig(env)
   // Validates the mail settings up front: console mode needs none, Mailjet mode fails fast.
   const mailerConfig = parseMailerConfig(env)
@@ -56,6 +59,7 @@ export const createRuntime = (
     docsAccess,
     ...(avatarStorage === undefined ? {} : { avatarStorage }),
     ...(background === undefined ? {} : { background }),
+    ...(profileEvents === undefined ? {} : { profileEvents }),
   })
   return { app, pool, config }
 }
