@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { type FormEvent, useEffect, useState } from "react"
 import { PageBar } from "../components/content/PageBar"
 import { Button } from "../components/control/Button"
@@ -6,7 +6,7 @@ import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { CodeField, codeLength } from "../components/field/CodeField"
 import { apiErrorMessage } from "../services/messages"
 import { HttpError } from "../services/requests/errors"
-import { confirmEmailChange, resendEmailChange } from "../services/requests/users"
+import { confirmEmailChange, profileKey, resendEmailChange } from "../services/requests/users"
 import { followLink, navigate } from "../services/router"
 import { useSession } from "../services/session"
 
@@ -23,10 +23,13 @@ export const ConfirmEmailChangePage = () => {
   const [endsAt, setEndsAt] = useState(() => Date.now() + cooldownSeconds * 1000)
   const [remaining, setRemaining] = useState(cooldownSeconds)
 
+  const queryClient = useQueryClient()
+
   const confirmation = useMutation({
     mutationFn: confirmEmailChange,
-    onSuccess: ({ email }) => {
-      storeEmail(email)
+    onSuccess: (profile) => {
+      queryClient.setQueryData(profileKey, profile)
+      storeEmail(profile.email)
       navigate("/")
     },
     onError: dropIfUnauthenticated,
