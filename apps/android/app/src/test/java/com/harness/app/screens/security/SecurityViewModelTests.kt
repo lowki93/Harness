@@ -29,6 +29,13 @@ class SecurityViewModelTests {
         }
 
         @Test
+        fun givenDeleteUser_thenPushesTheDeleteUserRoute() {
+            viewModel.deleteUser()
+
+            assertEquals(listOf(AppRoute.DeleteUser), navigator.pushes)
+        }
+
+        @Test
         fun givenBack_thenPopsOneScreen() {
             viewModel.back()
 

@@ -191,32 +191,6 @@ class SignedInViewModelTests {
         }
     }
 
-    class DeleteUserNavigation {
-        @get:Rule
-        val mainDispatcher = MainDispatcherRule()
-        private val navigator = NavigatorMock<AppRoute>()
-
-        @Test
-        fun givenDeleteUser_thenPushesTheDeleteUserRoute() {
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), navigator)
-
-            viewModel.deleteUser()
-
-            assertEquals(listOf(AppRoute.DeleteUser), navigator.pushes)
-        }
-
-        @Test
-        fun givenAShownStatus_whenOpeningDeleteUser_thenTheStatusGoesAway() = runTest {
-            val users = UserRepositoryMock(changeStatus = ChangeStatus.PasswordChanged)
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, navigator)
-            viewModel.onShown()
-
-            viewModel.deleteUser()
-
-            assertNull(viewModel.state.value.status)
-        }
-    }
-
     class Status {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()
