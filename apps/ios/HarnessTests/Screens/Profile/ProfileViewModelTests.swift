@@ -42,11 +42,10 @@ struct ProfileViewModelTests {
             let users = UserRepositoryMock()
             let sut = makeSUT(users: users)
             await sut.load()
-            let observing = Task { await sut.observeProfile() }
 
             await users.emitProfile(.fixture(username: "ada2", fullName: "Ada King"))
-            await waitUntil { sut.username == "ada2" }
-            observing.cancel()
+            await users.finishProfiles()
+            await sut.observeProfile()
 
             #expect(sut.username == "ada2")
             #expect(sut.fullName == "Ada King")
@@ -60,11 +59,10 @@ struct ProfileViewModelTests {
             let sut = makeSUT(users: users)
             await sut.load()
             sut.fullName = "Ada L"
-            let observing = Task { await sut.observeProfile() }
 
             await users.emitProfile(.fixture(username: "ada2"))
-            await waitUntil { sut.username == "ada2" }
-            observing.cancel()
+            await users.finishProfiles()
+            await sut.observeProfile()
 
             #expect(sut.fullName == "Ada L")
             #expect(sut.username == "ada2")
@@ -76,10 +74,9 @@ struct ProfileViewModelTests {
             let sut = makeSUT(users: users)
             await sut.load()
             sut.fullName = "Ada L"
-            let observing = Task { await sut.observeProfile() }
             await users.emitProfile(.fixture(username: "ada2"))
-            await waitUntil { sut.username == "ada2" }
-            observing.cancel()
+            await users.finishProfiles()
+            await sut.observeProfile()
 
             await sut.save()
 
@@ -92,12 +89,11 @@ struct ProfileViewModelTests {
             let sut = makeSUT(users: users)
             await sut.load()
             sut.username = "ada9"
-            let observing = Task { await sut.observeProfile() }
 
             await users.emitProfile(nil)
             await users.emitProfile(.fixture(fullName: "Ada King"))
-            await waitUntil { sut.fullName == "Ada King" }
-            observing.cancel()
+            await users.finishProfiles()
+            await sut.observeProfile()
 
             #expect(sut.username == "ada9")
         }
@@ -510,11 +506,4 @@ private func picture() throws -> Data {
         UIColor.systemTeal.setFill()
         context.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
     }.pngData())
-}
-
-/// Waits for a main-actor condition that an observing task will make true.
-@MainActor private func waitUntil(_ condition: @MainActor () -> Bool) async {
-    for _ in 0..<400 where !condition() {
-        try? await Task.sleep(for: .milliseconds(5))
-    }
 }

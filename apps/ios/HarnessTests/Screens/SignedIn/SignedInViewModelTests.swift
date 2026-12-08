@@ -49,13 +49,11 @@ struct SignedInViewModelTests {
         @MainActor @Test static func givenStoreChange_whenObserving_thenCardShowsItWithNoAction() async {
             let repository = UserRepositoryMock()
             let sut = makeSUT(users: repository)
-            let observing = Task { await sut.observeProfile() }
             await repository.emitProfile(.fixture())
-            await waitUntil { sut.profile == .fixture() }
-
             await repository.emitProfile(.fixture(username: "ada2"))
-            await waitUntil { sut.profile.username == "ada2" }
-            observing.cancel()
+            await repository.finishProfiles()
+
+            await sut.observeProfile()
 
             #expect(!sut.isLoadingProfile)
             #expect(sut.profile.username == "ada2")
@@ -65,13 +63,11 @@ struct SignedInViewModelTests {
         @MainActor @Test static func givenLoadedProfile_whenStoreEmpties_thenCardIsLoadingAgain() async {
             let repository = UserRepositoryMock()
             let sut = makeSUT(users: repository)
-            let observing = Task { await sut.observeProfile() }
             await repository.emitProfile(.fixture())
-            await waitUntil { !sut.isLoadingProfile }
-
             await repository.emitProfile(nil)
-            await waitUntil { sut.isLoadingProfile }
-            observing.cancel()
+            await repository.finishProfiles()
+
+            await sut.observeProfile()
 
             #expect(sut.isLoadingProfile)
         }
@@ -100,12 +96,11 @@ struct SignedInViewModelTests {
         @MainActor @Test static func givenLoadedProfile_whenRefreshFails_thenKeepsTheLastProfile() async {
             let repository = UserRepositoryMock(refreshProfileResult: .failure(.transport))
             let sut = makeSUT(users: repository)
-            let observing = Task { await sut.observeProfile() }
             await repository.emitProfile(.fixture())
-            await waitUntil { sut.profile == .fixture() }
+            await repository.finishProfiles()
+            await sut.observeProfile()
 
             await sut.refreshProfile()
-            observing.cancel()
 
             #expect(sut.profile == .fixture())
         }
@@ -113,14 +108,13 @@ struct SignedInViewModelTests {
         @MainActor @Test static func givenLoadedProfile_whenSessionEmitsNewEmail_thenCardShowsTheNewEmail() async {
             let repository = UserRepositoryMock()
             let sut = makeSUT(users: repository)
-            let observing = Task { await sut.observeProfile() }
             await repository.emitProfile(.fixture())
-            await waitUntil { sut.profile == .fixture() }
+            await repository.finishProfiles()
+            await sut.observeProfile()
             await repository.emit(.signedIn(User(email: "new@example.com")))
             await repository.finishStates()
 
             await sut.observeSession()
-            observing.cancel()
 
             #expect(sut.profile.email == "new@example.com")
             #expect(sut.profile.username == "ada")
@@ -258,11 +252,4 @@ struct SignedInViewModelTests {
     router: RouterSpy = RouterSpy(root: AppRoute.home)
 ) -> SignedInViewModel {
     SignedInViewModel(user: user, authRepository: auth, userRepository: users, router: router)
-}
-
-/// Waits for a main-actor condition that an observing task will make true.
-@MainActor private func waitUntil(_ condition: @MainActor () -> Bool) async {
-    for _ in 0..<400 where !condition() {
-        try? await Task.sleep(for: .milliseconds(5))
-    }
 }
