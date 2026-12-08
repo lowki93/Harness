@@ -169,23 +169,23 @@ struct SignedInViewModelTests {
     }
 
     enum Navigation {
-        @MainActor @Test static func givenShownStatus_whenShowChangePassword_thenTheStatusGoes() async {
+        @MainActor @Test static func givenShownStatus_whenShowSecurity_thenTheStatusGoes() async {
             let sut = makeSUT(users: UserRepositoryMock(changeStatus: .emailChanged))
             await sut.refreshStatus()
             #expect(sut.status == .emailChanged)
 
-            sut.showChangePassword()
+            sut.showSecurity()
 
             #expect(sut.status == nil)
         }
 
-        @MainActor @Test static func whenShowChangePassword_thenPushesTheRoute() {
+        @MainActor @Test static func whenShowSecurity_thenPushesTheRoute() {
             let router = RouterSpy(root: AppRoute.home)
             let sut = makeSUT(router: router)
 
-            sut.showChangePassword()
+            sut.showSecurity()
 
-            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.changePassword])
+            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.security])
         }
 
         @MainActor @Test static func whenShowDeleteUser_thenPushesTheRoute() {
@@ -195,15 +195,6 @@ struct SignedInViewModelTests {
             sut.showDeleteUser()
 
             #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.deleteUser])
-        }
-
-        @MainActor @Test static func whenShowChangeEmail_thenPushesTheRoute() {
-            let router = RouterSpy(root: AppRoute.home)
-            let sut = makeSUT(router: router)
-
-            sut.showChangeEmail()
-
-            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.changeEmail])
         }
     }
 

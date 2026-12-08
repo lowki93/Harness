@@ -758,6 +758,16 @@
         }
       }
     },
+    "Sign-in & security": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connexion et sécurité"
+          }
+        }
+      }
+    },
     "Where you're logged in. Log out any device you don't recognise.": {
       "localizations": {
         "fr": {

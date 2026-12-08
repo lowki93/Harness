@@ -56,14 +56,8 @@ internal fun SignedInScreen(viewModel: SignedInViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         HarnessButton(
-            text = stringResource(R.string.signed_in_change_email),
-            onClick = viewModel::changeEmail,
-            variant = HarnessButtonVariant.Secondary,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        HarnessButton(
-            text = stringResource(R.string.signed_in_change_password),
-            onClick = viewModel::changePassword,
+            text = stringResource(R.string.security_title),
+            onClick = viewModel::security,
             variant = HarnessButtonVariant.Secondary,
             modifier = Modifier.fillMaxWidth(),
         )

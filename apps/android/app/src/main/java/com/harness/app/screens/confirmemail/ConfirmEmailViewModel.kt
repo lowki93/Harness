@@ -65,7 +65,7 @@ internal class ConfirmEmailViewModel(
             try {
                 // The saved session shows the new email on the signed-in screen, which then announces it (D27).
                 repository.confirmEmailChange(code)
-                navigator.pop()
+                navigator.popToRoot()
             } catch (error: AuthError) {
                 fail(error)
             } finally {

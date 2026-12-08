@@ -56,11 +56,9 @@ internal class SignedInViewModel(
         }
     }
 
-    fun changePassword() = open(AppRoute.ChangePassword)
+    fun security() = open(AppRoute.Security)
 
     fun devices() = open(AppRoute.Devices)
-
-    fun changeEmail() = open(AppRoute.ChangeEmail)
 
     fun editProfile() = open(AppRoute.Profile)
 

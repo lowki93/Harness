@@ -77,13 +77,6 @@ class SignedInViewModelTests {
         }
 
         @Test
-        fun givenChangePassword_thenPushesTheChangePasswordRoute() {
-            viewModel.changePassword()
-
-            assertEquals(listOf(AppRoute.ChangePassword), navigator.pushes)
-        }
-
-        @Test
         fun givenDevices_thenPushesTheDevicesRoute() {
             viewModel.devices()
 
@@ -91,10 +84,10 @@ class SignedInViewModelTests {
         }
 
         @Test
-        fun givenChangeEmail_thenPushesTheChangeEmailRoute() {
-            viewModel.changeEmail()
+        fun givenSecurity_thenPushesTheSecurityRoute() {
+            viewModel.security()
 
-            assertEquals(listOf(AppRoute.ChangeEmail), navigator.pushes)
+            assertEquals(listOf(AppRoute.Security), navigator.pushes)
         }
     }
 
@@ -259,12 +252,12 @@ class SignedInViewModelTests {
         }
 
         @Test
-        fun givenAShownStatus_whenOpeningAChangeScreen_thenTheStatusGoesAway() = runTest {
+        fun givenAShownStatus_whenOpeningSecurity_thenTheStatusGoesAway() = runTest {
             val users = UserRepositoryMock(changeStatus = ChangeStatus.PasswordChanged)
             val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
             viewModel.onShown()
 
-            viewModel.changeEmail()
+            viewModel.security()
 
             assertNull(viewModel.state.value.status)
         }

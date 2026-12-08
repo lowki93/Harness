@@ -92,6 +92,10 @@ final class AppDependencies {
         ConfirmEmailViewModel(repository: makeUserRepository(), clock: ContinuousClock(), router: router)
     }
 
+    func makeSecurityViewModel(router: any RouterModel) -> SecurityViewModel {
+        SecurityViewModel(router: router)
+    }
+
     func makeDevicesViewModel() -> DevicesViewModel {
         DevicesViewModel(repository: makeUserRepository())
     }

@@ -47,6 +47,23 @@ class RouterTests {
         }
 
         @Test
+        fun givenSeveralPushedRoutes_whenPoppingToRoot_thenOnlyTheRootRemains() {
+            router.push(TestRoute.Child)
+            router.push(TestRoute.Child)
+
+            router.popToRoot()
+
+            assertEquals(listOf(TestRoute.Root), router.entries.value.map { it.route })
+        }
+
+        @Test
+        fun givenOnlyTheRoot_whenPoppingToRoot_thenKeepsIt() {
+            router.popToRoot()
+
+            assertEquals(listOf(TestRoute.Root), router.entries.value.map { it.route })
+        }
+
+        @Test
         fun givenOnlyTheRoot_whenPopping_thenKeepsIt() {
             router.pop()
 
@@ -73,6 +90,21 @@ class RouterTests {
             router.pop()
 
             assertTrue(child.closed[0])
+            assertFalse(root.closed[0])
+        }
+
+        @Test
+        fun givenPushedEntries_whenPoppingToRoot_thenTheirViewModelsAreClearedAndTheRootsIsKept() {
+            val root = router.screenViewModel(router.entries.value.single())
+            router.push(TestRoute.Child)
+            val first = router.screenViewModel(router.entries.value.last())
+            router.push(TestRoute.Child)
+            val second = router.screenViewModel(router.entries.value.last())
+
+            router.popToRoot()
+
+            assertTrue(first.closed[0])
+            assertTrue(second.closed[0])
             assertFalse(root.closed[0])
         }
 

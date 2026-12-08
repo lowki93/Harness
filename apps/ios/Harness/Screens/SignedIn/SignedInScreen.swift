@@ -28,13 +28,8 @@ struct SignedInScreen: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.secondary)
-                Button(action: viewModel.showChangeEmail) {
-                    Text("Change email")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.secondary)
-                Button(action: viewModel.showChangePassword) {
-                    Text("Change password")
+                Button(action: viewModel.showSecurity) {
+                    Text("Sign-in & security")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.secondary)
