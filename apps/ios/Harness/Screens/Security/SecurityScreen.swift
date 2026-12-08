@@ -20,7 +20,7 @@ struct SecurityScreen: View {
                 Text("Delete account")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.dangerLink)
+            .buttonStyle(.danger)
         }
         .padding(.lg)
         .background(Color.background)

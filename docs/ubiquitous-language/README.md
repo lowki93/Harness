@@ -34,7 +34,7 @@
 | Session token | The opaque random token that identifies a User session; the client sends it (cookie on web, Bearer header on mobile) and the API stores only its SHA-256 hash. |
 | Design system | The per-platform set of design tokens and reusable components from which every screen is composed ([ADR-0019](../tech/adr/0019-cross-platform-design-system.md)). |
 | Design token | A named value (colour in light and dark, type, spacing, radius) mirrored on each platform from `docs/design/README.md`; screens never hard-code one. |
-| Variant | A named style of a control, `primary`, `secondary`, `danger`, `accent-link` or `danger-link` (e.g. the Log out button is secondary, Delete account is a danger link in Sign-in & security, a device's Log out on Devices is a danger link). |
+| Variant | A named style of a control, `primary`, `secondary`, `danger`, `accent-link` or `danger-link` (e.g. the Log out button is secondary, Delete account is a danger button in Sign-in & security, a device's Log out on Devices is a danger link). |
 | Monogram | The `H_` mark used as app icon, favicon, brand header and startup screen. |
 | Reference mockup | The approved canvas of the four screens in light and dark; its sources under `docs/design/mockups/` are the editable visual source of truth. |
 | Mailjet template | An email's subject and content, kept in the repository and pushed to Mailjet, filled by the API with variables. |

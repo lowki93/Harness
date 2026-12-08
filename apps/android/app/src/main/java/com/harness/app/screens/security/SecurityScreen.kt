@@ -12,7 +12,7 @@ import com.harness.app.design.components.content.FormColumn
 import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.style.button.HarnessButtonVariant
 
-/** Sign-in & security: Back, the title, and secondary buttons to Change email and Change password, then Delete account as a danger link at the bottom. */
+/** Sign-in & security: Back, the title, and secondary buttons to Change email and Change password, then Delete account as a full-width danger button at the bottom. */
 @Composable
 internal fun SecurityScreen(viewModel: SecurityViewModel) {
     FormColumn(modifier = Modifier.fillMaxSize()) {
@@ -33,7 +33,7 @@ internal fun SecurityScreen(viewModel: SecurityViewModel) {
         HarnessButton(
             text = stringResource(R.string.signed_in_delete_account),
             onClick = viewModel::deleteUser,
-            variant = HarnessButtonVariant.DangerLink,
+            variant = HarnessButtonVariant.Danger,
             modifier = Modifier.fillMaxWidth(),
         )
     }

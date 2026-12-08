@@ -12,7 +12,7 @@ export const SecurityPage = () => (
       Change password
     </Button>
     <div className="page-danger">
-      <Button variant="danger-link" onClick={() => navigate("/account/delete")}>
+      <Button variant="danger" onClick={() => navigate("/account/delete")}>
         Delete account
       </Button>
     </div>

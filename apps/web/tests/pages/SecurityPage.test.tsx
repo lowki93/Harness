@@ -86,13 +86,13 @@ describe("SecurityPage", () => {
     expect(window.location.pathname).toBe("/account/security")
   })
 
-  test("offers a danger link Delete account after Change password that opens /account/delete and its Back returns here", async () => {
+  test("offers a danger button Delete account after Change password that opens /account/delete and its Back returns here", async () => {
     renderAt("/account/security")
 
     const buttons = screen.getAllByRole("button").map((button) => button.textContent)
     expect(buttons).toEqual(["Change email", "Change password", "Delete account"])
     const button = screen.getByRole("button", { name: "Delete account" })
-    expect(button).toHaveAttribute("data-variant", "danger-link")
+    expect(button).toHaveAttribute("data-variant", "danger")
 
     fireEvent.click(button)
     expect(await screen.findByRole("heading", { level: 1, name: "Delete account" })).toBeInTheDocument()
