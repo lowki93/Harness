@@ -14,6 +14,9 @@
     // Only /api/* runs the Worker; everything else is served from assets without a Worker invocation.
     "run_worker_first": ["/api/*"]
   },
+  // One Durable Object per user (`user_{id}`) holds that user's profile streams (ADR-0030).
+  "durable_objects": { "bindings": [{ "name": "PROFILE_HUB", "class_name": "ProfileHubObject" }] },
+  "migrations": [{ "tag": "v1", "new_classes": ["ProfileHubObject"] }],
   // Local vars live in .dev.vars (git-ignored). Environments do not inherit vars, so each declares its own.
   // Secrets (DATABASE_URL, MAILJET_*) are set at deploy time, never here.
   "env": {
@@ -23,6 +26,9 @@
       "vars": {
         "NODE_ENV": "staging"
       },
+      // Environments do not inherit bindings or migrations either.
+      "durable_objects": { "bindings": [{ "name": "PROFILE_HUB", "class_name": "ProfileHubObject" }] },
+      "migrations": [{ "tag": "v1", "new_classes": ["ProfileHubObject"] }],
       // Environments do not inherit these either.
       "observability": { "enabled": true },
       "assets": {

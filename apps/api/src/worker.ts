@@ -2,11 +2,17 @@ import { createRuntime } from "./runtime"
 import { cloudflareClientAddress } from "./shared/client-address"
 import { createPool } from "./shared/database"
 import { logError } from "./shared/log"
+import type { ProfileEvents } from "./shared/profile-events"
 import { createRequestPool } from "./shared/request-pool"
+import type { DurableObjectNamespace } from "./worker/durable-object-types"
+import { createDurableProfileEvents } from "./worker/durable-profile-events"
 
-// Hand-written on purpose: the Worker uses strings only (vars and secrets), so no workers-types package is needed.
+export { ProfileHubObject } from "./worker/profile-hub-object"
+
+// Hand-written on purpose (no workers-types package): vars and secrets are strings, PROFILE_HUB is the Durable Object binding.
 export interface Env {
-  readonly [name: string]: string | undefined
+  readonly [name: string]: string | DurableObjectNamespace | undefined
+  readonly PROFILE_HUB?: DurableObjectNamespace
 }
 export interface WorkerContext {
   readonly waitUntil: (promise: Promise<unknown>) => void
@@ -31,6 +37,17 @@ const stripPrefix = (request: Request) => {
   url.pathname = url.pathname.slice(PREFIX.length) || "/"
   return new Request(url.toString(), request)
 }
+
+// The runtime config reads strings only: bindings are passed on their own.
+export const stringVars = (env: Env): Record<string, string | undefined> =>
+  Object.fromEntries(Object.entries(env).filter(([, value]) => typeof value === "string" || value === undefined)) as Record<
+    string,
+    string | undefined
+  >
+
+// Without the binding the app keeps its default in-process fan-out (per isolate).
+export const profileEventsFor = (env: Env): ProfileEvents | undefined =>
+  env.PROFILE_HUB === undefined ? undefined : createDurableProfileEvents(env.PROFILE_HUB)
 
 export const createWorkerHandler = (build: (env: Env) => WorkerRuntime) => {
   let runtime: WorkerRuntime | undefined
@@ -61,7 +78,9 @@ export const createWorkerHandler = (build: (env: Env) => WorkerRuntime) => {
 
 export default createWorkerHandler((env) => {
   const requestPool = createRequestPool()
-  const { app, config } = createRuntime(env, cloudflareClientAddress, {
+  const profileEvents = profileEventsFor(env)
+  const { app, config } = createRuntime(stringVars(env), cloudflareClientAddress, {
+    ...(profileEvents === undefined ? {} : { profileEvents }),
     poolFor: () => requestPool.pool,
     decorateMailer: requestPool.keepAlive,
     background: requestPool.background,

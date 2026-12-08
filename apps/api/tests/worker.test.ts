@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
-import { createWorkerHandler, type Env, type RequestPool, type WorkerContext, type WorkerRuntime } from "../src/worker"
+import type { DurableObjectNamespace } from "../src/worker/durable-object-types"
+import { createWorkerHandler, profileEventsFor, stringVars, type Env, type RequestPool, type WorkerContext, type WorkerRuntime } from "../src/worker"
 
 interface FakePool extends RequestPool {
   readonly id: number
@@ -138,5 +139,36 @@ describe("worker fetch", () => {
     expect(await failed.json()).toEqual({ code: "internal_error" })
     expect(retried.status).toBe(200)
     expect(attempts).toBe(2)
+  })
+})
+
+describe("worker env", () => {
+  const sent: { name: string; path: string }[] = []
+  const namespace: DurableObjectNamespace = {
+    idFromName: (name) => ({ name }),
+    get: (id) => ({
+      fetch: async (request) => {
+        sent.push({ name: (id as { name: string }).name, path: new URL(request.url).pathname })
+        return new Response(null, { status: 204 })
+      },
+    }),
+  }
+
+  test("keeps only the string vars for the runtime config", () => {
+    const env: Env = { DATABASE_URL: "postgres://x", NODE_ENV: "staging", PROFILE_HUB: namespace, UNSET: undefined }
+
+    expect(stringVars(env)).toEqual({ DATABASE_URL: "postgres://x", NODE_ENV: "staging", UNSET: undefined })
+  })
+
+  test("wires the Durable Object adapter when the binding exists", async () => {
+    const events = profileEventsFor({ PROFILE_HUB: namespace })
+
+    await events?.close("u1", { kind: "all" })
+
+    expect(sent).toEqual([{ name: "user_u1", path: "/close" }])
+  })
+
+  test("leaves the default fan-out when there is no binding", () => {
+    expect(profileEventsFor({ NODE_ENV: "development" })).toBeUndefined()
   })
 })
