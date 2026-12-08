@@ -1,7 +1,7 @@
 name: Main
 
-# Everything that runs on a push to main: the same checks as on pull requests,
-# the staging deploy, and the iOS and Android builds when mobile code changed.
+# Everything that runs on a push to main: the checks of the parts the push touched,
+# then the staging deploy when the API or the web app changed.
 on:
   push:
     branches: [main]
@@ -11,35 +11,55 @@ permissions:
   contents: read
 
 jobs:
-  # The deploy waits for these three; they run in parallel.
-  api:
-    uses: ./.github/workflows/api.yml
-  web:
-    uses: ./.github/workflows/web.yml
-  docs:
-    uses: ./.github/workflows/docs.yml
-
-  # Mobile builds only when the push touches mobile code or their workflows (manual runs: always).
+  # Which parts the push touched, with the same paths as the pull request triggers.
+  # A manual run, a push whose base is unknown, or a change to this file runs everything.
   changes:
     runs-on: ubuntu-latest
     outputs:
+      api: ${{ steps.diff.outputs.api }}
+      web: ${{ steps.diff.outputs.web }}
+      docs: ${{ steps.diff.outputs.docs }}
       mobile: ${{ steps.diff.outputs.mobile }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - id: diff
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
         run: |
+          all=false
+          files=""
           if [ "$EVENT" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            echo "mobile=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -qE '^(apps/(ios|android)/|\.github/workflows/(ios|android|main)\.yml$)'; then
-            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            all=true
           else
-            echo "mobile=false" >> "$GITHUB_OUTPUT"
+            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            if grep -qx '.github/workflows/main.yml' <<< "$files"; then all=true; fi
           fi
+          flag() {
+            if [ "$all" = true ] || grep -qE "$2" <<< "$files"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"
+          }
+          flag api '^(apps/api/|packages/(contract|web-client)/|package\.json$|tsconfig\.base\.json$|bun\.lock$|compose\.yaml$|\.github/workflows/api\.yml$)'
+          flag web '^(apps/web/|packages/(contract|web-client)/|package\.json$|tsconfig\.base\.json$|bun\.lock$|\.github/workflows/web\.yml$)'
+          flag docs '^(docs/|\.claude/rules/|README\.md$|scripts/check-docs\.ts$|\.github/workflows/docs\.yml$)'
+          flag mobile '^(apps/(ios|android)/|\.github/workflows/(ios|android)\.yml$)'
+          cat "$GITHUB_OUTPUT"
+
+  # The same checks as on pull requests, each only when its part changed.
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    uses: ./.github/workflows/api.yml
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/web.yml
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    uses: ./.github/workflows/docs.yml
   ios:
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
@@ -49,10 +69,14 @@ jobs:
     if: needs.changes.outputs.mobile == 'true'
     uses: ./.github/workflows/android.yml
 
+  # Deploys when the API or the web app changed, once every check that ran passed
+  # (skipped checks do not block it). Mobile builds never hold it up.
   deploy:
-    needs: [api, web, docs]
+    needs: [changes, api, web, docs]
     # workflow_dispatch from another branch skips the job.
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' && !failure() && !cancelled() &&
+      (needs.changes.outputs.api == 'true' || needs.changes.outputs.web == 'true')
     # Queue deploys instead of cancelling one that is already running.
     concurrency:
       group: deploy-staging

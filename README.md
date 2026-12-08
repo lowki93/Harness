@@ -135,7 +135,7 @@ bun run verify
 
 ## CI
 
-One GitHub Actions workflow per part, each triggered on pull requests by the paths below. On `main`, one workflow, `main.yml`, runs everything: it calls `api.yml`, `web.yml` and `docs.yml` in parallel before deploying staging, and `ios.yml` and `android.yml` when the push touches mobile code; `mail-templates.yml` runs on pushes to `main` that touch its paths.
+One GitHub Actions workflow per part, each triggered on pull requests by the paths below. On `main`, one workflow, `main.yml`, runs everything: it calls the checks of the parts the push touched (same paths as on pull requests), then deploys staging when the API or the web app changed; `mail-templates.yml` runs on pushes to `main` that touch its paths.
 
 | Workflow | Triggering paths |
 |---|---|
@@ -143,14 +143,14 @@ One GitHub Actions workflow per part, each triggered on pull requests by the pat
 | `web.yml` | `apps/web/**`, `packages/web-client/**`, `packages/contract/**`, `package.json`, `tsconfig.base.json`, `bun.lock`, the workflow |
 | `ios.yml` | `apps/ios/**`, the workflow |
 | `android.yml` | `apps/android/**`, the workflow |
-| `main.yml` | every push to `main` and manual runs: runs `api.yml`, `web.yml` and `docs.yml` in parallel, then deploys (see [Staging](#staging)); runs `ios.yml` and `android.yml` too when the push touches `apps/ios/**`, `apps/android/**`, `ios.yml`, `android.yml` or `main.yml`, and on manual runs |
+| `main.yml` | every push to `main` and manual runs: runs each of `api.yml`, `web.yml`, `docs.yml`, `ios.yml` and `android.yml` only when the push touches its paths above, then deploys when `api` or `web` paths changed (see [Staging](#staging)); a manual run or a change to `main.yml` runs everything |
 | `docs.yml` | `docs/**`, `.claude/rules/**`, `README.md`, `scripts/check-docs.ts`, the workflow (checks relative Markdown links and JSON files, so docs-only pull requests get a check too) |
 
 ## Staging
 
 Staging is one Cloudflare Worker serving the API and the web build at <https://harness-staging.kevinbudain.fr> (`/api/health` for a quick check).
 
-It deploys from GitHub Actions only, never from a machine: the `deploy` job of `.github/workflows/main.yml` runs on every push to `main` and on manual dispatch. Deploys queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: first the `api`, `web` and `docs` jobs in parallel (the same `api.yml`, `web.yml` and `docs.yml` as on pull requests; `api` runs every test against a throwaway Postgres service container, repository suites included), then the `deploy` job, which starts only when all three pass: install, build, migrate the staging database, deploy the Worker, then call `/api/health`.
+It deploys from GitHub Actions only, never from a machine: the `deploy` job of `.github/workflows/main.yml` runs on pushes to `main` that touch the API or the web app, and on manual dispatch. Deploys queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: first the `api`, `web` and `docs` jobs that the push concerns, in parallel (the same `api.yml`, `web.yml` and `docs.yml` as on pull requests; `api` runs every test against a throwaway Postgres service container, repository suites included), then the `deploy` job, which starts only when every check that ran passed: install, build, migrate the staging database, deploy the Worker, then call `/api/health`.
 
 Configure the GitHub environment `staging` (Settings, Environments) and restrict its deployment branches to `main` (Settings, Environments, staging, Deployment branches): that is the control that guards the secrets, the `if` in the workflow is only a second guard. Then add these environment secrets (all of them secrets, no variables):
 
