@@ -181,15 +181,6 @@ struct SignedInViewModelTests {
 
             #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.security])
         }
-
-        @MainActor @Test static func whenShowDeleteUser_thenPushesTheRoute() {
-            let router = RouterSpy(root: AppRoute.home)
-            let sut = makeSUT(router: router)
-
-            sut.showDeleteUser()
-
-            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.deleteUser])
-        }
     }
 
     enum Devices {
