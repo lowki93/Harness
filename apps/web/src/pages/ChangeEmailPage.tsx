@@ -87,7 +87,7 @@ export const ChangeEmailPage = () => {
 
   return (
     <section className="page">
-      <PageBar title="Change email" href="/" onBack={followLink("/")} />
+      <PageBar title="Change email" href="/account/security" onBack={followLink("/account/security")} />
       <form className="page-form" onSubmit={submit} noValidate>
         <TextField
           id="new-email"

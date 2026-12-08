@@ -85,7 +85,7 @@ class ConfirmEmailViewModelTests {
         private val navigator = NavigatorMock<AppRoute>()
 
         @Test
-        fun givenSixDigits_whenVerifying_thenCallsTheRepositoryAndPops() = runTest {
+        fun givenSixDigits_whenVerifying_thenCallsTheRepositoryAndPopsToTheRoot() = runTest {
             val repository = repository()
             val viewModel = ConfirmEmailViewModel(repository, navigator)
             viewModel.onCodeChange("123456")
@@ -93,7 +93,8 @@ class ConfirmEmailViewModelTests {
             viewModel.verify()
 
             assertEquals(listOf<Call>(Call.ConfirmEmailChange("123456")), repository.calls)
-            assertEquals(1, navigator.popCount)
+            assertEquals(1, navigator.popToRootCount)
+            assertEquals(0, navigator.popCount)
             assertFalse(viewModel.state.value.isSending)
         }
 

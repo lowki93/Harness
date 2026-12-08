@@ -302,22 +302,23 @@ describe("SignedInPage", () => {
     expect(window.location.pathname).toBe("/login")
   })
 
-  test("offers Change email and Change password as secondary buttons", () => {
+  test("offers Sign-in & security as a secondary button and no Change email or Change password", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
     renderAt("/")
 
-    expect(screen.getByRole("button", { name: "Change email" })).toHaveAttribute("data-variant", "secondary")
-    expect(screen.getByRole("button", { name: "Change password" })).toHaveAttribute("data-variant", "secondary")
+    expect(screen.getByRole("button", { name: "Sign-in & security" })).toHaveAttribute("data-variant", "secondary")
+    expect(screen.queryByRole("button", { name: "Change email" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Change password" })).not.toBeInTheDocument()
   })
 
-  test("offers Devices as a secondary button right after Change password", () => {
+  test("offers Devices as a secondary button right after Sign-in & security", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
     renderAt("/")
 
     const names = screen.getAllByRole("button").map((button) => button.textContent)
-    expect(names.indexOf("Devices")).toBe(names.indexOf("Change password") + 1)
+    expect(names.indexOf("Devices")).toBe(names.indexOf("Sign-in & security") + 1)
     expect(screen.getByRole("button", { name: "Devices" })).toHaveAttribute("data-variant", "secondary")
   })
 
@@ -331,31 +332,33 @@ describe("SignedInPage", () => {
     expect(window.location.pathname).toBe("/account/devices")
   })
 
-  test("opens the Change password page and Back returns to the signed-in page without a request", async () => {
-    const fetch = stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
+  test("opens the Sign-in & security page at /account/security", async () => {
+    stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
     renderAt("/")
 
-    fireEvent.click(screen.getByRole("button", { name: "Change password" }))
-    expect(await screen.findByRole("heading", { name: "Change password" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/account/password")
-    fireEvent.click(screen.getByRole("link", { name: "Back" }))
+    fireEvent.click(screen.getByRole("button", { name: "Sign-in & security" }))
 
-    expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
-    expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(0)
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign-in & security" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/security")
   })
 
-  test("opens the Change email page and Back returns to the signed-in page without a request", async () => {
-    const fetch = stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
-    renderAt("/")
+  test("clears the status when opening Sign-in & security", async () => {
+    stubApi({
+      [mePath]: () => new Promise<Response>(() => {}),
+      "/api/v1/users/me/password": () => new Response(null, { status: 204 }),
+    })
+    renderAt("/account/password")
+    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "old password" } })
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "new password" } })
+    fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "new password" } })
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }))
+    expect(await screen.findByText("Password changed")).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole("button", { name: "Change email" }))
-    expect(await screen.findByRole("heading", { name: "Change email" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/account/email")
-    fireEvent.click(screen.getByRole("link", { name: "Back" }))
+    fireEvent.click(screen.getByRole("button", { name: "Sign-in & security" }))
+    fireEvent.click(await screen.findByRole("link", { name: "Back" }))
 
     expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
-    expect(fetch.mock.calls.filter(([request]) => request.method === "POST")).toHaveLength(0)
+    expect(screen.queryByText("Password changed")).not.toBeInTheDocument()
   })
 
   test("shows no status text when nothing was changed", () => {
@@ -466,13 +469,13 @@ describe("SignedInPage profile card", () => {
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
   })
 
-  test("puts Edit profile first, above Change email", async () => {
+  test("puts Edit profile first, above Sign-in & security", async () => {
     stubProfileApi()
     renderAt("/")
 
     const buttons = (await screen.findAllByRole("button")).map((button) => button.textContent)
 
-    expect(buttons).toEqual(["Edit profile", "Change email", "Change password", "Devices", "Log out", "Delete account"])
+    expect(buttons).toEqual(["Edit profile", "Sign-in & security", "Devices", "Log out", "Delete account"])
     expect(screen.getByRole("button", { name: "Edit profile" })).toHaveAttribute("data-variant", "primary")
   })
 

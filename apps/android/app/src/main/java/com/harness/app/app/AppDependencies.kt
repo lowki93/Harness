@@ -40,6 +40,7 @@ import com.harness.app.screens.forgotpassword.ForgotPasswordViewModel
 import com.harness.app.screens.login.LogInViewModel
 import com.harness.app.screens.resetpassword.ResetPasswordViewModel
 import com.harness.app.screens.profile.ProfileViewModel
+import com.harness.app.screens.security.SecurityViewModel
 import com.harness.app.screens.signedin.SignedInViewModel
 import com.harness.app.screens.signup.SignUpViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -130,6 +131,8 @@ internal class AppDependencies(context: Context) {
 
     fun makeDevicesViewModel(navigator: Navigator<AppRoute>): DevicesViewModel =
         DevicesViewModel(makeUserRepository(), navigator)
+
+    fun makeSecurityViewModel(navigator: Navigator<AppRoute>): SecurityViewModel = SecurityViewModel(navigator)
 
     // Repositories
 

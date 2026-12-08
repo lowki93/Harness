@@ -34,6 +34,8 @@ private struct AppRouteDestination: View {
             DeleteUserScreen(viewModel: appDependencies.makeDeleteUserViewModel(router: router))
         case (.devices, _):
             DevicesScreen(viewModel: appDependencies.makeDevicesViewModel())
+        case (.security, _):
+            SecurityScreen(viewModel: appDependencies.makeSecurityViewModel(router: router))
         }
     }
 }

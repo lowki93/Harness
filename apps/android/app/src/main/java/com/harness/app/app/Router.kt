@@ -13,6 +13,9 @@ internal interface Navigator<R : Any> {
 
     /** Goes back one screen; does nothing on the root. */
     fun pop()
+
+    /** Goes back to the root screen; does nothing on the root. */
+    fun popToRoot()
 }
 
 /**
@@ -38,6 +41,13 @@ internal class Router<R : Any>(root: R) : ViewModel(), Navigator<R> {
         if (current.size <= 1) return
         mutableEntries.value = current.dropLast(1)
         stores.remove(current.last().id)?.clear()
+    }
+
+    override fun popToRoot() {
+        val current = mutableEntries.value
+        if (current.size <= 1) return
+        mutableEntries.value = current.take(1)
+        current.drop(1).forEach { stores.remove(it.id)?.clear() }
     }
 
     /** The view-model owner of [entry]'s screen. */

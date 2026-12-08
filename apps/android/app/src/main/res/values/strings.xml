@@ -49,6 +49,7 @@
     <string name="auth_new_password">New password</string>
     <string name="auth_confirm_new_password">Confirm new password</string>
     <string name="auth_new_email">New email</string>
+    <string name="security_title">Sign-in &amp; security</string>
     <string name="signed_in_change_email">Change email</string>
     <string name="signed_in_change_password">Change password</string>
     <string name="change_password_title">Change password</string>
