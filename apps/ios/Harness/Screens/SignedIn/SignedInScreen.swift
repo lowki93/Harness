@@ -52,13 +52,6 @@ struct SignedInScreen: View {
                 }
                 .buttonStyle(.secondary)
                 .disabled(viewModel.isLoggingOut)
-
-                Button(action: viewModel.showDeleteUser) {
-                    Text("Delete account")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.danger)
-                .disabled(viewModel.isLoggingOut)
             }
         }
         .padding(.lg)

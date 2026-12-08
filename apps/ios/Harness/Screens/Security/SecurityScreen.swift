@@ -16,6 +16,11 @@ struct SecurityScreen: View {
             }
             .buttonStyle(.secondary)
             Spacer()
+            Button(action: viewModel.showDeleteUser) {
+                Text("Delete account")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.danger)
         }
         .padding(.lg)
         .background(Color.background)

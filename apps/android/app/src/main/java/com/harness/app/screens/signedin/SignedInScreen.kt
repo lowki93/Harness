@@ -74,11 +74,5 @@ internal fun SignedInScreen(viewModel: SignedInViewModel) {
             loading = state.isLoggingOut,
             modifier = Modifier.fillMaxWidth(),
         )
-        HarnessButton(
-            text = stringResource(R.string.signed_in_delete_account),
-            onClick = viewModel::deleteUser,
-            variant = HarnessButtonVariant.Danger,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }

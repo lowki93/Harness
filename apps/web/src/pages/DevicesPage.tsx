@@ -43,7 +43,7 @@ const DeviceRow = ({ label, signedInAt, lastActiveAt, current, busy, onLogOut }:
         <p className="device-meta">{`Signed in ${dayFormat.format(new Date(signedInAt))} · ${lastActive(lastActiveAt)}`}</p>
       </div>
       {current ? null : (
-        <Button variant="secondary" loading={busy} aria-describedby={nameId} onClick={onLogOut}>
+        <Button variant="danger-link" loading={busy} aria-describedby={nameId} onClick={onLogOut}>
           Log out
         </Button>
       )}

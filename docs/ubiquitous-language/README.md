@@ -29,12 +29,12 @@
 | Log out | Ending this device's User session on the server and clearing local state, even if the server call fails. |
 | Device | A User session as shown to the User on the Devices screen, labelled from the User-Agent of the device that opened it ("Unknown device" if none was recorded) ([ADR-0028](../tech/adr/0028-device-list-and-remote-log-out.md)). |
 | Log out of all other devices | Ending every User session of the User except the current one, with no password; this device stays signed in ([ADR-0028](../tech/adr/0028-device-list-and-remote-log-out.md)). |
-| Signed-in screen | The screen shown while a User session is active: a profile card (profile photo or initials, full name, @username, email) and the actions Edit profile, Change email, Change password, Devices, Log out and Delete account. |
+| Signed-in screen | The screen shown while a User session is active: a profile card (profile photo or initials, full name, @username, email) and the actions Edit profile, Sign-in & security, Devices and Log out. |
 | User session | A user's sign-in on one device or browser; it expires after 30 days without use (each use extends it) and otherwise ends on Log out. Distinct from the mobile `HTTPSession` / `HttpSession` network seam. |
 | Session token | The opaque random token that identifies a User session; the client sends it (cookie on web, Bearer header on mobile) and the API stores only its SHA-256 hash. |
 | Design system | The per-platform set of design tokens and reusable components from which every screen is composed ([ADR-0019](../tech/adr/0019-cross-platform-design-system.md)). |
 | Design token | A named value (colour in light and dark, type, spacing, radius) mirrored on each platform from `docs/design/README.md`; screens never hard-code one. |
-| Variant | A named style of a control, `primary`, `secondary` or `danger` (e.g. the Log out button is secondary, Delete account is danger). |
+| Variant | A named style of a control, `primary`, `secondary`, `danger`, `accent-link` or `danger-link` (e.g. the Log out button is secondary, Delete account is a danger button in Sign-in & security, a device's Log out on Devices is a danger link). |
 | Monogram | The `H_` mark used as app icon, favicon, brand header and startup screen. |
 | Reference mockup | The approved canvas of the four screens in light and dark; its sources under `docs/design/mockups/` are the editable visual source of truth. |
 | Mailjet template | An email's subject and content, kept in the repository and pushed to Mailjet, filled by the API with variables. |

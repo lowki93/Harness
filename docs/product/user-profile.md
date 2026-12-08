@@ -16,7 +16,7 @@ Sign-up is unchanged (email and password only); a new User starts with no userna
 
 ## Signed-in screen
 
-A header card shows the profile photo, full name, @username and email, then "Edit profile" is the first button, above Change email, Change password, Devices, Log out and Delete account. With no profile at all the card shows initials from the email and the email. Without a photo the initials come from the full name, else the username, else the email. A profile change made on another device or tab shows here live, see Live updates.
+A header card shows the profile photo, full name, @username and email, then "Edit profile" is the first button, above Sign-in & security, Devices and Log out. With no profile at all the card shows initials from the email and the email. Without a photo the initials come from the full name, else the username, else the email. A profile change made on another device or tab shows here live, see Live updates.
 
 Until the profile has arrived after sign-in, the card shows a static loading placeholder instead of the name and @username: an avatar circle and grey bars, with the email already shown. No shimmer. Screen readers hear "Loading profile". The Profile screen keeps its spinner.
 

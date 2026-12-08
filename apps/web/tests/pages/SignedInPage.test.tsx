@@ -67,19 +67,11 @@ describe("SignedInPage", () => {
     expect(screen.getByRole("button", { name: "Log out" })).toHaveAttribute("data-variant", "secondary")
   })
 
-  test("shows a danger Delete account button below Log out that opens the Delete account page", async () => {
+  test("has no Delete account button", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
     renderAt("/")
 
-    const buttons = screen.getAllByRole("button").map((button) => button.textContent)
-    expect(buttons.indexOf("Delete account")).toBe(buttons.indexOf("Log out") + 1)
-    const button = screen.getByRole("button", { name: "Delete account" })
-    expect(button).toHaveAttribute("data-variant", "danger")
-
-    fireEvent.click(button)
-
-    expect(await screen.findByRole("heading", { level: 1, name: "Delete account" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/account/delete")
+    expect(screen.queryByRole("button", { name: "Delete account" })).not.toBeInTheDocument()
   })
 
   test("keeps the Log out label, busy and disabled while the request is pending", async () => {
@@ -476,7 +468,7 @@ describe("SignedInPage profile card", () => {
 
     const buttons = (await screen.findAllByRole("button")).map((button) => button.textContent)
 
-    expect(buttons).toEqual(["Edit profile", "Sign-in & security", "Devices", "Log out", "Delete account"])
+    expect(buttons).toEqual(["Edit profile", "Sign-in & security", "Devices", "Log out"])
     expect(screen.getByRole("button", { name: "Edit profile" })).toHaveAttribute("data-variant", "primary")
   })
 

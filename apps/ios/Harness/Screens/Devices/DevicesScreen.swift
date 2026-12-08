@@ -105,7 +105,7 @@ private extension DevicesScreen {
                     Text("Log out")
                         .padding(.horizontal, .md)
                 }
-                .buttonStyle(.secondary)
+                .buttonStyle(.dangerLink)
                 .disabled(viewModel.isWorking)
                 .accessibilityLabel(deviceFormatter.logOutLabel(of: device))
             }

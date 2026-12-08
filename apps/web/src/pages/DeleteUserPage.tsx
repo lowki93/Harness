@@ -49,7 +49,7 @@ export const DeleteUserPage = () => {
 
   return (
     <section className="page">
-      <PageBar title="Delete account" href="/" onBack={followLink("/")} />
+      <PageBar title="Delete account" href="/account/security" onBack={followLink("/account/security")} />
       <p>Deleting your account is permanent and cannot be undone. All your data will be erased.</p>
       <form className="page-form" onSubmit={submit} noValidate>
         <PasswordField

@@ -15,4 +15,8 @@ final class SecurityViewModel {
     func showChangePassword() {
         router.push(AppRoute.changePassword)
     }
+
+    func showDeleteUser() {
+        router.push(AppRoute.deleteUser)
+    }
 }

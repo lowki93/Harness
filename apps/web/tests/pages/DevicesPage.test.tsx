@@ -143,9 +143,9 @@ describe("DevicesPage", () => {
     expect(second).toHaveTextContent("Harness app on iPhone")
     expect(second).toHaveTextContent("Signed in Nov 28, 2026")
     expect(second).toHaveTextContent("Last active Dec 5, 2026")
-    expect(within(second as HTMLElement).getByRole("button", { name: "Log out" })).toBeInTheDocument()
+    expect(within(second as HTMLElement).getByRole("button", { name: "Log out" })).toHaveAttribute("data-variant", "danger-link")
     expect(third).toHaveTextContent("Last active Nov 9, 2026")
-    expect(within(third as HTMLElement).getByRole("button", { name: "Log out" })).toBeInTheDocument()
+    expect(within(third as HTMLElement).getByRole("button", { name: "Log out" })).toHaveAttribute("data-variant", "danger-link")
   })
 
   test("shows Unknown device for a session without a label", async () => {
