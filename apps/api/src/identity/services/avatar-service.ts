@@ -8,9 +8,11 @@ import {
   purgeAvatarPrefix,
 } from "../../shared/avatar-storage"
 import { logError, logInfo } from "../../shared/log"
+import { type ProfileEvents, noProfileEvents, publishProfile } from "../../shared/profile-events"
 import type { Background } from "../../shared/request-pool"
 import type { UserProfile } from "../domain/user"
 import type { UserRepository } from "../repositories/user-repository"
+import { toProfileView } from "./profile-view"
 import { createAvatarUploadThrottle } from "./throttle"
 
 export interface AvatarServiceDependencies {
@@ -20,6 +22,7 @@ export interface AvatarServiceDependencies {
   readonly avatarStorage?: AvatarStorage
   // Runs the purge after the response (waitUntil on the Worker).
   readonly background?: Background
+  readonly profileEvents?: ProfileEvents
 }
 
 const UPLOAD_URL_LIFETIME_SECONDS = 300
@@ -50,7 +53,13 @@ export type RemoveResult =
   | { readonly ok: false; readonly code: "storage_unavailable" }
   | { readonly ok: false; readonly code: "unauthenticated" }
 
-export const createAvatarService = ({ users, now, avatarStorage, background = () => {} }: AvatarServiceDependencies) => {
+export const createAvatarService = ({
+  users,
+  now,
+  avatarStorage,
+  background = () => {},
+  profileEvents = noProfileEvents,
+}: AvatarServiceDependencies) => {
   const uploadThrottle = createAvatarUploadThrottle(now)
 
   // Best effort (D25): the response never waits for it and a failure is logged by id for a later cleanup.
@@ -112,6 +121,7 @@ export const createAvatarService = ({ users, now, avatarStorage, background = ()
       const profile = await users.findProfile(userId)
       if (profile === undefined) return { ok: false, code: "unauthenticated" }
       logInfo("avatar_set", { user_id: userId })
+      await publishProfile(profileEvents, userId, toProfileView(profile, avatarStorage))
       purge(avatarStorage, userId, key)
       return { ok: true, profile }
     },
@@ -121,6 +131,9 @@ export const createAvatarService = ({ users, now, avatarStorage, background = ()
       if (avatarStorage === undefined) return { ok: false, code: "storage_unavailable" }
       if (!(await users.setAvatarKey({ id: userId, avatarKey: null }))) return { ok: false, code: "unauthenticated" }
       logInfo("avatar_removed", { user_id: userId })
+      // Re-read so the event carries the profile as stored (D19).
+      const profile = await users.findProfile(userId)
+      if (profile !== undefined) await publishProfile(profileEvents, userId, toProfileView(profile, avatarStorage))
       purge(avatarStorage, userId)
       return { ok: true }
     },

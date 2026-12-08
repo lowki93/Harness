@@ -1,9 +1,15 @@
+import type { AvatarStorage } from "../../shared/avatar-storage"
 import { logInfo } from "../../shared/log"
+import { type ProfileEvents, noProfileEvents, publishProfile } from "../../shared/profile-events"
 import type { UserProfile } from "../domain/user"
 import type { UserRepository } from "../repositories/user-repository"
+import { toProfileView } from "./profile-view"
 
 export interface ProfileServiceDependencies {
   readonly users: UserRepository
+  // For the avatar URL of the published profile.
+  readonly avatarStorage?: AvatarStorage
+  readonly profileEvents?: ProfileEvents
 }
 
 // A reserved name is answered like a taken one (D11), so the list is never revealed.
@@ -61,7 +67,7 @@ export type UpdateProfileResult =
   | { readonly ok: false; readonly code: "username_taken" }
   | { readonly ok: false; readonly code: "unauthenticated" }
 
-export const createProfileService = ({ users }: ProfileServiceDependencies) => ({
+export const createProfileService = ({ users, avatarStorage, profileEvents = noProfileEvents }: ProfileServiceDependencies) => ({
   // Both fields are replaced together: one invalid field saves neither (AC13).
   update: async ({
     userId,
@@ -87,6 +93,7 @@ export const createProfileService = ({ users }: ProfileServiceDependencies) => (
     if (result === "username_taken") return { ok: false, code: "username_taken" }
     if (result === undefined) return { ok: false, code: "unauthenticated" }
     logInfo("profile_updated", { user_id: userId })
+    await publishProfile(profileEvents, userId, toProfileView(result, avatarStorage))
     return { ok: true, profile: result }
   },
 })

@@ -301,6 +301,38 @@
           "fullName"
         ]
       },
+      "ProfileEvent": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fullName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "avatarUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "username",
+          "fullName",
+          "avatarUrl"
+        ]
+      },
       "AvatarUploadResponse": {
         "type": "object",
         "properties": {
@@ -977,6 +1009,43 @@
           },
           "409": {
             "description": "The username is taken or reserved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/users/me/events": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A Server-Sent Events stream. Each `profile` event carries the whole profile: first the current one, then one per change. A `: ping` comment arrives every 25 seconds. The server ends the stream after 30 minutes or when the session ends.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "There is no valid session",
             "content": {
               "application/json": {
                 "schema": {

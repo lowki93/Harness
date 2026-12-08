@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
 
 import { logInfo } from "../../shared/log"
+import { closeProfileStreams, type ProfileEvents, noProfileEvents } from "../../shared/profile-events"
 import { hashPassword, verifyPassword } from "../../shared/password"
 import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
@@ -18,11 +19,18 @@ export interface SessionServiceDependencies {
   readonly sessions: SessionRepository
   readonly verification: VerificationService
   readonly now: () => Date
+  readonly profileEvents?: ProfileEvents
 }
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex")
 
-export const createSessionService = ({ users, sessions, verification, now }: SessionServiceDependencies) => {
+export const createSessionService = ({
+  users,
+  sessions,
+  verification,
+  now,
+  profileEvents = noProfileEvents,
+}: SessionServiceDependencies) => {
   const logInThrottle = createLogInAttemptThrottle(now)
   // Verified against when the email is unknown, so a wrong email costs about as much as a wrong password.
   let decoyHash: Promise<string> | undefined
@@ -139,18 +147,23 @@ export const createSessionService = ({ users, sessions, verification, now }: Ses
     // deletes nothing and logs nothing.
     revoke: async (session: AuthenticatedSession, sessionId: string) => {
       const deleted = await sessions.deleteForUser(session.userId, sessionId)
-      if (deleted > 0) logInfo("user_session_revoked", { user_id: session.userId, session_id: sessionId })
+      if (deleted > 0) {
+        logInfo("user_session_revoked", { user_id: session.userId, session_id: sessionId })
+        await closeProfileStreams(profileEvents, session.userId, { kind: "session", sessionId })
+      }
     },
 
     // Ends every session of the caller except the current one.
     revokeOthers: async (session: AuthenticatedSession) => {
       const count = await sessions.deleteOthers(session.userId, session.sessionId)
       logInfo("other_user_sessions_revoked", { user_id: session.userId, count: String(count) })
+      await closeProfileStreams(profileEvents, session.userId, { kind: "others", keepSessionId: session.sessionId })
     },
 
     logOut: async (session: AuthenticatedSession) => {
       await sessions.delete(session.sessionId)
       logInfo("auth_log_out", { user_id: session.userId })
+      await closeProfileStreams(profileEvents, session.userId, { kind: "session", sessionId: session.sessionId })
     },
   }
 }
