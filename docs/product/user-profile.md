@@ -1,6 +1,6 @@
 # User profile: username, full name and profile photo
 
-Available on web, iOS and Android, backed by the API; staging and local dev only. Decisions: [ADR-0029](../tech/adr/0029-user-profile.md). Part of the Users features, see [users-login-logout.md](users-login-logout.md). Only the User sees their own profile for now; the username prepares a friend system (search by username, never by email).
+Available on web, iOS and Android, backed by the API; staging and local dev only. Decisions: [ADR-0029](../tech/adr/0029-user-profile.md), live updates [ADR-0030](../tech/adr/0030-live-profile-updates-over-sse.md). Part of the Users features, see [users-login-logout.md](users-login-logout.md). Only the User sees their own profile for now; the username prepares a friend system (search by username, never by email).
 
 ## Fields
 
@@ -17,6 +17,8 @@ Sign-up is unchanged (email and password only); a new User starts with no userna
 ## Signed-in screen
 
 A header card shows the profile photo, full name, @username and email, then "Edit profile" is the first button, above Change email, Change password, Devices, Log out and Delete account. With no profile at all the card shows initials from the email and the email. Without a photo the initials come from the full name, else the username, else the email. A profile change made on another device or tab shows here live, see Live updates.
+
+Until the profile has arrived after sign-in, the card shows a static loading placeholder instead of the name and @username: an avatar circle and grey bars, with the email already shown. No shimmer. Screen readers hear "Loading profile". The Profile screen keeps its spinner.
 
 ## Profile screen
 
@@ -35,9 +37,9 @@ Opened by "Edit profile". Shows the current photo or initials, and username and 
 A profile change (username, full name or profile photo) made on one device or tab shows on all the User's other open web tabs and iOS and Android devices without a refresh, on the Signed-in screen and on the Profile screen. Dev and staging only.
 
 - The Profile screen keeps what the User has typed and not saved; a live update does not overwrite it. If two devices save, the last save wins.
-- Mobile apps connect only while in the foreground; on return to the foreground they catch up once.
+- Each client keeps one live connection while the User is signed in; the mobile apps keep it only while in the foreground. The current profile is sent when the connection opens, so a return to the foreground or a reconnect catches up by itself.
 - With no connection the profile is reloaded when the screen is shown, as before. Nothing is shown to the User: no message, no focus move, no screen reader announcement (no aria-live).
-- A lost connection reconnects by itself with a growing delay, and fetches the profile once when it is back.
+- A lost connection reconnects by itself with a growing delay, and receives the current profile when it is back.
 - The connection needs a valid User session and is closed when the session is revoked or expires, or the User is deleted.
 - Email change and remote log out are not pushed; revisit when a second realtime event is requested.
 
