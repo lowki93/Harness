@@ -15,6 +15,14 @@ protocol SessionStorage: Sendable {
     /// The current state first, then every change (save, clear); each call is its own subscription (D59).
     /// A Keychain read error falls back to the stored email, so it never signs the user out (D44).
     func states() async -> AsyncStream<SessionState>
+
+    /// The profile held for this session, in memory only: never persisted, gone with `clear()` (D22).
+    func profile() async -> Profile?
+    /// Holds `profile` only when no save or clear happened since `generation` was read, so a late answer never
+    /// lands after the session it belongs to; returns whether it stored it.
+    func saveProfile(_ profile: Profile, ifGenerationIs generation: Int) async -> Bool
+    /// The profile first (`nil` when none), then every change; each call is its own subscription.
+    func profileStates() async -> AsyncStream<Profile?>
 }
 
 /// Token in the Keychain, email beside it in `UserDefaults` (D16, D44).
@@ -29,6 +37,9 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
     private var subscribers: [UUID: AsyncStream<SessionState>.Continuation] = [:]
     /// What subscribers last saw, so a clear that changes nothing (half a session found on load) is not published.
     private var lastPublished: SessionState?
+    /// In memory only (D22): a profile never outlives its session and adds no personal data at rest.
+    private var currentProfile: Profile?
+    private var profileSubscribers: [UUID: AsyncStream<Profile?>.Continuation] = [:]
 
     /// Always owns a named suite, so the email never lands in `UserDefaults.standard`.
     init(keychain: any TokenKeychain, suiteName: String) {
@@ -54,6 +65,7 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
 
     deinit {
         for continuation in subscribers.values { continuation.finish() }
+        for continuation in profileSubscribers.values { continuation.finish() }
     }
 
     /// Same rule as `load()`: a token without the email beside it is half a session and is never sent (a removal that failed on clear).
@@ -82,6 +94,7 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
         try? keychain.removeToken()
         defaults.removeObject(forKey: Self.emailKey)
         publish(.signedOut)
+        setProfile(nil)
     }
 
     func generation() async -> Int {
@@ -102,6 +115,24 @@ actor KeychainSessionStorage: SessionStorage, TokenProvider {
 }
 
 extension KeychainSessionStorage {
+    func profile() async -> Profile? {
+        currentProfile
+    }
+
+    func saveProfile(_ profile: Profile, ifGenerationIs generation: Int) async -> Bool {
+        guard currentGeneration == generation else { return false }
+        setProfile(profile)
+        return true
+    }
+
+    func profileStates() async -> AsyncStream<Profile?> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream.makeStream(of: Profile?.self)
+        continuation.yield(currentProfile)
+        profileSubscribers[id] = continuation
+        return stream
+    }
+
     func states() async -> AsyncStream<SessionState> {
         // Read before subscribing, with no suspension in between, so no change is missed or repeated.
         let initial = await currentState()
@@ -120,6 +151,15 @@ extension KeychainSessionStorage {
 }
 
 private extension KeychainSessionStorage {
+    /// Publishes only a change, and drops a subscription whose stream ended.
+    func setProfile(_ profile: Profile?) {
+        guard profile != currentProfile else { return }
+        currentProfile = profile
+        for (id, continuation) in profileSubscribers {
+            if case .terminated = continuation.yield(profile) { profileSubscribers[id] = nil }
+        }
+    }
+
     /// A read error never signs the user out (D44): fall back to the email kept beside the token.
     func currentState() async -> SessionState {
         let email: String?

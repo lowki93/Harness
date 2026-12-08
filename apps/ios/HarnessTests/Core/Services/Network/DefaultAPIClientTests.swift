@@ -271,6 +271,71 @@ struct DefaultAPIClientTests {
             }
         }
     }
+
+    enum Lines {
+        @Test static func givenStreamBody_whenLines_thenYieldsEachLine() async throws {
+            let session = HTTPSessionMock(statusCode: 200, body: Data("event: profile\ndata: {}".utf8))
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            let lines = try await sut.lines(for: TestEndpoint())
+
+            var received: [String] = []
+            for try await line in lines { received.append(line) }
+            #expect(received == ["event: profile", "data: {}"])
+        }
+
+        @Test static func givenAuthenticatedEndpoint_whenLines_thenSetsBearerAndUserAgent() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let sut = DefaultAPIClientTests.makeSUT(session: session, tokenProvider: TokenProviderMock(token: "tok_abc123"))
+
+            _ = try await sut.lines(for: TestEndpoint())
+
+            let request = try #require(await session.linesRequests.first)
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok_abc123")
+            #expect(request.value(forHTTPHeaderField: "User-Agent") == "Harness-iOS/1.2 (iPhone)")
+            #expect(request.url?.absoluteString == "http://localhost:3000/items?page=2")
+        }
+
+        @Test static func givenPublicEndpoint_whenLines_thenNoBearer() async throws {
+            let session = HTTPSessionMock(statusCode: 200)
+            let tokens = TokenProviderMock(token: "tok_abc123")
+            let sut = DefaultAPIClientTests.makeSUT(session: session, tokenProvider: tokens)
+
+            _ = try await sut.lines(for: TestEndpoint(requiresAuthentication: false))
+
+            let request = try #require(await session.linesRequests.first)
+            #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+            #expect(await tokens.readCount == 0)
+        }
+
+        @Test static func givenUnauthorized_whenLines_thenThrowsHTTPStatusWithTheBodyCode() async {
+            let session = HTTPSessionMock(statusCode: 401, body: try! Fixture.data("error-session-expired"))
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            await #expect(throws: APIError.httpStatus(401, code: "session_expired")) {
+                _ = try await sut.lines(for: TestEndpoint())
+            }
+        }
+
+        @Test static func givenUnreadableToken_whenLines_thenThrowsTransportWithoutRequest() async {
+            let session = HTTPSessionMock(statusCode: 200)
+            let sut = DefaultAPIClientTests.makeSUT(session: session, tokenProvider: TokenProviderMock(error: SessionStorageMockError.unreadable))
+
+            await #expect(throws: APIError.transport(URLError(.userAuthenticationRequired))) {
+                _ = try await sut.lines(for: TestEndpoint())
+            }
+            #expect(await session.linesRequests.isEmpty)
+        }
+
+        @Test static func givenURLError_whenLines_thenThrowsTransport() async {
+            let session = HTTPSessionMock(result: .failure(URLError(.timedOut)))
+            let sut = DefaultAPIClientTests.makeSUT(session: session)
+
+            await #expect(throws: APIError.transport(URLError(.timedOut))) {
+                _ = try await sut.lines(for: TestEndpoint())
+            }
+        }
+    }
 }
 
 private extension DefaultAPIClientTests {

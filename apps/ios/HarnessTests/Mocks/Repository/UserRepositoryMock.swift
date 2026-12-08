@@ -22,6 +22,9 @@ actor UserRepositoryMock: UserRepository {
         case logOutOtherDevices
         case uploadAvatar(jpeg: Data)
         case removeAvatar
+        case profileStates
+        case followProfileEvents
+        case refreshProfileUnlessLive
     }
 
     private(set) var calls: [Call] = []
@@ -45,6 +48,14 @@ actor UserRepositoryMock: UserRepository {
     private let holdsChanges: Bool
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
+    private let profiles: AsyncStream<Profile?>
+    private let profilesContinuation: AsyncStream<Profile?>.Continuation
+    private let refreshProfileResult: Result<Void, AuthError>
+    /// Answers `followProfileEvents()` in order; once they are used up a call stays connected until its task is cancelled.
+    private var followResults: [Result<Void, AuthError>]
+    /// Yields once each time `followProfileEvents()` is called.
+    nonisolated let followStarted: AsyncStream<Void>
+    private let followStartedContinuation: AsyncStream<Void>.Continuation
 
     /// `changeResult` answers every account action, except confirm when `confirmResult` is set. With `holdsChanges`, an account action suspends until `release()`.
     init(
@@ -59,9 +70,15 @@ actor UserRepositoryMock: UserRepository {
         pendingEmail: String? = nil,
         changeStatus: ChangeStatus? = nil,
         devicesResults: [Result<[Device], AuthError>] = [.success([])],
-        holdsChanges: Bool = false
+        holdsChanges: Bool = false,
+        refreshProfileResult: Result<Void, AuthError> = .success(()),
+        followResults: [Result<Void, AuthError>] = []
     ) {
         (states, statesContinuation) = AsyncStream.makeStream()
+        (profiles, profilesContinuation) = AsyncStream.makeStream()
+        (followStarted, followStartedContinuation) = AsyncStream.makeStream()
+        self.refreshProfileResult = refreshProfileResult
+        self.followResults = followResults
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.refreshResult = refreshResult
         self.signOutReason = signOutReason
@@ -179,6 +196,36 @@ extension UserRepositoryMock {
     func removeAvatar() async throws(AuthError) {
         calls.append(.removeAvatar)
         try removeAvatarResult.get()
+    }
+
+    func profileStates() async -> AsyncStream<Profile?> {
+        calls.append(.profileStates)
+        return profiles
+    }
+
+    /// Publishes a store value to the one subscriber.
+    func emitProfile(_ profile: Profile?) {
+        profilesContinuation.yield(profile)
+    }
+
+    func followProfileEvents() async throws(AuthError) {
+        calls.append(.followProfileEvents)
+        followStartedContinuation.yield()
+        guard !followResults.isEmpty else {
+            try? await Task.sleep(for: .seconds(3600))
+            return
+        }
+        try followResults.removeFirst().get()
+    }
+
+    /// How many times `followProfileEvents()` was called.
+    var followCallCount: Int {
+        calls.filter { $0 == .followProfileEvents }.count
+    }
+
+    func refreshProfileUnlessLive() async throws(AuthError) {
+        calls.append(.refreshProfileUnlessLive)
+        try refreshProfileResult.get()
     }
 
     /// Resumes the held change call.
