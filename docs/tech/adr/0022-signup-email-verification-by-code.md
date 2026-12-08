@@ -10,7 +10,7 @@
 ## Decision
 
 - An unverified user holds no session and can reach nothing. Sign-up no longer signs the person in; log in of an unverified user is refused (D2). Sessions exist for verified users only, so no verified check is needed in the session middleware and `GET /v1/users/me` is unchanged (D12).
-- The person proves ownership with a 6-digit code sent by email and typed into a code screen on web, iOS and Android, with one-time-code autofill where the platform offers it. No link (D6). The email is plain text, English, subject "Your Harness verification code", with the code, its 15 minute validity and an ignore-if-not-you line (D14).
+- The person proves ownership with a 6-digit code sent by email and typed into a code screen on web, iOS and Android, with one-time-code autofill where the platform offers it. No link originally (D6); the email now also carries a button that prefills the code, see [ADR-0031](0031-code-emails-carry-a-link-that-prefills-the-code.md). The email is plain text, English, subject "Your Harness verification code", with the code, its 15 minute validity and an ignore-if-not-you line (D14).
 - Sign-up succeeds even if the send fails: the user is created unverified and lands on the code screen, where Resend code is the fallback. No send error is shown, since a timeout (ADR-0021) is unknown, not failed (D7).
 - Log in of an unverified user: right password is refused, a new code is sent (within the send limits) and the client shows the code screen; wrong password gives the usual "Incorrect email or password", so the unverified state is never disclosed without the password (D8).
 - Sign-up with an email held by an unverified user replaces it: new password, earlier codes void, new code sent. Only whoever set the current password can complete verification. An email held by a verified user still gets 409 `email_taken` (D9).
@@ -82,7 +82,7 @@ A flag or banner alone leaves the email-squatting risk open, and a grace period 
 
 ## Alternatives Considered
 
-- Verification link: rejected, it needs a public web URL, deep links on mobile and runs into SameSite=Strict cookie issues (D6).
+- Verification link (a link that verifies by itself): rejected, it needs a public web URL, deep links on mobile and runs into SameSite=Strict cookie issues (D6).
 - Flag or banner for unverified users, or a grace period: rejected, the squatting risk stays open or complexity grows (D2).
 - Show a send error on sign-up: rejected, a timeout may still deliver and sign-up must not depend on SMTP (D7).
 - 409 on an email held by an unverified user: rejected, it would let a squatter block the real owner (D9).
@@ -106,3 +106,4 @@ A flag or banner alone leaves the email-squatting risk open, and a grace period 
 | 2026-12-04 | Email change is now covered by [ADR-0023](0023-edit-email-and-password.md); the paused work item named in Out of scope is no longer paused |
 | 2026-12-04 | Password reset is now decided in [ADR-0024](0024-password-reset-by-emailed-code.md); the "password reset" out-of-scope mention no longer holds. A reset request replaces the active code of the User |
 | 2026-12-05 | Email now goes through the Mailjet Send API ([ADR-0026](0026-email-sending-via-mailjet-send-api-and-templates.md)); sign-up email, the Mailpit and SMTP mentions no longer holds: dev logs the email, failures are `mail_send_failed` |
+| 2026-12-08 | D6 partly reversed: the email also carries a link that opens the code screen with the code prefilled; it never verifies by itself and the verification link stays rejected ([ADR-0031](0031-code-emails-carry-a-link-that-prefills-the-code.md)) |
