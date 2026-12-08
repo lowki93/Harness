@@ -180,6 +180,8 @@ actor DefaultUserRepository: UserRepository {
             try await networkService.requestEmailChange(newEmail: newEmail, currentPassword: currentPassword)
         }
         pendingEmail = newEmail.rawValue
+        // A new flow starts: a code kept from an earlier link must not prefill its code screen.
+        await links.discard()
     }
 
     func pendingEmailChange() async -> String? {
@@ -213,6 +215,7 @@ actor DefaultUserRepository: UserRepository {
 
     func cancelEmailChange() async {
         pendingEmail = nil
+        await links.discard()
     }
 
     func consumeChangeStatus() async -> ChangeStatus? {

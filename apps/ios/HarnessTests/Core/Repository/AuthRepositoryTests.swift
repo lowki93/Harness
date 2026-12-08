@@ -483,6 +483,50 @@ struct AuthRepositoryTests {
             #expect(await links.next() == .link(.verifyEmail(other)))
         }
 
+        /// A flow that starts or ends clears the kept link, so an old code never prefills a later code screen (like Android and web).
+        @Test static func givenKeptLink_whenSignUp_thenItIsNotReplayed() async throws {
+            let sut = makeSUT()
+            await sut.open(.verifyEmail(code))
+
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            #expect(await isCleared(sut))
+        }
+
+        @Test static func givenKeptLink_whenLogInNeedsVerification_thenItIsNotReplayed() async throws {
+            let pending = PendingVerification(email: "ada@example.com", token: "t")
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(logInResult: .success(.verificationRequired(pending))), storage: SessionStorageMock())
+            await sut.open(.verifyEmail(code))
+
+            try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+
+            #expect(await isCleared(sut))
+        }
+
+        @Test static func givenKeptLink_whenRequestPasswordReset_thenItIsNotReplayed() async throws {
+            let sut = makeSUT()
+            await sut.open(.resetPassword(code))
+
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+            #expect(await isCleared(sut))
+        }
+
+        @Test static func givenKeptLink_whenDropPasswordReset_thenItIsNotReplayed() async {
+            let sut = makeSUT()
+            await sut.open(.resetPassword(code))
+
+            await sut.dropPasswordReset()
+
+            #expect(await isCleared(sut))
+        }
+
+        private static func isCleared(_ sut: DefaultAuthRepository) async -> Bool {
+            var links = await sut.incomingLinks().makeAsyncIterator()
+            await sut.reportUnusedLink()
+            return await links.next() == .unused
+        }
+
         @Test static func givenOpenLink_whenNoPendingFlow_thenPendingFlowsStayUntouched() async throws {
             let sut = makeSUT()
             try await sut.requestPasswordReset(email: .fixture("a@b.co"))

@@ -106,3 +106,21 @@ actor LinkSlot<Element: Sendable> {
         continuations[id] = nil
     }
 }
+
+/// Owns the task that follows a flow's links, so it lives as long as the view model that holds it and not as long as a screen:
+/// SwiftUI cancels a screen's `.task` when another screen is pushed on top of it, and links must still be routed then.
+/// The task is cancelled when the owner is released.
+@MainActor
+final class LinkObserver {
+    nonisolated(unsafe) private var task: Task<Void, Never>?
+
+    /// Starts `body` once; later calls do nothing. `body` must hold its owner weakly, or the owner is never released.
+    func start(_ body: @escaping @Sendable () async -> Void) {
+        guard task == nil else { return }
+        task = Task { await body() }
+    }
+
+    deinit {
+        task?.cancel()
+    }
+}

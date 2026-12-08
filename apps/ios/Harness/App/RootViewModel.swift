@@ -13,17 +13,21 @@ final class RootViewModel {
     @ObservationIgnored private let clock: any Clock<Duration>
     /// A value in `0...1`; injected so the reconnect delays are exact in tests.
     @ObservationIgnored private let jitter: @Sendable () -> Double
+    /// Hands over, once, the URL that reached the app before this root existed (D32).
+    @ObservationIgnored private let takePendingURL: @MainActor () -> URL?
 
     init(
         repository: any UserRepository,
         authRepository: any AuthRepository,
         clock: any Clock<Duration> = ContinuousClock(),
-        jitter: @escaping @Sendable () -> Double = { .random(in: 0...1) }
+        jitter: @escaping @Sendable () -> Double = { .random(in: 0...1) },
+        takePendingURL: @escaping @MainActor () -> URL? = { nil }
     ) {
         self.repository = repository
         self.authRepository = authRepository
         self.clock = clock
         self.jitter = jitter
+        self.takePendingURL = takePendingURL
     }
 
     /// Returns when the stream ends or the calling task is cancelled, once the launch check has finished too.
@@ -45,6 +49,11 @@ final class RootViewModel {
         case .auth(let authLink): await authRepository.open(authLink)
         case .app(let appLink): await repository.open(appLink)
         }
+    }
+
+    /// Opens the URL that arrived during startup, before this view model existed, if there is one.
+    func openPendingLink() async {
+        if let url = takePendingURL() { await open(url: url) }
     }
 
     /// A URL under `/code-link/` that does not parse is kept as malformed (AC7); any other URL is ignored (D10).

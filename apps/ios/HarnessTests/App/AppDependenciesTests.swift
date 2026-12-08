@@ -119,6 +119,29 @@ struct AppDependenciesTests {
     }
 }
 
+extension AppDependenciesTests {
+    private static let verifyURL = URL(string: "https://harness-staging.kevinbudain.fr/code-link/verify#482971")!
+    private static let code = VerificationCode("482971")!
+
+    /// From the first frame: the app opens a link before the environment is known, and the root reads it once it exists.
+    @Test func givenNoEnvironmentYet_whenOpenURL_thenItIsKeptUntilTheRootViewModelOpensIt() async {
+        await sut.open(url: Self.verifyURL)
+        await sut.makeRootViewModel().openPendingLink()
+
+        var links = await sut.makeAuthRepository().incomingLinks().makeAsyncIterator()
+        #expect(await links.next() == .link(.verifyEmail(Self.code)))
+    }
+
+    @Test func givenEnvironment_whenOpenURL_thenItGoesStraightToTheRepository() async {
+        sut.activeEnvironment.update(.dev)
+
+        await sut.open(url: Self.verifyURL)
+
+        var links = await sut.makeAuthRepository().incomingLinks().makeAsyncIterator()
+        #expect(await links.next() == .link(.verifyEmail(Self.code)))
+    }
+}
+
 @MainActor
 struct ActiveEnvironmentTests {
     @Test func givenNothingObserved_thenThereIsNoEnvironmentYet() {

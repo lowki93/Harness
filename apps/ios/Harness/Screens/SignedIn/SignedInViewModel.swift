@@ -29,6 +29,7 @@ final class SignedInViewModel {
     @ObservationIgnored private let authRepository: any AuthRepository
     @ObservationIgnored private let userRepository: any UserRepository
     @ObservationIgnored private let router: any RouterModel
+    @ObservationIgnored private let linkObserver = LinkObserver()
 
     init(user: User, authRepository: any AuthRepository, userRepository: any UserRepository, router: any RouterModel) {
         self.email = user.email
@@ -68,22 +69,20 @@ final class SignedInViewModel {
         }
     }
 
-    /// Reads the links the repositories keep, the one kept before this screen existed included (cold launch, D32),
-    /// until the streams end or the caller is cancelled.
-    func observeLinks() async {
-        let appLinks = await userRepository.incomingLinks()
-        let authLinks = await authRepository.incomingLinks()
-        async let first: Void = followAppLinks(appLinks)
-        async let second: Void = followAuthLinks(authLinks)
-        _ = await (first, second)
+    /// Starts following links for the life of this view model, so one that arrives while another screen is pushed is still
+    /// routed (D30, D31, AC4). The one kept before this screen existed is read first (cold launch, D32). Started once.
+    func load() {
+        linkObserver.start { [weak self] in
+            guard let streams = await self?.linkStreams() else { return }
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { for await event in streams.app { await self?.handle(event) } }
+                group.addTask { for await event in streams.auth { await self?.handle(event) } }
+            }
+        }
     }
 
-    private func followAuthLinks(_ events: AsyncStream<LinkEvent<AuthLink>>) async {
-        for await event in events { await handle(event) }
-    }
-
-    private func followAppLinks(_ events: AsyncStream<LinkEvent<AppLink>>) async {
-        for await event in events { await handle(event) }
+    private func linkStreams() async -> (app: AsyncStream<LinkEvent<AppLink>>, auth: AsyncStream<LinkEvent<AuthLink>>) {
+        (await userRepository.incomingLinks(), await authRepository.incomingLinks())
     }
 
     /// A link of the signed-in flow. A pending email change goes to its code screen: the one shown takes the code itself,

@@ -26,6 +26,8 @@ final class AppDependencies {
     /// One of each repository for the app; both share the one storage, whose generation guard sees every save and clear (D16, D57).
     /// They are built for one environment and rebuilt when the environment changes, since their client holds the base URL.
     private var repositories: Repositories?
+    /// The latest URL that reached the app before the environment was known, when no root view model existed yet (D32).
+    private var pendingURL: URL?
 
     /// Production uses the defaults; tests inject a session, a keychain and a unique suite.
     init(
@@ -41,7 +43,14 @@ final class AppDependencies {
     // MARK: - ViewModels
 
     func makeRootViewModel() -> RootViewModel {
-        RootViewModel(repository: makeUserRepository(), authRepository: makeAuthRepository())
+        RootViewModel(
+            repository: makeUserRepository(),
+            authRepository: makeAuthRepository(),
+            takePendingURL: { [unowned self] in
+                defer { pendingURL = nil }
+                return pendingURL
+            }
+        )
     }
 
     func makeLogInViewModel(router: any RouterModel) -> LogInViewModel {
@@ -181,6 +190,16 @@ final class AppDependencies {
     }
 
     /// Keeps `activeEnvironment` in step with the repository, for the life of the app.
+    /// Called from the app entry point, present from the first frame. Before the environment is known the repositories do not
+    /// exist for good (they are built per environment), so the URL waits for the root view model, which opens it on appear.
+    func open(url: URL) async {
+        guard activeEnvironment.current != nil else {
+            pendingURL = url
+            return
+        }
+        await makeRootViewModel().open(url: url)
+    }
+
     func observeEnvironment() async {
         await activeEnvironment.observe(environmentRepository)
     }

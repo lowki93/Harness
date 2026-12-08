@@ -894,6 +894,30 @@ struct UserRepositoryTests {
             #expect(await links.next() == .malformed)
         }
 
+        @Test static func givenKeptLink_whenRequestEmailChange_thenItIsNotReplayed() async throws {
+            let sut = makeSUT()
+            await sut.open(.confirmEmail(code))
+
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+            #expect(await isCleared(sut))
+        }
+
+        @Test static func givenKeptLink_whenCancelEmailChange_thenItIsNotReplayed() async {
+            let sut = makeSUT()
+            await sut.open(.confirmEmail(code))
+
+            await sut.cancelEmailChange()
+
+            #expect(await isCleared(sut))
+        }
+
+        private static func isCleared(_ sut: DefaultUserRepository) async -> Bool {
+            var links = await sut.incomingLinks().makeAsyncIterator()
+            await sut.reportUnusedLink()
+            return await links.next() == .unused
+        }
+
         @Test static func givenKeptLink_whenDiscard_thenNothingIsReplayed() async {
             let sut = makeSUT()
             await sut.open(.confirmEmail(code))

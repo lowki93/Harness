@@ -24,6 +24,7 @@ final class LogInViewModel {
     var canSubmit: Bool { !isSending && Field.allCases.allSatisfy { validationError(for: $0) == nil } }
 
     @ObservationIgnored private var edited: Set<Field> = []
+    @ObservationIgnored private let linkObserver = LinkObserver()
 
     @ObservationIgnored private let authRepository: any AuthRepository
     @ObservationIgnored private let userRepository: any UserRepository
@@ -35,8 +36,10 @@ final class LogInViewModel {
         self.router = router
     }
 
-    /// Shows why the session ended, once, when the screen appears.
+    /// Shows why the session ended, once, when the screen appears. Also starts following links for the life of this view model,
+    /// so one that arrives while another screen is pushed is still routed (D30, D31, AC4).
     func load() async {
+        startObservingLinks()
         switch await userRepository.consumeSignOutReason() {
         case .sessionExpired: error = .sessionExpired
         case .userDeleted: notice = .userDeleted
@@ -91,21 +94,19 @@ final class LogInViewModel {
     }
 
     /// Reads the links the repositories keep, the one kept before this screen existed included (cold launch, D32),
-    /// until the streams end or the caller is cancelled.
-    func observeLinks() async {
-        let authLinks = await authRepository.incomingLinks()
-        let appLinks = await userRepository.incomingLinks()
-        async let first: Void = followAuthLinks(authLinks)
-        async let second: Void = followAppLinks(appLinks)
-        _ = await (first, second)
+    /// until the streams end or this view model is released. Started once.
+    private func startObservingLinks() {
+        linkObserver.start { [weak self] in
+            guard let streams = await self?.linkStreams() else { return }
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { for await event in streams.auth { await self?.handle(event) } }
+                group.addTask { for await event in streams.app { await self?.handle(event) } }
+            }
+        }
     }
 
-    private func followAuthLinks(_ events: AsyncStream<LinkEvent<AuthLink>>) async {
-        for await event in events { await handle(event) }
-    }
-
-    private func followAppLinks(_ events: AsyncStream<LinkEvent<AppLink>>) async {
-        for await event in events { await handle(event) }
+    private func linkStreams() async -> (auth: AsyncStream<LinkEvent<AuthLink>>, app: AsyncStream<LinkEvent<AppLink>>) {
+        (await authRepository.incomingLinks(), await userRepository.incomingLinks())
     }
 
     /// A link of the signed-out flow. A pending flow of its kind goes to its code screen: the one shown takes the code itself,

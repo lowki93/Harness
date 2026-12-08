@@ -74,7 +74,6 @@ struct LogInScreen: View {
         .background(Color.background)
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
-        .task { await viewModel.observeLinks() }
         .onChange(of: focus) { old, _ in
             if let old { viewModel.fieldDidLoseFocus(old) }
         }

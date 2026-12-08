@@ -380,21 +380,65 @@ struct LogInViewModelTests {
         private static let code = VerificationCode("482971")!
 
         /// D32 cold launch: the link was kept before this view model started, and it reads it when it starts.
-        @MainActor @Test static func givenLinkKeptBeforeStart_whenObserveLinks_thenReadsItAndPushesTheCodeScreen() async {
+        @MainActor @Test static func givenLinkKeptBeforeStart_whenLoad_thenReadsItAndPushesTheCodeScreen() async {
             let repository = AuthRepositoryMock()
             let users = UserRepositoryMock()
             let test = LogInViewModelTests()
             let sut = test.makeSUT(repository, users: users)
             await repository.emitLink(.verifyEmail(code))
-            await repository.finishLinks()
-            await users.finishLinks()
 
-            await sut.observeLinks()
+            await sut.load()
 
+            await waitUntil { !test.router.pushedRoutes.isEmpty }
             #expect(test.router.pushedRoutes.map { $0 as? AuthRoute } == [.checkEmail])
         }
 
         /// D30: the pending flow's code screen is not shown (Back to log in), so the link opens it again.
+        /// The root screen's `.task` is cancelled once a screen is pushed: the view model's own observer must keep running.
+        @MainActor @Test static func givenLoadTaskCancelledByAPush_whenLinkArrivesWithAnotherScreenShown_thenPopsToRootAndShowsTheNotice() async {
+            let repository = AuthRepositoryMock(pendingEmail: nil, pendingResetEmail: nil)
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            let loading = Task { await sut.load() }
+            await loading.value
+            loading.cancel()
+            test.router.currentRoute = AnyRoute(AuthRoute.signUp)
+
+            await repository.emitLink(.verifyEmail(code))
+
+            await waitUntil { test.router.popToRootCallCount == 1 }
+            #expect(sut.notice == .codeLinkNotUsed)
+        }
+
+        @MainActor @Test static func givenLoadTaskCancelledByAPush_whenLinkOfAnotherFlowArrivesOnACodeScreen_thenReportsTheNoticeToIt() async {
+            let repository = AuthRepositoryMock(pendingEmail: nil, pendingResetEmail: "ada@example.com")
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            let loading = Task { await sut.load() }
+            await loading.value
+            loading.cancel()
+            test.router.currentRoute = AnyRoute(AuthRoute.resetPassword)
+
+            await repository.emitLink(.verifyEmail(code))
+
+            await waitUntil { await repository.calls.contains(.reportUnusedLink) }
+            #expect(test.router.popToRootCallCount == 0)
+        }
+
+        @MainActor @Test static func givenLoadedTwice_whenLinkArrives_thenItIsHandledOnce() async {
+            let repository = AuthRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+            await sut.load()
+
+            await repository.emitLink(.verifyEmail(code))
+
+            await waitUntil { !test.router.pushedRoutes.isEmpty }
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(test.router.pushedRoutes.map { $0 as? AuthRoute } == [.checkEmail])
+        }
+
         @MainActor @Test(arguments: [
             (AuthLink.verifyEmail(code), AuthRoute.checkEmail),
             (AuthLink.resetPassword(code), AuthRoute.resetPassword),
@@ -532,5 +576,13 @@ private extension LogInViewModelTests {
     /// Log in never navigates by itself: the session state swaps the root (D59).
     var didNavigate: Bool {
         !router.updatedRoots.isEmpty || !router.pushedRoutes.isEmpty
+    }
+}
+
+/// Polls until the condition holds, up to two seconds; the caller's expectation reports a failure.
+@MainActor func waitUntil(_ condition: @MainActor () async -> Bool) async {
+    for _ in 0..<200 {
+        if await condition() { return }
+        try? await Task.sleep(for: .milliseconds(10))
     }
 }

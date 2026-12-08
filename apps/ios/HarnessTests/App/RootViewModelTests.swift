@@ -282,6 +282,18 @@ extension RootViewModelTests {
         #expect(await auth.calls.isEmpty)
     }
 
+    /// The link that started the app arrived before the root screen existed (D32): the root takes it once it appears.
+    @Test func givenPendingUrl_whenOpenPendingLink_thenOpensItOnce() async {
+        let auth = AuthRepositoryMock()
+        var pending: URL? = URL(string: "https://harness-staging.kevinbudain.fr/code-link/verify#482971")
+        let sut = RootViewModel(repository: UserRepositoryMock(), authRepository: auth, takePendingURL: { defer { pending = nil }; return pending })
+
+        await sut.openPendingLink()
+        await sut.openPendingLink()
+
+        #expect(await auth.calls == [.open(.verifyEmail(Self.code))])
+    }
+
     @Test(arguments: ["/code-link/verify#4829", "/code-link/unknown#482971", "/code-link/reset"])
     func givenMalformedCodeLinkUrl_whenOpen_thenHandsItAsMalformed(path: String) async {
         let users = UserRepositoryMock()

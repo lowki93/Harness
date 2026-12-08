@@ -239,18 +239,44 @@ struct SignedInViewModelTests {
     enum OpenLink {
         private static let code = VerificationCode("482971")!
 
-        @MainActor @Test static func givenLinkKeptBeforeStart_whenObserveLinks_thenReadsItAndPushesTheCodeScreen() async {
+        @MainActor @Test static func givenLinkKeptBeforeStart_whenLoad_thenReadsItAndPushesTheCodeScreen() async {
             let users = UserRepositoryMock(pendingEmail: "new@example.com")
             let auth = AuthRepositoryMock()
             let router = RouterSpy(root: AppRoute.home)
             let sut = makeSUT(auth: auth, users: users, router: router)
             await users.emitLink(.confirmEmail(code))
-            await users.finishLinks()
-            await auth.finishLinks()
 
-            await sut.observeLinks()
+            sut.load()
 
+            await waitUntil { !router.pushedRoutes.isEmpty }
             #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.confirmEmail])
+        }
+
+        @MainActor @Test static func givenLoadTaskCancelledByAPush_whenLinkArrivesWithAnotherScreenShown_thenPopsToRootAndShowsTheNotice() async {
+            let users = UserRepositoryMock(pendingEmail: nil)
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(users: users, router: router)
+            sut.load()
+            router.currentRoute = AnyRoute(AppRoute.security)
+
+            await users.emitLink(.confirmEmail(code))
+
+            await waitUntil { router.popToRootCallCount == 1 }
+            #expect(sut.status == .codeLinkNotUsed)
+        }
+
+        @MainActor @Test static func givenLoadTaskCancelledByAPush_whenLinkOfAnotherFlowArrivesOnConfirmEmail_thenReportsTheNoticeToIt() async {
+            let users = UserRepositoryMock(pendingEmail: "new@example.com")
+            let auth = AuthRepositoryMock()
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(auth: auth, users: users, router: router)
+            sut.load()
+            router.currentRoute = AnyRoute(AppRoute.confirmEmail)
+
+            await auth.emitLink(.verifyEmail(code))
+
+            await waitUntil { await users.calls.contains(.reportUnusedLink) }
+            #expect(router.popToRootCallCount == 0)
         }
 
         /// D30: the confirm screen is not shown, the email change is pending: the link opens it again.

@@ -59,6 +59,8 @@ final class DefaultAuthRepository: AuthRepository {
     func signUp(email: Email, password: Password) async throws(AuthError) -> AuthOutcome {
         let verification = try await networkService.signUp(email: email, password: password)
         await pending.set(verification)
+        // A new flow starts: a code kept from an earlier link must not prefill its code screen.
+        await links.discard()
         return .verificationRequired(email: verification.email)
     }
 
@@ -73,6 +75,7 @@ final class DefaultAuthRepository: AuthRepository {
             return .signedIn
         case .verificationRequired(let verification):
             await pending.set(verification)
+            await links.discard()
             return .verificationRequired(email: verification.email)
         }
     }
@@ -124,6 +127,7 @@ final class DefaultAuthRepository: AuthRepository {
     func requestPasswordReset(email: Email) async throws(AuthError) {
         let token = try await networkService.requestPasswordReset(email: email)
         await passwordReset.set(PendingPasswordReset(email: email.rawValue, token: token))
+        await links.discard()
     }
 
     func pendingResetEmail() async -> String? {
@@ -142,6 +146,7 @@ final class DefaultAuthRepository: AuthRepository {
 
     func dropPasswordReset() async {
         await passwordReset.clear()
+        await links.discard()
     }
 
     func open(_ link: AuthLink) async {
