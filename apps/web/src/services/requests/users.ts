@@ -1,6 +1,7 @@
 import type { components } from "@harness/web-client"
 import type { QueryClient } from "@tanstack/react-query"
 import { apiClient } from "../api"
+import { isProfileLive } from "../profile-events"
 import { unwrap, unwrapNoContent } from "./errors"
 
 type ChangePasswordRequest = components["schemas"]["ChangePasswordRequest"]
@@ -32,14 +33,14 @@ export const resendEmailChange = () => unwrapNoContent(apiClient.POST("/v1/users
 
 export const profileKey = ["profile"] as const
 
-// The profile shown on Signed-in and Profile: reloaded on every show and not kept once the page is left.
+// The profile shown on Signed-in and Profile: kept while signed in and written by the live stream. Shown again, it is
+// reloaded only when the stream is not live (AC7, AC9).
 // It goes through the ["session"] query so the launch check and this read share one request while it is in flight.
 export const profileQuery = (queryClient: QueryClient) => ({
   queryKey: profileKey,
   queryFn: () => queryClient.fetchQuery({ queryKey: ["session"], queryFn: fetchCurrentUser, staleTime: 0 }),
-  gcTime: 0,
   retry: false,
-  refetchOnMount: "always" as const,
+  refetchOnMount: () => (isProfileLive() ? false : ("always" as const)),
   refetchOnWindowFocus: false,
   refetchOnReconnect: false,
 })
