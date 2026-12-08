@@ -12,8 +12,8 @@ export const SignedInPage = () => {
   const queryClient = useQueryClient()
   // Local state is cleared whether or not the request succeeds (AC11).
   const mutation = useMutation({ mutationFn: logOut, onSettled: () => signOut() })
-  // Reloaded each time the screen is shown (AC27); until it answers the card shows the stored email.
-  const profile = useQuery(profileQuery(queryClient)).data
+  // Written by the live stream; reloaded when the screen is shown while the stream is not live (AC7, AC9).
+  const { data: profile, isPending } = useQuery(profileQuery(queryClient))
 
   // The live region is always mounted and filled after mount, so screen readers announce the change.
   const [shown, setShown] = useState<string>()
@@ -34,6 +34,7 @@ export const SignedInPage = () => {
         username={profile?.username}
         fullName={profile?.fullName}
         avatarUrl={profile?.avatarUrl}
+        loading={isPending}
       >
         <p className="account-status" role="status">
           {shown}

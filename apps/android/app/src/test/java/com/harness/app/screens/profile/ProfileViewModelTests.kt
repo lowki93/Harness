@@ -431,6 +431,66 @@ class ProfileViewModelTests {
         }
     }
 
+    class LiveUpdates {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val repository = UserRepositoryMock(profile = savedProfile)
+        private val viewModel by lazy { ProfileViewModel(repository, AvatarImageProcessorMock(), NavigatorMock()) }
+
+        @Test
+        fun givenNoEdits_whenAChangeArrives_thenEveryFieldShowsTheNewValue() = runTest {
+            viewModel
+
+            repository.profileStore.value = savedProfile.copy(username = "grace", fullName = "Grace Hopper")
+
+            assertEquals("grace", viewModel.state.value.username)
+            assertEquals("Grace Hopper", viewModel.state.value.fullName)
+            assertEquals("grace", viewModel.state.value.profile?.username)
+            assertFalse(viewModel.state.value.canSave)
+        }
+
+        @Test
+        fun givenAnEditedFullName_whenAUsernameChangeArrives_thenTheUsernameUpdatesAndTheEditIsKept() = runTest {
+            viewModel.onFullNameChange("Ada L.")
+
+            repository.profileStore.value = savedProfile.copy(username = "grace", fullName = "Someone Else")
+
+            assertEquals("grace", viewModel.state.value.username)
+            assertEquals("Ada L.", viewModel.state.value.fullName)
+            assertTrue(viewModel.state.value.canSave)
+        }
+
+        @Test
+        fun givenAnEditAndAChangeFromAnotherDevice_whenSaving_thenTheUsersValuesAreSent() = runTest {
+            viewModel.onFullNameChange("Ada L.")
+            repository.profileStore.value = savedProfile.copy(username = "grace")
+
+            viewModel.save()
+
+            assertEquals(Call.UpdateProfile("grace", "Ada L."), repository.calls.last())
+        }
+
+        @Test
+        fun givenAChangeArrives_thenNoErrorOrBannerAppears() = runTest {
+            viewModel.onFullNameChange("Ada L.")
+
+            repository.profileStore.value = savedProfile.copy(username = "grace")
+
+            assertNull(viewModel.state.value.error)
+            assertNull(viewModel.state.value.usernameError)
+            assertNull(viewModel.state.value.photoStatus)
+        }
+
+        @Test
+        fun givenAnAvatarChangeOnAnotherDevice_whenItArrives_thenTheAvatarFollows() = runTest {
+            viewModel
+
+            repository.profileStore.value = savedProfile.copy(avatarUrl = null)
+
+            assertFalse(viewModel.state.value.hasPhoto)
+        }
+    }
+
     class Save {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()

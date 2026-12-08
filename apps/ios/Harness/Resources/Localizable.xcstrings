@@ -61,6 +61,16 @@
         }
       }
     },
+    "Loading profile": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement du profil"
+          }
+        }
+      }
+    },
     "Log out": {
       "localizations": {
         "fr": {

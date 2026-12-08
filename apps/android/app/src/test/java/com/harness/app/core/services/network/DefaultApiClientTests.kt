@@ -5,6 +5,9 @@ import com.harness.app.mock.services.network.TokenProviderMock
 import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -410,6 +413,83 @@ class DefaultApiClientTests {
             val error = runCatching { client.send(TestEndpoint("/health")) }.exceptionOrNull()
 
             assertEquals(cause, (error as ApiError.Transport).cause)
+        }
+    }
+
+    class Lines {
+        private val session = HttpSessionMock(statusCode = 200)
+
+        private fun client(tokenProvider: TokenProvider = TokenProviderMock("tok_abc123")) =
+            apiClient(ApiConfiguration(BASE_URL), session, tokenProvider)
+
+        @Test
+        fun givenAnAuthenticatedEndpoint_whenReadingLines_thenSendsTheBearerTokenAndTheUserAgent() = runTest {
+            session.linesFlow = flowOf("event: profile")
+
+            val lines = client().lines(TestEndpoint("/v1/users/me/events", requiresAuthentication = true)).toList()
+
+            val request = session.requests.single()
+            assertEquals(listOf("event: profile"), lines)
+            assertEquals("http://10.0.2.2:3000/v1/users/me/events", request.url.toString())
+            assertEquals("Bearer tok_abc123", request.headers["Authorization"])
+            assertEquals(USER_AGENT, request.headers["User-Agent"])
+        }
+
+        @Test
+        fun givenAPublicEndpoint_whenReadingLines_thenNoTokenIsRead() = runTest {
+            val tokenProvider = TokenProviderMock("tok_abc123")
+
+            client(tokenProvider).lines(TestEndpoint("/open", requiresAuthentication = false)).toList()
+
+            assertNull(session.requests.single().headers["Authorization"])
+            assertEquals(0, tokenProvider.readCount)
+        }
+
+        @Test
+        fun givenAHandSetAuthorization_whenReadingLines_thenItIsDropped() = runTest {
+            client(TokenProviderMock(token = null))
+                .lines(TestEndpoint("/events", headers = mapOf("Authorization" to "Bearer forged"), requiresAuthentication = true)).toList()
+
+            assertNull(session.requests.single().headers["Authorization"])
+        }
+
+        @Test
+        fun givenANon2xxAnswer_whenReadingLines_thenFailsWithTheStatusAndCodeBeforeAnyLine() = runTest {
+            session.linesFlow = flow { throw HttpStatusException(401, """{"code":"session_expired"}""".toByteArray()) }
+            val lines = mutableListOf<String>()
+
+            val error = runCatching { client().lines(TestEndpoint("/events", requiresAuthentication = true)).collect { lines += it } }.exceptionOrNull()
+
+            assertEquals(ApiError.HttpStatus(401, "session_expired"), error)
+            assertTrue(lines.isEmpty())
+        }
+
+        @Test
+        fun givenAFailingConnection_whenReadingLines_thenFailsWithTransport() = runTest {
+            session.linesFlow = flow { throw SocketTimeoutException("slow") }
+
+            val error = runCatching { client().lines(TestEndpoint("/events")).toList() }.exceptionOrNull()
+
+            assertTrue(error is ApiError.Transport)
+        }
+
+        @Test
+        fun givenAnInvalidUrl_whenReadingLines_thenFailsWithInvalidUrl() = runTest {
+            val bad = apiClient(ApiConfiguration("ftp://host"), session)
+
+            val error = runCatching { bad.lines(TestEndpoint("/events")).toList() }.exceptionOrNull()
+
+            assertEquals(ApiError.InvalidUrl, error)
+        }
+
+        @Test
+        fun givenAnUnreadableTokenStore_whenReadingLines_thenFailsWithTransportAndSendsNothing() = runTest {
+            val error = runCatching {
+                client(TokenProviderMock(Result.failure(IOException("keystore")))).lines(TestEndpoint("/events", requiresAuthentication = true)).toList()
+            }.exceptionOrNull()
+
+            assertTrue(error is ApiError.Transport)
+            assertTrue(session.requests.isEmpty())
         }
     }
 }

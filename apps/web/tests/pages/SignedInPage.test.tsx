@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
+import { installFakeEventSource, openSources } from "../support/fake-event-source"
 
 type Handler = (request: Request) => Response | Promise<Response>
 
@@ -460,12 +461,12 @@ describe("SignedInPage profile card", () => {
     expect(screen.getByRole("img", { name: "Profile photo" })).toHaveTextContent("K")
   })
 
-  test("shows the email initial and email at once, before the profile answers", () => {
+  test("shows the email in the loading card at once, before the profile answers", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
     renderAt("/")
 
-    expect(screen.getByRole("img", { name: "Profile photo" })).toHaveTextContent("A")
+    expect(screen.getByRole("group", { name: "Loading profile" })).toBeInTheDocument()
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
   })
 
@@ -500,5 +501,181 @@ describe("SignedInPage profile card", () => {
     fireEvent.click(screen.getByRole("link", { name: /Back/ }))
 
     expect(await screen.findByText("Ada King")).toBeInTheDocument()
+  })
+})
+
+describe("SignedInPage live profile", () => {
+  const ada = { email: "ada@example.com", username: "ada", fullName: "Ada Lovelace", avatarUrl: null }
+
+  beforeEach(() => {
+    localStorage.setItem("harness.email", "ada@example.com")
+    installFakeEventSource()
+  })
+
+  const live = () => {
+    const source = openSources()[0]
+    if (!source) throw new Error("no open event source")
+    return source
+  }
+
+  test("holds one event source while signed in and none when signed out", async () => {
+    localStorage.clear()
+    stubApi()
+    renderAt("/login")
+    await screen.findByRole("heading", { name: "Log in" })
+    expect(openSources()).toHaveLength(0)
+  })
+
+  test("holds exactly one event source across pages while signed in", async () => {
+    stubApi({ [mePath]: () => Response.json(ada) })
+    renderAt("/")
+    await screen.findByText("Ada Lovelace")
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }))
+    await screen.findByLabelText("Username")
+
+    expect(openSources()).toHaveLength(1)
+  })
+
+  test("updates the username, full name and photo from an event with no action", async () => {
+    stubApi({ [mePath]: () => Response.json(ada) })
+    renderAt("/")
+    await screen.findByText("Ada Lovelace")
+
+    act(() => live().emitProfile({ ...ada, username: "countess", fullName: "Ada King", avatarUrl: "https://cdn.example.com/a.jpg" }))
+
+    expect(await screen.findByText("Ada King")).toBeInTheDocument()
+    expect(screen.getByText("@countess")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute("src", "https://cdn.example.com/a.jpg")
+  })
+
+  test("shows the static loading card with the email until the profile arrives", async () => {
+    stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
+    renderAt("/")
+
+    expect(screen.getByRole("group", { name: "Loading profile" })).toHaveTextContent("ada@example.com")
+    expect(screen.queryByRole("img", { name: "Profile photo" })).not.toBeInTheDocument()
+
+    act(() => live().emitProfile(ada))
+
+    expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument()
+    expect(screen.queryByRole("group", { name: "Loading profile" })).not.toBeInTheDocument()
+  })
+
+  test("falls back to the email card when the profile cannot load", async () => {
+    stubApi({ [mePath]: () => Response.json({ code: "internal_error" }, { status: 500 }) })
+    renderAt("/")
+
+    expect(await screen.findByRole("img", { name: "Profile photo" })).toBeInTheDocument()
+    expect(screen.queryByRole("group", { name: "Loading profile" })).not.toBeInTheDocument()
+  })
+
+  test("does not ask GET /users/me when the screen is shown again while live", async () => {
+    const fetch = stubApi({ [mePath]: () => Response.json(ada) })
+    const queryClient = renderAt("/")
+    await screen.findByText("Ada Lovelace")
+    act(() => live().emitProfile(ada))
+    await settle(queryClient)
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }))
+    await screen.findByLabelText("Username")
+    const before = meCalls(fetch).length
+
+    fireEvent.click(screen.getByRole("link", { name: /Back/ }))
+    await screen.findByRole("button", { name: "Edit profile" })
+    await settle(queryClient)
+
+    expect(meCalls(fetch)).toHaveLength(before)
+  })
+
+  test("keeps the cached profile for the whole session: no fetch on return after 6 minutes away", async () => {
+    const fetch = stubApi({ [mePath]: () => Response.json(ada) })
+    const queryClient = renderAt("/")
+    await screen.findByText("Ada Lovelace")
+    act(() => live().emitProfile(ada))
+    await settle(queryClient)
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
+    fireEvent.click(screen.getByRole("button", { name: "Devices" }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6 * 60 * 1000)
+    })
+    vi.useRealTimers()
+    await screen.findByRole("heading", { name: "Devices" })
+    const before = meCalls(fetch).length
+
+    fireEvent.click(screen.getByRole("link", { name: /Back/ }))
+    expect(screen.queryByRole("group", { name: "Loading profile" })).not.toBeInTheDocument()
+    await screen.findByRole("button", { name: "Edit profile" })
+    await settle(queryClient)
+
+    expect(meCalls(fetch)).toHaveLength(before)
+    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument()
+  })
+
+  test("shows the confirmed email on the card while the stream is live", async () => {
+    const verifyPath = "/api/v1/users/me/email/verify"
+    stubApi({
+      [mePath]: () => Response.json(ada),
+      "/api/v1/users/me/email": () => new Response(null, { status: 204 }),
+      [verifyPath]: () => Response.json({ ...ada, email: "new@example.com" }),
+    })
+    const queryClient = renderAt("/")
+    await screen.findByText("Ada Lovelace")
+    act(() => live().emitProfile(ada))
+    await settle(queryClient)
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument()
+
+    window.history.pushState(null, "", "/account/email")
+    act(() => window.dispatchEvent(new PopStateEvent("popstate")))
+    fireEvent.change(await screen.findByLabelText("New email"), { target: { value: "new@example.com" } })
+    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "old password" } })
+    fireEvent.click(screen.getByRole("button", { name: "Send code" }))
+    await screen.findByRole("heading", { name: "Check your email" })
+    fireEvent.change(screen.getByLabelText("Verification code"), { target: { value: "482971" } })
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }))
+    await screen.findByRole("button", { name: "Edit profile" })
+    await settle(queryClient)
+
+    expect(screen.getByText("new@example.com")).toBeInTheDocument()
+    expect(screen.queryByText("ada@example.com")).not.toBeInTheDocument()
+  })
+
+  test("asks GET /users/me when the screen is shown again and the stream is not live", async () => {
+    const fetch = stubApi({ [mePath]: () => Response.json(ada) })
+    const queryClient = renderAt("/")
+    await screen.findByText("Ada Lovelace")
+    act(() => live().emitProfile(ada))
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }))
+    await screen.findByLabelText("Username")
+    act(() => live().fail(false))
+    const before = meCalls(fetch).length
+
+    fireEvent.click(screen.getByRole("link", { name: /Back/ }))
+    await screen.findByRole("button", { name: "Edit profile" })
+    await settle(queryClient)
+
+    expect(meCalls(fetch).length).toBeGreaterThan(before)
+  })
+
+  test("changes nothing visible when an event repeats the saved data", async () => {
+    stubApi({ [mePath]: () => Response.json(ada) })
+    renderAt("/")
+    const name = await screen.findByText("Ada Lovelace")
+
+    act(() => live().emitProfile({ ...ada }))
+
+    expect(screen.getByText("Ada Lovelace")).toBe(name)
+  })
+
+  test("closes the stream and clears the cached profile on sign-out", async () => {
+    stubApi({ [mePath]: () => Response.json(ada), [logOutPath]: () => new Response(null, { status: 204 }) })
+    const queryClient = renderAt("/")
+    await screen.findByText("Ada Lovelace")
+    expect(queryClient.getQueryData(["profile"])).toBeDefined()
+
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }))
+    await screen.findByRole("heading", { name: "Log in" })
+
+    expect(openSources()).toHaveLength(0)
+    expect(queryClient.getQueryData(["profile"])).toBeUndefined()
   })
 })

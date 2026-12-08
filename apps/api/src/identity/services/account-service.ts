@@ -1,12 +1,14 @@
 import { type AvatarStorage, purgeAvatarPrefix } from "../../shared/avatar-storage"
 import { logError, logInfo } from "../../shared/log"
 import type { Mailer } from "../../shared/mailer"
+import { closeProfileStreams, type ProfileEvents, noProfileEvents, publishProfile } from "../../shared/profile-events"
 import { hashPassword, verifyPassword } from "../../shared/password"
 import type { Background } from "../../shared/request-pool"
 import { emailChangeCodeEmail, emailChangedEmail, passwordChangedEmail, userDeletedEmail } from "../domain/account"
 import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
 import type { UserWithPasswordHash } from "../domain/user"
+import { toProfileView } from "./profile-view"
 import { CODE_LIFETIME_MS, codeMatches, generateCode, hashSecret } from "../domain/verification"
 import type { EmailChangeRepository } from "../repositories/email-change-repository"
 import type { SessionRepository } from "../repositories/session-repository"
@@ -27,6 +29,7 @@ export interface AccountServiceDependencies {
   readonly avatarStorage?: AvatarStorage
   // Runs the photo purge after the response (waitUntil on the Worker). Without one the purge simply runs unawaited.
   readonly background?: Background
+  readonly profileEvents?: ProfileEvents
 }
 
 export const createAccountService = ({
@@ -38,6 +41,7 @@ export const createAccountService = ({
   sendThrottle,
   avatarStorage,
   background = () => {},
+  profileEvents = noProfileEvents,
 }: AccountServiceDependencies) => {
   const passwordCheckThrottle = createPasswordCheckThrottle(now)
 
@@ -115,6 +119,7 @@ export const createAccountService = ({
         }
         attempt.succeed()
         await sessions.deleteOthers(user.id, session.sessionId)
+        await closeProfileStreams(profileEvents, user.id, { kind: "others", keepSessionId: session.sessionId })
         void mailer.send(passwordChangedEmail({ to: user.email, changedAt: now() }))
         logInfo("account_password_changed", { user_id: user.id })
         return { ok: true } as const
@@ -136,6 +141,7 @@ export const createAccountService = ({
         if (removed) {
           void mailer.send(userDeletedEmail({ to: user.email, deletedAt: now() }))
           logInfo("user_deleted", { user_id: user.id })
+          await closeProfileStreams(profileEvents, user.id, { kind: "all" })
           purgeAvatars(user.id)
         }
         return { ok: true } as const
@@ -197,6 +203,8 @@ export const createAccountService = ({
       // The route answers with the whole profile, like GET /v1/users/me.
       const profile = await users.findProfile(session.userId)
       if (profile === undefined) return { ok: false, code: "unauthenticated" } as const
+      // Every open stream of the user catches up with the new email (D18).
+      await publishProfile(profileEvents, session.userId, toProfileView(profile, avatarStorage))
       return { ok: true, profile } as const
     },
 

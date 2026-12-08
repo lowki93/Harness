@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import { sessionExpiredMessage } from "./messages"
+import { openProfileEvents } from "./profile-events"
 import { HttpError } from "./requests/errors"
-import { fetchCurrentUser } from "./requests/users"
+import { fetchCurrentUser, profileKey } from "./requests/users"
 import { clearStoredEmail, readStoredEmail, saveStoredEmail } from "./session-storage"
 
 // A sign-up or an unverified log in waiting for its code. In memory only: a refresh drops it (D26).
@@ -81,6 +82,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const signIn = useCallback(
     (signedInEmail: string) => {
       dropLaunchCheck()
+      queryClient.removeQueries({ queryKey: profileKey })
       saveStoredEmail(signedInEmail)
       setNotice(undefined)
       setPending(undefined)
@@ -90,19 +92,20 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       setStatus(undefined)
       setEmail(signedInEmail)
     },
-    [dropLaunchCheck],
+    [dropLaunchCheck, queryClient],
   )
 
   const signOut = useCallback(
     (message?: string) => {
       dropLaunchCheck()
+      queryClient.removeQueries({ queryKey: profileKey })
       clearStoredEmail()
       setNotice(message)
       setPendingEmailChange(undefined)
       setStatus(undefined)
       setEmail(undefined)
     },
-    [dropLaunchCheck],
+    [dropLaunchCheck, queryClient],
   )
 
   const dropIfUnauthenticated = useCallback(
@@ -158,6 +161,14 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     if (!(check.error instanceof HttpError) || check.error.status !== 401) return
     signOut(check.error.code === "session_expired" ? sessionExpiredMessage : undefined)
   }, [check.error, signOut])
+
+  // One live stream while signed in: each event is the profile, written straight to the cache (D22, D27).
+  // Closed when the session ends. A browser without EventSource keeps today's reload on show.
+  const signedIn = email !== undefined
+  useEffect(() => {
+    if (!signedIn || typeof EventSource === "undefined") return
+    return openProfileEvents({ onProfile: (profile) => queryClient.setQueryData(profileKey, profile) })
+  }, [signedIn, queryClient])
 
   const session = useMemo(
     () => ({

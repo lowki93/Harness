@@ -41,6 +41,21 @@ internal interface UserRepository {
      */
     suspend fun profile(): Profile
 
+    /**
+     * The profile every screen observes (D22): `null` until a read, a save or a stream event writes it, and again after
+     * the session ends. Every [profile], [updateProfile], [uploadAvatar], [removeAvatar] and stream event writes to it.
+     */
+    fun profileStates(): StateFlow<Profile?>
+
+    /**
+     * Follows the live profile stream (D23): writes each event to the store, and returns when the server ends the
+     * stream or the caller is cancelled. Throws [AuthError] only; a rejected session ends the session like any call.
+     */
+    suspend fun followProfileEvents()
+
+    /** Reads the profile into the store unless the stream is live, where the next event does it (AC7, AC9). Throws [AuthError] only. */
+    suspend fun refreshProfileUnlessLive()
+
     /** Saves both fields at once, a `null` clearing it. Throws [AuthError.UsernameTaken] for a taken or reserved username. */
     suspend fun updateProfile(username: Username?, fullName: FullName?): Profile
 
@@ -75,7 +90,7 @@ internal interface UserRepository {
     /** Sends a code to [newEmail] and keeps it pending. */
     suspend fun requestEmailChange(newEmail: Email, currentPassword: String)
 
-    /** Saves the session with the same token and the new email, so the session state shows it everywhere (D14, D27). */
+    /** Updates the stored email, keeping the token and the session identity, so the session state shows it everywhere (D14, D27). */
     suspend fun confirmEmailChange(code: VerificationCode)
 
     /** Sends a new code to the pending email; the pending change is kept. */
@@ -153,21 +168,49 @@ internal class DefaultUserRepository(
         }
     }
 
-    override suspend fun profile(): Profile = guarded { networkService.profile() }
+    /** Live from the stream's first event until it ends or fails; read by [refreshProfileUnlessLive]. */
+    private val isLive = AtomicBoolean(false)
 
-    override suspend fun updateProfile(username: Username?, fullName: FullName?): Profile =
-        guarded { networkService.updateProfile(username, fullName) }
+    override fun profileStates(): StateFlow<Profile?> = storage.profileStates()
 
-    override suspend fun uploadAvatar(jpeg: ByteArray): Profile {
-        if (jpeg.isEmpty() || jpeg.size > AVATAR_MAX_BYTES) throw AuthError.UnsupportedPhoto
-        return guarded {
-            val ticket = networkService.requestAvatarUpload(AVATAR_CONTENT_TYPE, jpeg.size)
-            avatarUploader.put(ticket.uploadUrl, AVATAR_CONTENT_TYPE, jpeg)
-            networkService.confirmAvatar(ticket.key)
+    override suspend fun profile(): Profile =
+        guarded { generation -> networkService.profile().also { storage.saveProfile(it, generation) } }
+
+    override suspend fun followProfileEvents() {
+        try {
+            guarded { generation ->
+                networkService.profileEvents().collect { profile ->
+                    isLive.set(true)
+                    storage.saveProfile(profile, generation)
+                }
+            }
+        } finally {
+            isLive.set(false)
         }
     }
 
-    override suspend fun removeAvatar() = guarded { networkService.removeAvatar() }
+    override suspend fun refreshProfileUnlessLive() {
+        if (!isLive.get()) profile()
+    }
+
+    override suspend fun updateProfile(username: Username?, fullName: FullName?): Profile =
+        guarded { generation -> networkService.updateProfile(username, fullName).also { storage.saveProfile(it, generation) } }
+
+    override suspend fun uploadAvatar(jpeg: ByteArray): Profile {
+        if (jpeg.isEmpty() || jpeg.size > AVATAR_MAX_BYTES) throw AuthError.UnsupportedPhoto
+        return guarded { generation ->
+            val ticket = networkService.requestAvatarUpload(AVATAR_CONTENT_TYPE, jpeg.size)
+            avatarUploader.put(ticket.uploadUrl, AVATAR_CONTENT_TYPE, jpeg)
+            networkService.confirmAvatar(ticket.key).also { storage.saveProfile(it, generation) }
+        }
+    }
+
+    /** The store drops the avatar at once, without waiting for the stream's event (it is the same answer). */
+    override suspend fun removeAvatar() = guarded { generation ->
+        networkService.removeAvatar()
+        val stored = storage.profileStates().value
+        if (stored != null) storage.saveProfile(stored.copy(avatarUrl = null), generation)
+    }
 
     override suspend fun claimLaunchCheck(): Boolean = !isLaunchClaimed.getAndSet(true)
 
@@ -184,16 +227,10 @@ internal class DefaultUserRepository(
     override suspend fun confirmEmailChange(code: VerificationCode) {
         val startedAt = storage.generation()
         val user = guarded(startedAt) { networkService.confirmEmailChange(code) }
-        val stored = try {
-            storage.load()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            throw AuthError.Unexpected
-        } ?: throw AuthError.SignedOut
         // Dropped when the session changed meanwhile (D16): a stale answer never touches another session.
+        // The generation is untouched, so a profile stream opened before keeps writing (D30).
         val saved = try {
-            storage.save(Session(token = stored.token, email = user.email), ifGenerationIs = startedAt)
+            storage.updateEmail(user.email, ifGenerationIs = startedAt)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -245,10 +282,11 @@ internal class DefaultUserRepository(
     private suspend fun recordStatus(status: ChangeStatus) = mutex.withLock { changeStatus = status }
 
     /** A rejected session ends the session exactly like a refresh does (D16, D19); any other failure keeps it. */
-    private suspend fun <T> guarded(startedAt: Int? = null, request: suspend () -> T): T {
+    /** Runs [request] with the generation read before it, so a late answer can be dropped by the store. */
+    private suspend fun <T> guarded(startedAt: Int? = null, request: suspend (generation: Int) -> T): T {
         val generation = startedAt ?: storage.generation()
         try {
-            return request()
+            return request(generation)
         } catch (error: AuthError) {
             when (error) {
                 AuthError.SessionExpired -> endSession(generation, SignOutReason.SessionExpired)

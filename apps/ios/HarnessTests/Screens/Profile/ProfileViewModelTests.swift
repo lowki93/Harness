@@ -36,6 +36,69 @@ struct ProfileViewModelTests {
         }
     }
 
+    enum Live {
+        /// AC5: no unsaved edit, so every field follows a change from another device.
+        @MainActor @Test static func givenNoEdits_whenStoreChanges_thenEveryFieldShowsIt() async {
+            let users = UserRepositoryMock()
+            let sut = makeSUT(users: users)
+            await sut.load()
+
+            await users.emitProfile(.fixture(username: "ada2", fullName: "Ada King"))
+            await users.finishProfiles()
+            await sut.observeProfile()
+
+            #expect(sut.username == "ada2")
+            #expect(sut.fullName == "Ada King")
+            #expect(sut.profile == .fixture(username: "ada2", fullName: "Ada King"))
+            #expect(!sut.canSave)
+        }
+
+        /// AC4: the edited full name stays, the untouched username follows.
+        @MainActor @Test static func givenEditedFullName_whenStoreChangesUsername_thenKeepsTheEditAndUpdatesTheRest() async {
+            let users = UserRepositoryMock()
+            let sut = makeSUT(users: users)
+            await sut.load()
+            sut.fullName = "Ada L"
+
+            await users.emitProfile(.fixture(username: "ada2"))
+            await users.finishProfiles()
+            await sut.observeProfile()
+
+            #expect(sut.fullName == "Ada L")
+            #expect(sut.username == "ada2")
+        }
+
+        /// AC6: after a change from another device, a save sends what the user typed (last save wins).
+        @MainActor @Test static func givenEditAndStoreChange_whenSave_thenSendsTheUsersValues() async {
+            let users = UserRepositoryMock()
+            let sut = makeSUT(users: users)
+            await sut.load()
+            sut.fullName = "Ada L"
+            await users.emitProfile(.fixture(username: "ada2"))
+            await users.finishProfiles()
+            await sut.observeProfile()
+
+            await sut.save()
+
+            #expect(await users.calls.last == .updateProfile(username: Username("ada2"), fullName: FullName("Ada L")))
+        }
+
+        /// AC15: an update clears no error and moves nothing but the untouched values.
+        @MainActor @Test static func givenEmptyStoreValue_whenObserving_thenKeepsTheForm() async {
+            let users = UserRepositoryMock()
+            let sut = makeSUT(users: users)
+            await sut.load()
+            sut.username = "ada9"
+
+            await users.emitProfile(nil)
+            await users.emitProfile(.fixture(fullName: "Ada King"))
+            await users.finishProfiles()
+            await sut.observeProfile()
+
+            #expect(sut.username == "ada9")
+        }
+    }
+
     enum CanSave {
         @MainActor @Test static func givenEditedUsername_whenChanged_thenSaveIsEnabled() async {
             let sut = makeSUT()

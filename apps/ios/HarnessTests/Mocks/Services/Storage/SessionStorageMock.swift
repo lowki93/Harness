@@ -26,6 +26,8 @@ actor SessionStorageMock: SessionStorage {
     private var subscribers: [UUID: AsyncStream<SessionState>.Continuation] = [:]
     private var lastPublished: SessionState?
     private let finishesStates: Bool
+    private(set) var storedProfile: Profile?
+    private var profileSubscribers: [UUID: AsyncStream<Profile?>.Continuation] = [:]
 
     init(
         session: Session? = nil,
@@ -64,6 +66,7 @@ actor SessionStorageMock: SessionStorage {
         clearCount += 1
         session = nil
         publish(.signedOut)
+        setProfile(nil)
         if held == .clear { await hold() }
     }
 
@@ -96,6 +99,31 @@ actor SessionStorageMock: SessionStorage {
         return true
     }
 
+    func updateEmail(_ email: String, ifGenerationIs generation: Int) async throws -> Bool {
+        guard currentGeneration == generation, let session else { return false }
+        if let saveError { throw saveError }
+        self.session = Session(token: session.token, email: email)
+        publish(.signedIn(User(email: email)))
+        return true
+    }
+
+    func profile() async -> Profile? {
+        storedProfile
+    }
+
+    func saveProfile(_ profile: Profile, ifGenerationIs generation: Int) async -> Bool {
+        guard currentGeneration == generation else { return false }
+        setProfile(profile)
+        return true
+    }
+
+    func profileStates() async -> AsyncStream<Profile?> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Profile?.self)
+        continuation.yield(storedProfile)
+        profileSubscribers[UUID()] = continuation
+        return stream
+    }
+
     /// Resumes the held load.
     func release() {
         heldContinuation?.resume()
@@ -109,6 +137,12 @@ private extension SessionStorageMock {
             heldContinuation = continuation
             startedContinuation.yield()
         }
+    }
+
+    func setProfile(_ profile: Profile?) {
+        guard profile != storedProfile else { return }
+        storedProfile = profile
+        for continuation in profileSubscribers.values { continuation.yield(profile) }
     }
 
     func publish(_ state: SessionState) {

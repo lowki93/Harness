@@ -1,5 +1,6 @@
 import { logInfo } from "../../shared/log"
 import type { Mailer } from "../../shared/mailer"
+import { closeProfileStreams, type ProfileEvents, noProfileEvents } from "../../shared/profile-events"
 import { hashPassword } from "../../shared/password"
 import { passwordChangedEmail } from "../domain/account"
 import { passwordResetEmail } from "../domain/password-reset"
@@ -23,6 +24,7 @@ export interface PasswordResetServiceDependencies {
   readonly verification: VerificationService
   readonly mailer: Mailer
   readonly now: () => Date
+  readonly profileEvents?: ProfileEvents
 }
 
 const userIdOf = (
@@ -38,6 +40,7 @@ export const createPasswordResetService = ({
   verification,
   mailer,
   now,
+  profileEvents = noProfileEvents,
 }: PasswordResetServiceDependencies) => {
   // D23: per connection IP, and per User for wrong codes across tokens. Reset-only, so they never mix with log-in.
   const requestThrottle = createResetRequestThrottle(now)
@@ -113,6 +116,8 @@ export const createPasswordResetService = ({
       const newPasswordHash = await hashPassword(newPassword)
       const user = await resets.consume({ tokenHash, codeHash: reset.codeHash, newPasswordHash, now: now() })
       if (user === undefined) return { ok: false, code: "incorrect_code" } as const
+      // The reset ended every earlier session (D20); the session opened below has no stream yet.
+      await closeProfileStreams(profileEvents, user.userId, { kind: "all" })
       const token = await sessionService.open(user.userId, newPasswordHash, deviceLabel)
       // The password was replaced again between the reset and the session: nothing is opened.
       if (token === undefined) return { ok: false, code: "incorrect_code" } as const

@@ -13,6 +13,8 @@ final class AppDependencies {
     /// Shared network session, kept so connections are reused.
     private lazy var session: any HTTPSession = injectedSession ?? makeURLSession()
     private let injectedSession: (any HTTPSession)?
+    /// Carries the profile stream only: its timeouts outlast the server's pings (D26). Tests inject one session for both.
+    private lazy var streamSession: any HTTPSession = injectedSession ?? makeStreamingURLSession()
     /// One storage for the app: it is the single owner of the Keychain item and the token provider of the API client (D48, D49).
     /// It owns its own `UserDefaults` suite, never `.standard`.
     let sessionStorage: KeychainSessionStorage
@@ -151,12 +153,25 @@ final class AppDependencies {
         return URLSession(configuration: configuration)
     }
 
+    /// Like `makeURLSession()`, but the connection stays open: the request timeout is the silence allowed between two
+    /// packets (the server pings every 25 s), and the resource timeout covers the 30 minute stream lifetime (D26).
+    func makeStreamingURLSession() -> URLSession {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 60
+        configuration.timeoutIntervalForResource = 35 * 60
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }
+
     func makeAPIConfigurationProvider() -> some APIConfigurationProvider {
         EnvironmentConfigurationProvider(storage: environmentStorage)
     }
 
     func makeAPIClient() -> some APIClient {
-        DefaultAPIClient(configuration: makeAPIConfigurationProvider(), session: session, tokenProvider: sessionStorage, userAgent: makeUserAgent())
+        DefaultAPIClient(configuration: makeAPIConfigurationProvider(), session: session, streamSession: streamSession, tokenProvider: sessionStorage, userAgent: makeUserAgent())
     }
 
     /// `Harness-iOS/<CFBundleShortVersionString> (<iPhone|iPad>)`.

@@ -30,6 +30,7 @@ struct ProfileScreen: View {
         .navigationBarBackButtonHidden(viewModel.isSaving)
         .toolbarBackground(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
+        .task { await viewModel.observeProfile() }
         .onChange(of: focus) { old, _ in
             if let old { viewModel.fieldDidLoseFocus(old) }
         }

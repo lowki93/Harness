@@ -18,16 +18,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * [profile] starts from the signed-in state that shows the screen (the email alone), so the card is there on the
- * first frame (D60), and is replaced by the saved profile each time the screen shows (AC27).
+ * [profile] is what the profile store holds (D22): `null` until a read, a save or a stream event writes it, and the
+ * card then shows its loading variant with the [email] alone (D24, AC18). [loadFailed] is set when the first read
+ * failed with nothing stored: the card then falls back to the plain email card instead of loading for ever (AC17).
  * [status] is the last change that succeeded, announced under the card (D27).
  */
 internal data class SignedInUiState(
-    val profile: Profile,
+    val email: String,
+    val profile: Profile? = null,
     val isLoggingOut: Boolean = false,
     val status: ChangeStatus? = null,
+    val loadFailed: Boolean = false,
 ) {
-    val email: String get() = profile.email
+    val isLoading: Boolean get() = profile == null && !loadFailed
 }
 
 internal class SignedInViewModel(
@@ -37,14 +40,20 @@ internal class SignedInViewModel(
     private val navigator: Navigator<AppRoute>,
 ) : ViewModel() {
 
-    private val mutableState = MutableStateFlow(SignedInUiState(profile = Profile(email = user.email)))
+    private val mutableState = MutableStateFlow(SignedInUiState(email = user.email))
     val state: StateFlow<SignedInUiState> = mutableState.asStateFlow()
 
+    // The store is the one source of the card: another device's change shows with no action (D22, AC1-AC3).
     // A confirmed email change saves a new session state: follow it, since this model outlives the screens above it (D27).
     init {
         viewModelScope.launch {
+            userRepository.profileStates().collect { profile -> mutableState.update { it.copy(profile = profile) } }
+        }
+        viewModelScope.launch {
             userRepository.sessionStates().collect { sessionState ->
-                if (sessionState is SessionState.SignedIn) mutableState.update { it.copy(profile = it.profile.copy(email = sessionState.user.email)) }
+                if (sessionState is SessionState.SignedIn) {
+                    mutableState.update { it.copy(email = sessionState.user.email, profile = it.profile?.copy(email = sessionState.user.email)) }
+                }
             }
         }
     }
@@ -58,8 +67,9 @@ internal class SignedInViewModel(
     fun deleteUser() = open(AppRoute.DeleteUser)
 
     /**
-     * Called each time the screen shows: reads the one-shot status a change screen left (D27) and reloads the profile,
-     * so a change made here or on another client shows (AC27). A failed read keeps the card as it was.
+     * Called each time the screen shows: reads the one-shot status a change screen left (D27) and asks for the profile
+     * unless the stream is live, where the next event does it (AC7). A failed read keeps the card as it was, or
+     * falls back to the email card when nothing was ever loaded (AC17).
      */
     fun onShown() {
         viewModelScope.launch {
@@ -67,10 +77,10 @@ internal class SignedInViewModel(
         }
         viewModelScope.launch {
             try {
-                val profile = userRepository.profile()
-                mutableState.update { it.copy(profile = profile) }
+                userRepository.refreshProfileUnlessLive()
             } catch (error: AuthError) {
-                // Nothing to show: an ended session swaps the root, any other failure keeps the last card.
+                // An ended session swaps the root; any other failure keeps the last card, or shows the email alone.
+                mutableState.update { it.copy(loadFailed = it.profile == null) }
             }
         }
     }

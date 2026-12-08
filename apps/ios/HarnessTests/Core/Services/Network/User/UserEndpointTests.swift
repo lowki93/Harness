@@ -13,6 +13,15 @@ struct UserEndpointTests {
         #expect(sut.requiresAuthentication)
     }
 
+    @Test func givenEvents_thenGetsTheStreamAuthenticated() {
+        let sut = UserEndpoint.events
+
+        #expect(sut.path == "/v1/users/me/events")
+        #expect(sut.method == .get)
+        #expect(sut.body == nil)
+        #expect(sut.requiresAuthentication)
+    }
+
     @Test func givenUpdateProfile_thenPutsAuthenticatedWithBothFields() throws {
         let sut = UserEndpoint.updateProfile(username: Username("ada"), fullName: FullName("Ada Lovelace"))
 

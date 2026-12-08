@@ -9,7 +9,7 @@ struct SignedInScreen: View {
             BrandHeader()
 
             VStack(alignment: .leading, spacing: .xs) {
-                ProfileCard(profile: viewModel.profile)
+                ProfileCard(profile: viewModel.profile, isLoading: viewModel.isLoadingProfile)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .cardBackground()
 
@@ -65,11 +65,12 @@ struct SignedInScreen: View {
         .background(Color.background)
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.observeSession() }
+        .task { await viewModel.observeProfile() }
         // Shows again after a screen popped back: read the status of the change that just ended.
         .onAppear {
             Task {
                 await viewModel.refreshStatus()
-                await viewModel.loadProfile()
+                await viewModel.refreshProfile()
             }
         }
         .onChange(of: viewModel.status) { _, status in

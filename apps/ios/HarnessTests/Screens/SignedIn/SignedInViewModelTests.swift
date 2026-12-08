@@ -37,49 +37,80 @@ struct SignedInViewModelTests {
     }
 
     enum ProfileCard {
-        @MainActor @Test static func givenNothingLoaded_whenCreated_thenCardHasOnlyTheEmail() {
+        /// AC18: nothing in the store yet, the card shows its loading variant with the email alone.
+        @MainActor @Test static func givenEmptyStore_whenCreated_thenCardIsLoadingWithOnlyTheEmail() {
             let sut = makeSUT(user: User(email: "ada@example.com"))
 
+            #expect(sut.isLoadingProfile)
             #expect(sut.profile == Profile(email: "ada@example.com"))
         }
 
-        @MainActor @Test static func givenProfile_whenLoadProfile_thenCardShowsIt() async {
-            let repository = UserRepositoryMock(profileResult: .success(.fixture()))
+        /// AC1-AC3, AC17: a change from another device reaches the card with no action.
+        @MainActor @Test static func givenStoreChange_whenObserving_thenCardShowsItWithNoAction() async {
+            let repository = UserRepositoryMock()
             let sut = makeSUT(users: repository)
+            await repository.emitProfile(.fixture())
+            await repository.emitProfile(.fixture(username: "ada2"))
+            await repository.finishProfiles()
 
-            await sut.loadProfile()
+            await sut.observeProfile()
 
-            #expect(sut.profile == .fixture())
-            #expect(await repository.calls == [.profile])
-        }
-
-        /// AC27: each appear reads the profile again, so a change from another client shows.
-        @MainActor @Test static func givenLoadedProfile_whenLoadProfileAgain_thenCardFollowsTheServer() async {
-            let repository = UserRepositoryMock(profileResult: .success(.fixture(username: "ada2")))
-            let sut = makeSUT(users: repository)
-
-            await sut.loadProfile()
-            await sut.loadProfile()
-
+            #expect(!sut.isLoadingProfile)
             #expect(sut.profile.username == "ada2")
-            #expect(await repository.calls == [.profile, .profile])
+            #expect(await repository.calls.contains(.profile) == false)
         }
 
-        @MainActor @Test static func givenLoadedProfile_whenReloadFails_thenKeepsTheLastProfile() async {
-            let sut = makeSUT(users: UserRepositoryMock(profileResult: .success(.fixture())))
-            await sut.loadProfile()
-            let failing = makeSUT(users: UserRepositoryMock(profileResult: .failure(.transport)))
+        @MainActor @Test static func givenLoadedProfile_whenStoreEmpties_thenCardIsLoadingAgain() async {
+            let repository = UserRepositoryMock()
+            let sut = makeSUT(users: repository)
+            await repository.emitProfile(.fixture())
+            await repository.emitProfile(nil)
+            await repository.finishProfiles()
 
-            await failing.loadProfile()
+            await sut.observeProfile()
+
+            #expect(sut.isLoadingProfile)
+        }
+
+        /// AC7: each appear asks the repository, which makes no request while the stream is live.
+        @MainActor @Test static func givenScreenShown_whenRefreshProfile_thenAsksTheRepositoryUnlessLive() async {
+            let repository = UserRepositoryMock()
+            let sut = makeSUT(users: repository)
+
+            await sut.refreshProfile()
+            await sut.refreshProfile()
+
+            #expect(await repository.calls == [.refreshProfileUnlessLive, .refreshProfileUnlessLive])
+        }
+
+        /// Consistency with web: a failed read with an empty store ends the loading card, it does not stay forever.
+        @MainActor @Test static func givenEmptyStore_whenRefreshFails_thenCardFallsBackToTheEmail() async {
+            let sut = makeSUT(users: UserRepositoryMock(refreshProfileResult: .failure(.transport)))
+
+            await sut.refreshProfile()
+
+            #expect(!sut.isLoadingProfile)
+            #expect(sut.profile == Profile(email: "ada@example.com"))
+        }
+
+        @MainActor @Test static func givenLoadedProfile_whenRefreshFails_thenKeepsTheLastProfile() async {
+            let repository = UserRepositoryMock(refreshProfileResult: .failure(.transport))
+            let sut = makeSUT(users: repository)
+            await repository.emitProfile(.fixture())
+            await repository.finishProfiles()
+            await sut.observeProfile()
+
+            await sut.refreshProfile()
 
             #expect(sut.profile == .fixture())
-            #expect(failing.profile == Profile(email: "ada@example.com"))
         }
 
         @MainActor @Test static func givenLoadedProfile_whenSessionEmitsNewEmail_thenCardShowsTheNewEmail() async {
-            let repository = UserRepositoryMock(profileResult: .success(.fixture()))
+            let repository = UserRepositoryMock()
             let sut = makeSUT(users: repository)
-            await sut.loadProfile()
+            await repository.emitProfile(.fixture())
+            await repository.finishProfiles()
+            await sut.observeProfile()
             await repository.emit(.signedIn(User(email: "new@example.com")))
             await repository.finishStates()
 

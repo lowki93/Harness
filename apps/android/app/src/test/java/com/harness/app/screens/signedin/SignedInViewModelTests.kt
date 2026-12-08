@@ -122,14 +122,16 @@ class SignedInViewModelTests {
         val mainDispatcher = MainDispatcherRule()
 
         @Test
-        fun givenSignedInUser_whenCreated_thenTheCardShowsTheEmailAlone() {
+        fun givenTheStoreIsEmpty_whenCreated_thenIsLoadingWithTheEmail() {
             val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), NavigatorMock())
 
-            assertEquals(Profile("ada@example.com"), viewModel.state.value.profile)
+            assertTrue(viewModel.state.value.isLoading)
+            assertNull(viewModel.state.value.profile)
+            assertEquals("ada@example.com", viewModel.state.value.email)
         }
 
         @Test
-        fun givenAProfile_whenTheScreenIsShown_thenTheCardShowsIt() = runTest {
+        fun givenAProfile_whenTheScreenIsShown_thenTheCardShowsItAndIsNotLoading() = runTest {
             val saved = Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/a.jpg")
             val users = UserRepositoryMock(profile = saved)
             val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
@@ -137,29 +139,55 @@ class SignedInViewModelTests {
             viewModel.onShown()
 
             assertEquals(saved, viewModel.state.value.profile)
+            assertFalse(viewModel.state.value.isLoading)
         }
 
         @Test
-        fun givenTheProfileChangedOnAnotherClient_whenTheScreenIsShownAgain_thenTheCardReflectsIt() = runTest {
+        fun givenTheScreenIsShown_whenTheProfileIsRead_thenAsksTheRepositoryToRefreshUnlessLive() = runTest {
+            val users = UserRepositoryMock()
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+
+            viewModel.onShown()
+
+            assertEquals(listOf<UserRepositoryMock.Call>(UserRepositoryMock.Call.RefreshProfileUnlessLive), users.calls)
+        }
+
+        @Test
+        fun givenTheStreamIsLive_whenTheScreenIsShownAgain_thenNothingIsFetched() = runTest {
             val users = UserRepositoryMock(profile = Profile("ada@example.com", "ada", null, null))
             val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
             viewModel.onShown()
+            users.isLive = true
+            users.profile = Profile("ada@example.com", "other", null, null)
 
-            users.profile = Profile("ada@example.com", "ada", "Ada Lovelace", null)
             viewModel.onShown()
 
-            assertEquals("Ada Lovelace", viewModel.state.value.profile.fullName)
-            assertEquals(2, users.calls.count { it == UserRepositoryMock.Call.ReadProfile })
+            assertEquals("ada", viewModel.state.value.profile?.username)
         }
 
         @Test
-        fun givenTheReadFails_whenTheScreenIsShown_thenTheCardKeepsWhatItHad() = runTest {
+        fun givenTheProfileChangedOnAnotherDevice_whenTheStoreChanges_thenTheCardShowsItWithNoAction() = runTest {
+            val users = UserRepositoryMock()
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+
+            users.profileStore.value = Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/a.jpg")
+
+            assertEquals("Ada Lovelace", viewModel.state.value.profile?.fullName)
+            assertEquals("https://media.example.com/a.jpg", viewModel.state.value.profile?.avatarUrl)
+            assertFalse(viewModel.state.value.isLoading)
+            assertNull(viewModel.state.value.status)
+        }
+
+        @Test
+        fun givenTheFirstReadFails_whenTheScreenIsShown_thenTheCardFallsBackToTheEmail() = runTest {
             val users = UserRepositoryMock(profileError = AuthError.Transport)
             val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
 
             viewModel.onShown()
 
-            assertEquals(Profile("ada@example.com"), viewModel.state.value.profile)
+            assertFalse(viewModel.state.value.isLoading)
+            assertNull(viewModel.state.value.profile)
+            assertEquals("ada@example.com", viewModel.state.value.email)
         }
     }
 

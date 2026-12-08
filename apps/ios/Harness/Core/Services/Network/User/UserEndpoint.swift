@@ -3,6 +3,8 @@ import Foundation
 /// The `/v1/users` routes. The client adds the Bearer token (D48).
 enum UserEndpoint: Endpoint, Equatable {
     case me
+    /// The server-sent event stream of profile changes (D17).
+    case events
     case updateProfile(username: Username?, fullName: FullName?)
     case requestAvatarUpload(contentType: String, contentLength: Int)
     case confirmAvatar(key: String)
@@ -19,6 +21,7 @@ enum UserEndpoint: Endpoint, Equatable {
     var path: String {
         switch self {
         case .me: "/v1/users/me"
+        case .events: "/v1/users/me/events"
         case .updateProfile: "/v1/users/me/profile"
         case .requestAvatarUpload: "/v1/users/me/avatar/upload"
         case .confirmAvatar, .removeAvatar: "/v1/users/me/avatar"
@@ -35,7 +38,7 @@ enum UserEndpoint: Endpoint, Equatable {
 
     var method: HTTPMethod {
         switch self {
-        case .me, .sessions: .get
+        case .me, .events, .sessions: .get
         case .updateProfile, .confirmAvatar: .put
         case .removeAvatar: .delete
         case .requestAvatarUpload, .changePassword, .requestEmailChange, .confirmEmailChange, .resendEmailChange, .deleteUser, .logOutSession, .logOutOtherSessions: .post
@@ -58,7 +61,7 @@ enum UserEndpoint: Endpoint, Equatable {
             try? JSONEncoder().encode(ConfirmEmailChangeRequestAPIModel(code: code.rawValue))
         case .deleteUser(let currentPassword):
             try? JSONEncoder().encode(DeleteUserRequestAPIModel(currentPassword: currentPassword))
-        case .me, .removeAvatar, .resendEmailChange, .sessions, .logOutSession, .logOutOtherSessions:
+        case .me, .events, .removeAvatar, .resendEmailChange, .sessions, .logOutSession, .logOutOtherSessions:
             nil
         }
     }

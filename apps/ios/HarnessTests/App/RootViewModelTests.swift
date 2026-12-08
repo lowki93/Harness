@@ -99,6 +99,161 @@ struct RootViewModelTests {
 
         #expect(sut.state == .signedIn(ada))
     }
+
+    // MARK: - Profile stream (D25, D26)
+
+    @Test func givenSignedOut_whenFollowProfile_thenNeverConnects() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository, clock: ClockMock())
+        await observe(sut, repository, emitting: [.signedOut])
+
+        await sut.followProfile(isActive: true)
+
+        #expect(await repository.calls.contains(.followProfileEvents) == false)
+    }
+
+    @Test func givenNotObservedYet_whenFollowProfile_thenNeverConnects() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository, clock: ClockMock())
+
+        await sut.followProfile(isActive: true)
+
+        #expect(await repository.calls.isEmpty)
+    }
+
+    @Test func givenSignedInInBackground_whenFollowProfile_thenNeverConnects() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository, clock: ClockMock())
+        await observe(sut, repository, emitting: [.signedIn(ada)])
+
+        await sut.followProfile(isActive: false)
+
+        #expect(await repository.calls.contains(.followProfileEvents) == false)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenSignedInActive_whenFollowProfileThenCancelled_thenConnectedOnceAndReturns() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository, clock: ClockMock())
+        await observe(sut, repository, emitting: [.signedIn(ada)])
+
+        let follow = Task { await sut.followProfile(isActive: true) }
+        var started = repository.followStarted.makeAsyncIterator()
+        await started.next()
+        follow.cancel()
+        await follow.value
+
+        #expect(await repository.calls.filter { $0 == .followProfileEvents }.count == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenConnectionFailures_whenFollowProfile_thenDelaysDoubleFromOneToThirtySeconds() async {
+        let failures = [Result<Void, AuthError>](repeating: .failure(.transport), count: 7)
+        let repository = UserRepositoryMock(followResults: failures)
+        let clock = ClockMock()
+        let sut = RootViewModel(repository: repository, clock: clock, jitter: { 0 })
+        await observe(sut, repository, emitting: [.signedIn(ada)])
+
+        let follow = Task { await sut.followProfile(isActive: true) }
+        var started = repository.followStarted.makeAsyncIterator()
+        var sleeping = clock.sleeperStarted.makeAsyncIterator()
+        await started.next()
+        for (index, seconds) in [1.0, 2, 4, 8, 16, 30, 30].enumerated() {
+            await sleeping.next()
+            clock.advance(by: .seconds(seconds) - .milliseconds(1))
+            for _ in 0..<20 { await Task.yield() }
+            #expect(await repository.followCallCount == index + 1)
+            clock.advance(by: .milliseconds(1))
+            await started.next()
+            #expect(await repository.followCallCount == index + 2)
+        }
+        follow.cancel()
+        await follow.value
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenJitter_whenFollowProfileReconnects_thenDelayGrowsByUpToAQuarter() async {
+        let repository = UserRepositoryMock(followResults: [.failure(.transport)])
+        let clock = ClockMock()
+        let sut = RootViewModel(repository: repository, clock: clock, jitter: { 1 })
+        await observe(sut, repository, emitting: [.signedIn(ada)])
+
+        let follow = Task { await sut.followProfile(isActive: true) }
+        var started = repository.followStarted.makeAsyncIterator()
+        var sleeping = clock.sleeperStarted.makeAsyncIterator()
+        await started.next()
+        await sleeping.next()
+        clock.advance(by: .seconds(1))
+        for _ in 0..<20 { await Task.yield() }
+        #expect(await repository.followCallCount == 1)
+        clock.advance(by: .milliseconds(250))
+        await started.next()
+        #expect(await repository.followCallCount == 2)
+        follow.cancel()
+        await follow.value
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenStreamEndedByTheServer_whenFollowProfile_thenReconnectsAfterOneSecond() async {
+        let repository = UserRepositoryMock(followResults: [.success(())])
+        let clock = ClockMock()
+        let sut = RootViewModel(repository: repository, clock: clock, jitter: { 0 })
+        await observe(sut, repository, emitting: [.signedIn(ada)])
+
+        let follow = Task { await sut.followProfile(isActive: true) }
+        var started = repository.followStarted.makeAsyncIterator()
+        var sleeping = clock.sleeperStarted.makeAsyncIterator()
+        await started.next()
+        await sleeping.next()
+        clock.advance(by: .seconds(1))
+        await started.next()
+        follow.cancel()
+        await follow.value
+
+        #expect(await repository.followCallCount == 2)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [AuthError.sessionExpired, .signedOut])
+    func givenRejectedSession_whenFollowProfile_thenStopsWithoutReconnecting(error: AuthError) async {
+        let repository = UserRepositoryMock(followResults: [.failure(error)])
+        let sut = RootViewModel(repository: repository, clock: ClockMock(), jitter: { 0 })
+        await observe(sut, repository, emitting: [.signedIn(ada)])
+
+        await sut.followProfile(isActive: true)
+
+        #expect(await repository.followCallCount == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenWaitingToReconnect_whenCancelled_thenReturnsAndNeverReconnects() async {
+        let repository = UserRepositoryMock(followResults: [.failure(.transport)])
+        let clock = ClockMock()
+        let sut = RootViewModel(repository: repository, clock: clock, jitter: { 0 })
+        await observe(sut, repository, emitting: [.signedIn(ada)])
+
+        let follow = Task { await sut.followProfile(isActive: true) }
+        var sleeping = clock.sleeperStarted.makeAsyncIterator()
+        await sleeping.next()
+        follow.cancel()
+        await follow.value
+        clock.advance(by: .seconds(60))
+
+        #expect(await repository.followCallCount == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenSessionEndedWhileWaiting_whenReconnectDue_thenStopsInsteadOfConnecting() async {
+        let repository = UserRepositoryMock(followResults: [.failure(.transport)])
+        let clock = ClockMock()
+        let sut = RootViewModel(repository: repository, clock: clock, jitter: { 0 })
+        await repository.emit(.signedIn(ada))
+        let observing = Task { await sut.observe() }
+        while sut.state != .signedIn(ada) { await Task.yield() }
+        let follow = Task { await sut.followProfile(isActive: true) }
+        var sleeping = clock.sleeperStarted.makeAsyncIterator()
+        await sleeping.next()
+        await repository.emit(.signedOut)
+        while sut.state != .signedOut { await Task.yield() }
+        clock.advance(by: .seconds(1))
+        await follow.value
+        observing.cancel()
+
+        #expect(await repository.followCallCount == 1)
+    }
 }
 
 private extension RootViewModelTests {

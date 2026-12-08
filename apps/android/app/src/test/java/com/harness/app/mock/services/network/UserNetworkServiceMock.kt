@@ -11,6 +11,8 @@ import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.user.AvatarUploadTicket
 import com.harness.app.core.services.network.user.UserNetworkService
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Replays a fixed result and counts calls; [gate] holds the call in flight until completed.
@@ -36,6 +38,9 @@ internal class UserNetworkServiceMock(
         private set
     var gate: CompletableDeferred<Unit>? = null
 
+    /** What [profileEvents] replays; a flow that throws plays a failing stream. */
+    var eventsFlow: Flow<Profile> = emptyFlow()
+
     sealed interface Call {
         data class ChangePassword(val currentPassword: String, val newPassword: String) : Call
         data class RequestEmailChange(val newEmail: String, val currentPassword: String) : Call
@@ -50,6 +55,7 @@ internal class UserNetworkServiceMock(
         data object Devices : Call
         data class LogOutDevice(val id: String) : Call
         data object LogOutOtherDevices : Call
+        data object ProfileEvents : Call
     }
 
     override suspend fun me(): User {
@@ -134,5 +140,10 @@ internal class UserNetworkServiceMock(
         recordedCalls += Call.LogOutOtherDevices
         gate?.await()
         actionResult.getOrThrow()
+    }
+
+    override fun profileEvents(): Flow<Profile> {
+        recordedCalls += Call.ProfileEvents
+        return eventsFlow
     }
 }

@@ -1,5 +1,6 @@
 package com.harness.app.core.services.storage
 
+import com.harness.app.core.model.Profile
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.User
@@ -26,12 +27,19 @@ internal interface SessionStorage {
     /** Saves only when no save or clear happened since [ifGenerationIs] was read; returns whether it saved. */
     suspend fun save(session: Session, ifGenerationIs: Int): Boolean
 
+    /**
+     * Replaces the stored email and publishes the signed-in user, keeping the token and the generation: the session
+     * is the same one, so a stream opened with it stays valid. Does nothing and returns `false` when a save or clear
+     * happened since [ifGenerationIs] was read, or when no session is stored.
+     */
+    suspend fun updateEmail(email: String, ifGenerationIs: Int): Boolean
+
     suspend fun clear()
 
     /** Clears only when no save or clear happened since [ifGenerationIs] was read; returns whether it cleared. */
     suspend fun clear(ifGenerationIs: Int): Boolean
 
-    /** Bumped on every save and clear, so a caller can tell its session was replaced or removed meanwhile (D16, D57). */
+    /** Bumped on every save and clear (not on [updateEmail]), so a caller can tell its session was replaced or removed meanwhile (D16, D57). */
     suspend fun generation(): Int
 
     /**
@@ -40,6 +48,18 @@ internal interface SessionStorage {
      * Being a `StateFlow`, an unchanged state is never emitted twice.
      */
     suspend fun states(): StateFlow<SessionState?>
+
+    /**
+     * The signed-in user's profile, the one local source screens observe (D22): `null` until a profile is saved and
+     * again after [clear]. In memory only, never persisted. Being a `StateFlow`, an unchanged profile is never emitted twice.
+     */
+    fun profileStates(): StateFlow<Profile?>
+
+    /**
+     * Publishes [profile] only when no save or clear happened since [ifGenerationIs] was read; returns whether it did.
+     * A late answer never outlives its session, even when another user signed in meanwhile (D22).
+     */
+    suspend fun saveProfile(profile: Profile, ifGenerationIs: Int): Boolean
 }
 
 /**
@@ -59,6 +79,7 @@ internal class KeystoreSessionStorage(
     /** Set while a clear's commit has failed: the session left on disk is never read again by this process. */
     private var isClearPending = false
     private val state = MutableStateFlow<SessionState?>(null)
+    private val profileState = MutableStateFlow<Profile?>(null)
 
     override suspend fun load(): Session? = mutex.withLock { loadLocked() }
 
@@ -68,6 +89,15 @@ internal class KeystoreSessionStorage(
         if (currentGeneration != ifGenerationIs) return@withLock false
         saveLocked(session)
         true
+    }
+
+    override suspend fun updateEmail(email: String, ifGenerationIs: Int): Boolean = mutex.withLock {
+        if (currentGeneration != ifGenerationIs || isClearPending) return@withLock false
+        withContext(dispatcher) {
+            if (store.string(TOKEN_KEY) == null) return@withContext false
+            store.write(mapOf(EMAIL_KEY to email))
+            true
+        }.also { written -> if (written) state.value = SessionState.SignedIn(User(email)) }
     }
 
     override suspend fun clear() = mutex.withLock { clearLocked() }
@@ -83,6 +113,14 @@ internal class KeystoreSessionStorage(
     override suspend fun states(): StateFlow<SessionState?> = mutex.withLock {
         if (state.value == null) state.value = currentStateLocked()
         state.asStateFlow()
+    }
+
+    override fun profileStates(): StateFlow<Profile?> = profileState.asStateFlow()
+
+    override suspend fun saveProfile(profile: Profile, ifGenerationIs: Int): Boolean = mutex.withLock {
+        if (currentGeneration != ifGenerationIs) return@withLock false
+        profileState.value = profile
+        true
     }
 
     /** Same rules as [load]: half a session or an unrecoverable token is no token, and is removed. */
@@ -124,6 +162,7 @@ internal class KeystoreSessionStorage(
     private suspend fun clearLocked() {
         currentGeneration++
         removeLocked()
+        profileState.value = null
         state.value = SessionState.SignedOut
     }
 

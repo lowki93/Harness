@@ -132,6 +132,41 @@ struct KeychainSessionStorageTests {
         #expect(afterClear > afterSave)
     }
 
+    @Test func givenSavedSession_whenUpdateEmail_thenKeepsGenerationAndTokenAndStoresEmail() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        try await sut.save(session)
+        let generation = await sut.generation()
+
+        let didUpdate = try await sut.updateEmail("new@example.com", ifGenerationIs: generation)
+
+        #expect(didUpdate)
+        #expect(await sut.generation() == generation)
+        #expect(try await sut.load() == Session(token: "tok_abc123", email: "new@example.com"))
+    }
+
+    @Test func givenSaveSinceGeneration_whenUpdateEmail_thenChangesNothing() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        try await sut.save(session)
+        let stale = await sut.generation()
+        try await sut.save(session)
+
+        let didUpdate = try await sut.updateEmail("new@example.com", ifGenerationIs: stale)
+
+        #expect(didUpdate == false)
+        #expect(await sut.storedEmail() == "ada@example.com")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenSubscriber_whenUpdateEmail_thenYieldsSignedInWithNewEmail() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        try await sut.save(session)
+        var states = await sut.states().makeAsyncIterator()
+        _ = await states.next()
+
+        _ = try await sut.updateEmail("new@example.com", ifGenerationIs: await sut.generation())
+
+        #expect(await states.next() == .signedIn(User(email: "new@example.com")))
+    }
+
     @Test func givenUnchangedGeneration_whenClearIfGenerationIs_thenClears() async throws {
         let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
         try await sut.save(session)
@@ -269,6 +304,80 @@ struct KeychainSessionStorageTests {
         #expect(status == errSecSuccess)
         let attributes = result as? [String: Any]
         #expect(attributes?[kSecAttrAccessible as String] as? String == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+    }
+
+    // MARK: - Profile (D22)
+
+    @Test func givenNoProfile_whenProfile_thenNil() async {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+
+        #expect(await sut.profile() == nil)
+    }
+
+    @Test func givenSavedProfile_whenProfile_thenReturnsItFromMemoryOnly() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        let generation = await sut.generation()
+
+        #expect(await sut.saveProfile(.fixture(), ifGenerationIs: generation))
+
+        #expect(await sut.profile() == .fixture())
+        let relaunched = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        #expect(await relaunched.profile() == nil)
+    }
+
+    @Test func givenSavedProfile_whenClear_thenProfileIsNil() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        try await sut.save(session)
+        _ = await sut.saveProfile(.fixture(), ifGenerationIs: await sut.generation())
+
+        await sut.clear()
+
+        #expect(await sut.profile() == nil)
+    }
+
+    @Test func givenSessionChangedMeanwhile_whenSaveProfile_thenItIsNotStored() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        let generation = await sut.generation()
+        await sut.clear()
+
+        #expect(await sut.saveProfile(.fixture(), ifGenerationIs: generation) == false)
+
+        #expect(await sut.profile() == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenSubscriber_whenProfileSavedThenCleared_thenStatesAreCurrentValueThenChanges() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        try await sut.save(session)
+        var states = await sut.profileStates().makeAsyncIterator()
+
+        #expect(await states.next() == .some(nil))
+        _ = await sut.saveProfile(.fixture(), ifGenerationIs: await sut.generation())
+        #expect(await states.next() == .fixture())
+        await sut.clear()
+        #expect(await states.next() == .some(nil))
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenSavedProfile_whenSubscribe_thenFirstStateIsTheProfile() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        _ = await sut.saveProfile(.fixture(), ifGenerationIs: await sut.generation())
+
+        var states = await sut.profileStates().makeAsyncIterator()
+
+        #expect(await states.next() == .fixture())
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenSameProfileSavedTwice_whenSubscribed_thenPublishedOnce() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        var states = await sut.profileStates().makeAsyncIterator()
+        _ = await states.next()
+        let generation = await sut.generation()
+
+        _ = await sut.saveProfile(.fixture(), ifGenerationIs: generation)
+        _ = await sut.saveProfile(.fixture(), ifGenerationIs: generation)
+        _ = await sut.saveProfile(.fixture(username: "grace"), ifGenerationIs: generation)
+
+        #expect(await states.next() == .fixture())
+        #expect(await states.next() == .fixture(username: "grace"))
     }
 }
 

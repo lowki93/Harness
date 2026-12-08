@@ -21,6 +21,16 @@ protocol UserRepository: Sendable {
     /// Deletes the photo; the profile shows initials again.
     func removeAvatar() async throws(AuthError)
 
+    /// The profile held for this session, then every change: the launch fetch, a save, a photo change and each stream event
+    /// all write to it, and signing out empties it (D22). Screens observe it instead of fetching.
+    func profileStates() async -> AsyncStream<Profile?>
+    /// Follows `/v1/users/me/events` and writes each profile it sends to the store, the first one included (D23).
+    /// Returns when the stream ends (server close, lifetime) or the calling task is cancelled; throws when it cannot connect
+    /// or the connection drops. A rejected session is ended like on any other call (D25).
+    func followProfileEvents() async throws(AuthError)
+    /// Fetches the profile into the store unless the stream is live, since the stream already keeps it current (D10, AC7).
+    func refreshProfileUnlessLive() async throws(AuthError)
+
     /// Records `.passwordChanged` on success. Other sessions of the user are revoked by the API; this one stays.
     func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError)
     /// On success a code went to `newEmail`: it is kept in memory as the pending change, replacing any earlier one (D18).
@@ -58,6 +68,8 @@ actor DefaultUserRepository: UserRepository {
     private var changeStatus: ChangeStatus?
     /// In memory only: a refresh, relaunch or leaving the code screen cancels the change (D18).
     private var pendingEmail: String?
+    /// Whether `followProfileEvents()` is connected: the stream keeps the store current, so no fetch is needed (D10).
+    private var isLive = false
 
     init(networkService: any UserNetworkService, storage: any SessionStorage, uploadService: any AvatarUploadService) {
         self.networkService = networkService
@@ -76,25 +88,31 @@ actor DefaultUserRepository: UserRepository {
 
     func profile() async throws(AuthError) -> Profile {
         let startedAt = await storage.generation()
-        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+        let profile = try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
             try await networkService.profile()
         }
+        await store(profile, startedAt: startedAt)
+        return profile
     }
 
     func updateProfile(username: Username?, fullName: FullName?) async throws(AuthError) -> Profile {
         let startedAt = await storage.generation()
-        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+        let profile = try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
             try await networkService.updateProfile(username: username, fullName: fullName)
         }
+        await store(profile, startedAt: startedAt)
+        return profile
     }
 
     func uploadAvatar(jpeg: Data) async throws(AuthError) -> Profile {
         let startedAt = await storage.generation()
-        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+        let profile = try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
             let target = try await networkService.requestAvatarUpload(contentLength: jpeg.count)
             try await uploadService.upload(jpeg, to: target.uploadURL, contentType: "image/jpeg")
             return try await networkService.confirmAvatar(key: target.key)
         }
+        await store(profile, startedAt: startedAt)
+        return profile
     }
 
     func removeAvatar() async throws(AuthError) {
@@ -102,6 +120,37 @@ actor DefaultUserRepository: UserRepository {
         try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
             try await networkService.removeAvatar()
         }
+        // The API answers with no profile: keep the stored one, without its photo.
+        if let current = await storage.profile() {
+            await store(Profile(email: current.email, username: current.username, fullName: current.fullName), startedAt: startedAt)
+        }
+    }
+
+    func profileStates() async -> AsyncStream<Profile?> {
+        await storage.profileStates()
+    }
+
+    func followProfileEvents() async throws(AuthError) {
+        let startedAt = await storage.generation()
+        try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            let events = try await networkService.profileEvents()
+            isLive = true
+            defer { isLive = false }
+            do {
+                for try await profile in events {
+                    await store(profile, startedAt: startedAt)
+                }
+            } catch let error as AuthError {
+                throw error
+            } catch {
+                throw .transport
+            }
+        }
+    }
+
+    func refreshProfileUnlessLive() async throws(AuthError) {
+        guard !isLive else { return }
+        _ = try await profile()
     }
 
     func changePassword(currentPassword: String, newPassword: Password) async throws(AuthError) {
@@ -126,13 +175,13 @@ actor DefaultUserRepository: UserRepository {
 
     func confirmEmailChange(code: VerificationCode) async throws(AuthError) {
         let startedAt = await storage.generation()
-        let session = try await storedSession()
+        _ = try await storedSession()
         let user = try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
             try await networkService.confirmEmailChange(code: code)
         }
         let saved: Bool
         do {
-            saved = try await storage.save(Session(token: session.token, email: user.email), ifGenerationIs: startedAt)
+            saved = try await storage.updateEmail(user.email, ifGenerationIs: startedAt)
         } catch {
             throw .unexpected
         }
@@ -199,6 +248,11 @@ actor DefaultUserRepository: UserRepository {
 }
 
 private extension DefaultUserRepository {
+    /// Writes to the store unless the session changed since `generation`: a late answer never lands after its own session (D22).
+    func store(_ profile: Profile, startedAt generation: Int) async {
+        _ = await storage.saveProfile(profile, ifGenerationIs: generation)
+    }
+
     /// Runs a call that needs the session: a rejected session is ended, as on refresh, and a pending email change goes with it.
     /// Any other failure keeps the session.
     func endingSessionOnRejection<Result>(

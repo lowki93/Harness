@@ -3,8 +3,8 @@ import type { RouteHandler } from "@hono/zod-openapi"
 import type { AvatarStorage } from "../../shared/avatar-storage"
 import type { confirmAvatarRoute, removeAvatarRoute, requestAvatarUploadRoute } from "../routes/avatar-routes"
 import type { AvatarService } from "../services/avatar-service"
+import { toProfileView } from "../services/profile-view"
 import type { SessionEnv } from "./session-middleware"
-import { toCurrentUserResponse } from "./user-controller"
 
 export const createAvatarController = ({
   avatarService,
@@ -51,7 +51,7 @@ export const createAvatarController = ({
           return result satisfies never
       }
     }
-    return context.json(toCurrentUserResponse(result.profile, avatarStorage), 200)
+    return context.json(toProfileView(result.profile, avatarStorage), 200)
   }
 
   const remove: RouteHandler<typeof removeAvatarRoute, SessionEnv> = async (context) => {

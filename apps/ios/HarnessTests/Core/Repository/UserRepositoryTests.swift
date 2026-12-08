@@ -647,4 +647,231 @@ struct UserRepositoryTests {
             #expect(await sut.consumeSignOutReason() == nil)
         }
     }
+
+    // MARK: - Profile store and live stream (D22, D25)
+
+    enum ProfileStore {
+        private static let grace = Profile.fixture(username: "grace")
+
+        @Test static func givenSession_whenProfile_thenWritesItToTheStore() async throws {
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
+
+            _ = try await sut.profile()
+
+            #expect(await storage.storedProfile == .fixture())
+        }
+
+        @Test static func givenSession_whenUpdateProfile_thenWritesTheSavedProfileToTheStore() async throws {
+            let service = UserNetworkServiceMock(profileResult: .success(grace))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage, uploadService: AvatarUploadServiceMock())
+
+            _ = try await sut.updateProfile(username: Username("grace"), fullName: FullName("Ada Lovelace"))
+
+            #expect(await storage.storedProfile == grace)
+        }
+
+        @Test static func givenPhoto_whenUploadAvatar_thenWritesTheNewProfileToTheStore() async throws {
+            let saved = Profile.fixture(avatarURL: URL(string: "https://cdn.example.com/new.jpg"))
+            let service = UserNetworkServiceMock(profileResult: .success(saved))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage, uploadService: AvatarUploadServiceMock())
+
+            _ = try await sut.uploadAvatar(jpeg: Data([1]))
+
+            #expect(await storage.storedProfile == saved)
+        }
+
+        @Test static func givenStoredProfile_whenRemoveAvatar_thenStoreKeepsItWithoutPhoto() async throws {
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
+            _ = try await sut.profile()
+
+            try await sut.removeAvatar()
+
+            #expect(await storage.storedProfile == .fixture(avatarURL: nil))
+        }
+
+        @Test static func givenEmptyStore_whenRemoveAvatar_thenStoreStaysEmpty() async throws {
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
+
+            try await sut.removeAvatar()
+
+            #expect(await storage.storedProfile == nil)
+        }
+
+        @Test static func givenSessionEndedMeanwhile_whenProfileArrives_thenItIsNotStored() async throws {
+            let service = UserNetworkServiceMock(holds: true)
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage, uploadService: AvatarUploadServiceMock())
+
+            let call = Task { try await sut.profile() }
+            var started = service.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            await storage.clear()
+            await service.release()
+            _ = await call.result
+
+            #expect(await storage.storedProfile == nil)
+        }
+
+        @Test(.timeLimit(.minutes(1))) static func givenStore_whenProfileStates_thenCurrentValueThenChanges() async throws {
+            let service = UserNetworkServiceMock(profileResult: .success(grace))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage, uploadService: AvatarUploadServiceMock())
+            var states = await sut.profileStates().makeAsyncIterator()
+
+            #expect(await states.next() == .some(nil))
+            _ = try await sut.profile()
+            #expect(await states.next() == grace)
+        }
+    }
+
+    enum LiveStream {
+        private static let grace = Profile.fixture(username: "grace")
+
+        @Test(.timeLimit(.minutes(1))) static func givenStream_whenFollow_thenEachEventIsWrittenToTheStore() async throws {
+            let (sut, service, storage) = UserRepositoryTests.makeLive()
+            var states = await sut.profileStates().makeAsyncIterator()
+            _ = await states.next()
+            let follow = Task { try await sut.followProfileEvents() }
+
+            await service.emit(.fixture())
+            #expect(await states.next() == .fixture())
+            await service.emit(grace)
+            #expect(await states.next() == grace)
+            await service.finishEvents()
+            try await follow.value
+
+            #expect(await storage.storedProfile == grace)
+            #expect(await service.calls == [.profileEvents])
+        }
+
+        @Test(.timeLimit(.minutes(1))) static func givenFollowing_whenEmailChangeConfirmed_thenNextEventStillReachesTheStore() async throws {
+            let (sut, service, storage) = UserRepositoryTests.makeLive()
+            let follow = try await UserRepositoryTests.startFollowing(sut, service)
+            var states = await sut.profileStates().makeAsyncIterator()
+            _ = await states.next()
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+            try await sut.confirmEmailChange(code: try #require(VerificationCode("482971")))
+            await service.emit(grace)
+
+            #expect(await states.next() == grace)
+            #expect(await storage.session == Session(token: "tok_abc123", email: "new@example.com"))
+            follow.cancel()
+        }
+
+        @Test(.timeLimit(.minutes(1))) static func givenLive_whenRefreshProfileUnlessLive_thenNoRequest() async throws {
+            let (sut, service, _) = UserRepositoryTests.makeLive()
+            let follow = try await UserRepositoryTests.startFollowing(sut, service)
+
+            try await sut.refreshProfileUnlessLive()
+
+            #expect(await service.calls == [.profileEvents])
+            follow.cancel()
+        }
+
+        @Test(.timeLimit(.minutes(1))) static func givenNotLive_whenRefreshProfileUnlessLive_thenFetchesAndStores() async throws {
+            let (sut, service, storage) = UserRepositoryTests.makeLive()
+
+            try await sut.refreshProfileUnlessLive()
+
+            #expect(await service.calls == [.profile])
+            #expect(await storage.storedProfile == .fixture())
+        }
+
+        @Test(.timeLimit(.minutes(1))) static func givenStreamEnded_whenRefreshProfileUnlessLive_thenFetches() async throws {
+            let (sut, service, _) = UserRepositoryTests.makeLive()
+            let follow = try await UserRepositoryTests.startFollowing(sut, service)
+            await service.finishEvents()
+            try await follow.value
+
+            try await sut.refreshProfileUnlessLive()
+
+            #expect(await service.calls == [.profileEvents, .profile])
+        }
+
+        @Test(.timeLimit(.minutes(1))) static func givenFollowCancelled_whenRefreshProfileUnlessLive_thenFetches() async throws {
+            let (sut, service, _) = UserRepositoryTests.makeLive()
+            let follow = try await UserRepositoryTests.startFollowing(sut, service)
+            follow.cancel()
+            try await follow.value
+
+            try await sut.refreshProfileUnlessLive()
+
+            #expect(await service.calls == [.profileEvents, .profile])
+        }
+
+        @Test static func givenSessionExpiredOnStream_whenFollow_thenThrowsAndClearsLikeOtherCalls() async {
+            let (sut, _, storage) = UserRepositoryTests.makeLive(eventsError: .sessionExpired)
+
+            await #expect(throws: AuthError.sessionExpired) { try await sut.followProfileEvents() }
+
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == .sessionExpired)
+        }
+
+        @Test static func givenSignedOutOnStream_whenFollow_thenThrowsAndClearsSilently() async {
+            let (sut, _, storage) = UserRepositoryTests.makeLive(eventsError: .signedOut)
+
+            await #expect(throws: AuthError.signedOut) { try await sut.followProfileEvents() }
+
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == nil)
+        }
+
+        @Test static func givenTransportErrorOnConnect_whenFollow_thenThrowsAndKeepsSession() async {
+            let (sut, _, storage) = UserRepositoryTests.makeLive(eventsError: .transport)
+
+            await #expect(throws: AuthError.transport) { try await sut.followProfileEvents() }
+
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test(.timeLimit(.minutes(1))) static func givenConnectionLostMidStream_whenFollow_thenThrowsTransportKeepsSessionAndIsNotLive() async throws {
+            let (sut, service, storage) = UserRepositoryTests.makeLive()
+            let follow = Task { try await sut.followProfileEvents() }
+            await service.emit(.fixture())
+            await service.finishEvents(throwing: .transport)
+
+            await #expect(throws: AuthError.transport) { try await follow.value }
+
+            #expect(await storage.session == UserRepositoryTests.stored)
+            try await sut.refreshProfileUnlessLive()
+            #expect(await service.calls.contains(.profile))
+        }
+
+        @Test(.timeLimit(.minutes(1))) static func givenSessionReplacedMeanwhile_whenEventArrives_thenItIsNotStored() async throws {
+            let (sut, service, storage) = UserRepositoryTests.makeLive()
+            let follow = try await UserRepositoryTests.startFollowing(sut, service)
+            await storage.clear()
+
+            await service.emit(grace)
+            await service.finishEvents()
+            try await follow.value
+
+            #expect(await storage.storedProfile == nil)
+        }
+    }
+}
+
+private extension UserRepositoryTests {
+    static func makeLive(eventsError: AuthError? = nil) -> (DefaultUserRepository, UserNetworkServiceMock, SessionStorageMock) {
+        let service = UserNetworkServiceMock(eventsError: eventsError)
+        let storage = SessionStorageMock(session: stored)
+        return (DefaultUserRepository(networkService: service, storage: storage, uploadService: AvatarUploadServiceMock()), service, storage)
+    }
+
+    /// Follows the stream and returns once its first event reached the store, so the repository is live.
+    static func startFollowing(_ sut: DefaultUserRepository, _ service: UserNetworkServiceMock) async throws -> Task<Void, any Error> {
+        var states = await sut.profileStates().makeAsyncIterator()
+        _ = await states.next()
+        let follow = Task { try await sut.followProfileEvents() }
+        await service.emit(.fixture())
+        _ = await states.next()
+        return follow
+    }
 }

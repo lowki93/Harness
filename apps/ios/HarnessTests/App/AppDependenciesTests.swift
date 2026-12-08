@@ -24,6 +24,26 @@ struct AppDependenciesTests {
         #expect(sut.makeURLSession().configuration.timeoutIntervalForRequest == 10)
     }
 
+    /// The profile stream stays open for 30 minutes and the server pings every 25 s: neither timeout may cut it short (D26).
+    @Test func whenMakeStreamingURLSession_thenTimeoutsOutlastThePingAndTheStreamLifetime() {
+        let configuration = sut.makeStreamingURLSession().configuration
+        #expect(configuration.timeoutIntervalForRequest >= 60)
+        #expect(configuration.timeoutIntervalForResource >= 30 * 60)
+    }
+
+    @Test func whenMakeStreamingURLSession_thenNoCookiesAndNoCache() {
+        let configuration = sut.makeStreamingURLSession().configuration
+        #expect(configuration.httpCookieStorage == nil)
+        #expect(!configuration.httpShouldSetCookies)
+        #expect(configuration.urlCache == nil)
+    }
+
+    @Test func givenInjectedSession_whenFollowingTheStream_thenItCarriesTheStreamToo() async throws {
+        _ = try await sut.makeAPIClient().lines(for: UserEndpoint.events)
+
+        #expect(await session.linesRequests.count == 1)
+    }
+
     @Test func whenMakeURLSession_thenNoCookiesAreStored() {
         let configuration = sut.makeURLSession().configuration
         #expect(configuration.httpCookieStorage == nil)
