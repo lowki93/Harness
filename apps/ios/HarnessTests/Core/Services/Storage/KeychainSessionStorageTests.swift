@@ -132,6 +132,41 @@ struct KeychainSessionStorageTests {
         #expect(afterClear > afterSave)
     }
 
+    @Test func givenSavedSession_whenUpdateEmail_thenKeepsGenerationAndTokenAndStoresEmail() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        try await sut.save(session)
+        let generation = await sut.generation()
+
+        let didUpdate = try await sut.updateEmail("new@example.com", ifGenerationIs: generation)
+
+        #expect(didUpdate)
+        #expect(await sut.generation() == generation)
+        #expect(try await sut.load() == Session(token: "tok_abc123", email: "new@example.com"))
+    }
+
+    @Test func givenSaveSinceGeneration_whenUpdateEmail_thenChangesNothing() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        try await sut.save(session)
+        let stale = await sut.generation()
+        try await sut.save(session)
+
+        let didUpdate = try await sut.updateEmail("new@example.com", ifGenerationIs: stale)
+
+        #expect(didUpdate == false)
+        #expect(await sut.storedEmail() == "ada@example.com")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func givenSubscriber_whenUpdateEmail_thenYieldsSignedInWithNewEmail() async throws {
+        let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
+        try await sut.save(session)
+        var states = await sut.states().makeAsyncIterator()
+        _ = await states.next()
+
+        _ = try await sut.updateEmail("new@example.com", ifGenerationIs: await sut.generation())
+
+        #expect(await states.next() == .signedIn(User(email: "new@example.com")))
+    }
+
     @Test func givenUnchangedGeneration_whenClearIfGenerationIs_thenClears() async throws {
         let sut = KeychainSessionStorage(keychain: TokenKeychainFake(), suiteName: suiteName)
         try await sut.save(session)

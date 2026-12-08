@@ -749,6 +749,21 @@ struct UserRepositoryTests {
             #expect(await service.calls == [.profileEvents])
         }
 
+        @Test(.timeLimit(.minutes(1))) static func givenFollowing_whenEmailChangeConfirmed_thenNextEventStillReachesTheStore() async throws {
+            let (sut, service, storage) = UserRepositoryTests.makeLive()
+            let follow = try await UserRepositoryTests.startFollowing(sut, service)
+            var states = await sut.profileStates().makeAsyncIterator()
+            _ = await states.next()
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+            try await sut.confirmEmailChange(code: try #require(VerificationCode("482971")))
+            await service.emit(grace)
+
+            #expect(await states.next() == grace)
+            #expect(await storage.session == Session(token: "tok_abc123", email: "new@example.com"))
+            follow.cancel()
+        }
+
         @Test(.timeLimit(.minutes(1))) static func givenLive_whenRefreshProfileUnlessLive_thenNoRequest() async throws {
             let (sut, service, _) = UserRepositoryTests.makeLive()
             let follow = try await UserRepositoryTests.startFollowing(sut, service)

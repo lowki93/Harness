@@ -175,13 +175,13 @@ actor DefaultUserRepository: UserRepository {
 
     func confirmEmailChange(code: VerificationCode) async throws(AuthError) {
         let startedAt = await storage.generation()
-        let session = try await storedSession()
+        _ = try await storedSession()
         let user = try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
             try await networkService.confirmEmailChange(code: code)
         }
         let saved: Bool
         do {
-            saved = try await storage.save(Session(token: session.token, email: user.email), ifGenerationIs: startedAt)
+            saved = try await storage.updateEmail(user.email, ifGenerationIs: startedAt)
         } catch {
             throw .unexpected
         }

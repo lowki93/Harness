@@ -99,6 +99,14 @@ actor SessionStorageMock: SessionStorage {
         return true
     }
 
+    func updateEmail(_ email: String, ifGenerationIs generation: Int) async throws -> Bool {
+        guard currentGeneration == generation, let session else { return false }
+        if let saveError { throw saveError }
+        self.session = Session(token: session.token, email: email)
+        publish(.signedIn(User(email: email)))
+        return true
+    }
+
     func profile() async -> Profile? {
         storedProfile
     }
