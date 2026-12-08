@@ -276,6 +276,51 @@ struct ResetPasswordViewModelTests {
             #expect(test.router.popToRootCallCount == 1)
         }
     }
+
+    enum IncomingLink {
+        private static let code = VerificationCode("482971")!
+        private static let other = VerificationCode("113355")!
+
+        @MainActor @Test static func givenMatchedLink_whenItArrives_thenSetsTheCodeWithoutSubmitting() async {
+            let repository = AuthRepositoryMock()
+            let test = ResetPasswordViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+
+            await repository.emitLink(.resetPassword(code))
+            await test.settle { sut.code == "482971" }
+
+            #expect(sut.code == "482971")
+            #expect(await repository.calls.filter { if case .resetPassword = $0 { true } else { false } }.isEmpty)
+        }
+
+        @MainActor @Test static func givenTextInTheField_whenMatchedLinkArrives_thenReplacesIt() async {
+            let repository = AuthRepositoryMock()
+            let test = ResetPasswordViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+            sut.code = "12"
+
+            await repository.emitLink(.resetPassword(code))
+            await test.settle { sut.code == "482971" }
+
+            #expect(sut.code == "482971")
+        }
+
+        @MainActor @Test static func givenLinkOfAnotherFlow_whenItArrives_thenKeepsTheCode() async {
+            let repository = AuthRepositoryMock()
+            let test = ResetPasswordViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+
+            await repository.emitLink(.resetPassword(code))
+            await repository.emitLink(.verifyEmail(other))
+            await repository.finishLinks()
+            await test.settle { false }
+
+            #expect(sut.code == "482971")
+        }
+    }
 }
 
 private extension ResetPasswordViewModelTests {

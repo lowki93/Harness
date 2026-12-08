@@ -68,6 +68,14 @@ final class SignedInViewModel {
         }
     }
 
+    /// A code link: the repository checks it against the pending email change, and the code screen on top sets its code (D26).
+    /// No match, or a link of the signed-out flow: back to this screen, with the notice (D9, D27).
+    func open(_ link: Link) async {
+        if case .app(let appLink) = link, await userRepository.open(appLink) { return }
+        status = .codeLinkNotUsed
+        router.popToRoot()
+    }
+
     func showProfile() {
         status = nil
         router.push(AppRoute.profile)

@@ -25,6 +25,8 @@ actor UserRepositoryMock: UserRepository {
         case profileStates
         case followProfileEvents
         case refreshProfileUnlessLive
+        case open(AppLink)
+        case incomingLinks
     }
 
     private(set) var calls: [Call] = []
@@ -43,6 +45,9 @@ actor UserRepositoryMock: UserRepository {
     /// Answers `devices()` in order, the last one again and again.
     private var devicesResults: [Result<[Device], AuthError>]
     private let changeStatus: ChangeStatus?
+    private let opensLinks: Bool
+    private let links: AsyncStream<AppLink>
+    private let linksContinuation: AsyncStream<AppLink>.Continuation
     /// Yields once each time a held change call starts waiting.
     nonisolated let heldCallStarted: AsyncStream<Void>
     private let holdsChanges: Bool
@@ -72,8 +77,11 @@ actor UserRepositoryMock: UserRepository {
         devicesResults: [Result<[Device], AuthError>] = [.success([])],
         holdsChanges: Bool = false,
         refreshProfileResult: Result<Void, AuthError> = .success(()),
-        followResults: [Result<Void, AuthError>] = []
+        followResults: [Result<Void, AuthError>] = [],
+        opensLinks: Bool = true
     ) {
+        (links, linksContinuation) = AsyncStream.makeStream()
+        self.opensLinks = opensLinks
         (states, statesContinuation) = AsyncStream.makeStream()
         (profiles, profilesContinuation) = AsyncStream.makeStream()
         (followStarted, followStartedContinuation) = AsyncStream.makeStream()
@@ -231,6 +239,27 @@ extension UserRepositoryMock {
     func refreshProfileUnlessLive() async throws(AuthError) {
         calls.append(.refreshProfileUnlessLive)
         try refreshProfileResult.get()
+    }
+
+    /// `opensLinks` answers whether the pending email change matched.
+    func open(_ link: AppLink) async -> Bool {
+        calls.append(.open(link))
+        return opensLinks
+    }
+
+    func incomingLinks() async -> AsyncStream<AppLink> {
+        calls.append(.incomingLinks)
+        return links
+    }
+
+    /// Publishes a matched link to the one subscriber.
+    func emitLink(_ link: AppLink) {
+        linksContinuation.yield(link)
+    }
+
+    /// Ends the published stream, so a subscriber's loop returns once it has applied every link.
+    func finishLinks() {
+        linksContinuation.finish()
     }
 
     /// Resumes the held change call.

@@ -1,4 +1,5 @@
 import SwiftUI
+import URLRouting
 
 struct LogInScreen: View {
     @State var viewModel: LogInViewModel
@@ -74,6 +75,11 @@ struct LogInScreen: View {
         .background(Color.background)
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
+        .onOpenURL { url in
+            // Anything that is not a code link is ignored (D10).
+            guard let link = try? Link.router.match(url: url) else { return }
+            Task { await viewModel.open(link) }
+        }
         .onChange(of: focus) { old, _ in
             if let old { viewModel.fieldDidLoseFocus(old) }
         }

@@ -31,6 +31,13 @@ protocol AuthRepository: Sendable {
     func resetPassword(code: VerificationCode, newPassword: Password) async throws(AuthError)
     /// "Back to log in": forgets the pending reset and the prefill.
     func dropPasswordReset() async
+
+    /// Whether the link matches a pending flow of its kind (a verification for `.verifyEmail`, a reset for `.resetPassword`).
+    /// On a match the link is published to `incomingLinks()`; otherwise nothing changes and the pending flows are left untouched (D26).
+    @discardableResult
+    func open(_ link: AuthLink) async -> Bool
+    /// The links that matched a pending flow, as they arrive; the code screens set their code from them and never verify.
+    func incomingLinks() async -> AsyncStream<AuthLink>
 }
 
 final class DefaultAuthRepository: AuthRepository {
@@ -38,6 +45,7 @@ final class DefaultAuthRepository: AuthRepository {
     private let storage: any SessionStorage
     private let pending = PendingVerificationStore()
     private let passwordReset = PendingPasswordResetStore()
+    private let links = LinkBroadcast<AuthLink>()
 
     init(networkService: any AuthNetworkService, storage: any SessionStorage) {
         self.networkService = networkService
@@ -131,6 +139,20 @@ final class DefaultAuthRepository: AuthRepository {
 
     func dropPasswordReset() async {
         await passwordReset.clear()
+    }
+
+    func open(_ link: AuthLink) async -> Bool {
+        let matches = switch link {
+        case .verifyEmail: await pending.current != nil
+        case .resetPassword: await passwordReset.current != nil
+        }
+        guard matches else { return false }
+        await links.publish(link)
+        return true
+    }
+
+    func incomingLinks() async -> AsyncStream<AuthLink> {
+        await links.stream()
     }
 }
 

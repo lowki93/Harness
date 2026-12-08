@@ -34,6 +34,7 @@ final class ResetPasswordViewModel {
 
     @ObservationIgnored private var countdown: Task<Void, Never>?
     @ObservationIgnored private var hasLoaded = false
+    @ObservationIgnored private var incomingLinks: Task<Void, Never>?
     @ObservationIgnored private var isPasswordEdited = false
 
     @ObservationIgnored private let repository: any AuthRepository
@@ -56,6 +57,8 @@ final class ResetPasswordViewModel {
             return
         }
         email = pendingEmail
+        // Subscribed before `load()` returns, so a link opened right after is not missed.
+        observeIncomingLinks(await repository.incomingLinks())
         startCountdown()
     }
 
@@ -102,6 +105,17 @@ final class ResetPasswordViewModel {
 }
 
 private extension ResetPasswordViewModel {
+    /// Follows the links that matched the pending flow: the code of the link replaces the field, and verifying stays the user's tap (D8, D10).
+    func observeIncomingLinks(_ links: AsyncStream<AuthLink>) {
+        incomingLinks?.cancel()
+        incomingLinks = Task { [weak self] in
+            for await link in links {
+                guard let self else { return }
+                if case .resetPassword(let incoming) = link { code = incoming.rawValue }
+            }
+        }
+    }
+
     var passwordValidationError: CredentialsError? {
         Password(new: newPassword) == nil ? .invalidPassword : nil
     }

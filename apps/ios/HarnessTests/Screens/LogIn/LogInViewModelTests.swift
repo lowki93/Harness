@@ -374,6 +374,49 @@ struct LogInViewModelTests {
             #expect(router.pushedRoutes.map { $0 as? AuthRoute } == [.signUp])
         }
     }
+
+    enum OpenLink {
+        private static let code = VerificationCode("482971")!
+
+        @MainActor @Test static func givenMatchingPendingFlow_whenOpenAuthLink_thenHandsItToTheRepositoryAndStaysPut() async {
+            let repository = AuthRepositoryMock(opensLinks: true)
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+
+            await sut.open(.auth(.verifyEmail(code)))
+
+            #expect(await repository.calls == [.open(.verifyEmail(code))])
+            #expect(test.router.popToRootCallCount == 0)
+            #expect(sut.notice == nil)
+        }
+
+        @MainActor @Test(arguments: [AuthLink.verifyEmail(code), .resetPassword(code)])
+        static func givenNoMatchingPendingFlow_whenOpenAuthLink_thenPopsToRootAndShowsTheNotice(link: AuthLink) async {
+            let repository = AuthRepositoryMock(opensLinks: false)
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+
+            await sut.open(.auth(link))
+
+            #expect(await repository.calls == [.open(link)])
+            #expect(test.router.popToRootCallCount == 1)
+            #expect(sut.notice == .codeLinkNotUsed)
+        }
+
+        @MainActor @Test static func givenLinkOfTheSignedInFlow_whenOpen_thenPopsToRootAndShowsTheNoticeWithoutAskingTheRepository() async {
+            let repository = AuthRepositoryMock()
+            let users = UserRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository, users: users)
+
+            await sut.open(.app(.confirmEmail(code)))
+
+            #expect(await repository.calls.isEmpty)
+            #expect(await users.calls.isEmpty)
+            #expect(test.router.popToRootCallCount == 1)
+            #expect(sut.notice == .codeLinkNotUsed)
+        }
+    }
 }
 
 private extension LogInViewModelTests {

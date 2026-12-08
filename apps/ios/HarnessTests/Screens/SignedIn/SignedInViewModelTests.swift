@@ -234,6 +234,49 @@ struct SignedInViewModelTests {
             #expect(await repository.calls == [.logOut])
         }
     }
+
+    enum OpenLink {
+        private static let code = VerificationCode("482971")!
+
+        @MainActor @Test static func givenPendingEmailChange_whenOpenAppLink_thenHandsItToTheRepositoryAndStaysPut() async {
+            let users = UserRepositoryMock(opensLinks: true)
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(users: users, router: router)
+
+            await sut.open(.app(.confirmEmail(code)))
+
+            #expect(await users.calls == [.open(.confirmEmail(code))])
+            #expect(router.popToRootCallCount == 0)
+            #expect(sut.status == nil)
+        }
+
+        @MainActor @Test static func givenNoPendingEmailChange_whenOpenAppLink_thenPopsToRootAndShowsTheNotice() async {
+            let users = UserRepositoryMock(opensLinks: false)
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(users: users, router: router)
+
+            await sut.open(.app(.confirmEmail(code)))
+
+            #expect(await users.calls == [.open(.confirmEmail(code))])
+            #expect(router.popToRootCallCount == 1)
+            #expect(sut.status == .codeLinkNotUsed)
+        }
+
+        @MainActor @Test(arguments: [AuthLink.verifyEmail(code), .resetPassword(code)])
+        static func givenLinkOfTheSignedOutFlow_whenOpen_thenPopsToRootAndShowsTheNoticeWithoutAskingTheRepository(link: AuthLink) async {
+            let auth = AuthRepositoryMock()
+            let users = UserRepositoryMock()
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(auth: auth, users: users, router: router)
+
+            await sut.open(.auth(link))
+
+            #expect(await auth.calls.isEmpty)
+            #expect(await users.calls.isEmpty)
+            #expect(router.popToRootCallCount == 1)
+            #expect(sut.status == .codeLinkNotUsed)
+        }
+    }
 }
 
 @MainActor private func makeSUT(

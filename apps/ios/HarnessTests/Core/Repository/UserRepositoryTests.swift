@@ -856,6 +856,36 @@ struct UserRepositoryTests {
             #expect(await storage.storedProfile == nil)
         }
     }
+
+    enum OpenLink {
+        private static let code = VerificationCode("482971")!
+        private static let other = VerificationCode("113355")!
+
+        @Test static func givenPendingEmailChange_whenOpenConfirmLink_thenMatchesAndPublishesIt() async throws {
+            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: SessionStorageMock(session: UserRepositoryTests.stored), uploadService: AvatarUploadServiceMock())
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            let matched = await sut.open(.confirmEmail(code))
+
+            #expect(matched)
+            #expect(await links.next() == .confirmEmail(code))
+            #expect(await sut.pendingEmailChange() == "new@example.com")
+        }
+
+        @Test static func givenNoPendingEmailChange_whenOpenConfirmLink_thenDoesNotMatchAndPublishesNothing() async throws {
+            let sut = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: SessionStorageMock(session: UserRepositoryTests.stored), uploadService: AvatarUploadServiceMock())
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            let matched = await sut.open(.confirmEmail(code))
+            // Only a later match reaches the subscriber: the earlier link published nothing.
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+            _ = await sut.open(.confirmEmail(other))
+
+            #expect(!matched)
+            #expect(await links.next() == .confirmEmail(other))
+        }
+    }
 }
 
 private extension UserRepositoryTests {

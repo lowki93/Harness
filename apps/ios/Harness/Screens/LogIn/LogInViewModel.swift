@@ -40,6 +40,7 @@ final class LogInViewModel {
         switch await userRepository.consumeSignOutReason() {
         case .sessionExpired: error = .sessionExpired
         case .userDeleted: notice = .userDeleted
+        case .codeLinkNotUsed: notice = .codeLinkNotUsed
         case nil: break
         }
     }
@@ -87,6 +88,15 @@ final class LogInViewModel {
 
     func showSignUp() {
         router.push(AuthRoute.signUp)
+    }
+
+    /// A code link: the repository checks it against the pending flow, and the code screen on top sets its code (D26).
+    /// No match, or a link of the signed-in flow: back to this screen, with the notice (D9, D27).
+    func open(_ link: Link) async {
+        if case .auth(let authLink) = link, await authRepository.open(authLink) { return }
+        error = nil
+        notice = .codeLinkNotUsed
+        router.popToRoot()
     }
 }
 

@@ -30,6 +30,7 @@ final class CheckEmailViewModel {
 
     @ObservationIgnored private var countdown: Task<Void, Never>?
     @ObservationIgnored private var hasLoaded = false
+    @ObservationIgnored private var incomingLinks: Task<Void, Never>?
 
     @ObservationIgnored private let repository: any AuthRepository
     @ObservationIgnored private let clock: any Clock<Duration>
@@ -50,6 +51,8 @@ final class CheckEmailViewModel {
             return
         }
         email = pendingEmail
+        // Subscribed before `load()` returns, so a link opened right after is not missed.
+        observeIncomingLinks(await repository.incomingLinks())
         startCountdown()
     }
 
@@ -88,6 +91,17 @@ final class CheckEmailViewModel {
 }
 
 private extension CheckEmailViewModel {
+    /// Follows the links that matched the pending flow: the code of the link replaces the field, and verifying stays the user's tap (D8, D10).
+    func observeIncomingLinks(_ links: AsyncStream<AuthLink>) {
+        incomingLinks?.cancel()
+        incomingLinks = Task { [weak self] in
+            for await link in links {
+                guard let self else { return }
+                if case .verifyEmail(let incoming) = link { code = incoming.rawValue }
+            }
+        }
+    }
+
     func codeDidChange(from oldValue: String) {
         // A shown code error goes as soon as the code is edited.
         if code != oldValue { codeError = nil }

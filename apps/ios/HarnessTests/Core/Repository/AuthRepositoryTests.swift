@@ -434,4 +434,84 @@ struct AuthRepositoryTests {
             #expect(try await storage.load() == bob)
         }
     }
+
+    enum OpenLink {
+        private static let code = VerificationCode("482971")!
+        private static let other = VerificationCode("113355")!
+
+        @Test static func givenPendingVerification_whenOpenVerifyLink_thenMatchesAndPublishesIt() async throws {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            let matched = await sut.open(.verifyEmail(code))
+
+            #expect(matched)
+            #expect(await links.next() == .verifyEmail(code))
+            #expect(await sut.pendingEmail() == "ada@example.com")
+        }
+
+        @Test static func givenPendingReset_whenOpenResetLink_thenMatchesAndPublishesIt() async throws {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            let matched = await sut.open(.resetPassword(code))
+
+            #expect(matched)
+            #expect(await links.next() == .resetPassword(code))
+        }
+
+        @Test static func givenNoPendingFlow_whenOpenLink_thenDoesNotMatchAndPublishesNothing() async throws {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            let verify = await sut.open(.verifyEmail(code))
+            let reset = await sut.open(.resetPassword(code))
+            // Only a later match reaches the subscriber: the earlier links published nothing.
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+            _ = await sut.open(.verifyEmail(other))
+
+            #expect(!verify)
+            #expect(!reset)
+            #expect(await links.next() == .verifyEmail(other))
+        }
+
+        @Test static func givenPendingResetOnly_whenOpenVerifyLink_thenDoesNotMatchAndKeepsTheReset() async throws {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            let matched = await sut.open(.verifyEmail(code))
+            _ = await sut.open(.resetPassword(other))
+
+            #expect(!matched)
+            #expect(await links.next() == .resetPassword(other))
+            #expect(await sut.pendingResetEmail() == "a@b.co")
+            #expect(await sut.pendingEmail() == nil)
+        }
+
+        @Test static func givenPendingVerificationOnly_whenOpenResetLink_thenDoesNotMatchAndKeepsTheVerification() async throws {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            let matched = await sut.open(.resetPassword(code))
+
+            #expect(!matched)
+            #expect(await sut.pendingEmail() == "ada@example.com")
+            #expect(await sut.pendingResetEmail() == nil)
+        }
+
+        @Test static func givenTwoSubscribers_whenOpenMatchingLink_thenBothReceiveIt() async throws {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+            var first = await sut.incomingLinks().makeAsyncIterator()
+            var second = await sut.incomingLinks().makeAsyncIterator()
+
+            _ = await sut.open(.verifyEmail(code))
+
+            #expect(await first.next() == .verifyEmail(code))
+            #expect(await second.next() == .verifyEmail(code))
+        }
+    }
 }

@@ -11,6 +11,16 @@ struct AuthErrorFormatterTests {
         #expect(french.string(for: SignOutReason.userDeleted) == "Votre compte a été supprimé.")
     }
 
+    @Test func givenCodeLinkNotUsed_whenString_thenReturnsEnglishAndFrenchCopyForTheNoticeAndTheStatus() {
+        let en = "Open this link on the device where you asked for the code, or type the code there."
+        let fr = "Ouvrez ce lien sur l'appareil où vous avez demandé le code, ou saisissez-y le code."
+
+        #expect(english.string(for: SignOutReason.codeLinkNotUsed) == en)
+        #expect(french.string(for: SignOutReason.codeLinkNotUsed) == fr)
+        #expect(english.string(for: ChangeStatus.codeLinkNotUsed) == en)
+        #expect(french.string(for: ChangeStatus.codeLinkNotUsed) == fr)
+    }
+
     @Test(arguments: [
         (AuthError.incorrectPassword, "Incorrect password", "Mot de passe incorrect"),
         (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),

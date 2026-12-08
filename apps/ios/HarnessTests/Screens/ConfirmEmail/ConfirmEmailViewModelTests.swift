@@ -271,6 +271,37 @@ struct ConfirmEmailViewModelTests {
             #expect(test.router.popCallCount == 0)
         }
     }
+
+    enum IncomingLink {
+        private static let code = VerificationCode("482971")!
+        private static let other = VerificationCode("113355")!
+
+        @MainActor @Test static func givenMatchedLink_whenItArrives_thenSetsTheCodeWithoutSubmitting() async {
+            let repository = UserRepositoryMock(pendingEmail: "new@example.com")
+            let test = ConfirmEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+
+            await repository.emitLink(.confirmEmail(code))
+            await test.settle { sut.code == "482971" }
+
+            #expect(sut.code == "482971")
+            #expect(await repository.calls.filter { if case .confirmEmailChange = $0 { true } else { false } }.isEmpty)
+        }
+
+        @MainActor @Test static func givenTextInTheField_whenMatchedLinkArrives_thenReplacesIt() async {
+            let repository = UserRepositoryMock(pendingEmail: "new@example.com")
+            let test = ConfirmEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+            sut.code = "12"
+
+            await repository.emitLink(.confirmEmail(code))
+            await test.settle { sut.code == "482971" }
+
+            #expect(sut.code == "482971")
+        }
+    }
 }
 
 private extension ConfirmEmailViewModelTests {

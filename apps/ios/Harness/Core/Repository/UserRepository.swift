@@ -56,6 +56,13 @@ protocol UserRepository: Sendable {
     func logOutDevice(id: String) async throws(AuthError)
     /// Ends every session but this one, which stays signed in.
     func logOutOtherDevices() async throws(AuthError)
+
+    /// Whether the link matches the pending email change; on a match it is published to `incomingLinks()`,
+    /// otherwise nothing changes (D26).
+    @discardableResult
+    func open(_ link: AppLink) async -> Bool
+    /// The links that matched the pending email change, as they arrive; the code screen sets its code from them and never confirms.
+    func incomingLinks() async -> AsyncStream<AppLink>
 }
 
 actor DefaultUserRepository: UserRepository {
@@ -70,6 +77,7 @@ actor DefaultUserRepository: UserRepository {
     private var pendingEmail: String?
     /// Whether `followProfileEvents()` is connected: the stream keeps the store current, so no fetch is needed (D10).
     private var isLive = false
+    private let links = LinkBroadcast<AppLink>()
 
     init(networkService: any UserNetworkService, storage: any SessionStorage, uploadService: any AvatarUploadService) {
         self.networkService = networkService
@@ -239,6 +247,16 @@ actor DefaultUserRepository: UserRepository {
 
     func sessionStates() async -> AsyncStream<SessionState> {
         await storage.states()
+    }
+
+    func open(_ link: AppLink) async -> Bool {
+        guard case .confirmEmail = link, pendingEmail != nil else { return false }
+        await links.publish(link)
+        return true
+    }
+
+    func incomingLinks() async -> AsyncStream<AppLink> {
+        await links.stream()
     }
 
     func consumeSignOutReason() async -> SignOutReason? {
