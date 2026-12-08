@@ -109,7 +109,7 @@ export const registerIdentity = (
     profileEvents,
     ...(avatarStorage === undefined ? {} : { avatarStorage }),
   })
-  const userController = createUserController({ userService, profileService, avatarStorage, profileEvents })
+  const userController = createUserController({ userService, sessionService, profileService, avatarStorage, profileEvents })
   const avatarService = createAvatarService({
     users: userRepository,
     now,

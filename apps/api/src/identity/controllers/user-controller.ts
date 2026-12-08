@@ -6,16 +6,19 @@ import type { UserProfile } from "../domain/user"
 import type { meRoute, profileEventsRoute, updateProfileRoute } from "../routes/user-routes"
 import type { ProfileService } from "../services/profile-service"
 import { toProfileView } from "../services/profile-view"
+import type { SessionService } from "../services/session-service"
 import type { UserService } from "../services/user-service"
 import type { SessionEnv } from "./session-middleware"
 
 export const createUserController = ({
   userService,
+  sessionService,
   profileService,
   avatarStorage,
   profileEvents,
 }: {
   readonly userService: UserService
+  readonly sessionService: SessionService
   readonly profileService: ProfileService
   readonly avatarStorage: AvatarStorage | undefined
   readonly profileEvents: ProfileEvents
@@ -59,6 +62,12 @@ export const createUserController = ({
       sessionId: session.sessionId,
       profile: toResponse(profile),
     })
+    // The session may have ended while the stream was being registered, and its close missed the stream: look again
+    // now that it is registered, so one of the close and this check always sees the other.
+    if (!(await sessionService.isActive(session))) {
+      await stream.cancel()
+      return context.json({ code: "unauthenticated" } as const, 401)
+    }
     return context.body(stream, 200, {
       "content-type": "text/event-stream",
       "cache-control": "no-cache",

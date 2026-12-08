@@ -126,6 +126,9 @@ export const createSessionService = ({
       return { ok: true, session } as const
     },
 
+    // Whether the session's row still exists: a stream registered after its session ended checks this (CWE-367).
+    isActive: async (session: AuthenticatedSession) => (await sessions.findByTokenHash(hashToken(session.token))) !== undefined,
+
     // The caller's sessions used within the session lifetime, the caller's own first, then the latest active.
     list: async (session: AuthenticatedSession) => {
       const active = await sessions.listActive(session.userId, new Date(now().getTime() - SESSION_LIFETIME_MS))

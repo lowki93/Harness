@@ -111,6 +111,38 @@ describe("accountService.requestEmailChange", () => {
     expect(result).toMatchObject({ ok: true, profile: { email: newEmail } })
   })
 
+  test("publishes the new email to the user's streams once the change is confirmed", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    await context.accountService.requestEmailChange({
+      session,
+      newEmail: "ada.new@example.com",
+      currentPassword: credentials.password,
+    })
+    const code = codeFrom(context.sentTo("ada.new@example.com")[0])
+
+    await context.accountService.confirmEmailChange({ session, code })
+
+    expect(context.profileEvents.published).toEqual([
+      { userId: session.userId, profile: { email: "ada.new@example.com", username: null, fullName: null, avatarUrl: null } },
+    ])
+  })
+
+  test("publishes nothing for a wrong code", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    await context.accountService.requestEmailChange({
+      session,
+      newEmail: "ada.new@example.com",
+      currentPassword: credentials.password,
+    })
+    const code = codeFrom(context.sentTo("ada.new@example.com")[0])
+
+    await context.accountService.confirmEmailChange({ session, code: code === "000000" ? "111111" : "000000" })
+
+    expect(context.profileEvents.published).toEqual([])
+  })
+
   test("answers incorrect_code for a wrong code of the right length without throwing", async () => {
     const context = setup()
     const session = await signedIn(context)
