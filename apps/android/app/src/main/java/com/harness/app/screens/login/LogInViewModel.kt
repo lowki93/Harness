@@ -2,7 +2,9 @@ package com.harness.app.screens.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.harness.app.app.Link
 import com.harness.app.app.Navigator
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.AuthOutcome
@@ -14,6 +16,7 @@ import com.harness.app.core.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -88,14 +91,52 @@ internal class LogInViewModel(
                 null -> Unit
             }
         }
-        // A link that matched no pending flow, of this flow or the other: back to the root with the notice (D9, D28).
+        // Each link, of this flow or the other, is read once: a cold start finds the one the repository kept (D28, D30, D31).
         viewModelScope.launch {
-            merge(authRepository.unmatchedLinks, userRepository.unmatchedLinks).collect {
+            merge(
+                authRepository.links.arrivals.map { Link.Auth(it) },
+                userRepository.links.arrivals.map { Link.App(it) },
+            ).collect(::onLink)
+        }
+    }
+
+    /**
+     * A link of a pending flow whose code screen is shown goes to that screen; with no code screen shown it pushes the
+     * flow's code screen, which reads the kept code (D30). Any other link leaves a shown code screen and its flow alone
+     * and shows the notice there; with no code screen shown it goes back to the root with the notice (D31, AC4, AC5).
+     * A malformed link of the flow whose code screen is shown changes nothing (AC7).
+     */
+    private fun onLink(link: Link) {
+        val shown = navigator.current?.takeIf { it == AuthRoute.CheckEmail || it == AuthRoute.ResetPassword }
+        val auth = (link as? Link.Auth)?.link
+        val route = when (auth) {
+            is AuthLink.VerifyEmail -> AuthRoute.CheckEmail.takeIf { authRepository.pendingVerification != null }
+            is AuthLink.ResetPassword -> AuthRoute.ResetPassword.takeIf { authRepository.pendingPasswordReset != null }
+            else -> null
+        }
+        when {
+            auth is AuthLink.Malformed && shown != null && shown == auth.route -> Unit
+            auth != null && route != null && (shown == null || shown == route) -> {
+                authRepository.links.keep(auth)
+                if (shown == null) {
+                    navigator.popToRoot()
+                    navigator.push(route)
+                }
+            }
+            shown != null -> authRepository.links.showNotice()
+            else -> {
                 navigator.popToRoot()
                 mutableState.update { it.copy(showsLinkNotice = true) }
             }
         }
     }
+
+    private val AuthLink.Malformed.route: AuthRoute?
+        get() = when (flow) {
+            AuthLink.Malformed.Flow.VerifyEmail -> AuthRoute.CheckEmail
+            AuthLink.Malformed.Flow.ResetPassword -> AuthRoute.ResetPassword
+            null -> null
+        }
 
     fun onEmailChange(email: String) = mutableState.update { it.withEmail(email) }
 

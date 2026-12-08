@@ -29,6 +29,8 @@ internal data class ConfirmEmailUiState(
     /** Seconds left before Resend code is available again; 0 when it is. */
     val resendSeconds: Int = 0,
     val countdownAnnouncement: CountdownAnnouncement? = null,
+    /** A link of another flow was opened while this screen is shown: open it where the code was asked for, or type the code (D31). */
+    val showsLinkNotice: Boolean = false,
 ) {
     /** Six digits and nothing in flight; there is no auto-submit (ADR-0020). */
     val canVerify: Boolean get() = !isSending && VerificationCode.parse(code) != null
@@ -54,13 +56,20 @@ internal class ConfirmEmailViewModel(
         startCountdown()
         // A link sets the code, replacing the text, and never confirms (D8, AC3, AC6).
         viewModelScope.launch {
-            repository.incomingLinks.filterIsInstance<AppLink.ConfirmEmail>().collect { onCodeChange(it.code) }
+            repository.links.keptLinks.filterIsInstance<AppLink.ConfirmEmail>().collect {
+                onCodeChange(it.code)
+                repository.links.consumeKept()
+            }
+        }
+        // A link that is not of this screen's flow, opened while it is shown: the pending flow stays and this says why (D31, AC5).
+        viewModelScope.launch {
+            repository.links.notices.collect { mutableState.update { it.copy(showsLinkNotice = true) } }
         }
     }
 
     /** Keeps the digits of what was typed, pasted or autofilled, at most six. */
     fun onCodeChange(input: String) =
-        mutableState.update { it.copy(code = VerificationCode.sanitize(input), codeError = null) }
+        mutableState.update { it.copy(code = VerificationCode.sanitize(input), codeError = null, showsLinkNotice = false) }
 
     fun verify() {
         val current = mutableState.value

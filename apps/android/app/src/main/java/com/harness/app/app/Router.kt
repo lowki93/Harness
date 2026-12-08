@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Navigation inside one flow, the equivalent of the SwiftRouting router on iOS. View models receive it, never a screen. */
 internal interface Navigator<R : Any> {
+    /** The screen on top of the stack: the root view model reads it to know whether a code screen is shown (D31). */
+    val current: R?
+
     fun push(route: R)
 
     /** Goes back one screen; does nothing on the root. */
@@ -31,6 +34,8 @@ internal class Router<R : Any>(root: R) : ViewModel(), Navigator<R> {
     private val stores = mutableMapOf<Int, ViewModelStore>()
     private val mutableEntries = MutableStateFlow(listOf(Entry(nextId++, root)))
     val entries: StateFlow<List<Entry<R>>> = mutableEntries.asStateFlow()
+
+    override val current: R get() = mutableEntries.value.last().route
 
     override fun push(route: R) {
         mutableEntries.value += Entry(nextId++, route)

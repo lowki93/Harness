@@ -13,11 +13,10 @@ import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
+import com.harness.app.core.repository.LinkInbox
 import com.harness.app.core.repository.UserRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -59,19 +58,10 @@ internal class UserRepositoryMock(
     var followCount = 0
         private set
 
-    /** Drive the screens: a test emits a link a pending flow matched, or one that matched none. */
-    val incoming = MutableSharedFlow<AppLink>(extraBufferCapacity = 1)
-    val unmatched = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    override val incomingLinks: Flow<AppLink> = incoming
-    override val unmatchedLinks: Flow<Unit> = unmatched
-
-    override fun open(link: AppLink): Boolean {
-        recordedCalls += Call.Open(link)
-        return true
-    }
+    /** Drive the screens: a test opens a link, or keeps one for a code screen, on the real inbox. */
+    override val links = LinkInbox<AppLink>()
 
     sealed interface Call {
-        data class Open(val link: AppLink) : Call
         data class ChangePassword(val currentPassword: String, val newPassword: String) : Call
         data class RequestEmailChange(val newEmail: String, val currentPassword: String) : Call
         data class ConfirmEmailChange(val code: String) : Call

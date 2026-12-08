@@ -2,7 +2,9 @@ package com.harness.app.screens.signedin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.harness.app.app.Link
 import com.harness.app.app.Navigator
+import com.harness.app.app.main.AppLink
 import com.harness.app.app.main.AppRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
@@ -14,6 +16,7 @@ import com.harness.app.core.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -52,17 +55,44 @@ internal class SignedInViewModel(
         viewModelScope.launch {
             userRepository.profileStates().collect { profile -> mutableState.update { it.copy(profile = profile) } }
         }
+        // Each link, of this flow or the other, is read once: a cold start finds the one the repository kept (D28, D30, D31).
         viewModelScope.launch {
-            merge(authRepository.unmatchedLinks, userRepository.unmatchedLinks).collect {
-                navigator.popToRoot()
-                mutableState.update { it.copy(showsLinkNotice = true) }
-            }
+            merge(
+                authRepository.links.arrivals.map { Link.Auth(it) },
+                userRepository.links.arrivals.map { Link.App(it) },
+            ).collect(::onLink)
         }
         viewModelScope.launch {
             userRepository.sessionStates().collect { sessionState ->
                 if (sessionState is SessionState.SignedIn) {
                     mutableState.update { it.copy(email = sessionState.user.email, profile = it.profile?.copy(email = sessionState.user.email)) }
                 }
+            }
+        }
+    }
+
+    /**
+     * The email-change link goes to Confirm email while that change is pending: shown, it takes the code; not shown, it is
+     * pushed and reads the kept code (D30). Any other link leaves a shown Confirm email and its pending change alone, since
+     * popping it would cancel the change, and shows the notice there; with it not shown, back to the root with the notice
+     * (D31, AC4, AC5). A malformed email-change link while Confirm email is shown changes nothing (AC7).
+     */
+    private fun onLink(link: Link) {
+        val isShown = navigator.current == AppRoute.ConfirmEmail
+        val app = (link as? Link.App)?.link
+        when {
+            app is AppLink.Malformed && isShown -> Unit
+            app is AppLink.ConfirmEmail && userRepository.pendingEmailChange != null -> {
+                userRepository.links.keep(app)
+                if (!isShown) {
+                    navigator.popToRoot()
+                    navigator.push(AppRoute.ConfirmEmail)
+                }
+            }
+            isShown -> userRepository.links.showNotice()
+            else -> {
+                navigator.popToRoot()
+                mutableState.update { it.copy(showsLinkNotice = true) }
             }
         }
     }

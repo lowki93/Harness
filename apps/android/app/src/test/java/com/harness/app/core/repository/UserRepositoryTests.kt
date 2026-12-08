@@ -1060,49 +1060,4 @@ class UserRepositoryTests {
             }
         }
     }
-
-    /** The email-change link is worth something only while this device has the change pending (D26). */
-    class IncomingLinks {
-        private val storage = SessionStorageMock(storedSession)
-        private val repository = makeRepository(UserNetworkServiceMock(), storage)
-
-        private fun TestScope.collectIncoming(): List<AppLink> {
-            val received = mutableListOf<AppLink>()
-            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.incomingLinks.collect { received += it } }
-            return received
-        }
-
-        @Test
-        fun givenAPendingEmailChange_whenOpeningTheLink_thenPublishesItAndMatches() = runTest {
-            repository.requestEmailChange(newEmail, "old-secret1")
-            val received = collectIncoming()
-
-            val matched = repository.open(AppLink.ConfirmEmail("654321"))
-
-            assertTrue(matched)
-            assertEquals(listOf<AppLink>(AppLink.ConfirmEmail("654321")), received)
-            assertEquals("new@example.com", repository.pendingEmailChange)
-        }
-
-        @Test
-        fun givenNoPendingEmailChange_whenOpeningTheLink_thenNoMatchAndTheNoticeIsKept() = runTest {
-            val received = collectIncoming()
-
-            val matched = repository.open(AppLink.ConfirmEmail("654321"))
-
-            assertFalse(matched)
-            assertTrue(received.isEmpty())
-            repository.unmatchedLinks.first()
-        }
-
-        @Test
-        fun givenAMatch_whenOpening_thenNoNoticeIsKept() = runTest {
-            repository.requestEmailChange(newEmail, "old-secret1")
-            repository.open(AppLink.ConfirmEmail("654321"))
-
-            val notice = withTimeoutOrNull(1) { repository.unmatchedLinks.first() }
-
-            assertNull(notice)
-        }
-    }
 }

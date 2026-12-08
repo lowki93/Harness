@@ -83,6 +83,9 @@ internal fun ResetPasswordScreen(viewModel: ResetPasswordViewModel) {
             onBlur = viewModel::onPasswordBlur,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (state.showsLinkNotice) {
+            ErrorBanner(stringResource(R.string.auth_notice_code_link), Modifier.fillMaxWidth())
+        }
         state.error?.let {
             ErrorBanner(
                 stringResource(AuthErrorFormatter.message(it, AuthErrorFormatter.Context.Verify)),

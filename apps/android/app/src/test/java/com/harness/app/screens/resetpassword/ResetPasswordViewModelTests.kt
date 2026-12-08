@@ -374,7 +374,7 @@ class ResetPasswordViewModelTests {
         @Test
         fun givenAResetLink_whenItArrives_thenSetsItsCodeWithoutResetting() {
             viewModel
-            repository.incoming.tryEmit(AuthLink.ResetPassword("654321"))
+            repository.links.keep(AuthLink.ResetPassword("654321"))
 
             assertEquals("654321", viewModel.state.value.code)
             assertTrue(repository.calls.none { it is AuthRepositoryMock.Call.ResetPassword })
@@ -384,7 +384,7 @@ class ResetPasswordViewModelTests {
         fun givenTypedText_whenALinkArrives_thenTheCodeReplacesIt() {
             viewModel.onCodeChange("12")
 
-            repository.incoming.tryEmit(AuthLink.ResetPassword("654321"))
+            repository.links.keep(AuthLink.ResetPassword("654321"))
 
             assertEquals("654321", viewModel.state.value.code)
         }
@@ -392,7 +392,7 @@ class ResetPasswordViewModelTests {
         @Test
         fun givenAVerifyLink_whenItArrives_thenIsIgnored() {
             viewModel
-            repository.incoming.tryEmit(AuthLink.VerifyEmail("654321"))
+            repository.links.keep(AuthLink.VerifyEmail("654321"))
 
             assertEquals("", viewModel.state.value.code)
         }

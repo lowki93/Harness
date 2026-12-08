@@ -391,7 +391,7 @@ class CheckEmailViewModelTests {
         @Test
         fun givenAVerifyLink_whenItArrives_thenSetsItsCodeWithoutVerifying() {
             viewModel
-            repository.incoming.tryEmit(AuthLink.VerifyEmail("654321"))
+            repository.links.keep(AuthLink.VerifyEmail("654321"))
 
             assertEquals("654321", viewModel.state.value.code)
             assertTrue(repository.calls.none { it is Call.Verify })
@@ -401,15 +401,35 @@ class CheckEmailViewModelTests {
         fun givenTypedText_whenALinkArrives_thenTheCodeReplacesIt() {
             viewModel.onCodeChange("12")
 
-            repository.incoming.tryEmit(AuthLink.VerifyEmail("654321"))
+            repository.links.keep(AuthLink.VerifyEmail("654321"))
 
             assertEquals("654321", viewModel.state.value.code)
         }
 
         @Test
+        fun givenALinkKeptBeforeTheScreenExisted_whenItIsCreated_thenShowsTheCodePrefilledOnce() {
+            repository.links.keep(AuthLink.VerifyEmail("654321"))
+
+            assertEquals("654321", viewModel.state.value.code)
+            viewModel.onCodeChange("1")
+            assertEquals("1", viewModel.state.value.code)
+        }
+
+        @Test
+        fun givenTheScreenShown_whenALinkNoticeIsRaised_thenShowsItUntilTheCodeChanges() {
+            viewModel
+            repository.links.showNotice()
+            assertTrue(viewModel.state.value.showsLinkNotice)
+
+            viewModel.onCodeChange("1")
+
+            assertFalse(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
         fun givenAResetLink_whenItArrives_thenIsIgnored() {
             viewModel
-            repository.incoming.tryEmit(AuthLink.ResetPassword("654321"))
+            repository.links.keep(AuthLink.ResetPassword("654321"))
 
             assertEquals("", viewModel.state.value.code)
         }

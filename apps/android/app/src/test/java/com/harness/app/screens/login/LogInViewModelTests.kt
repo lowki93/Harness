@@ -1,10 +1,12 @@
 package com.harness.app.screens.login
 
 import com.harness.app.app.auth.AuthLink
+import com.harness.app.app.main.AppLink
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.CredentialsError
+import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.mock.app.NavigatorMock
 import com.harness.app.mock.coroutines.MainDispatcherRule
@@ -12,6 +14,9 @@ import com.harness.app.mock.repository.AuthRepositoryMock
 import com.harness.app.mock.repository.AuthRepositoryMock.Call
 import com.harness.app.mock.repository.UserRepositoryMock
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -411,10 +416,11 @@ class LogInViewModelTests {
         }
     }
 
-    class UnmatchedLink {
+    class IncomingLink {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()
-        private val auth = AuthRepositoryMock()
+        private val verification = PendingVerification(email = "ada@example.com", token = "tok")
+        private var auth = AuthRepositoryMock()
         private val users = UserRepositoryMock()
         private val navigator = NavigatorMock<AuthRoute>()
         private val viewModel by lazy { LogInViewModel(auth, users, navigator) }
@@ -422,7 +428,7 @@ class LogInViewModelTests {
         @Test
         fun givenALinkThatMatchedNoAuthFlow_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {
             viewModel
-            auth.unmatched.tryEmit(Unit)
+            auth.links.open(AuthLink.VerifyEmail("654321"))
 
             assertEquals(1, navigator.popToRootCount)
             assertTrue(viewModel.state.value.showsLinkNotice)
@@ -431,10 +437,79 @@ class LogInViewModelTests {
         @Test
         fun givenALinkOfTheOtherFlow_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {
             viewModel
-            users.unmatched.tryEmit(Unit)
+            users.links.open(AppLink.ConfirmEmail("654321"))
 
             assertEquals(1, navigator.popToRootCount)
             assertTrue(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenALinkOpenedBeforeTheScreenExisted_whenItIsCreated_thenShowsTheLinkNotice() {
+            auth.links.open(AuthLink.VerifyEmail("654321"))
+
+            assertTrue(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenAMatchedLinkAndNoCodeScreen_whenItArrives_thenPushesTheCodeScreenWhichKeepsTheCode() = runTest {
+            auth = AuthRepositoryMock(pendingVerification = verification)
+            viewModel
+            auth.links.open(AuthLink.VerifyEmail("654321"))
+
+            assertEquals(listOf(AuthRoute.CheckEmail), navigator.pushes)
+            assertEquals(AuthLink.VerifyEmail("654321"), auth.links.keptLinks.first())
+            assertFalse(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenAMatchedLinkAndItsCodeScreenShown_whenItArrives_thenKeepsTheCodeForItWithoutNavigating() = runTest {
+            auth = AuthRepositoryMock(pendingVerification = verification)
+            navigator.current = AuthRoute.CheckEmail
+            viewModel
+            auth.links.open(AuthLink.VerifyEmail("654321"))
+
+            assertTrue(navigator.pushes.isEmpty())
+            assertEquals(0, navigator.popToRootCount)
+            assertEquals(AuthLink.VerifyEmail("654321"), auth.links.keptLinks.first())
+        }
+
+        @Test
+        fun givenALinkOfAnotherFlowAndACodeScreenShown_whenItArrives_thenNoPopAndTheNoticeShowsOnTheCodeScreen() = runTest {
+            auth = AuthRepositoryMock(pendingVerification = verification)
+            navigator.current = AuthRoute.CheckEmail
+            val notices = mutableListOf<Unit>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { auth.links.notices.collect { notices += it } }
+            viewModel
+
+            auth.links.open(AuthLink.ResetPassword("654321"))
+
+            assertEquals(0, navigator.popToRootCount)
+            assertEquals(1, notices.size)
+            assertFalse(viewModel.state.value.showsLinkNotice)
+            assertEquals(verification, auth.pendingVerification)
+        }
+
+        @Test
+        fun givenAMalformedLinkOfNoFlowShown_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {
+            viewModel
+            auth.links.open(AuthLink.Malformed(AuthLink.Malformed.Flow.VerifyEmail))
+
+            assertEquals(1, navigator.popToRootCount)
+            assertTrue(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenAMalformedLinkOfTheFlowWhoseCodeScreenIsShown_whenItArrives_thenNothingChanges() = runTest {
+            navigator.current = AuthRoute.CheckEmail
+            val notices = mutableListOf<Unit>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { auth.links.notices.collect { notices += it } }
+            viewModel
+
+            auth.links.open(AuthLink.Malformed(AuthLink.Malformed.Flow.VerifyEmail))
+
+            assertEquals(0, navigator.popToRootCount)
+            assertTrue(notices.isEmpty())
+            assertFalse(viewModel.state.value.showsLinkNotice)
         }
 
         @Test
@@ -447,7 +522,7 @@ class LogInViewModelTests {
         @Test
         fun givenTheLinkNotice_whenSubmitting_thenTheNoticeGoes() = runTest {
             viewModel
-            auth.unmatched.tryEmit(Unit)
+            auth.links.open(AuthLink.VerifyEmail("654321"))
             viewModel.fill("ada@example.com", "secret123")
 
             viewModel.submit()

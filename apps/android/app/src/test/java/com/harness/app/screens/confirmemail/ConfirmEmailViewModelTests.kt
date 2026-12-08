@@ -278,7 +278,7 @@ class ConfirmEmailViewModelTests {
         @Test
         fun givenAnEmailChangeLink_whenItArrives_thenSetsItsCodeWithoutConfirming() {
             viewModel
-            repository.incoming.tryEmit(AppLink.ConfirmEmail("654321"))
+            repository.links.keep(AppLink.ConfirmEmail("654321"))
 
             assertEquals("654321", viewModel.state.value.code)
             assertTrue(repository.calls.none { it is UserRepositoryMock.Call.ConfirmEmailChange })
@@ -288,7 +288,7 @@ class ConfirmEmailViewModelTests {
         fun givenTypedText_whenALinkArrives_thenTheCodeReplacesIt() {
             viewModel.onCodeChange("12")
 
-            repository.incoming.tryEmit(AppLink.ConfirmEmail("654321"))
+            repository.links.keep(AppLink.ConfirmEmail("654321"))
 
             assertEquals("654321", viewModel.state.value.code)
         }

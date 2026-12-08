@@ -25,6 +25,24 @@ class LinkTests {
     }
 
     @Test
+    fun givenACodeLinkPathWithABadCode_whenLookingForAMalformedLink_thenNamesItsFlow() {
+        assertEquals(Link.Auth(AuthLink.Malformed(AuthLink.Malformed.Flow.VerifyEmail)), Link.malformed("$base/code-link/verify#4829"))
+        assertEquals(Link.Auth(AuthLink.Malformed(AuthLink.Malformed.Flow.ResetPassword)), Link.malformed("$base/code-link/reset"))
+        assertEquals(Link.App(AppLink.Malformed), Link.malformed("$base/code-link/email-change#12 34 56"))
+    }
+
+    @Test
+    fun givenAnUnknownCodeLinkPath_whenLookingForAMalformedLink_thenHasNoFlow() {
+        assertEquals(Link.Auth(AuthLink.Malformed(null)), Link.malformed("$base/code-link/other#123456"))
+    }
+
+    @Test
+    fun givenAnotherUrl_whenLookingForAMalformedLink_thenIsNull() {
+        assertNull(Link.malformed("$base/other/verify#123"))
+        assertNull(Link.malformed(null))
+    }
+
+    @Test
     fun givenAnotherPath_whenParsing_thenIsNull() {
         assertNull(Link.parse("$base/code-link/other#123456"))
         assertNull(Link.parse("$base/other/verify#123456"))

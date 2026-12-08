@@ -68,12 +68,14 @@ class MainActivity : ComponentActivity() {
         open(intent)
     }
 
-    /** Parses the link and hands it to the repository of its flow, which holds the pending flow it must match (D26, D28). */
+    /** Parses the link and hands it to the inbox of its flow, which keeps it until a root screen reads it (D26, D28). */
     private fun open(intent: Intent) {
         val dependencies = (application as HarnessApplication).dependencies
-        when (val link = Link.parse(intent.data?.toString())) {
-            is Link.Auth -> dependencies.makeAuthRepository().open(link.link)
-            is Link.App -> dependencies.makeUserRepository().open(link.link)
+        val url = intent.data?.toString()
+        // A `/code-link/` URL with a bad code is handed as malformed, so a code screen of its flow stays and any other shows the notice (AC7).
+        when (val link = Link.parse(url) ?: Link.malformed(url)) {
+            is Link.Auth -> dependencies.makeAuthRepository().links.open(link.link)
+            is Link.App -> dependencies.makeUserRepository().links.open(link.link)
             null -> Unit
         }
     }
