@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
+import { installFakeBroadcastChannel, sendLink } from "../support/fake-broadcast-channel"
 import { navigate } from "../../src/services/router"
 
 type Handler = (request: Request) => Response | Promise<Response>
@@ -324,5 +325,50 @@ describe("ResetPasswordPage resend countdown", () => {
     expect(status()).toBe(started)
     await advance(42_000)
     expect(status()).not.toBe(started)
+  })
+})
+
+describe("ResetPasswordPage with a code link from another tab", () => {
+  beforeEach(() => {
+    installFakeBroadcastChannel()
+  })
+
+  test("replaces the typed code, keeps the password, acks, and sends nothing", async () => {
+    const fetch = stubApi()
+    await reachChoosePassword()
+    typeCode("111")
+    typePassword("correct horse")
+
+    const replies = sendLink({ kind: "auth", link: { kind: "resetPassword", code: "482971" } })
+    await waitFor(() => expect(codeInput()).toHaveValue("482971"))
+    await flush()
+
+    expect(passwordInput()).toHaveValue("correct horse")
+    expect(replies).toEqual([{ type: "ack" }])
+    expect(callsTo(fetch, confirmPath)).toHaveLength(0)
+  })
+
+  test("shows the same error for a wrong prefilled code as for a typed one", async () => {
+    stubApi({ [confirmPath]: () => Response.json({ code: "incorrect_code" }, { status: 400 }) })
+    await reachChoosePassword()
+    typePassword("correct horse")
+    sendLink({ kind: "auth", link: { kind: "resetPassword", code: "482971" } })
+    await waitFor(() => expect(codeInput()).toHaveValue("482971"))
+
+    fireEvent.click(resetButton())
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect code")
+  })
+
+  test("ignores a link of another flow: no change, no ack", async () => {
+    stubApi()
+    await reachChoosePassword()
+    typeCode("111")
+
+    const replies = sendLink({ kind: "auth", link: { kind: "verifyEmail", code: "482971" } })
+    await flush()
+
+    expect(codeInput()).toHaveValue("111")
+    expect(replies).toEqual([])
   })
 })

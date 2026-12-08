@@ -125,3 +125,15 @@ describe("resolveRoute for the profile page", () => {
     expect(resolveRoute("/account/profile", false, false, false)).toBe("/login")
   })
 })
+
+describe("resolveRoute with a code link", () => {
+  test.each(["/code-link/verify", "/code-link/reset", "/code-link/email-change"] as const)("always allows %s, signed in or out", (path) => {
+    expect(resolveRoute(path, false, false, false)).toBe(path)
+    expect(resolveRoute(path, true, false, false)).toBe(path)
+  })
+
+  test("sends an unknown code-link flow to the usual fallback", () => {
+    expect(resolveRoute("/code-link/other", false, false, false)).toBe("/login")
+    expect(resolveRoute("/code-link/other", true, false, false)).toBe("/")
+  })
+})

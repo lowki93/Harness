@@ -15,6 +15,9 @@ export type Route =
   | "/account/profile"
   | "/account/security"
   | "/account/email/verify"
+  | "/code-link/verify"
+  | "/code-link/reset"
+  | "/code-link/email-change"
 
 // Hand-rolled pathname routing (D19). Signed in: "/", "/account/password", "/account/email", "/account/delete", "/account/devices", "/account/profile" and "/account/security", plus
 // "/account/email/verify" while an email change is pending in memory (D18, D26); signed out: "/login" and
@@ -27,6 +30,8 @@ export const resolveRoute = (
   changingEmail: boolean,
   resetting = false,
 ): Route => {
+  // The email link is always allowed: its page relays the code or shows the fallback (D23).
+  if (pathname === "/code-link/verify" || pathname === "/code-link/reset" || pathname === "/code-link/email-change") return pathname
   if (signedIn) {
     if (pathname === "/account/password" || pathname === "/account/email" || pathname === "/account/delete" || pathname === "/account/devices" || pathname === "/account/profile" || pathname === "/account/security") return pathname
     return pathname === "/account/email/verify" && changingEmail ? "/account/email/verify" : "/"

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { type AppLink, type AuthLink, codeLinkChannelName, type CodeLinkMessage, readLink } from "./link"
 import { sessionExpiredMessage } from "./messages"
 import { openProfileEvents } from "./profile-events"
 import { HttpError } from "./requests/errors"
@@ -47,6 +48,11 @@ interface Session {
   readonly clearVerification: () => void
   // Shown on Log in after the session was dropped by the server.
   readonly notice: string | undefined
+  // A code relayed from the email link by another tab, for the matching code page to apply (D8, D16, D23).
+  readonly incomingCode: AuthLink | AppLink | undefined
+  readonly clearIncomingCode: () => void
+  // Shows a notice where the current flow lands: on Log in when signed out, on the signed-in page when signed in.
+  readonly showNotice: (message: string) => void
   readonly signIn: (email: string) => void
   readonly signOut: (notice?: string) => void
 }
@@ -68,6 +74,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const [pendingReset, setPendingReset] = useState<PendingReset>()
   const [resetEmail, setResetEmail] = useState("")
   const [status, setStatus] = useState<string>()
+  const [incomingCode, setIncomingCode] = useState<AuthLink | AppLink>()
   const queryClient = useQueryClient()
   const [checkAtLaunch, setCheckAtLaunch] = useState(() => email !== undefined)
 
@@ -141,6 +148,42 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     setResetEmail("")
   }, [])
 
+  const clearIncomingCode = useCallback(() => setIncomingCode(undefined), [])
+  const signedInNow = email !== undefined
+  const showNotice = useCallback(
+    (message: string) => {
+      if (signedInNow) setStatus(message)
+      else setNotice(message)
+    },
+    [signedInNow],
+  )
+
+  // A link opened in another tab arrives here. Only a tab holding a pending flow of the same kind applies it and
+  // acknowledges; any other tab stays silent so the sender can fall back (D7, D11, D16). The token never travels.
+  const verifying = pending !== undefined
+  const resetting = pendingReset !== undefined
+  const changingEmail = pendingEmailChange !== undefined
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return
+    const channel = new BroadcastChannel(codeLinkChannelName)
+    const matches = (code: AuthLink | AppLink) =>
+      (code.kind === "verifyEmail" && verifying) || (code.kind === "resetPassword" && resetting) || (code.kind === "confirmEmail" && changingEmail)
+    const onMessage = (event: MessageEvent) => {
+      const data: unknown = event.data
+      if (typeof data !== "object" || data === null || (data as { type?: unknown }).type !== "link") return
+      const link = readLink((data as { link?: unknown }).link)
+      if (!link || !matches(link.link)) return
+      setIncomingCode(link.link)
+      const ack: CodeLinkMessage = { type: "ack" }
+      channel.postMessage(ack)
+    }
+    channel.addEventListener("message", onMessage)
+    return () => {
+      channel.removeEventListener("message", onMessage)
+      channel.close()
+    }
+  }, [verifying, resetting, changingEmail])
+
   const check = useQuery({
     queryKey: ["session"],
     queryFn: fetchCurrentUser,
@@ -190,6 +233,9 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       startVerification,
       clearVerification,
       notice,
+      incomingCode,
+      clearIncomingCode,
+      showNotice,
       signIn,
       signOut,
     }),
@@ -212,6 +258,9 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       startVerification,
       clearVerification,
       notice,
+      incomingCode,
+      clearIncomingCode,
+      showNotice,
       signIn,
       signOut,
     ],

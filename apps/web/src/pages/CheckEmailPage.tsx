@@ -19,7 +19,7 @@ const isUnauthenticated = (error: unknown) => error instanceof HttpError && erro
 const isCodeError = (error: unknown) => error instanceof HttpError && (error.code === "incorrect_code" || error.code === "code_expired")
 
 export const CheckEmailPage = () => {
-  const { pending, signIn, clearVerification } = useSession()
+  const { pending, signIn, clearVerification, incomingCode, clearIncomingCode } = useSession()
   const [code, setCode] = useState("")
   const [endsAt, setEndsAt] = useState(() => Date.now() + cooldownSeconds * 1000)
   const [remaining, setRemaining] = useState(cooldownSeconds)
@@ -50,6 +50,14 @@ export const CheckEmailPage = () => {
     }, 1000)
     return () => clearInterval(timer)
   }, [endsAt])
+
+  // A code from the email link replaces the field; the user still taps Verify (D8, D10).
+  useEffect(() => {
+    if (incomingCode?.kind !== "verifyEmail") return
+    verification.reset()
+    setCode(incomingCode.code)
+    clearIncomingCode()
+  }, [incomingCode, clearIncomingCode, verification.reset])
 
   if (!pending) return null
   const { email, verificationToken } = pending
