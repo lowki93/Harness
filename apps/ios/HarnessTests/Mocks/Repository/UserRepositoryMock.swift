@@ -208,6 +208,11 @@ extension UserRepositoryMock {
         profilesContinuation.yield(profile)
     }
 
+    /// Ends the published store stream, so a subscriber's loop returns once it has applied every value.
+    func finishProfiles() {
+        profilesContinuation.finish()
+    }
+
     func followProfileEvents() async throws(AuthError) {
         calls.append(.followProfileEvents)
         followStartedContinuation.yield()
