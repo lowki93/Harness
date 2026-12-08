@@ -90,7 +90,7 @@ internal interface UserRepository {
     /** Sends a code to [newEmail] and keeps it pending. */
     suspend fun requestEmailChange(newEmail: Email, currentPassword: String)
 
-    /** Saves the session with the same token and the new email, so the session state shows it everywhere (D14, D27). */
+    /** Updates the stored email, keeping the token and the session identity, so the session state shows it everywhere (D14, D27). */
     suspend fun confirmEmailChange(code: VerificationCode)
 
     /** Sends a new code to the pending email; the pending change is kept. */
@@ -227,16 +227,10 @@ internal class DefaultUserRepository(
     override suspend fun confirmEmailChange(code: VerificationCode) {
         val startedAt = storage.generation()
         val user = guarded(startedAt) { networkService.confirmEmailChange(code) }
-        val stored = try {
-            storage.load()
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            throw AuthError.Unexpected
-        } ?: throw AuthError.SignedOut
         // Dropped when the session changed meanwhile (D16): a stale answer never touches another session.
+        // The generation is untouched, so a profile stream opened before keeps writing (D30).
         val saved = try {
-            storage.save(Session(token = stored.token, email = user.email), ifGenerationIs = startedAt)
+            storage.updateEmail(user.email, ifGenerationIs = startedAt)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

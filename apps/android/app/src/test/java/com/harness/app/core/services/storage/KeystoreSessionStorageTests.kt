@@ -43,6 +43,53 @@ private val profile = Profile("ada@example.com", "ada", "Ada Lovelace", null)
 @RunWith(Enclosed::class)
 class KeystoreSessionStorageTests {
 
+    class UpdateEmail {
+        private val subject = Subject(storedSession)
+        private val storage = subject.storage
+
+        @Test
+        fun givenASession_whenUpdatingTheEmail_thenKeepsTheTokenAndTheGeneration() = runTest {
+            val generation = storage.generation()
+
+            val updated = storage.updateEmail("new@example.com", ifGenerationIs = generation)
+
+            assertTrue(updated)
+            assertEquals(generation, storage.generation())
+            assertEquals(Session("tok_abc123", "new@example.com"), storage.load())
+            assertEquals("new@example.com", subject.store.string(EMAIL_KEY))
+        }
+
+        @Test
+        fun givenASession_whenUpdatingTheEmail_thenPublishesTheNewUser() = runTest {
+            val states = storage.states()
+
+            storage.updateEmail("new@example.com", ifGenerationIs = storage.generation())
+
+            assertEquals(SessionState.SignedIn(User("new@example.com")), states.value)
+        }
+
+        @Test
+        fun givenAnEmailUpdate_whenSavingAProfileWithThePreviousGeneration_thenItIsAccepted() = runTest {
+            val generation = storage.generation()
+            storage.updateEmail("new@example.com", ifGenerationIs = generation)
+
+            assertTrue(storage.saveProfile(profile, generation))
+            assertEquals(profile, storage.profileStates().value)
+        }
+
+        @Test
+        fun givenASessionReplacedMeanwhile_whenUpdatingTheEmail_thenNothingChanges() = runTest {
+            val generation = storage.generation()
+            storage.clear()
+            storage.save(Session("tok_newer", "bob@example.com"))
+
+            val updated = storage.updateEmail("new@example.com", ifGenerationIs = generation)
+
+            assertFalse(updated)
+            assertEquals(Session("tok_newer", "bob@example.com"), storage.load())
+        }
+    }
+
     class ProfileStore {
         private val subject = Subject()
         private val storage = subject.storage

@@ -44,6 +44,14 @@ internal class SessionStorageMock(initial: Session? = null) : SessionStorage {
         return true
     }
 
+    override suspend fun updateEmail(email: String, ifGenerationIs: Int): Boolean {
+        if (currentGeneration != ifGenerationIs) return false
+        val current = session ?: return false
+        session = current.copy(email = email)
+        state.value = SessionState.SignedIn(User(email))
+        return true
+    }
+
     override suspend fun clear() {
         // Like the real storage (a mutex and a dispatcher switch), a cancelled caller never gets here.
         currentCoroutineContext().ensureActive()
