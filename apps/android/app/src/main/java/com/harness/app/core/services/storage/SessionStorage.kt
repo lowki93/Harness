@@ -27,12 +27,19 @@ internal interface SessionStorage {
     /** Saves only when no save or clear happened since [ifGenerationIs] was read; returns whether it saved. */
     suspend fun save(session: Session, ifGenerationIs: Int): Boolean
 
+    /**
+     * Replaces the stored email and publishes the signed-in user, keeping the token and the generation: the session
+     * is the same one, so a stream opened with it stays valid. Does nothing and returns `false` when a save or clear
+     * happened since [ifGenerationIs] was read, or when no session is stored.
+     */
+    suspend fun updateEmail(email: String, ifGenerationIs: Int): Boolean
+
     suspend fun clear()
 
     /** Clears only when no save or clear happened since [ifGenerationIs] was read; returns whether it cleared. */
     suspend fun clear(ifGenerationIs: Int): Boolean
 
-    /** Bumped on every save and clear, so a caller can tell its session was replaced or removed meanwhile (D16, D57). */
+    /** Bumped on every save and clear (not on [updateEmail]), so a caller can tell its session was replaced or removed meanwhile (D16, D57). */
     suspend fun generation(): Int
 
     /**
@@ -82,6 +89,15 @@ internal class KeystoreSessionStorage(
         if (currentGeneration != ifGenerationIs) return@withLock false
         saveLocked(session)
         true
+    }
+
+    override suspend fun updateEmail(email: String, ifGenerationIs: Int): Boolean = mutex.withLock {
+        if (currentGeneration != ifGenerationIs || isClearPending) return@withLock false
+        withContext(dispatcher) {
+            if (store.string(TOKEN_KEY) == null) return@withContext false
+            store.write(mapOf(EMAIL_KEY to email))
+            true
+        }.also { written -> if (written) state.value = SessionState.SignedIn(User(email)) }
     }
 
     override suspend fun clear() = mutex.withLock { clearLocked() }

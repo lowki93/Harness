@@ -848,6 +848,32 @@ class UserRepositoryTests {
         }
 
         @Test
+        fun givenAnOpenStream_whenConfirmingAnEmailChange_thenTheNextStreamEventReachesProfileStates() = runTest(UnconfinedTestDispatcher()) {
+            val ada = Profile("ada@example.com", "ada", "Ada Lovelace", null)
+            val renamed = ada.copy(email = "new@example.com", username = "countess")
+            val first = CompletableDeferred<Unit>()
+            val second = CompletableDeferred<Unit>()
+            val network = UserNetworkServiceMock().apply {
+                eventsFlow = flow {
+                    emit(ada)
+                    first.await()
+                    emit(renamed)
+                    second.await()
+                }
+            }
+            val repository = makeRepository(network, storage)
+            val following = launch { repository.followProfileEvents() }
+            repository.requestEmailChange(newEmail, "old-secret1")
+
+            repository.confirmEmailChange(code)
+            first.complete(Unit)
+
+            assertEquals(renamed, repository.profileStates().value)
+            second.complete(Unit)
+            following.join()
+        }
+
+        @Test
         fun givenARightCode_whenConfirming_thenSessionStatesEmitTheNewEmail() = runTest {
             val states = repository.sessionStates()
             repository.requestEmailChange(newEmail, "old-secret1")
