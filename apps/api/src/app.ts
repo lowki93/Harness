@@ -37,6 +37,8 @@ export interface AppDependencies {
   readonly passwordResetRepository: PasswordResetRepository
   readonly mailer: Mailer
   readonly now: () => Date
+  // Public web origin the code emails link to (D29).
+  readonly appBaseUrl: string
   readonly cookieSecure: boolean
   readonly clientAddress: ClientAddress
   // Off unless the caller opens or guards the docs.
@@ -64,6 +66,7 @@ export const createApp = ({
   passwordResetRepository,
   mailer,
   now,
+  appBaseUrl,
   cookieSecure,
   clientAddress,
   docsAccess = { mode: "off" },
@@ -108,6 +111,7 @@ export const createApp = ({
     passwordResetRepository,
     mailer,
     now,
+    appBaseUrl,
     cookieSecure,
     clientAddress,
     profileEvents,

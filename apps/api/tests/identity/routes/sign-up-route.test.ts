@@ -12,7 +12,7 @@ const buildApp = (cookieSecure = true) => {
   const recording = createRecordingMailer()
   const { mailer, sent } = recording
   const repositories = createInMemoryRepositories()
-  const app = createApp({ checkDatabase: async () => {}, ...repositories, mailer, now: () => now, cookieSecure, clientAddress: () => "unknown" })
+  const app = createApp({ checkDatabase: async () => {}, ...repositories, mailer, now: () => now, appBaseUrl: "https://harness.example.com", cookieSecure, clientAddress: () => "unknown" })
   return Object.assign(app, { sent, repositories, recording })
 }
 
@@ -70,7 +70,7 @@ describe("POST /v1/auth/sign-up", () => {
     expect(message?.template).toBe("signup-code")
     const code = codeFrom(message)
     expect(code).toMatch(/^\d{6}$/)
-    expect(message?.variables).toEqual({ code, expiresInMinutes: "15" })
+    expect(message?.variables).toEqual({ code, expiresInMinutes: "15", link: `https://harness.example.com/code-link/verify#${code}` })
   })
 
   test("returns 409 email_taken for a verified email in any case", async () => {
@@ -161,6 +161,7 @@ describe("POST /v1/auth/sign-up throttling", () => {
       ...createInMemoryRepositories(),
       mailer: createRecordingMailer().mailer,
       now: () => new Date(current),
+      appBaseUrl: "https://harness.example.com",
       cookieSecure: true,
       clientAddress: bunClientAddress,
     })

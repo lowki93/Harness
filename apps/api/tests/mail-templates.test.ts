@@ -9,6 +9,25 @@ const variablesIn = (content: string) =>
 
 const unique = (values: readonly string[]) => [...new Set(values)].sort()
 
+const codeTemplates = ["signup-code", "password-reset-code", "email-change-code"] as const
+
+describe("code emails show the link", () => {
+  for (const template of codeTemplates) {
+    test(`${template}: the code stays, an Open Harness button in brand green follows it, and the text holds the raw link`, async () => {
+      const html = await read(template, "body.html")
+      const text = await read(template, "body.txt")
+      const code = html.indexOf("{{var:code}}")
+      const button = html.indexOf('href="{{var:link}}"')
+      expect(code).toBeGreaterThan(-1)
+      expect(button).toBeGreaterThan(code)
+      expect(html).toMatch(/<a [^>]*href="\{\{var:link\}\}"[^>]*background-color:#0f6e56[^>]*>Open Harness<\/a>/)
+      expect(html.indexOf("Or type the code in Harness.")).toBeGreaterThan(button)
+      expect(text).toContain("{{var:code}}")
+      expect(text).toContain("{{var:link}}")
+    })
+  }
+})
+
 describe("Mailjet templates", () => {
   for (const [template, variables] of Object.entries(MailTemplateVariables)) {
     describe(template, () => {

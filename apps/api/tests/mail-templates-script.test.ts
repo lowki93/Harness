@@ -169,7 +169,7 @@ describe("mail-templates check", () => {
       To: [{ Email: "noreply@example.com" }],
       TemplateID: 1,
       TemplateLanguage: true,
-      Variables: { code: "123456", expiresInMinutes: "15" },
+      Variables: { code: "123456", expiresInMinutes: "15", link: "https://harness.example.com/code-link/verify#123456" },
     })
     expect(messages[3]?.["Variables"]).toEqual({ changedAt: "2026-01-01 00:00 UTC" })
     expect(messages[5]?.["Variables"]).toEqual({ deletedAt: "2026-01-01 00:00 UTC" })

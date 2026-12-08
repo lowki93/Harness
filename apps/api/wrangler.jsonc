@@ -24,7 +24,9 @@
       "name": "harness-staging",
       "routes": [{ "pattern": "harness-staging.kevinbudain.fr", "custom_domain": true }],
       "vars": {
-        "NODE_ENV": "staging"
+        "NODE_ENV": "staging",
+        // Public web origin of the code links in the emails (this Worker serves the web build).
+        "APP_BASE_URL": "https://harness-staging.kevinbudain.fr"
       },
       // Environments do not inherit bindings or migrations either.
       "durable_objects": { "bindings": [{ "name": "PROFILE_HUB", "class_name": "ProfileHubObject" }] },

@@ -27,6 +27,7 @@ const setup = () => {
     avatarStorage: createInMemoryAvatarStorage().storage,
     mailer: { send: (message) => active.send(message) },
     now: () => current,
+    appBaseUrl: "https://harness.example.com",
     cookieSecure: true,
     clientAddress: () => "unknown",
   })
@@ -96,7 +97,11 @@ describe("POST /v1/users/me/email", () => {
     expect(sent).toHaveLength(1)
     expect(sent[0]?.to).toBe(newEmail)
     expect(sent[0]?.template).toBe("email-change-code")
-    expect(sent[0]?.variables).toEqual({ code: latestCode(context), expiresInMinutes: "15" })
+    expect(sent[0]?.variables).toEqual({
+      code: latestCode(context),
+      expiresInMinutes: "15",
+      link: `https://harness.example.com/code-link/email-change#${latestCode(context)}`,
+    })
     expect(CurrentUserResponse.parse(await (await me(context, token)).json()).email).toBe(email)
     expect((await logIn(context, email)).status).toBe(200)
     expect((await logIn(context, newEmail)).status).toBe(401)
