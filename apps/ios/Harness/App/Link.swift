@@ -7,29 +7,23 @@ enum Link: Sendable, Equatable {
     case app(AppLink)
 }
 
-/// `/code-link/<verify|reset|email-change>#<6 digits>`: the code sits in the fragment, so it never reaches the server (D13, D19).
+/// `/code-link/<flow>#<6 digits>`: the code sits in the fragment, so it never reaches the server (D13, D19).
 /// Anything else, a code that is not exactly six digits included, does not match.
+/// Computed: Swift 6 rejects a global `let` of this non-Sendable parser.
 var linkRouter: some Parser<URLRequestData, Link> {
     OneOf {
         Route(Link.auth) {
-            OneOf {
-                Route(AuthLink.verifyEmail) {
-                    Path { "code-link"; "verify" }
-                    Fragment().compactMap(VerificationCode.init)
-                }
-                Route(AuthLink.resetPassword) {
-                    Path { "code-link"; "reset" }
-                    Fragment().compactMap(VerificationCode.init)
-                }
-            }
+            authLinkRouter
         }
         Route(Link.app) {
-            Route(AppLink.confirmEmail) {
-                Path { "code-link"; "email-change" }
-                Fragment().compactMap(VerificationCode.init)
-            }
+            appLinkRouter
         }
     }
+}
+
+/// The 6-digit code in a link's fragment.
+var codeFragment: some Parser<URLRequestData, VerificationCode> {
+    Fragment().compactMap(VerificationCode.init)
 }
 
 /// What the repositories hand to the screens that listen for links (D32).
