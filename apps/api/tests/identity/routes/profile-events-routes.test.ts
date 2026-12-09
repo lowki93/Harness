@@ -24,6 +24,7 @@ const setup = (wrapEvents: (events: ProfileEvents, repositories: Repositories) =
     ...repositories,
     mailer: recording.mailer,
     now: () => current,
+    appBaseUrl: "https://harness.example.com",
     cookieSecure: true,
     clientAddress: () => "unknown",
     avatarStorage: avatars.storage,

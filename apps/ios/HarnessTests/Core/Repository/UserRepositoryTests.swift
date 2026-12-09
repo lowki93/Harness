@@ -856,6 +856,79 @@ struct UserRepositoryTests {
             #expect(await storage.storedProfile == nil)
         }
     }
+
+    enum OpenLink {
+        private static let code = VerificationCode("482971")!
+        private static let other = VerificationCode("113355")!
+
+        private static func makeSUT() -> DefaultUserRepository {
+            DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: SessionStorageMock(session: UserRepositoryTests.stored), uploadService: AvatarUploadServiceMock())
+        }
+
+        @Test static func givenNoSubscriber_whenOpenLinkThenSubscribe_thenTheKeptLinkIsReplayed() async {
+            let sut = makeSUT()
+
+            await sut.open(.confirmEmail(code))
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            #expect(await links.next() == .link(.confirmEmail(code)))
+        }
+
+        @Test static func givenSubscriber_whenOpenLink_thenItReceivesItAndThePendingChangeStays() async throws {
+            let sut = makeSUT()
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            await sut.open(.confirmEmail(other))
+
+            #expect(await links.next() == .link(.confirmEmail(other)))
+            #expect(await sut.pendingEmailChange() == "new@example.com")
+        }
+
+        @Test static func givenNoSubscriber_whenOpenMalformedLinkThenSubscribe_thenItIsReplayed() async {
+            let sut = makeSUT()
+
+            await sut.openMalformedLink()
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            #expect(await links.next() == .malformed)
+        }
+
+        @Test static func givenKeptLink_whenRequestEmailChange_thenItIsNotReplayed() async throws {
+            let sut = makeSUT()
+            await sut.open(.confirmEmail(code))
+
+            try await sut.requestEmailChange(newEmail: .fixture("new@example.com"), currentPassword: "old-secret")
+
+            #expect(await isCleared(sut))
+        }
+
+        @Test static func givenKeptLink_whenCancelEmailChange_thenItIsNotReplayed() async {
+            let sut = makeSUT()
+            await sut.open(.confirmEmail(code))
+
+            await sut.cancelEmailChange()
+
+            #expect(await isCleared(sut))
+        }
+
+        private static func isCleared(_ sut: DefaultUserRepository) async -> Bool {
+            var links = await sut.incomingLinks().makeAsyncIterator()
+            await sut.reportUnusedLink()
+            return await links.next() == .unused
+        }
+
+        @Test static func givenKeptLink_whenDiscard_thenNothingIsReplayed() async {
+            let sut = makeSUT()
+            await sut.open(.confirmEmail(code))
+
+            await sut.discardLink()
+            var links = await sut.incomingLinks().makeAsyncIterator()
+            await sut.reportUnusedLink()
+
+            #expect(await links.next() == .unused)
+        }
+    }
 }
 
 private extension UserRepositoryTests {

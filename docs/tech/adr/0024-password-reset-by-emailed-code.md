@@ -10,7 +10,7 @@ A User who forgot their password has no way back: reset was left out of scope by
 ## Decision
 
 - **Problem and scope (D1, D2, D4).** A User, verified or not, who forgot their password sets a new one by proving control of their email, then is signed in. Ships on API, web, iOS and Android together, for the smallest flow: Log in, Forgot password?, enter email, enter code and new password, signed in.
-- **Code, not link (D3).** An emailed 6-digit code typed by the User, as in ADR-0022. No link.
+- **Code, not link (D3).** An emailed 6-digit code typed by the User, as in ADR-0022. The email also carries a link that prefills the code (amended 2026-12-08, [ADR-0031](0031-code-emails-carry-a-link-that-prefills-the-code.md)); the code is still typed and submitted by the User.
 - **No account disclosure (D6).** A request always leads to the same next screen ("If an account exists for {email}, we sent a code"). A code is sent only when the User exists; an unknown email sends nothing.
 - **Entry point (D9).** A "Forgot password?" link on Log in, right below the Password field, with a target of at least 44pt, 48dp or 44px. The email typed on Log in prefills the next screen.
 - **Screen "Reset your password" (D10).** One Email field (log-in rules: trimmed, case-insensitive, valid format), "Send code" disabled until valid ([ADR-0020](0020-auth-form-validation-timing-and-button-gating.md)), "Back to log in". Sending always moves on (D6).
@@ -35,7 +35,7 @@ Typed codes reuse the ADR-0022 code, mailer and screens, and avoid deep or unive
 
 ## Alternatives Considered
 
-- Emailed link: needs deep links on mobile and a new token model; rejected (D3).
+- Emailed link that resets by itself: needs deep links on mobile and a new token model; rejected (D3).
 - Reusing `email_verifications` with a purpose column: changes its primary key and its verify logic; rejected (D15).
 - A resend endpoint: answering a fake token differently would disclose it; rejected (D16).
 - Telling the User when no account exists: discloses accounts through an unauthenticated channel; rejected (D6).
@@ -59,3 +59,4 @@ Typed codes reuse the ADR-0022 code, mailer and screens, and avoid deep or unive
 | 2026-12-04 | Technical design added (D15-D22) |
 | 2026-12-04 | Throttles per source IP and per User added (D23, supersedes D19) after review access-control-1; session creation made conditional on the checked password hash (access-control-3) |
 | 2026-12-05 | Email now goes through the Mailjet Send API ([ADR-0026](0026-email-sending-via-mailjet-send-api-and-templates.md)); the SMTP failures mention no longer holds: dev logs the email, failures are `mail_send_failed` |
+| 2026-12-08 | D3 partly reversed: the code email carries a link that prefills the code (never resets by itself); magic links stay out of scope ([ADR-0031](0031-code-emails-carry-a-link-that-prefills-the-code.md)) |

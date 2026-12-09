@@ -38,9 +38,9 @@ Every email Harness sends is a Mailjet template ([ADR-0026](../tech/adr/0026-ema
 
 | Email | Sent to | Variables |
 |---|---|---|
-| Sign-up code | the address being verified | code, validity in minutes |
-| Password reset code | the account's address | code, validity in minutes |
-| Email-change code | the new address | code, validity in minutes |
+| Sign-up code | the address being verified | code, validity in minutes, code link |
+| Password reset code | the account's address | code, validity in minutes, code link |
+| Email-change code | the new address | code, validity in minutes, code link |
 | Password changed (notice) | the address in use | moment in UTC |
 | Email changed (notice) | the old address | moment in UTC (never the new address) |
 | Account deleted (notice) | the deleted address | moment in UTC |
@@ -51,10 +51,23 @@ Every email Harness sends is a Mailjet template ([ADR-0026](../tech/adr/0026-ema
 - In development (only when `NODE_ENV=development`) nothing is sent: the template and its variables, code included, are written to the API console. Any other or unset `NODE_ENV` sends through Mailjet and the API refuses to start if a Mailjet setting is missing or invalid.
 - Before a first deployment the owner can run an opt-in check that sends the six templates to Mailjet in sandbox mode (nothing is delivered) and reports each result. It never runs in CI.
 
+## Code link in emails
+
+The three code emails (sign-up code, password reset code, email-change code) carry an **Open Harness** button under the boxed code, in brand green, followed by the line "Or type the code in Harness." The code stays visible and can always be typed by hand. The text part of each email holds the raw link. Copy is English only. Technical details (link shape, hosting, configuration) are not decided yet.
+
+- **Opens the pending flow**: on the iOS app, the Android app or the web app, where the flow is pending, the link opens that flow's code screen (Check your email for sign-up, log-in of an unverified user and email change, Choose a new password for a reset) with the code filled in.
+- **No auto-submit**: Verify (or Reset password) is never pressed by the link; the person submits it. The link carries no credential other than the code already in the email: no verification token, reset token or session.
+- **Replaces typed text**: the code in the link replaces whatever the field holds. A code that is not exactly 6 digits is ignored: the screen opens empty if the flow is pending, else the notice below shows.
+- **Same code rules**: the link adds no expiry or attempt rule. A wrong, expired, burnt or already used code shows the same message as a typed code when the person submits.
+- **Same device only**: the link works where the flow is pending, in the same app or browser, without a relaunch in between. Otherwise (other device, relaunched app or browser, signed out for an email change, app not installed so the link opens on the web) the client lands where it goes today without a pending flow (Log in or the signed-in screen) with a notice: open this link on the device where you asked for the code, or type the code there. Exact notice wording is set at implementation. Cross-device use is out of scope for now.
+- **Another flow pending**: a link for a different kind of flow leaves the pending flow untouched and shows the notice.
+- **Web relay**: mail clients open the link in a new tab, which has no pending flow. If another Harness tab has a pending flow of the same kind, the new tab hands it the code, which fills it in, and the new tab says the code was sent to the other Harness tab and to switch back to it. The verification token stays in the pending tab's memory. If no such tab answers, the new tab shows the notice.
+- **Environments**: staging and local development only. In staging, tapping the link on a phone with the release app installed opens the app, else the staging web app. In development nothing is sent: the link is written to the API console next to the code. Production is out of scope until a production domain exists.
+
 ## Email verification
 
 - A person must prove they own their email before using the app. Sign up creates an unverified user, opens no session and emails a 6-digit code ([ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md)). An unverified user never holds a session.
-- The email is the sign-up code email (see Emails): it contains the code, says it is valid for 15 minutes and to ignore it if you did not sign up, and has no link.
+- The email is the sign-up code email (see Emails): it contains the code, says it is valid for 15 minutes and to ignore it if you did not sign up, and has an Open Harness button (see Code link in emails).
 - A code is valid for 15 minutes. Only one code is active per user: sending a new one voids every earlier code. 5 wrong codes burn the code; a burnt or expired code answers "This code has expired, send a new one" until a new code is sent, even if the right code is typed.
 - A correct code verifies the user for good and signs them in at once, like a log in.
 - Log in of an unverified user with the right password opens no session: a new code is sent and the Check your email screen shows. A wrong password gives the usual "Incorrect email or password", reveals nothing about verification and sends no code.
@@ -66,7 +79,7 @@ Every email Harness sends is a Mailjet template ([ADR-0026](../tech/adr/0026-ema
 
 ## Password reset
 
-A signed-out user who forgot their password sets a new one by proving control of their email, and is then signed in ([ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md)). The reset uses a Verification code, typed, never a link.
+A signed-out user who forgot their password sets a new one by proving control of their email, and is then signed in ([ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md)). The reset uses a Verification code, typed or prefilled by the Code link, never reset by a link alone.
 
 - Entry: "Forgot password?" on Log in, then the email, then the code with a new password on one screen. Back to log in on both screens drops the pending reset and sends nothing.
 - No account disclosure: Send code always shows Choose a new password, and the screen only says a code was sent if an account exists. A code is emailed only when the user exists; an unknown email sends nothing and looks the same to the person.
@@ -75,6 +88,7 @@ A signed-out user who forgot their password sets a new one by proving control of
 - A reset verifies an unverified user (no second code), clears the log-in lockout for that email so the new password works at once, and voids any pending email change.
 - A wrong code shows "Incorrect code" and keeps the password; an expired or burnt code shows "This code has expired, send a new one"; the cap or a throttle shows "Too many attempts, try again later". An email failure is only logged and the person sees the normal flow.
 - A web refresh, killing the app or going back drops the pending reset and lands on Log in.
+- The password reset email has the Open Harness button (see Code link in emails): on the device where the reset was requested it opens Choose a new password with the code filled in; the new password is still typed and nothing is submitted.
 - Mockups: none yet; the screens follow the Check your email and Change password designs.
 
 ## Editing email and password
@@ -84,6 +98,7 @@ Both need a signed-in user and the current password ([ADR-0023](../tech/adr/0023
 - **Change password**: the new password follows the sign-up rules (8 to 128 characters, confirmation equal); a new password equal to the current one is allowed. On success every other session of the user ends and this device stays signed in; the other devices land on Log in with no message on their next request. The signed-in screen shows "Password changed" (announced to screen readers). A plain-text notice "Your Harness password was changed" goes to the user's email, with the time and an if-this-wasn't-you line.
 - **Change email**: the new email equal to the current one shows "This is already your email"; one held by a verified user shows "An account already exists with this email". Otherwise a 6-digit code is emailed to the new address and the Check your email screen shows, with the sign-up code rules (15 minutes, 5 attempts, 60 second resend, 5 sends per email per hour, a new code voids the previous one). The old email stays the login until the code is confirmed.
 - The right code replaces the email at once; the old email stops logging in, the new one works, every session stays valid, and the signed-in screen shows the new email with "Email changed" (announced to screen readers). A plain-text notice "Your Harness email was changed" goes to the old address.
+- The email sent to the new address has the Open Harness button (see Code link in emails): on the signed-in device that started the change it opens the confirm screen with the code filled in and nothing submitted.
 - Leaving the code screen, a web refresh, killing the app, an expired or burnt code, or starting another email change cancels the pending change; the old email keeps working. If another user verifies the target address before confirmation, confirming answers "An account already exists with this email" and nothing changes. If an unverified user holds it, that user is removed and the change wins.
 - Notices are fire-and-forget: a send failure never blocks a change and is only logged, without the recipient.
 - Network or server failures show the usual banner; an expired session returns to Log in with "Your session has expired, please log in again". Success signal: the new credentials log in and the old ones are rejected.

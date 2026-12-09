@@ -19,6 +19,7 @@ const setup = (options: { storage?: boolean } = {}) => {
     ...repositories,
     mailer: recording.mailer,
     now: () => current,
+    appBaseUrl: "https://harness.example.com",
     cookieSecure: true,
     clientAddress: () => "unknown",
     ...(options.storage === false ? {} : { avatarStorage: avatars.storage }),

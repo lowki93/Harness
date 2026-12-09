@@ -27,6 +27,7 @@ const setup = (wrapMailer: (inner: Mailer) => Mailer = (inner) => inner) => {
     ...repositories,
     mailer: wrapMailer(recording.mailer),
     now: () => current,
+    appBaseUrl: "https://harness.example.com",
     cookieSecure: true,
     clientAddress: bunClientAddress,
   })
@@ -81,7 +82,11 @@ describe("POST /v1/auth/password-reset", () => {
     expect(message?.to).toBe(email)
     expect(latestCode()).toMatch(/^\d{6}$/)
     expect(message?.template).toBe("password-reset-code")
-    expect(message?.variables).toEqual({ code: latestCode(), expiresInMinutes: "15" })
+    expect(message?.variables).toEqual({
+      code: latestCode(),
+      expiresInMinutes: "15",
+      link: `https://harness.example.com/code-link/reset#${latestCode()}`,
+    })
   })
 
   test("answers 202 with a token of the same shape and sends nothing for an unknown email", async () => {

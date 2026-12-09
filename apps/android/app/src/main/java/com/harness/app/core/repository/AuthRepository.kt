@@ -1,5 +1,6 @@
 package com.harness.app.core.repository
 
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.Email
@@ -28,6 +29,9 @@ internal interface AuthRepository {
 
     /** The email typed on Log in, to prefill Reset your password; empty when none was handed over (D9). */
     val resetEmailSuggestion: String
+
+    /** The code links of this flow, kept until a screen reads them: a root screen reads each arrival, a code screen reads its code (D30, D31). */
+    val links: LinkInbox<AuthLink>
 
     suspend fun signUp(email: Email, password: Password): AuthOutcome
     suspend fun logIn(email: Email, password: String): AuthOutcome
@@ -73,6 +77,8 @@ internal class DefaultAuthRepository(
     override var resetEmailSuggestion: String = ""
         private set
 
+    override val links = LinkInbox<AuthLink>()
+
     override suspend fun signUp(email: Email, password: Password): AuthOutcome = authenticate { networkService.signUp(email, password) }
 
     override suspend fun logIn(email: Email, password: String): AuthOutcome = authenticate { networkService.logIn(email, password) }
@@ -94,6 +100,7 @@ internal class DefaultAuthRepository(
 
     override suspend fun requestPasswordReset(email: Email) {
         pendingPasswordReset = networkService.requestPasswordReset(email)
+        links.consumeKept()
     }
 
     override suspend fun resetPassword(code: VerificationCode, newPassword: Password) {
@@ -103,6 +110,7 @@ internal class DefaultAuthRepository(
     }
 
     override fun dropPasswordReset() {
+        links.consumeKept()
         pendingPasswordReset = null
         resetEmailSuggestion = ""
     }
@@ -132,6 +140,7 @@ internal class DefaultAuthRepository(
                 AuthOutcome.SignedIn
             }
             is AuthNetworkResult.VerificationRequired -> {
+                links.consumeKept()
                 pendingVerification = result.verification
                 AuthOutcome.VerificationRequired(result.verification.email)
             }

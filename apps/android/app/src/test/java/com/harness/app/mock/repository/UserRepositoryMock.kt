@@ -1,5 +1,6 @@
 package com.harness.app.mock.repository
 
+import com.harness.app.app.main.AppLink
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
 import com.harness.app.core.model.Device
@@ -12,6 +13,7 @@ import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
+import com.harness.app.core.repository.LinkInbox
 import com.harness.app.core.repository.UserRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -55,6 +57,9 @@ internal class UserRepositoryMock(
     var followHandler: suspend () -> Unit = { awaitCancellation() }
     var followCount = 0
         private set
+
+    /** Drive the screens: a test opens a link, or keeps one for a code screen, on the real inbox. */
+    override val links = LinkInbox<AppLink>()
 
     sealed interface Call {
         data class ChangePassword(val currentPassword: String, val newPassword: String) : Call

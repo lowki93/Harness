@@ -53,6 +53,12 @@ struct ResetPasswordScreen: View {
                         .bannerBackground()
                 }
 
+                if viewModel.linkNotice {
+                    ErrorBanner(message: formatter.string(for: SignOutReason.codeLinkNotUsed))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .bannerBackground()
+                }
+
                 VStack(spacing: .md) {
                     Button(action: submit) {
                         HStack(spacing: .xs) {

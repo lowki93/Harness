@@ -25,6 +25,7 @@ const app = createApp({
   passwordResetRepository: { save: unused, consumeAttempt: unused, consume: unused },
   mailer: { send: unused },
   now: () => new Date(),
+  appBaseUrl: "http://localhost:5173",
   cookieSecure: true,
   clientAddress: () => "unused",
 })

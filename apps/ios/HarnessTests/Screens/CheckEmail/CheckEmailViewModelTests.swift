@@ -312,6 +312,93 @@ struct CheckEmailViewModelTests {
             #expect(sut.codeError == nil)
         }
     }
+
+    enum IncomingLink {
+        private static let code = VerificationCode("482971")!
+        private static let other = VerificationCode("113355")!
+
+        @MainActor @Test static func givenMatchedLink_whenItArrives_thenSetsTheCodeWithoutSubmitting() async {
+            let repository = AuthRepositoryMock()
+            let test = CheckEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+
+            await repository.emitLink(.verifyEmail(code))
+            await test.settle { sut.code == "482971" }
+
+            #expect(sut.code == "482971")
+            #expect(await repository.calls.filter { if case .verify = $0 { true } else { false } }.isEmpty)
+        }
+
+        @MainActor @Test static func givenTextInTheField_whenMatchedLinkArrives_thenReplacesIt() async {
+            let repository = AuthRepositoryMock()
+            let test = CheckEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+            sut.code = "12"
+
+            await repository.emitLink(.verifyEmail(code))
+            await test.settle { sut.code == "482971" }
+
+            #expect(sut.code == "482971")
+        }
+
+        @MainActor @Test static func givenLinkOfAnotherFlow_whenItArrives_thenKeepsTheCode() async {
+            let repository = AuthRepositoryMock()
+            let test = CheckEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+
+            await repository.emitLink(.verifyEmail(code))
+            await repository.emitLink(.resetPassword(other))
+            await repository.finishLinks()
+            await test.settle { false }
+
+            #expect(sut.code == "482971")
+        }
+
+        @MainActor @Test static func givenLinkKeptBeforeTheScreenLoads_whenLoad_thenShowsItsCodeAndConsumesIt() async {
+            let repository = AuthRepositoryMock()
+            let test = CheckEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await repository.emitLink(.verifyEmail(code))
+
+            await sut.load()
+            await test.settle { sut.code == "482971" }
+
+            #expect(sut.code == "482971")
+            #expect(await repository.calls.contains(.discardLink))
+        }
+
+        @MainActor @Test static func givenUnusedLinkReport_whenItArrives_thenShowsTheNoticeAndKeepsTheCode() async {
+            let repository = AuthRepositoryMock()
+            let test = CheckEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+            sut.code = "123456"
+
+            await repository.emit(.unused)
+            await test.settle { sut.linkNotice }
+
+            #expect(sut.linkNotice)
+            #expect(sut.code == "123456")
+        }
+
+        @MainActor @Test static func givenNotice_whenMatchedLinkArrives_thenClearsTheNotice() async {
+            let repository = AuthRepositoryMock()
+            let test = CheckEmailViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+            await repository.emit(.unused)
+            await test.settle { sut.linkNotice }
+
+            await repository.emitLink(.verifyEmail(code))
+            await test.settle { sut.code == "482971" }
+
+            #expect(sut.code == "482971")
+            #expect(!sut.linkNotice)
+        }
+    }
 }
 
 private extension CheckEmailViewModelTests {

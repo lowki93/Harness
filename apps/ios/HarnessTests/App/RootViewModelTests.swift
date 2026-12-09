@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import Harness
 
@@ -6,14 +7,14 @@ struct RootViewModelTests {
     let ada = User(email: "ada@example.com")
 
     @Test func givenNothingObserved_whenCreated_thenHasNoState() {
-        let sut = RootViewModel(repository: UserRepositoryMock())
+        let sut = RootViewModel(repository: UserRepositoryMock(), authRepository: AuthRepositoryMock())
 
         #expect(sut.state == nil)
     }
 
     @Test func givenSignedOut_whenObserve_thenStateIsSignedOutAndNothingIsRefreshed() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository)
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedOut])
 
@@ -23,7 +24,7 @@ struct RootViewModelTests {
 
     @Test func givenSignedOutThenSaved_whenObserve_thenStateFollowsToSignedIn() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository)
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedOut, .signedIn(ada)])
 
@@ -32,7 +33,7 @@ struct RootViewModelTests {
 
     @Test func givenSignedInThenCleared_whenObserve_thenStateFollowsToSignedOut() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository)
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedIn(ada), .signedOut])
 
@@ -41,7 +42,7 @@ struct RootViewModelTests {
 
     @Test func givenSignedIn_whenObserve_thenRefreshesTheSessionOnce() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository)
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
@@ -50,7 +51,7 @@ struct RootViewModelTests {
 
     @Test func givenSeveralStatesWhileSignedIn_whenObserve_thenRefreshesOnlyOnce() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository)
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedIn(ada), .signedIn(User(email: "bob@example.com"))])
 
@@ -59,7 +60,7 @@ struct RootViewModelTests {
 
     @Test func givenRestoredSessionLoggedOutAndInAgain_whenObserve_thenRefreshesOnlyAtLaunch() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository)
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedIn(ada), .signedOut, .signedIn(ada)])
 
@@ -69,7 +70,7 @@ struct RootViewModelTests {
     /// The API has just answered the log in or sign up (D16): no check follows it.
     @Test func givenSignedOutThenLoggedIn_whenObserve_thenNothingIsRefreshed() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository)
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedOut, .signedIn(ada)])
 
@@ -79,7 +80,7 @@ struct RootViewModelTests {
     @Test(arguments: [AuthError.transport, .unexpected, .tooManyAttempts])
     func givenTheServerCannotAnswer_whenObserve_thenStaysSignedIn(error: AuthError) async {
         let repository = UserRepositoryMock(refreshResult: .failure(error))
-        let sut = RootViewModel(repository: repository)
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
@@ -93,7 +94,7 @@ struct RootViewModelTests {
             finishesStates: true
         )
         let repository = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
-        let sut = RootViewModel(repository: repository)
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
 
         await sut.observe()
 
@@ -104,7 +105,7 @@ struct RootViewModelTests {
 
     @Test func givenSignedOut_whenFollowProfile_thenNeverConnects() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, clock: ClockMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock())
         await observe(sut, repository, emitting: [.signedOut])
 
         await sut.followProfile(isActive: true)
@@ -114,7 +115,7 @@ struct RootViewModelTests {
 
     @Test func givenNotObservedYet_whenFollowProfile_thenNeverConnects() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, clock: ClockMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock())
 
         await sut.followProfile(isActive: true)
 
@@ -123,7 +124,7 @@ struct RootViewModelTests {
 
     @Test func givenSignedInInBackground_whenFollowProfile_thenNeverConnects() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, clock: ClockMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock())
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         await sut.followProfile(isActive: false)
@@ -133,7 +134,7 @@ struct RootViewModelTests {
 
     @Test(.timeLimit(.minutes(1))) func givenSignedInActive_whenFollowProfileThenCancelled_thenConnectedOnceAndReturns() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, clock: ClockMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock())
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         let follow = Task { await sut.followProfile(isActive: true) }
@@ -149,7 +150,7 @@ struct RootViewModelTests {
         let failures = [Result<Void, AuthError>](repeating: .failure(.transport), count: 7)
         let repository = UserRepositoryMock(followResults: failures)
         let clock = ClockMock()
-        let sut = RootViewModel(repository: repository, clock: clock, jitter: { 0 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: clock, jitter: { 0 })
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         let follow = Task { await sut.followProfile(isActive: true) }
@@ -172,7 +173,7 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1))) func givenJitter_whenFollowProfileReconnects_thenDelayGrowsByUpToAQuarter() async {
         let repository = UserRepositoryMock(followResults: [.failure(.transport)])
         let clock = ClockMock()
-        let sut = RootViewModel(repository: repository, clock: clock, jitter: { 1 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: clock, jitter: { 1 })
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         let follow = Task { await sut.followProfile(isActive: true) }
@@ -193,7 +194,7 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1))) func givenStreamEndedByTheServer_whenFollowProfile_thenReconnectsAfterOneSecond() async {
         let repository = UserRepositoryMock(followResults: [.success(())])
         let clock = ClockMock()
-        let sut = RootViewModel(repository: repository, clock: clock, jitter: { 0 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: clock, jitter: { 0 })
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         let follow = Task { await sut.followProfile(isActive: true) }
@@ -212,7 +213,7 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1)), arguments: [AuthError.sessionExpired, .signedOut])
     func givenRejectedSession_whenFollowProfile_thenStopsWithoutReconnecting(error: AuthError) async {
         let repository = UserRepositoryMock(followResults: [.failure(error)])
-        let sut = RootViewModel(repository: repository, clock: ClockMock(), jitter: { 0 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock(), jitter: { 0 })
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         await sut.followProfile(isActive: true)
@@ -223,7 +224,7 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1))) func givenWaitingToReconnect_whenCancelled_thenReturnsAndNeverReconnects() async {
         let repository = UserRepositoryMock(followResults: [.failure(.transport)])
         let clock = ClockMock()
-        let sut = RootViewModel(repository: repository, clock: clock, jitter: { 0 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: clock, jitter: { 0 })
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         let follow = Task { await sut.followProfile(isActive: true) }
@@ -239,7 +240,7 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1))) func givenSessionEndedWhileWaiting_whenReconnectDue_thenStopsInsteadOfConnecting() async {
         let repository = UserRepositoryMock(followResults: [.failure(.transport)])
         let clock = ClockMock()
-        let sut = RootViewModel(repository: repository, clock: clock, jitter: { 0 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: clock, jitter: { 0 })
         await repository.emit(.signedIn(ada))
         let observing = Task { await sut.observe() }
         while sut.state != .signedIn(ada) { await Task.yield() }
@@ -253,6 +254,67 @@ struct RootViewModelTests {
         observing.cancel()
 
         #expect(await repository.followCallCount == 1)
+    }
+}
+
+extension RootViewModelTests {
+    private static let code = VerificationCode("482971")!
+
+    @Test func givenAuthLinkUrl_whenOpen_thenHandsItToTheAuthRepositoryOnly() async {
+        let users = UserRepositoryMock()
+        let auth = AuthRepositoryMock()
+        let sut = RootViewModel(repository: users, authRepository: auth)
+
+        await sut.open(url: URL(string: "https://harness-staging.kevinbudain.fr/code-link/verify#482971")!)
+
+        #expect(await auth.calls == [.open(.verifyEmail(Self.code))])
+        #expect(await users.calls.isEmpty)
+    }
+
+    @Test func givenAppLinkUrl_whenOpen_thenHandsItToTheUserRepositoryOnly() async {
+        let users = UserRepositoryMock()
+        let auth = AuthRepositoryMock()
+        let sut = RootViewModel(repository: users, authRepository: auth)
+
+        await sut.open(.app(.confirmEmail(Self.code)))
+
+        #expect(await users.calls == [.open(.confirmEmail(Self.code))])
+        #expect(await auth.calls.isEmpty)
+    }
+
+    /// The link that started the app arrived before the root screen existed (D32): the root takes it once it appears.
+    @Test func givenPendingUrl_whenOpenPendingLink_thenOpensItOnce() async {
+        let auth = AuthRepositoryMock()
+        var pending: URL? = URL(string: "https://harness-staging.kevinbudain.fr/code-link/verify#482971")
+        let sut = RootViewModel(repository: UserRepositoryMock(), authRepository: auth, takePendingURL: { defer { pending = nil }; return pending })
+
+        await sut.openPendingLink()
+        await sut.openPendingLink()
+
+        #expect(await auth.calls == [.open(.verifyEmail(Self.code))])
+    }
+
+    @Test(arguments: ["/code-link/verify#4829", "/code-link/unknown#482971", "/code-link/reset"])
+    func givenMalformedCodeLinkUrl_whenOpen_thenHandsItAsMalformed(path: String) async {
+        let users = UserRepositoryMock()
+        let auth = AuthRepositoryMock()
+        let sut = RootViewModel(repository: users, authRepository: auth)
+
+        await sut.open(url: URL(string: "https://harness-staging.kevinbudain.fr" + path)!)
+
+        #expect(await users.calls == [.openMalformedLink])
+        #expect(await auth.calls.isEmpty)
+    }
+
+    @Test func givenOtherUrl_whenOpen_thenIgnoresIt() async {
+        let users = UserRepositoryMock()
+        let auth = AuthRepositoryMock()
+        let sut = RootViewModel(repository: users, authRepository: auth)
+
+        await sut.open(url: URL(string: "https://harness-staging.kevinbudain.fr/profile")!)
+
+        #expect(await users.calls.isEmpty)
+        #expect(await auth.calls.isEmpty)
     }
 }
 

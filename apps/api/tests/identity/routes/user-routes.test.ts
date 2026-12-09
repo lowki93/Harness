@@ -16,6 +16,7 @@ const setup = () => {
     ...createInMemoryRepositories(),
     mailer: recording.mailer,
     now: () => current,
+    appBaseUrl: "https://harness.example.com",
     cookieSecure: true,
     clientAddress: () => "unknown",
   })

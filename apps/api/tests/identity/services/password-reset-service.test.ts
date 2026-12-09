@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from 
 
 import { createPasswordResetService } from "../../../src/identity/services/password-reset-service"
 import type { PasswordResetRepository } from "../../../src/identity/repositories/password-reset-repository"
-import { codeFrom, credentials, setup, source } from "./support"
+import { appBaseUrl, codeFrom, credentials, setup, source } from "./support"
 
 const HOUR = 60 * 60 * 1000
 const email = credentials.email
@@ -29,6 +29,7 @@ const build = (wrapResets: (inner: PasswordResetRepository) => PasswordResetRepo
     verification: context.verification,
     mailer: context.mailer,
     now: context.now,
+    appBaseUrl,
     profileEvents: context.profileEvents.events,
   })
   const resetMails = (to = email) => context.sentTo(to).filter((message) => message.template === "password-reset-code")

@@ -9,6 +9,11 @@ export const sessionExpiredMessage = "Your session has expired, please log in ag
 
 export const userDeletedMessage = "Your account was deleted."
 
+// The email link opened in a new tab: the code went to the tab that asked for it, or there is none (D9, D11).
+export const codeSentToOtherTabMessage = "Code sent to your other Harness tab. Switch back to it."
+
+export const codeLinkFallbackMessage = "Open this link on the device where you asked for the code, or type the code there."
+
 const genericMessage = "Something went wrong, try again later"
 
 const invalidInputMessage = (context: AuthContext) => {

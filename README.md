@@ -88,6 +88,7 @@ The API reads its settings from the environment and refuses to start when one is
 |---|---|---|
 | `DATABASE_URL` | Postgres connection URL (required) | `postgres://harness:harness@localhost:5432/harness` |
 | `COOKIE_SECURE` | `Secure` session cookie, default `true`; browsers drop it over plain `http`, so dev sets `false`. Keep it unset in production | `false` |
+| `APP_BASE_URL` | Public web origin of the code links in the sign-up, password reset and email change emails (`<origin>/code-link/<flow>#<code>`). Required outside development (staging sets it in `wrangler.jsonc`); development defaults to `http://localhost:5173` | `http://localhost:5173` |
 
 **Upgrading an existing checkout:** `.env.development` overrides `apps/api/.env`. Move any personal value from `apps/api/.env` to `apps/api/.env.local`, or delete `apps/api/.env`.
 

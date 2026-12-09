@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { type AppLink, type AuthLink, codeLinkChannelName, type CodeLinkMessage, readLink } from "./link"
 import { sessionExpiredMessage } from "./messages"
 import { openProfileEvents } from "./profile-events"
 import { HttpError } from "./requests/errors"
 import { fetchCurrentUser, profileKey } from "./requests/users"
+import { navigate, type Route } from "./router"
 import { clearStoredEmail, readStoredEmail, saveStoredEmail } from "./session-storage"
 
 // A sign-up or an unverified log in waiting for its code. In memory only: a refresh drops it (D26).
@@ -47,6 +49,12 @@ interface Session {
   readonly clearVerification: () => void
   // Shown on Log in after the session was dropped by the server.
   readonly notice: string | undefined
+  // A code relayed from the email link by another tab, for the matching code page to apply (D8, D16, D23).
+  readonly incomingCode: AuthLink | AppLink | undefined
+  // The code page took the code: clears it and answers the tab that opened the link (D11, D23).
+  readonly clearIncomingCode: () => void
+  // Shows a notice where the current flow lands: on Log in when signed out, on the signed-in page when signed in.
+  readonly showNotice: (message: string) => void
   readonly signIn: (email: string) => void
   readonly signOut: (notice?: string) => void
 }
@@ -60,6 +68,10 @@ export const useSession = () => {
 }
 
 // The signed-in page shows from the stored email at once; the server check runs in the background (D16).
+// Where each kind of code is entered.
+const codePageFor = (code: AuthLink | AppLink): Route =>
+  code.kind === "verifyEmail" ? "/verify" : code.kind === "resetPassword" ? "/password-reset/confirm" : "/account/email/verify"
+
 export const SessionProvider = ({ children }: { readonly children: ReactNode }) => {
   const [email, setEmail] = useState(readStoredEmail)
   const [notice, setNotice] = useState<string>()
@@ -68,6 +80,9 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const [pendingReset, setPendingReset] = useState<PendingReset>()
   const [resetEmail, setResetEmail] = useState("")
   const [status, setStatus] = useState<string>()
+  const [incomingCode, setIncomingCode] = useState<AuthLink | AppLink>()
+  // The channel of the link waiting for a code page to take it; the ack goes out only then.
+  const awaitingAck = useRef<BroadcastChannel>(undefined)
   const queryClient = useQueryClient()
   const [checkAtLaunch, setCheckAtLaunch] = useState(() => email !== undefined)
 
@@ -117,8 +132,23 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     [signOut],
   )
 
-  const startEmailChange = useCallback((next: string) => setPendingEmailChange({ email: next }), [])
-  const clearEmailChange = useCallback(() => setPendingEmailChange(undefined), [])
+  // A code nobody took must not prefill a later flow.
+  const dropIncomingCode = useCallback(() => {
+    awaitingAck.current = undefined
+    setIncomingCode(undefined)
+  }, [])
+
+  const startEmailChange = useCallback(
+    (next: string) => {
+      dropIncomingCode()
+      setPendingEmailChange({ email: next })
+    },
+    [dropIncomingCode],
+  )
+  const clearEmailChange = useCallback(() => {
+    dropIncomingCode()
+    setPendingEmailChange(undefined)
+  }, [dropIncomingCode])
   const confirmEmailChange = useCallback((confirmedEmail: string) => {
     saveStoredEmail(confirmedEmail)
     setEmail(confirmedEmail)
@@ -128,18 +158,77 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const announce = useCallback((message: string) => setStatus(message), [])
   const clearStatus = useCallback(() => setStatus(undefined), [])
 
-  const startVerification = useCallback((next: PendingVerification) => setPending(next), [])
-  const clearVerification = useCallback(() => setPending(undefined), [])
+  const startVerification = useCallback(
+    (next: PendingVerification) => {
+      dropIncomingCode()
+      setPending(next)
+    },
+    [dropIncomingCode],
+  )
+  const clearVerification = useCallback(() => {
+    dropIncomingCode()
+    setPending(undefined)
+  }, [dropIncomingCode])
 
   const prepareReset = useCallback((next: string) => setResetEmail(next), [])
-  const startReset = useCallback((next: PendingReset) => {
-    setResetEmail(next.email)
-    setPendingReset(next)
-  }, [])
+  const startReset = useCallback(
+    (next: PendingReset) => {
+      dropIncomingCode()
+      setResetEmail(next.email)
+      setPendingReset(next)
+    },
+    [dropIncomingCode],
+  )
   const clearReset = useCallback(() => {
+    dropIncomingCode()
     setPendingReset(undefined)
     setResetEmail("")
+  }, [dropIncomingCode])
+
+  const clearIncomingCode = useCallback(() => {
+    const channel = awaitingAck.current
+    awaitingAck.current = undefined
+    setIncomingCode(undefined)
+    const ack: CodeLinkMessage = { type: "ack" }
+    channel?.postMessage(ack)
   }, [])
+  const signedInNow = email !== undefined
+  const showNotice = useCallback(
+    (message: string) => {
+      if (signedInNow) setStatus(message)
+      else setNotice(message)
+    },
+    [signedInNow],
+  )
+
+  // A link opened in another tab arrives here. Only a tab holding a pending flow of the same kind takes it: it goes
+  // to that flow's code page (D30 parity) and the ack leaves once the page has applied the code; any other tab stays
+  // silent so the sender can fall back (D7, D11, D16). The token never travels.
+  const verifying = pending !== undefined
+  const resetting = pendingReset !== undefined
+  const changingEmail = pendingEmailChange !== undefined
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return
+    const channel = new BroadcastChannel(codeLinkChannelName)
+    const matches = (code: AuthLink | AppLink) =>
+      (code.kind === "verifyEmail" && verifying) || (code.kind === "resetPassword" && resetting) || (code.kind === "confirmEmail" && changingEmail)
+    const onMessage = (event: MessageEvent) => {
+      const data: unknown = event.data
+      if (typeof data !== "object" || data === null || (data as { type?: unknown }).type !== "link") return
+      const link = readLink((data as { link?: unknown }).link)
+      if (!link || !matches(link.link)) return
+      awaitingAck.current = channel
+      setIncomingCode(link.link)
+      const page = codePageFor(link.link)
+      if (window.location.pathname !== page) navigate(page)
+    }
+    channel.addEventListener("message", onMessage)
+    return () => {
+      channel.removeEventListener("message", onMessage)
+      if (awaitingAck.current === channel) awaitingAck.current = undefined
+      channel.close()
+    }
+  }, [verifying, resetting, changingEmail])
 
   const check = useQuery({
     queryKey: ["session"],
@@ -190,6 +279,9 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       startVerification,
       clearVerification,
       notice,
+      incomingCode,
+      clearIncomingCode,
+      showNotice,
       signIn,
       signOut,
     }),
@@ -212,6 +304,9 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       startVerification,
       clearVerification,
       notice,
+      incomingCode,
+      clearIncomingCode,
+      showNotice,
       signIn,
       signOut,
     ],

@@ -144,3 +144,13 @@ export const parseAvatarStorageConfig = (env: Record<string, string | undefined>
     },
   }
 }
+
+// Public web origin the code emails link to (D29). Outside development it is required and startup fails fast;
+// in development an unset value means the local web dev server.
+export const parseAppBaseUrl = (env: Record<string, string | undefined>): string => {
+  const value = env["APP_BASE_URL"]
+  if (env["NODE_ENV"] === "development" && (value === undefined || value === "")) return "http://localhost:5173"
+  const parsed = PublicBaseUrl.safeParse(value)
+  if (!parsed.success) throw invalid("APP_BASE_URL", "an http(s) URL")
+  return parsed.data
+}

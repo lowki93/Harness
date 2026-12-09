@@ -18,6 +18,8 @@ struct RootScreen: View {
                 AppFlowScreen(user: user)
             }
         }
+        // Links are caught by the app entry point from the first frame; the one that started the app is opened here (D32).
+        .task { await viewModel.openPendingLink() }
         .task { await viewModel.observe() }
         // Restarts, so the stream is closed and reopened, when the user, the session state or the scene phase changes (D25).
         .task(id: ProfileStreamID(state: viewModel.state, isActive: scenePhase == .active)) {

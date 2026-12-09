@@ -56,6 +56,18 @@ protocol UserRepository: Sendable {
     func logOutDevice(id: String) async throws(AuthError)
     /// Ends every session but this one, which stays signed in.
     func logOutOtherDevices() async throws(AuthError)
+
+    /// Keeps the link, replacing an earlier one, until a screen has read it (D32). Whether a change is pending is checked by the readers.
+    func open(_ link: AppLink) async
+    /// Keeps a `/code-link/` URL that did not parse, so the root screen takes AC7 (a notice unless a code screen is shown).
+    func openMalformedLink() async
+    /// The kept link first, if any, then each new one; the log in and signed-in view models route it, the code screen fills its code
+    /// from it and never confirms.
+    func incomingLinks() async -> AsyncStream<LinkEvent<AppLink>>
+    /// The kept link has been read: nothing is replayed to the next listener.
+    func discardLink() async
+    /// Tells the code screen listening that a link was not used, so it shows the notice (D31).
+    func reportUnusedLink() async
 }
 
 actor DefaultUserRepository: UserRepository {
@@ -70,6 +82,7 @@ actor DefaultUserRepository: UserRepository {
     private var pendingEmail: String?
     /// Whether `followProfileEvents()` is connected: the stream keeps the store current, so no fetch is needed (D10).
     private var isLive = false
+    private let links = LinkSlot<LinkEvent<AppLink>>()
 
     init(networkService: any UserNetworkService, storage: any SessionStorage, uploadService: any AvatarUploadService) {
         self.networkService = networkService
@@ -167,6 +180,8 @@ actor DefaultUserRepository: UserRepository {
             try await networkService.requestEmailChange(newEmail: newEmail, currentPassword: currentPassword)
         }
         pendingEmail = newEmail.rawValue
+        // A new flow starts: a code kept from an earlier link must not prefill its code screen.
+        await links.discard()
     }
 
     func pendingEmailChange() async -> String? {
@@ -200,6 +215,7 @@ actor DefaultUserRepository: UserRepository {
 
     func cancelEmailChange() async {
         pendingEmail = nil
+        await links.discard()
     }
 
     func consumeChangeStatus() async -> ChangeStatus? {
@@ -239,6 +255,26 @@ actor DefaultUserRepository: UserRepository {
 
     func sessionStates() async -> AsyncStream<SessionState> {
         await storage.states()
+    }
+
+    func open(_ link: AppLink) async {
+        await links.keep(.link(link))
+    }
+
+    func openMalformedLink() async {
+        await links.keep(.malformed)
+    }
+
+    func incomingLinks() async -> AsyncStream<LinkEvent<AppLink>> {
+        await links.stream()
+    }
+
+    func discardLink() async {
+        await links.discard()
+    }
+
+    func reportUnusedLink() async {
+        await links.publish(.unused)
     }
 
     func consumeSignOutReason() async -> SignOutReason? {

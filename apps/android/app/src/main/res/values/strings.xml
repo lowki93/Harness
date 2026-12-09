@@ -68,6 +68,7 @@
     <string name="delete_user_warning">This permanently deletes your account and everything attached to it. This cannot be undone.</string>
     <string name="delete_user_submit">Delete account</string>
     <string name="auth_notice_account_deleted">Your account was deleted.</string>
+    <string name="auth_notice_code_link">Open this link on the device where you asked for the code, or type the code there.</string>
 
     <string name="auth_forgot_password">Forgot password?</string>
     <string name="forgot_password_title">Reset your password</string>
