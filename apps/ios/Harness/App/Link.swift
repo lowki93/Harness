@@ -10,51 +10,31 @@ enum Link: Sendable, Equatable {
 extension Link {
     /// `/code-link/<verify|reset|email-change>#<6 digits>`: the code sits in the fragment, so it never reaches the server (D13, D19).
     /// Anything else, a code that is not exactly six digits included, does not match.
-    static var router: some ParserPrinter<URLRequestData, Link> {
-        Route(CodeLinkConversion()) {
-            Path {
-                "code-link"
-                CodeLinkFlow.parser()
+    static var router: some Parser<URLRequestData, Link> {
+        OneOf {
+            Route(Link.auth) {
+                OneOf {
+                    Route(AuthLink.verifyEmail) {
+                        Path { "code-link"; "verify" }
+                        code
+                    }
+                    Route(AuthLink.resetPassword) {
+                        Path { "code-link"; "reset" }
+                        code
+                    }
+                }
             }
-            Fragment(CodeConversion())
-        }
-    }
-}
-
-private enum CodeLinkFlow: String, CaseIterable {
-    case verify
-    case reset
-    case emailChange = "email-change"
-}
-
-private struct CodeLinkConversion: Conversion {
-    func apply(_ input: (CodeLinkFlow, VerificationCode)) -> Link {
-        switch input.0 {
-        case .verify: .auth(.verifyEmail(input.1))
-        case .reset: .auth(.resetPassword(input.1))
-        case .emailChange: .app(.confirmEmail(input.1))
+            Route(Link.app) {
+                Route(AppLink.confirmEmail) {
+                    Path { "code-link"; "email-change" }
+                    code
+                }
+            }
         }
     }
 
-    func unapply(_ output: Link) -> (CodeLinkFlow, VerificationCode) {
-        switch output {
-        case .auth(.verifyEmail(let code)): (.verify, code)
-        case .auth(.resetPassword(let code)): (.reset, code)
-        case .app(.confirmEmail(let code)): (.emailChange, code)
-        }
-    }
-}
-
-private struct CodeConversion: Conversion {
-    struct NotACode: Error {}
-
-    func apply(_ input: Substring) throws -> VerificationCode {
-        guard let code = VerificationCode(String(input)) else { throw NotACode() }
-        return code
-    }
-
-    func unapply(_ output: VerificationCode) -> Substring {
-        Substring(output.rawValue)
+    private static var code: some Parser<URLRequestData, VerificationCode> {
+        Fragment().compactMap(VerificationCode.init)
     }
 }
 

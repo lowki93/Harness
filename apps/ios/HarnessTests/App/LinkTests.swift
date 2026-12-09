@@ -43,13 +43,4 @@ struct LinkTests {
 
         #expect(data.fragment == "482971")
     }
-
-    @Test func givenLink_whenPrinted_thenGivesBackTheCodeLinkPath() throws {
-        let link = Link.auth(.resetPassword(try #require(VerificationCode("482971"))))
-
-        let data = try Link.router.print(link)
-
-        #expect(data.path == ["code-link", "reset"])
-        #expect(data.fragment == "482971")
-    }
 }
