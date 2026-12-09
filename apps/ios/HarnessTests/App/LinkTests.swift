@@ -14,7 +14,7 @@ struct LinkTests {
     func givenCodeLinkWithSixDigits_whenMatched_thenConvertsToItsLink(flow: String, expected: Link) throws {
         let url = try #require(URL(string: "\(Self.host)/code-link/\(flow)#482971"))
 
-        #expect(try Link.router.match(url: url) == expected)
+        #expect(try linkRouter.match(url: url) == expected)
     }
 
     @Test(arguments: [
@@ -33,7 +33,7 @@ struct LinkTests {
     func givenOtherPathOrBadCode_whenMatched_thenIsRejected(path: String) throws {
         let url = try #require(URL(string: "\(Self.host)\(path)"))
 
-        #expect(throws: (any Error).self) { try Link.router.match(url: url) }
+        #expect(throws: (any Error).self) { try linkRouter.match(url: url) }
     }
 
     @Test func givenURLWithFragment_whenBuildingRequestData_thenCarriesTheFragment() throws {

@@ -7,34 +7,28 @@ enum Link: Sendable, Equatable {
     case app(AppLink)
 }
 
-extension Link {
-    /// `/code-link/<verify|reset|email-change>#<6 digits>`: the code sits in the fragment, so it never reaches the server (D13, D19).
-    /// Anything else, a code that is not exactly six digits included, does not match.
-    static var router: some Parser<URLRequestData, Link> {
-        OneOf {
-            Route(Link.auth) {
-                OneOf {
-                    Route(AuthLink.verifyEmail) {
-                        Path { "code-link"; "verify" }
-                        code
-                    }
-                    Route(AuthLink.resetPassword) {
-                        Path { "code-link"; "reset" }
-                        code
-                    }
+/// `/code-link/<verify|reset|email-change>#<6 digits>`: the code sits in the fragment, so it never reaches the server (D13, D19).
+/// Anything else, a code that is not exactly six digits included, does not match.
+var linkRouter: some Parser<URLRequestData, Link> {
+    OneOf {
+        Route(Link.auth) {
+            OneOf {
+                Route(AuthLink.verifyEmail) {
+                    Path { "code-link"; "verify" }
+                    Fragment().compactMap(VerificationCode.init)
                 }
-            }
-            Route(Link.app) {
-                Route(AppLink.confirmEmail) {
-                    Path { "code-link"; "email-change" }
-                    code
+                Route(AuthLink.resetPassword) {
+                    Path { "code-link"; "reset" }
+                    Fragment().compactMap(VerificationCode.init)
                 }
             }
         }
-    }
-
-    private static var code: some Parser<URLRequestData, VerificationCode> {
-        Fragment().compactMap(VerificationCode.init)
+        Route(Link.app) {
+            Route(AppLink.confirmEmail) {
+                Path { "code-link"; "email-change" }
+                Fragment().compactMap(VerificationCode.init)
+            }
+        }
     }
 }
 

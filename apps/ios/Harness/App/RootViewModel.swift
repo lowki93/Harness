@@ -58,7 +58,7 @@ final class RootViewModel {
 
     /// A URL under `/code-link/` that does not parse is kept as malformed (AC7); any other URL is ignored (D10).
     func open(url: URL) async {
-        if let link = try? Link.router.match(url: url) {
+        if let link = try? linkRouter.match(url: url) {
             await open(link)
         } else if url.path.hasPrefix("/code-link/") {
             await repository.openMalformedLink()
