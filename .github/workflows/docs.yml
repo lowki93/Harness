@@ -1,14 +1,7 @@
 name: docs
 
 on:
-  pull_request:
-    paths:
-      - "docs/**"
-      - ".claude/rules/**"
-      - "README.md"
-      - "scripts/check-docs.ts"
-      - ".github/workflows/docs.yml"
-  # On main the Main workflow calls this one before deploying staging.
+  # The Pull request and Main workflows call this one when its paths changed (see changes.yml).
   workflow_call:
 
 permissions:

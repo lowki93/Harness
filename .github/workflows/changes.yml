@@ -1,0 +1,68 @@
+name: changes
+
+# Which parts a run concerns, shared by the Main and Pull request workflows so both use the same paths:
+# on a pull request, the parts it touches (diff against its base); on a push, the parts the push touched
+# (an unknown base runs everything); on a manual run, the ticked ones. A change to this file, main.yml
+# or pull-request.yml runs everything.
+on:
+  workflow_call:
+    outputs:
+      api:
+        value: ${{ jobs.changes.outputs.api }}
+      web:
+        value: ${{ jobs.changes.outputs.web }}
+      docs:
+        value: ${{ jobs.changes.outputs.docs }}
+      ios:
+        value: ${{ jobs.changes.outputs.ios }}
+      android:
+        value: ${{ jobs.changes.outputs.android }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.diff.outputs.api }}
+      web: ${{ steps.diff.outputs.web }}
+      docs: ${{ steps.diff.outputs.docs }}
+      ios: ${{ steps.diff.outputs.ios }}
+      android: ${{ steps.diff.outputs.android }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          # A called workflow does not see the caller's inputs through `inputs`: read them from the event.
+          INPUTS: ${{ toJSON(github.event.inputs) }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            for part in api web docs ios android; do
+              echo "$part=$(jq -r --arg p "$part" '.[$p] // false' <<< "$INPUTS")" >> "$GITHUB_OUTPUT"
+            done
+            cat "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          all=false
+          files=""
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            all=true
+          else
+            files=$(git diff --name-only "$BASE" "$GITHUB_SHA")
+            if grep -qE '^\.github/workflows/(changes|main|pull-request)\.yml$' <<< "$files"; then all=true; fi
+          fi
+          flag() {
+            if [ "$all" = true ] || grep -qE "$2" <<< "$files"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"
+          }
+          flag api '^(apps/api/|packages/(contract|web-client)/|package\.json$|tsconfig\.base\.json$|bun\.lock$|compose\.yaml$|\.github/workflows/api\.yml$)'
+          flag web '^(apps/web/|packages/(contract|web-client)/|package\.json$|tsconfig\.base\.json$|bun\.lock$|\.github/workflows/web\.yml$)'
+          flag docs '^(docs/|\.claude/rules/|README\.md$|scripts/check-docs\.ts$|\.github/workflows/docs\.yml$)'
+          flag ios '^(apps/ios/|\.github/workflows/ios\.yml$)'
+          flag android '^(apps/android/|\.github/workflows/android\.yml$)'
+          cat "$GITHUB_OUTPUT"

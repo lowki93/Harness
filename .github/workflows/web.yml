@@ -1,16 +1,7 @@
 name: web
 
 on:
-  pull_request:
-    paths:
-      - "apps/web/**"
-      - "packages/web-client/**"
-      - "packages/contract/**"
-      - "package.json"
-      - "tsconfig.base.json"
-      - "bun.lock"
-      - ".github/workflows/web.yml"
-  # On main the Main workflow calls this one before deploying staging.
+  # The Pull request and Main workflows call this one when its paths changed (see changes.yml).
   workflow_call:
 
 permissions:

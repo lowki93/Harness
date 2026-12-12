@@ -18,51 +18,10 @@ permissions:
   contents: read
 
 jobs:
-  # Which parts to run: on a push, the parts it touched (same paths as the pull request
-  # triggers; an unknown base or a change to this file runs everything); on a manual run, the ticked ones.
+  # Which parts to run, with the same paths as on pull requests (see changes.yml): on a push,
+  # the parts it touched; on a manual run, the ticked ones.
   changes:
-    runs-on: ubuntu-latest
-    outputs:
-      api: ${{ steps.diff.outputs.api }}
-      web: ${{ steps.diff.outputs.web }}
-      docs: ${{ steps.diff.outputs.docs }}
-      ios: ${{ steps.diff.outputs.ios }}
-      android: ${{ steps.diff.outputs.android }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: diff
-        env:
-          EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          INPUTS: ${{ toJSON(inputs) }}
-        run: |
-          if [ "$EVENT" = workflow_dispatch ]; then
-            for part in api web docs ios android; do
-              echo "$part=$(jq -r --arg p "$part" '.[$p] // false' <<< "$INPUTS")" >> "$GITHUB_OUTPUT"
-            done
-            cat "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          all=false
-          files=""
-          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            all=true
-          else
-            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-            if grep -qx '.github/workflows/main.yml' <<< "$files"; then all=true; fi
-          fi
-          flag() {
-            if [ "$all" = true ] || grep -qE "$2" <<< "$files"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"
-          }
-          flag api '^(apps/api/|packages/(contract|web-client)/|package\.json$|tsconfig\.base\.json$|bun\.lock$|compose\.yaml$|\.github/workflows/api\.yml$)'
-          flag web '^(apps/web/|packages/(contract|web-client)/|package\.json$|tsconfig\.base\.json$|bun\.lock$|\.github/workflows/web\.yml$)'
-          flag docs '^(docs/|\.claude/rules/|README\.md$|scripts/check-docs\.ts$|\.github/workflows/docs\.yml$)'
-          flag ios '^(apps/ios/|\.github/workflows/ios\.yml$)'
-          flag android '^(apps/android/|\.github/workflows/android\.yml$)'
-          cat "$GITHUB_OUTPUT"
+    uses: ./.github/workflows/changes.yml
 
   # The same checks as on pull requests, each only when its part changed.
   api:

@@ -1,17 +1,7 @@
 name: api
 
 on:
-  pull_request:
-    paths:
-      - "apps/api/**"
-      - "packages/contract/**"
-      - "packages/web-client/**"
-      - "package.json"
-      - "tsconfig.base.json"
-      - "bun.lock"
-      - "compose.yaml"
-      - ".github/workflows/api.yml"
-  # On main the Main workflow calls this one before deploying staging.
+  # The Pull request and Main workflows call this one when its paths changed (see changes.yml).
   workflow_call:
 
 permissions:

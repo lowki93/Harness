@@ -1,0 +1,53 @@
+name: Pull request
+
+# Everything that runs on a pull request: the checks of the parts it touches, in parallel,
+# then `checks`, the one status to require in the branch protection of main.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push to the pull request cancels the run of the previous one.
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    uses: ./.github/workflows/changes.yml
+
+  # The same checks as on main, each only when its part changed.
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    uses: ./.github/workflows/api.yml
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/web.yml
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    uses: ./.github/workflows/docs.yml
+  ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    uses: ./.github/workflows/ios.yml
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    uses: ./.github/workflows/android.yml
+
+  # Always reports, so it can be a required check even when no part changed: green when every
+  # job above succeeded or was skipped (its part did not change), red when one failed or was cancelled.
+  checks:
+    needs: [changes, api, web, docs, ios, android]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS" > /dev/null
