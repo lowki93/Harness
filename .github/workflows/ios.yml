@@ -1,11 +1,7 @@
 name: ios
 
 on:
-  pull_request:
-    paths:
-      - "apps/ios/**"
-      - ".github/workflows/ios.yml"
-  # On main the Main workflow calls this one.
+  # The Pull request and Main workflows call this one when its paths changed (see changes.yml).
   workflow_call:
 
 permissions:

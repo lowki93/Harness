@@ -1,11 +1,7 @@
 name: android
 
 on:
-  pull_request:
-    paths:
-      - "apps/android/**"
-      - ".github/workflows/android.yml"
-  # On main the Main workflow calls this one.
+  # The Pull request and Main workflows call this one when its paths changed (see changes.yml).
   workflow_call:
 
 permissions:

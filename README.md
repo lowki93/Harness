@@ -136,22 +136,29 @@ bun run verify
 
 ## CI
 
-One GitHub Actions workflow per part, each triggered on pull requests by the paths below. On `main`, one workflow, `main.yml`, runs everything: it calls the checks of the parts the push touched (same paths as on pull requests), then deploys staging when the API or the web app changed; `mail-templates.yml` runs on pushes to `main` that touch its paths.
+One GitHub Actions workflow per part (`api.yml`, `web.yml`, `docs.yml`, `ios.yml`, `android.yml`), each run only when its paths below changed. They have no trigger of their own: two workflows call them, after `changes.yml` has worked out which parts changed.
 
-| Workflow | Triggering paths |
+- `pull-request.yml` runs on every pull request: the checks of the parts it touches, in parallel, then `checks`, a job that always reports. `checks` is green when every check that ran passed (a check whose part did not change is skipped and counts as passed) and red when one failed or was cancelled. Require `checks` in the branch protection of `main` (Settings, Branches): one rule covers every part.
+- `main.yml` runs on every push to `main`: the checks of the parts the push touched, then deploys staging when the API or the web app changed.
+
+`mail-templates.yml` runs on pushes to `main` that touch its paths.
+
+| Workflow | Runs when these paths change |
 |---|---|
 | `api.yml` | `apps/api/**`, `packages/contract/**`, `packages/web-client/**`, `package.json`, `tsconfig.base.json`, `bun.lock`, `compose.yaml`, the workflow |
 | `web.yml` | `apps/web/**`, `packages/web-client/**`, `packages/contract/**`, `package.json`, `tsconfig.base.json`, `bun.lock`, the workflow |
 | `ios.yml` | `apps/ios/**`, the workflow |
 | `android.yml` | `apps/android/**`, the workflow |
-| `main.yml` | every push to `main` and manual runs: runs each of `api.yml`, `web.yml`, `docs.yml`, `ios.yml` and `android.yml` only when the push touches its paths above, then deploys when `api` or `web` paths changed (see [Staging](#staging)); a change to `main.yml` runs everything; a manual run from `main` (Actions, Main, Run workflow) runs the ticked parts: api, web, docs, ios, android, and deploys when api or web is ticked |
-| `docs.yml` | `docs/**`, `.claude/rules/**`, `README.md`, `scripts/check-docs.ts`, the workflow (checks relative Markdown links and JSON files, so docs-only pull requests get a check too) |
+| `docs.yml` | `docs/**`, `.claude/rules/**`, `README.md`, `scripts/check-docs.ts`, the workflow (checks relative Markdown links and JSON files) |
+| `changes.yml` | called by `pull-request.yml` and `main.yml`: flags each part whose paths above changed (diff against the pull request base, or the previous `main` for a push); a change to `changes.yml`, or to the calling workflow (`pull-request.yml` on a pull request, `main.yml` on a push), flags every part |
+| `pull-request.yml` | every pull request: runs each of `api.yml`, `web.yml`, `docs.yml`, `ios.yml` and `android.yml` whose part changed, then `checks` |
+| `main.yml` | every push to `main` and manual runs: runs each part workflow whose part the push changed, then deploys when `api` or `web` paths changed (see [Staging](#staging)); a manual run from `main` (Actions, Main, Run workflow) runs the ticked parts: api, web, docs, ios, android, and deploys when api or web is ticked |
 
 ## Staging
 
 Staging is one Cloudflare Worker serving the API and the web build at <https://harness-staging.kevinbudain.fr> (`/api/health` for a quick check).
 
-It deploys from GitHub Actions only, never from a machine: the `deploy` job of `.github/workflows/main.yml` runs on pushes to `main` that touch the API or the web app, and on a manual run with api or web ticked. Deploys queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: first the `api`, `web` and `docs` jobs that the push concerns, in parallel (the same `api.yml`, `web.yml` and `docs.yml` as on pull requests; `api` runs every test against a throwaway Postgres service container, repository suites included), then the `deploy` job, which starts only when every check that ran passed: install, build, migrate the staging database, deploy the Worker, then call `/api/health`.
+It deploys from GitHub Actions only, never from a machine: the `deploy` job of `.github/workflows/main.yml` runs on pushes to `main` that touch the API or the web app, and on a manual run with api or web ticked. Deploys queue, they are not cancelled. The pipeline stops at the first failure, before anything is deployed: first the `api`, `web` and `docs` jobs that the push concerns, in parallel (the same `api.yml`, `web.yml` and `docs.yml` that `pull-request.yml` runs; `api` runs every test against a throwaway Postgres service container, repository suites included), then the `deploy` job, which starts only when every check that ran passed: install, build, migrate the staging database, deploy the Worker, then call `/api/health`.
 
 Configure the GitHub environment `staging` (Settings, Environments) and restrict its deployment branches to `main` (Settings, Environments, staging, Deployment branches): that is the control that guards the secrets, the `if` in the workflow is only a second guard. Then add these environment secrets (all of them secrets, no variables):
 
