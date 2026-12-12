@@ -124,11 +124,6 @@ final class SignedInViewModel {
         router.push(AppRoute.security)
     }
 
-    func showDevices() {
-        status = nil
-        router.push(AppRoute.devices)
-    }
-
     /// The repository always clears the local session, even when the API call fails;
     /// the session state then swaps the root back to Log in (D59).
     func logOut() async {
