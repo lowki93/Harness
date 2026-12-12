@@ -5,7 +5,7 @@ import { createPasswordResetDatabase } from "./identity/database/password-reset-
 import { createSessionDatabase } from "./identity/database/session-database"
 import { createUserDatabase } from "./identity/database/user-database"
 import type { ClientAddress } from "./shared/client-address"
-import { parseAvatarStorageConfig, parseConfig, parseDocsAccess, parseMailerConfig } from "./shared/config"
+import { parseAppBaseUrl, parseAvatarStorageConfig, parseConfig, parseDocsAccess, parseMailerConfig } from "./shared/config"
 import { createConsoleMailer } from "./shared/console-mailer"
 import { createR2AvatarStorage } from "./shared/r2-avatar-storage"
 import { createCheckDatabase, createDatabase, createPool, type DelegatePool } from "./shared/database"
@@ -38,6 +38,8 @@ export const createRuntime = (
   // Photo storage: outside development a missing R2 variable fails fast here; in development none means unavailable (D30).
   const avatarConfig = parseAvatarStorageConfig(env)
   const avatarStorage = avatarConfig.mode === "r2" ? createR2AvatarStorage(avatarConfig.r2) : undefined
+  // The public web origin of the code links: outside development a missing value fails fast here (D29).
+  const appBaseUrl = parseAppBaseUrl(env)
   const mailer = decorateMailer(
     mailerConfig.mode === "console" ? createConsoleMailer() : createMailjetMailer(mailerConfig.mailjet),
   )
@@ -54,6 +56,7 @@ export const createRuntime = (
     passwordResetRepository: createPasswordResetDatabase(database),
     mailer,
     now: () => new Date(),
+    appBaseUrl,
     cookieSecure: config.cookieSecure,
     clientAddress,
     docsAccess,

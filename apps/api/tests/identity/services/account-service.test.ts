@@ -5,7 +5,7 @@ import { describe, expect, spyOn, test } from "bun:test"
 import { createAccountService } from "../../../src/identity/services/account-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
 import { verifyPassword } from "../../../src/shared/password"
-import { codeFrom, credentials, setup } from "./support"
+import { appBaseUrl, codeFrom, credentials, setup } from "./support"
 
 const MINUTE = 60 * 1000
 
@@ -61,6 +61,7 @@ describe("accountService.changePassword", () => {
       emailChanges: context.emailChangeRepository,
       mailer: context.mailer,
       now: context.now,
+      appBaseUrl,
       sendThrottle: createVerificationSendThrottle(context.now),
     })
     const sentBefore = context.sent.length
@@ -196,6 +197,7 @@ describe("accountService.deleteUser", () => {
       emailChanges: context.emailChangeRepository,
       mailer: context.mailer,
       now: context.now,
+      appBaseUrl,
       sendThrottle: createVerificationSendThrottle(context.now),
     })
 
@@ -265,6 +267,7 @@ describe("accountService.deleteUser: avatar purge", () => {
       emailChanges: context.emailChangeRepository,
       mailer: context.mailer,
       now: context.now,
+      appBaseUrl,
       sendThrottle: createVerificationSendThrottle(context.now),
       avatarStorage: context.avatars.storage,
       background: () => {},
@@ -284,6 +287,7 @@ describe("accountService.deleteUser: avatar purge", () => {
       emailChanges: context.emailChangeRepository,
       mailer: context.mailer,
       now: context.now,
+      appBaseUrl,
       sendThrottle: createVerificationSendThrottle(context.now),
     })
 

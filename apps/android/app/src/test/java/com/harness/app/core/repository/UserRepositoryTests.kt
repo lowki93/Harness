@@ -2,6 +2,7 @@
 
 package com.harness.app.core.repository
 
+import com.harness.app.app.main.AppLink
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
 import com.harness.app.core.model.Device
@@ -35,7 +36,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

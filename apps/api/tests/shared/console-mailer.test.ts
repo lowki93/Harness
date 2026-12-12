@@ -9,7 +9,7 @@ describe("createConsoleMailer", () => {
     const result = await createConsoleMailer().send({
       to: "ada@example.com",
       template: "signup-code",
-      variables: { code: "123456", expiresInMinutes: "15" },
+      variables: { code: "123456", expiresInMinutes: "15", link: "https://harness.example.com/code-link/verify#123456" },
     })
 
     expect(result).toEqual({ ok: true })
@@ -21,6 +21,7 @@ describe("createConsoleMailer", () => {
       template: "signup-code",
       code: "123456",
       expiresInMinutes: "15",
+      link: "https://harness.example.com/code-link/verify#123456",
     })
     logged.mockRestore()
   })

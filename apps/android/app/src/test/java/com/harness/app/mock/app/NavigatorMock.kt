@@ -4,6 +4,9 @@ import com.harness.app.app.Navigator
 
 /** Records navigation instead of performing it. */
 internal class NavigatorMock<R : Any> : Navigator<R> {
+    /** The screen on top of the stack; a test sets it to say a code screen is shown. */
+    override var current: R? = null
+
     private val recordedPushes = mutableListOf<R>()
     val pushes: List<R> get() = recordedPushes
     var popCount = 0

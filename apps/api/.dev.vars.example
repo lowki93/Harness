@@ -2,6 +2,8 @@
 DATABASE_URL=postgres://harness:harness@localhost:5432/harness
 NODE_ENV=development
 COOKIE_SECURE=false
+# Origin of the code links in the emails; development defaults to the web dev server.
+# APP_BASE_URL=http://localhost:5173
 # Photo storage (Cloudflare R2, see the README "Avatar storage" runbook). Leave all five unset and the photo routes answer 503.
 # Set all five or none: a partial set fails at startup.
 # R2_ACCOUNT_ID=

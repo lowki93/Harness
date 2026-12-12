@@ -19,6 +19,8 @@ final class ConfirmEmailViewModel {
     private(set) var codeError: AuthError?
     /// Everything else (email taken, too many attempts, network), shown in the banner above Verify.
     private(set) var error: AuthError?
+    /// A link was not used while this screen was shown: the notice tells the user to open it where the code was asked (D31).
+    private(set) var linkNotice = false
     private(set) var isSending = false
     private(set) var isResending = false
     /// 0 when the code can be sent again.
@@ -32,6 +34,7 @@ final class ConfirmEmailViewModel {
 
     @ObservationIgnored private var countdown: Task<Void, Never>?
     @ObservationIgnored private var hasLoaded = false
+    @ObservationIgnored private var incomingLinks: Task<Void, Never>?
 
     @ObservationIgnored private let repository: any UserRepository
     @ObservationIgnored private let clock: any Clock<Duration>
@@ -52,6 +55,8 @@ final class ConfirmEmailViewModel {
             return
         }
         email = pendingEmail
+        // Subscribed before `load()` returns, so a link opened right after is not missed.
+        observeIncomingLinks(await repository.incomingLinks())
         startCountdown()
     }
 
@@ -91,6 +96,24 @@ final class ConfirmEmailViewModel {
 }
 
 private extension ConfirmEmailViewModel {
+    /// Follows the links that matched the pending flow: the code of the link replaces the field, and verifying stays the user's tap (D8, D10).
+    func observeIncomingLinks(_ links: AsyncStream<LinkEvent<AppLink>>) {
+        incomingLinks?.cancel()
+        incomingLinks = Task { [weak self] in
+            for await event in links {
+                guard let self else { return }
+                switch event {
+                case .link(.confirmEmail(let incoming)):
+                    code = incoming.rawValue
+                    linkNotice = false
+                    await repository.discardLink()
+                case .unused: linkNotice = true
+                default: break
+                }
+            }
+        }
+    }
+
     func codeDidChange(from oldValue: String) {
         // A shown code error goes as soon as the code is edited.
         if code != oldValue { codeError = nil }

@@ -1,5 +1,6 @@
 package com.harness.app.screens.checkemail
 
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.PendingVerification
@@ -378,6 +379,59 @@ class CheckEmailViewModelTests {
 
             assertFalse(state.toString().contains("987654"))
             assertTrue(state.toString().contains("ada@example.com"))
+        }
+    }
+
+    class IncomingLink {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val repository = repository()
+        private val viewModel by lazy { CheckEmailViewModel(repository, NavigatorMock()) }
+
+        @Test
+        fun givenAVerifyLink_whenItArrives_thenSetsItsCodeWithoutVerifying() {
+            viewModel
+            repository.links.keep(AuthLink.VerifyEmail("654321"))
+
+            assertEquals("654321", viewModel.state.value.code)
+            assertTrue(repository.calls.none { it is Call.Verify })
+        }
+
+        @Test
+        fun givenTypedText_whenALinkArrives_thenTheCodeReplacesIt() {
+            viewModel.onCodeChange("12")
+
+            repository.links.keep(AuthLink.VerifyEmail("654321"))
+
+            assertEquals("654321", viewModel.state.value.code)
+        }
+
+        @Test
+        fun givenALinkKeptBeforeTheScreenExisted_whenItIsCreated_thenShowsTheCodePrefilledOnce() {
+            repository.links.keep(AuthLink.VerifyEmail("654321"))
+
+            assertEquals("654321", viewModel.state.value.code)
+            viewModel.onCodeChange("1")
+            assertEquals("1", viewModel.state.value.code)
+        }
+
+        @Test
+        fun givenTheScreenShown_whenALinkNoticeIsRaised_thenShowsItUntilTheCodeChanges() {
+            viewModel
+            repository.links.showNotice()
+            assertTrue(viewModel.state.value.showsLinkNotice)
+
+            viewModel.onCodeChange("1")
+
+            assertFalse(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenAResetLink_whenItArrives_thenIsIgnored() {
+            viewModel
+            repository.links.keep(AuthLink.ResetPassword("654321"))
+
+            assertEquals("", viewModel.state.value.code)
         }
     }
 }

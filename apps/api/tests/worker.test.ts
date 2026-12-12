@@ -64,6 +64,21 @@ describe("worker fetch", () => {
     expect(builds[0]).toBe(env)
   })
 
+  test("forwards /.well-known/* to the app without the /api strip", async () => {
+    const { handler, seen, ctx } = setup()
+
+    const response = await handler.fetch(new Request("https://h.test/.well-known/assetlinks.json"), {}, ctx)
+
+    expect(response.status).toBe(201)
+    expect(seen[0]?.url).toBe("https://h.test/.well-known/assetlinks.json")
+  })
+
+  test("runs the Worker first for /.well-known/* in both asset blocks of wrangler.jsonc", async () => {
+    const config = await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text()
+
+    expect(config.match(/"run_worker_first": \["\/api\/\*", "\/\.well-known\/\*"\]/g)).toHaveLength(2)
+  })
+
   test.each(["https://h.test/", "https://h.test/apix/health", "https://h.test/some/route"])(
     "answers 404 for %s without building the app",
     async (url) => {

@@ -12,6 +12,7 @@ import { createVerificationService } from "../../../src/identity/services/verifi
 
 export { createRecordingMailer, createRecordingProfileEvents }
 
+export const appBaseUrl = "https://harness.example.com"
 export const DAY = 24 * 60 * 60 * 1000
 export const start = new Date("2026-01-01T00:00:00Z")
 
@@ -28,6 +29,7 @@ export const setup = () => {
     verifications: repositories.emailVerificationRepository,
     mailer: recording.mailer,
     now,
+    appBaseUrl,
     sendThrottle,
   })
   const sessionService = createSessionService({
@@ -47,6 +49,7 @@ export const setup = () => {
     emailChanges: repositories.emailChangeRepository,
     mailer: recording.mailer,
     now,
+    appBaseUrl,
     sendThrottle,
     profileEvents: profileEvents.events,
     avatarStorage: avatars.storage,

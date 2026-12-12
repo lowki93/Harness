@@ -434,4 +434,130 @@ struct AuthRepositoryTests {
             #expect(try await storage.load() == bob)
         }
     }
+
+    enum OpenLink {
+        private static let code = VerificationCode("482971")!
+        private static let other = VerificationCode("113355")!
+
+        private static func makeSUT() -> DefaultAuthRepository {
+            DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+        }
+
+        @Test static func givenSubscriber_whenOpenLink_thenItReceivesIt() async {
+            let sut = makeSUT()
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            await sut.open(.verifyEmail(code))
+
+            #expect(await links.next() == .link(.verifyEmail(code)))
+        }
+
+        /// Cold launch: the link arrives before any view model listens, and the first one to listen still reads it.
+        @Test static func givenNoSubscriber_whenOpenLinkThenSubscribe_thenTheKeptLinkIsReplayed() async {
+            let sut = makeSUT()
+
+            await sut.open(.resetPassword(code))
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            #expect(await links.next() == .link(.resetPassword(code)))
+        }
+
+        @Test static func givenTwoLinks_whenSubscribe_thenOnlyTheLatestIsReplayed() async {
+            let sut = makeSUT()
+
+            await sut.open(.verifyEmail(code))
+            await sut.open(.verifyEmail(other))
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            #expect(await links.next() == .link(.verifyEmail(other)))
+        }
+
+        @Test static func givenKeptLink_whenDiscard_thenNothingIsReplayed() async {
+            let sut = makeSUT()
+            await sut.open(.verifyEmail(code))
+
+            await sut.discardLink()
+            var links = await sut.incomingLinks().makeAsyncIterator()
+            await sut.open(.verifyEmail(other))
+
+            #expect(await links.next() == .link(.verifyEmail(other)))
+        }
+
+        /// A flow that starts or ends clears the kept link, so an old code never prefills a later code screen (like Android and web).
+        @Test static func givenKeptLink_whenSignUp_thenItIsNotReplayed() async throws {
+            let sut = makeSUT()
+            await sut.open(.verifyEmail(code))
+
+            try await sut.signUp(email: .fixture("a@b.co"), password: .fixture("secret123"))
+
+            #expect(await isCleared(sut))
+        }
+
+        @Test static func givenKeptLink_whenLogInNeedsVerification_thenItIsNotReplayed() async throws {
+            let pending = PendingVerification(email: "ada@example.com", token: "t")
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(logInResult: .success(.verificationRequired(pending))), storage: SessionStorageMock())
+            await sut.open(.verifyEmail(code))
+
+            try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+
+            #expect(await isCleared(sut))
+        }
+
+        @Test static func givenKeptLink_whenRequestPasswordReset_thenItIsNotReplayed() async throws {
+            let sut = makeSUT()
+            await sut.open(.resetPassword(code))
+
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+            #expect(await isCleared(sut))
+        }
+
+        @Test static func givenKeptLink_whenDropPasswordReset_thenItIsNotReplayed() async {
+            let sut = makeSUT()
+            await sut.open(.resetPassword(code))
+
+            await sut.dropPasswordReset()
+
+            #expect(await isCleared(sut))
+        }
+
+        private static func isCleared(_ sut: DefaultAuthRepository) async -> Bool {
+            var links = await sut.incomingLinks().makeAsyncIterator()
+            await sut.reportUnusedLink()
+            return await links.next() == .unused
+        }
+
+        @Test static func givenOpenLink_whenNoPendingFlow_thenPendingFlowsStayUntouched() async throws {
+            let sut = makeSUT()
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+            await sut.open(.verifyEmail(code))
+
+            #expect(await sut.pendingResetEmail() == "a@b.co")
+            #expect(await sut.pendingEmail() == nil)
+        }
+
+        @Test static func givenTwoSubscribers_whenOpenLink_thenBothReceiveIt() async {
+            let sut = makeSUT()
+            var first = await sut.incomingLinks().makeAsyncIterator()
+            var second = await sut.incomingLinks().makeAsyncIterator()
+
+            await sut.open(.verifyEmail(code))
+
+            #expect(await first.next() == .link(.verifyEmail(code)))
+            #expect(await second.next() == .link(.verifyEmail(code)))
+        }
+
+        @Test static func givenSubscriber_whenReportUnusedLink_thenItReceivesItAndNothingIsKept() async {
+            let sut = makeSUT()
+            var links = await sut.incomingLinks().makeAsyncIterator()
+
+            await sut.reportUnusedLink()
+            var late = await sut.incomingLinks().makeAsyncIterator()
+            await sut.open(.verifyEmail(code))
+
+            #expect(await links.next() == .unused)
+            #expect(await late.next() == .link(.verifyEmail(code)))
+        }
+    }
 }

@@ -25,6 +25,11 @@ actor UserRepositoryMock: UserRepository {
         case profileStates
         case followProfileEvents
         case refreshProfileUnlessLive
+        case open(AppLink)
+        case openMalformedLink
+        case incomingLinks
+        case discardLink
+        case reportUnusedLink
     }
 
     private(set) var calls: [Call] = []
@@ -43,6 +48,8 @@ actor UserRepositoryMock: UserRepository {
     /// Answers `devices()` in order, the last one again and again.
     private var devicesResults: [Result<[Device], AuthError>]
     private let changeStatus: ChangeStatus?
+    private let links: AsyncStream<LinkEvent<AppLink>>
+    private let linksContinuation: AsyncStream<LinkEvent<AppLink>>.Continuation
     /// Yields once each time a held change call starts waiting.
     nonisolated let heldCallStarted: AsyncStream<Void>
     private let holdsChanges: Bool
@@ -74,6 +81,7 @@ actor UserRepositoryMock: UserRepository {
         refreshProfileResult: Result<Void, AuthError> = .success(()),
         followResults: [Result<Void, AuthError>] = []
     ) {
+        (links, linksContinuation) = AsyncStream.makeStream()
         (states, statesContinuation) = AsyncStream.makeStream()
         (profiles, profilesContinuation) = AsyncStream.makeStream()
         (followStarted, followStartedContinuation) = AsyncStream.makeStream()
@@ -231,6 +239,41 @@ extension UserRepositoryMock {
     func refreshProfileUnlessLive() async throws(AuthError) {
         calls.append(.refreshProfileUnlessLive)
         try refreshProfileResult.get()
+    }
+
+    func open(_ link: AppLink) async {
+        calls.append(.open(link))
+    }
+
+    func openMalformedLink() async {
+        calls.append(.openMalformedLink)
+    }
+
+    /// A stream made at init: a link emitted before the subscriber starts waits in it, like the repository's kept link.
+    func incomingLinks() async -> AsyncStream<LinkEvent<AppLink>> {
+        calls.append(.incomingLinks)
+        return links
+    }
+
+    func discardLink() async {
+        calls.append(.discardLink)
+    }
+
+    func reportUnusedLink() async {
+        calls.append(.reportUnusedLink)
+    }
+
+    func emitLink(_ link: AppLink) {
+        linksContinuation.yield(.link(link))
+    }
+
+    func emit(_ event: LinkEvent<AppLink>) {
+        linksContinuation.yield(event)
+    }
+
+    /// Ends the published stream, so a subscriber's loop returns once it has applied every link.
+    func finishLinks() {
+        linksContinuation.finish()
     }
 
     /// Resumes the held change call.

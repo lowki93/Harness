@@ -33,8 +33,17 @@ export const codeMatches = (code: string, codeHash: string) => {
 export const isUsable = (verification: StoredVerification, now: Date) =>
   verification.attempts < MAX_CODE_ATTEMPTS && now.getTime() < verification.expiresAt.getTime()
 
-export const verificationEmail = ({ to, code }: { readonly to: string; readonly code: string }): MailMessage => ({
+// The link opens the code screen with the code in the fragment, which never reaches a server; no token (D13, D29).
+export const verificationEmail = ({
+  to,
+  code,
+  appBaseUrl,
+}: {
+  readonly to: string
+  readonly code: string
+  readonly appBaseUrl: string
+}): MailMessage => ({
   to,
   template: "signup-code",
-  variables: { code, expiresInMinutes: String(CODE_LIFETIME_MS / 60_000) },
+  variables: { code, expiresInMinutes: String(CODE_LIFETIME_MS / 60_000), link: `${appBaseUrl}/code-link/verify#${code}` },
 })

@@ -1,3 +1,4 @@
+import SwiftRouting
 import SwiftRoutingTestSupport
 import Testing
 @testable import Harness
@@ -5,6 +6,7 @@ import Testing
 @MainActor
 struct LogInViewModelTests {
     let router = RouterSpy(root: AuthRoute.logIn)
+    let users = UserRepositoryMock()
 
     enum ForgotPassword {
         @MainActor @Test static func givenTypedEmail_whenShowForgotPassword_thenHandsItToTheRepositoryAndPushesForgotPassword() async {
@@ -374,11 +376,216 @@ struct LogInViewModelTests {
             #expect(router.pushedRoutes.map { $0 as? AuthRoute } == [.signUp])
         }
     }
+
+    enum OpenLink {
+        private static let code = VerificationCode("482971")!
+
+        /// D32 cold launch: the link was kept before this view model started, and it reads it when it starts.
+        @MainActor @Test static func givenLinkKeptBeforeStart_whenLoad_thenReadsItAndPushesTheCodeScreen() async {
+            let repository = AuthRepositoryMock()
+            let users = UserRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository, users: users)
+            await repository.emitLink(.verifyEmail(code))
+
+            await sut.load()
+
+            await repository.finishLinks()
+            await users.finishLinks()
+            await sut.linksFinished()
+
+            #expect(test.router.pushedRoutes.map { $0 as? AuthRoute } == [.checkEmail])
+        }
+
+        /// D30: the pending flow's code screen is not shown (Back to log in), so the link opens it again.
+        /// The root screen's `.task` is cancelled once a screen is pushed: the view model's own observer must keep running.
+        @MainActor @Test static func givenLoadTaskCancelledByAPush_whenLinkArrivesWithAnotherScreenShown_thenPopsToRootAndShowsTheNotice() async {
+            let repository = AuthRepositoryMock(pendingEmail: nil, pendingResetEmail: nil)
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            let loading = Task { await sut.load() }
+            await loading.value
+            loading.cancel()
+            test.router.currentRoute = AnyRoute(AuthRoute.signUp)
+
+            await repository.emitLink(.verifyEmail(code))
+
+            await repository.finishLinks()
+            await test.users.finishLinks()
+            await sut.linksFinished()
+
+            #expect(sut.notice == .codeLinkNotUsed)
+        }
+
+        @MainActor @Test static func givenLoadTaskCancelledByAPush_whenLinkOfAnotherFlowArrivesOnACodeScreen_thenReportsTheNoticeToIt() async {
+            let repository = AuthRepositoryMock(pendingEmail: nil, pendingResetEmail: "ada@example.com")
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            let loading = Task { await sut.load() }
+            await loading.value
+            loading.cancel()
+            test.router.currentRoute = AnyRoute(AuthRoute.resetPassword)
+
+            await repository.emitLink(.verifyEmail(code))
+
+            await repository.finishLinks()
+            await test.users.finishLinks()
+            await sut.linksFinished()
+
+            #expect(await repository.calls.contains(.reportUnusedLink))
+            #expect(test.router.popToRootCallCount == 0)
+        }
+
+        @MainActor @Test static func givenLoadedTwice_whenLinkArrives_thenItIsHandledOnce() async {
+            let repository = AuthRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+            await sut.load()
+            await sut.load()
+
+            await repository.emitLink(.verifyEmail(code))
+
+            await repository.finishLinks()
+            await test.users.finishLinks()
+            await sut.linksFinished()
+
+            #expect(test.router.pushedRoutes.map { $0 as? AuthRoute } == [.checkEmail])
+            #expect(await repository.calls.filter { $0 == .incomingLinks }.count == 1)
+            #expect(await test.users.calls.filter { $0 == .incomingLinks }.count == 1)
+        }
+
+        @MainActor @Test(arguments: [
+            (AuthLink.verifyEmail(code), AuthRoute.checkEmail),
+            (AuthLink.resetPassword(code), AuthRoute.resetPassword),
+        ])
+        static func givenMatchingPendingFlowWithoutItsCodeScreen_whenLink_thenPushesTheCodeScreenAndKeepsTheLink(link: AuthLink, route: AuthRoute) async {
+            let repository = AuthRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+
+            await sut.handle(LinkEvent.link(link))
+
+            #expect(test.router.pushedRoutes.map { $0 as? AuthRoute } == [route])
+            #expect(test.router.popToRootCallCount == 0)
+            #expect(sut.notice == nil)
+            #expect(await repository.calls.contains(.discardLink) == false)
+        }
+
+        @MainActor @Test static func givenMatchingPendingFlowWithItsCodeScreenShown_whenLink_thenLeavesItToTheCodeScreen() async {
+            let repository = AuthRepositoryMock()
+            let test = LogInViewModelTests()
+            test.router.currentRoute = AnyRoute(AuthRoute.checkEmail)
+            let sut = test.makeSUT(repository)
+
+            await sut.handle(LinkEvent.link(.verifyEmail(code)))
+
+            #expect(test.router.pushedRoutes.isEmpty)
+            #expect(test.router.popToRootCallCount == 0)
+            #expect(sut.notice == nil)
+            #expect(await repository.calls.contains(.discardLink) == false)
+        }
+
+        @MainActor @Test(arguments: [AuthLink.verifyEmail(code), .resetPassword(code)])
+        static func givenNoPendingFlowAndNoCodeScreen_whenLink_thenPopsToRootShowsTheNoticeAndDiscardsTheLink(link: AuthLink) async {
+            let repository = AuthRepositoryMock(pendingEmail: nil, pendingResetEmail: nil)
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository)
+
+            await sut.handle(LinkEvent.link(link))
+
+            #expect(test.router.popToRootCallCount == 1)
+            #expect(test.router.pushedRoutes.isEmpty)
+            #expect(sut.notice == .codeLinkNotUsed)
+            #expect(await repository.calls.contains(.discardLink))
+        }
+
+        /// D31: a code screen is shown, so nothing is popped and the notice shows there.
+        @MainActor @Test static func givenNoPendingFlowAndACodeScreenShown_whenLink_thenReportsTheNoticeToItWithoutPopping() async {
+            let repository = AuthRepositoryMock(pendingEmail: nil, pendingResetEmail: "ada@example.com")
+            let test = LogInViewModelTests()
+            test.router.currentRoute = AnyRoute(AuthRoute.resetPassword)
+            let sut = test.makeSUT(repository)
+
+            await sut.handle(LinkEvent.link(.verifyEmail(code)))
+
+            #expect(test.router.popToRootCallCount == 0)
+            #expect(test.router.pushedRoutes.isEmpty)
+            #expect(sut.notice == nil)
+            #expect(await repository.calls.contains(.reportUnusedLink))
+            #expect(await repository.calls.contains(.discardLink))
+        }
+
+        @MainActor @Test static func givenLinkOfTheSignedInFlow_whenLink_thenPopsToRootAndShowsTheNotice() async {
+            let repository = AuthRepositoryMock()
+            let users = UserRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(repository, users: users)
+
+            await sut.handle(LinkEvent.link(AppLink.confirmEmail(code)))
+
+            #expect(test.router.popToRootCallCount == 1)
+            #expect(sut.notice == .codeLinkNotUsed)
+            #expect(await users.calls == [.discardLink])
+        }
+
+        @MainActor @Test static func givenLinkOfTheSignedInFlowAndACodeScreenShown_whenLink_thenReportsTheNoticeToItWithoutPopping() async {
+            let repository = AuthRepositoryMock()
+            let users = UserRepositoryMock()
+            let test = LogInViewModelTests()
+            test.router.currentRoute = AnyRoute(AuthRoute.checkEmail)
+            let sut = test.makeSUT(repository, users: users)
+
+            await sut.handle(LinkEvent.link(AppLink.confirmEmail(code)))
+
+            #expect(test.router.popToRootCallCount == 0)
+            #expect(await repository.calls == [.reportUnusedLink])
+            #expect(await users.calls == [.discardLink])
+        }
+
+        /// AC7: a malformed code link opens nothing; with no code screen shown it takes the AC4 notice.
+        @MainActor @Test static func givenMalformedLinkAndNoCodeScreen_whenHandle_thenPopsToRootAndShowsTheNotice() async {
+            let users = UserRepositoryMock()
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock(), users: users)
+
+            await sut.handle(LinkEvent<AppLink>.malformed)
+
+            #expect(test.router.popToRootCallCount == 1)
+            #expect(sut.notice == .codeLinkNotUsed)
+            #expect(await users.calls == [.discardLink])
+        }
+
+        @MainActor @Test static func givenMalformedLinkAndACodeScreenShown_whenHandle_thenChangesNothing() async {
+            let repository = AuthRepositoryMock()
+            let users = UserRepositoryMock()
+            let test = LogInViewModelTests()
+            test.router.currentRoute = AnyRoute(AuthRoute.checkEmail)
+            let sut = test.makeSUT(repository, users: users)
+
+            await sut.handle(LinkEvent<AppLink>.malformed)
+
+            #expect(test.router.popToRootCallCount == 0)
+            #expect(test.router.pushedRoutes.isEmpty)
+            #expect(sut.notice == nil)
+            #expect(await repository.calls.isEmpty)
+            #expect(await users.calls == [.discardLink])
+        }
+
+        @MainActor @Test static func givenUnusedEvent_whenHandle_thenIgnoresIt() async {
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock())
+
+            await sut.handle(LinkEvent<AuthLink>.unused)
+
+            #expect(test.router.popToRootCallCount == 0)
+            #expect(sut.notice == nil)
+        }
+    }
 }
 
 private extension LogInViewModelTests {
-    func makeSUT(_ repository: AuthRepositoryMock, users: UserRepositoryMock = UserRepositoryMock()) -> LogInViewModel {
-        LogInViewModel(authRepository: repository, userRepository: users, router: router)
+    func makeSUT(_ repository: AuthRepositoryMock, users: UserRepositoryMock? = nil) -> LogInViewModel {
+        LogInViewModel(authRepository: repository, userRepository: users ?? self.users, router: router)
     }
 
     /// Log in never navigates by itself: the session state swaps the root (D59).

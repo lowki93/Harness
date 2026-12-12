@@ -6,6 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A10000000000000000000021 /* SwiftRouting in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000020 /* SwiftRouting */; };
+		A10000000000000000000024 /* SwiftRoutingTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000023 /* SwiftRoutingTestSupport */; };
+		A10000000000000000000032 /* KeychainAccess in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000031 /* KeychainAccess */; };
+		A10000000000000000000041 /* URLRouting in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000040 /* URLRouting */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		A10000000000000000000017 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -15,12 +22,6 @@
 			remoteInfo = Harness;
 		};
 /* End PBXContainerItemProxy section */
-
-/* Begin PBXBuildFile section */
-		A10000000000000000000021 /* SwiftRouting in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000020 /* SwiftRouting */; };
-		A10000000000000000000024 /* SwiftRoutingTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000023 /* SwiftRoutingTestSupport */; };
-		A10000000000000000000032 /* KeychainAccess in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000031 /* KeychainAccess */; };
-/* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000002 /* Harness.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Harness.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -47,6 +48,7 @@
 			files = (
 				A10000000000000000000021 /* SwiftRouting in Frameworks */,
 				A10000000000000000000032 /* KeychainAccess in Frameworks */,
+				A10000000000000000000041 /* URLRouting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -101,6 +103,7 @@
 			packageProductDependencies = (
 				A10000000000000000000020 /* SwiftRouting */,
 				A10000000000000000000031 /* KeychainAccess */,
+				A10000000000000000000040 /* URLRouting */,
 			);
 			productName = Harness;
 			productReference = A10000000000000000000002 /* Harness.app */;
@@ -158,11 +161,12 @@
 				fr,
 			);
 			mainGroup = A10000000000000000000005;
+			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A10000000000000000000022 /* XCRemoteSwiftPackageReference "swift-routing" */,
 				A10000000000000000000030 /* XCRemoteSwiftPackageReference "KeychainAccess" */,
+				A10000000000000000000042 /* XCRemoteSwiftPackageReference "swift-url-routing" */,
 			);
-			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000006 /* Products */;
 			projectDirPath = "";
@@ -255,6 +259,7 @@
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3LBE9NZPCG;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -275,6 +280,7 @@
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3LBE9NZPCG;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -349,6 +355,7 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		A10000000000000000000022 /* XCRemoteSwiftPackageReference "swift-routing" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -364,6 +371,14 @@
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 4.2.2;
+			};
+		};
+		A10000000000000000000042 /* XCRemoteSwiftPackageReference "swift-url-routing" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/swift-url-routing";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.7.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -383,6 +398,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A10000000000000000000030 /* XCRemoteSwiftPackageReference "KeychainAccess" */;
 			productName = KeychainAccess;
+		};
+		A10000000000000000000040 /* URLRouting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000042 /* XCRemoteSwiftPackageReference "swift-url-routing" */;
+			productName = URLRouting;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

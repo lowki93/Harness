@@ -2,7 +2,9 @@ package com.harness.app.screens.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.harness.app.app.Link
 import com.harness.app.app.Navigator
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.AuthOutcome
@@ -14,6 +16,8 @@ import com.harness.app.core.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -24,6 +28,8 @@ internal data class LogInUiState(
     val error: AuthError? = null,
     /** Why the session ended when it is not a failure, shown in the banner (D12). */
     val notice: SignOutReason? = null,
+    /** A code link matched no pending flow here: open it where the code was asked for, or type the code (D9). */
+    val showsLinkNotice: Boolean = false,
     /** Shown under the email field once it was edited and left empty (or after a submit). */
     val emailError: CredentialsError? = null,
     /** Shown under the password field once it was edited and left empty (or after a submit). */
@@ -63,7 +69,7 @@ internal data class LogInUiState(
 
     /** Never prints the typed password. */
     override fun toString(): String =
-        "LogInUiState(email=$email, password=redacted, error=$error, notice=$notice, emailError=$emailError, " +
+        "LogInUiState(email=$email, password=redacted, error=$error, notice=$notice, showsLinkNotice=$showsLinkNotice, emailError=$emailError, " +
             "passwordError=$passwordError, isSending=$isSending)"
 }
 
@@ -85,7 +91,52 @@ internal class LogInViewModel(
                 null -> Unit
             }
         }
+        // Each link, of this flow or the other, is read once: a cold start finds the one the repository kept (D28, D30, D31).
+        viewModelScope.launch {
+            merge(
+                authRepository.links.arrivals.map { Link.Auth(it) },
+                userRepository.links.arrivals.map { Link.App(it) },
+            ).collect(::onLink)
+        }
     }
+
+    /**
+     * A link of a pending flow whose code screen is shown goes to that screen; with no code screen shown it pushes the
+     * flow's code screen, which reads the kept code (D30). Any other link leaves a shown code screen and its flow alone
+     * and shows the notice there; with no code screen shown it goes back to the root with the notice (D31, AC4, AC5).
+     * A malformed link of the flow whose code screen is shown changes nothing (AC7).
+     */
+    private fun onLink(link: Link) {
+        val shown = navigator.current?.takeIf { it == AuthRoute.CheckEmail || it == AuthRoute.ResetPassword }
+        val auth = (link as? Link.Auth)?.link
+        val route = when (auth) {
+            is AuthLink.VerifyEmail -> AuthRoute.CheckEmail.takeIf { authRepository.pendingVerification != null }
+            is AuthLink.ResetPassword -> AuthRoute.ResetPassword.takeIf { authRepository.pendingPasswordReset != null }
+            else -> null
+        }
+        when {
+            auth is AuthLink.Malformed && shown != null && shown == auth.route -> Unit
+            auth != null && route != null && (shown == null || shown == route) -> {
+                authRepository.links.keep(auth)
+                if (shown == null) {
+                    navigator.popToRoot()
+                    navigator.push(route)
+                }
+            }
+            shown != null -> authRepository.links.showNotice()
+            else -> {
+                navigator.popToRoot()
+                mutableState.update { it.copy(showsLinkNotice = true) }
+            }
+        }
+    }
+
+    private val AuthLink.Malformed.route: AuthRoute?
+        get() = when (flow) {
+            AuthLink.Malformed.Flow.VerifyEmail -> AuthRoute.CheckEmail
+            AuthLink.Malformed.Flow.ResetPassword -> AuthRoute.ResetPassword
+            null -> null
+        }
 
     fun onEmailChange(email: String) = mutableState.update { it.withEmail(email) }
 
@@ -101,7 +152,7 @@ internal class LogInViewModel(
         if (current.isSending) return
         // Keyboard submit on an invalid form shows every missing field's error and sends nothing (D7).
         if (!current.canSubmit) {
-            mutableState.update { it.withAllErrors().copy(error = null, notice = null) }
+            mutableState.update { it.withAllErrors().copy(error = null, notice = null, showsLinkNotice = false) }
             return
         }
         // No account can have a malformed email, so answer like the API would, without a request.
@@ -110,7 +161,7 @@ internal class LogInViewModel(
             mutableState.update { it.copy(error = AuthError.InvalidCredentials) }
             return
         }
-        mutableState.update { it.copy(error = null, notice = null, isSending = true) }
+        mutableState.update { it.copy(error = null, notice = null, showsLinkNotice = false, isSending = true) }
         viewModelScope.launch {
             try {
                 // A saved session changes the session state, which swaps the root (D59): no navigation then.

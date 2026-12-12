@@ -1,5 +1,6 @@
 package com.harness.app.core.repository
 
+import com.harness.app.app.main.AppLink
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
 import com.harness.app.core.model.Device
@@ -84,6 +85,9 @@ internal interface UserRepository {
      */
     val pendingEmailChange: String?
 
+    /** The code links of this flow, kept until a screen reads them: a root screen reads each arrival, a code screen reads its code (D30, D31). */
+    val links: LinkInbox<AppLink>
+
     /** Throws [AuthError] only. Other sessions are revoked by the API; this one stays signed in. */
     suspend fun changePassword(currentPassword: String, newPassword: Password)
 
@@ -134,6 +138,8 @@ internal class DefaultUserRepository(
     @Volatile
     override var pendingEmailChange: String? = null
         private set
+
+    override val links = LinkInbox<AppLink>()
 
     /** Guarded by [mutex], like [signOutReason]. */
     private var changeStatus: ChangeStatus? = null
@@ -222,6 +228,7 @@ internal class DefaultUserRepository(
     override suspend fun requestEmailChange(newEmail: Email, currentPassword: String) {
         guarded { networkService.requestEmailChange(newEmail, currentPassword) }
         pendingEmailChange = newEmail.value
+        links.consumeKept()
     }
 
     override suspend fun confirmEmailChange(code: VerificationCode) {
@@ -258,6 +265,7 @@ internal class DefaultUserRepository(
     override suspend fun logOutOtherDevices() = guarded { networkService.logOutOtherDevices() }
 
     override fun cancelEmailChange() {
+        links.consumeKept()
         pendingEmailChange = null
     }
 

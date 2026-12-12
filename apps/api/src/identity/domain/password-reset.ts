@@ -11,9 +11,17 @@ export interface StoredPasswordReset {
   readonly attempts: number
 }
 
-// The code is typed into the app that asked for it, no link (AC4).
-export const passwordResetEmail = ({ to, code }: { readonly to: string; readonly code: string }): MailMessage => ({
+// The link opens the code screen with the code in the fragment; no token (D13, D29).
+export const passwordResetEmail = ({
+  to,
+  code,
+  appBaseUrl,
+}: {
+  readonly to: string
+  readonly code: string
+  readonly appBaseUrl: string
+}): MailMessage => ({
   to,
   template: "password-reset-code",
-  variables: { code, expiresInMinutes: String(CODE_LIFETIME_MS / 60_000) },
+  variables: { code, expiresInMinutes: String(CODE_LIFETIME_MS / 60_000), link: `${appBaseUrl}/code-link/reset#${code}` },
 })

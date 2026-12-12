@@ -24,6 +24,7 @@ export interface PasswordResetServiceDependencies {
   readonly verification: VerificationService
   readonly mailer: Mailer
   readonly now: () => Date
+  readonly appBaseUrl: string
   readonly profileEvents?: ProfileEvents
 }
 
@@ -40,6 +41,7 @@ export const createPasswordResetService = ({
   verification,
   mailer,
   now,
+  appBaseUrl,
   profileEvents = noProfileEvents,
 }: PasswordResetServiceDependencies) => {
   // D23: per connection IP, and per User for wrong codes across tokens. Reset-only, so they never mix with log-in.
@@ -70,7 +72,7 @@ export const createPasswordResetService = ({
         expiresAt: new Date(now().getTime() + CODE_LIFETIME_MS),
       })
       // Started without awaiting (D20): the mailer never throws and logs its own failures.
-      void mailer.send(passwordResetEmail({ to: user.email, code }))
+      void mailer.send(passwordResetEmail({ to: user.email, code, appBaseUrl }))
       logInfo("auth_password_reset_requested", { user_id: user.id })
       return { ok: true, resetToken } as const
     },

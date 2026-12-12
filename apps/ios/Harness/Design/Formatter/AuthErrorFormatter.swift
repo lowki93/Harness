@@ -73,6 +73,7 @@ struct AuthErrorFormatter {
         switch reason {
         case .sessionExpired: localized("auth.error.sessionExpired")
         case .userDeleted: localized("auth.notice.userDeleted")
+        case .codeLinkNotUsed: localized("link.notice.otherDevice")
         }
     }
 
@@ -81,6 +82,7 @@ struct AuthErrorFormatter {
         switch status {
         case .passwordChanged: localized("account.status.passwordChanged")
         case .emailChanged: localized("account.status.emailChanged")
+        case .codeLinkNotUsed: localized("link.notice.otherDevice")
         }
     }
 

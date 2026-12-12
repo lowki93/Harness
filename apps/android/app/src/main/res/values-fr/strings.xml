@@ -65,6 +65,7 @@
     <string name="delete_user_warning">Cela supprime définitivement votre compte et tout ce qui lui est rattaché. Cette action est irréversible.</string>
     <string name="delete_user_submit">Supprimer le compte</string>
     <string name="auth_notice_account_deleted">Votre compte a été supprimé.</string>
+    <string name="auth_notice_code_link">Ouvrez ce lien sur l\'appareil où vous avez demandé le code, ou saisissez-y le code.</string>
 
     <string name="auth_forgot_password">Mot de passe oublié ?</string>
     <string name="forgot_password_title">Réinitialisez votre mot de passe</string>

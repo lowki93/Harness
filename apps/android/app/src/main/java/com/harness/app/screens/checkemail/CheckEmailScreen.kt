@@ -66,6 +66,9 @@ internal fun CheckEmailScreen(viewModel: CheckEmailViewModel) {
                 FieldHint(stringResource(R.string.check_email_hint))
             }
         }
+        if (state.showsLinkNotice) {
+            ErrorBanner(stringResource(R.string.auth_notice_code_link), Modifier.fillMaxWidth())
+        }
         state.error?.let {
             ErrorBanner(
                 stringResource(AuthErrorFormatter.message(it, AuthErrorFormatter.Context.Verify)),

@@ -18,7 +18,7 @@ const formatCountdown = (seconds: number) => `${Math.floor(seconds / 60)}:${Stri
 const isCodeError = (error: unknown) => error instanceof HttpError && (error.code === "incorrect_code" || error.code === "code_expired")
 
 export const ConfirmEmailChangePage = () => {
-  const { pendingEmailChange, confirmEmailChange: storeEmail, dropIfUnauthenticated } = useSession()
+  const { pendingEmailChange, confirmEmailChange: storeEmail, dropIfUnauthenticated, incomingCode, clearIncomingCode } = useSession()
   const [code, setCode] = useState("")
   const [endsAt, setEndsAt] = useState(() => Date.now() + cooldownSeconds * 1000)
   const [remaining, setRemaining] = useState(cooldownSeconds)
@@ -54,6 +54,14 @@ export const ConfirmEmailChangePage = () => {
     }, 1000)
     return () => clearInterval(timer)
   }, [endsAt])
+
+  // A code from the email link replaces the field; the user still taps Verify (D8, D10).
+  useEffect(() => {
+    if (incomingCode?.kind !== "confirmEmail") return
+    confirmation.reset()
+    setCode(incomingCode.code)
+    clearIncomingCode()
+  }, [incomingCode, clearIncomingCode, confirmation.reset])
 
   if (!pendingEmailChange) return null
   const { email } = pendingEmailChange

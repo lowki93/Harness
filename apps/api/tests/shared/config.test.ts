@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import {
+  parseAppBaseUrl,
   parseAvatarStorageConfig,
   parseConfig,
   parseDocsAccess,
@@ -263,5 +264,23 @@ describe("parseAvatarStorageConfig", () => {
 
   test("in development a full configuration uses R2", () => {
     expect(parseAvatarStorageConfig({ NODE_ENV: "development", ...valid }).mode).toBe("r2")
+  })
+})
+
+describe("parseAppBaseUrl", () => {
+  test("accepts an http(s) origin and drops trailing slashes", () => {
+    expect(parseAppBaseUrl({ NODE_ENV: "staging", APP_BASE_URL: "https://harness.example.com/" })).toBe("https://harness.example.com")
+  })
+
+  test("outside development a missing, empty or invalid value fails naming the variable", () => {
+    for (const env of [{ NODE_ENV: "staging" }, {}, { NODE_ENV: "staging", APP_BASE_URL: "" }, { NODE_ENV: "staging", APP_BASE_URL: "nope" }]) {
+      expect(() => parseAppBaseUrl(env)).toThrow("APP_BASE_URL is missing or invalid")
+    }
+  })
+
+  test("development defaults to the local web dev server and keeps an explicit value", () => {
+    expect(parseAppBaseUrl({ NODE_ENV: "development" })).toBe("http://localhost:5173")
+    expect(parseAppBaseUrl({ NODE_ENV: "development", APP_BASE_URL: "" })).toBe("http://localhost:5173")
+    expect(parseAppBaseUrl({ NODE_ENV: "development", APP_BASE_URL: "http://localhost:3000" })).toBe("http://localhost:3000")
   })
 })

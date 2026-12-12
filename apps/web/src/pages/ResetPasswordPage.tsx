@@ -20,7 +20,7 @@ const passwordFits = (password: string) => password.length >= 8 && password.leng
 const isCodeError = (error: unknown) => error instanceof HttpError && (error.code === "incorrect_code" || error.code === "code_expired")
 
 export const ResetPasswordPage = () => {
-  const { pendingReset, startReset, clearReset, signIn } = useSession()
+  const { pendingReset, startReset, clearReset, signIn, incomingCode, clearIncomingCode } = useSession()
   const [code, setCode] = useState("")
   const [password, setPassword] = useState("")
   const [edited, setEdited] = useState(false)
@@ -50,6 +50,14 @@ export const ResetPasswordPage = () => {
     }, 1000)
     return () => clearInterval(timer)
   }, [endsAt])
+
+  // A code from the email link replaces the field; the user still types the password and submits (D8, D10).
+  useEffect(() => {
+    if (incomingCode?.kind !== "resetPassword") return
+    reset.reset()
+    setCode(incomingCode.code)
+    clearIncomingCode()
+  }, [incomingCode, clearIncomingCode, reset.reset])
 
   if (!pendingReset) return null
   const { email, resetToken } = pendingReset

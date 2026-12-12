@@ -17,6 +17,10 @@ actor AuthRepositoryMock: AuthRepository {
         case pendingResetEmail
         case resetPassword(code: VerificationCode, newPassword: Password)
         case dropPasswordReset
+        case open(AuthLink)
+        case incomingLinks
+        case discardLink
+        case reportUnusedLink
     }
 
     private(set) var calls: [Call] = []
@@ -34,6 +38,8 @@ actor AuthRepositoryMock: AuthRepository {
     private let prefill: String?
     private let holdsAuthentication: Bool
     private let holdsLogOut: Bool
+    private let links: AsyncStream<LinkEvent<AuthLink>>
+    private let linksContinuation: AsyncStream<LinkEvent<AuthLink>>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
 
     init(
@@ -48,6 +54,7 @@ actor AuthRepositoryMock: AuthRepository {
         holdsAuthentication: Bool = false,
         holdsLogOut: Bool = false
     ) {
+        (links, linksContinuation) = AsyncStream.makeStream()
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         self.authResult = authResult
         self.verifyResult = verifyResult
@@ -115,6 +122,38 @@ actor AuthRepositoryMock: AuthRepository {
 
     func dropPasswordReset() async {
         calls.append(.dropPasswordReset)
+    }
+
+    func open(_ link: AuthLink) async {
+        calls.append(.open(link))
+    }
+
+    /// A stream made at init: a link emitted before the subscriber starts waits in it, like the repository's kept link.
+    func incomingLinks() async -> AsyncStream<LinkEvent<AuthLink>> {
+        calls.append(.incomingLinks)
+        return links
+    }
+
+    func discardLink() async {
+        calls.append(.discardLink)
+    }
+
+    func reportUnusedLink() async {
+        calls.append(.reportUnusedLink)
+    }
+
+    /// Publishes a matched link to the one subscriber.
+    func emitLink(_ link: AuthLink) {
+        linksContinuation.yield(.link(link))
+    }
+
+    func emit(_ event: LinkEvent<AuthLink>) {
+        linksContinuation.yield(event)
+    }
+
+    /// Ends the published stream, so a subscriber's loop returns once it has applied every link.
+    func finishLinks() {
+        linksContinuation.finish()
     }
 
     func logOut() async {

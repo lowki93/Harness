@@ -21,6 +21,8 @@ final class ResetPasswordViewModel {
     private(set) var passwordError: CredentialsError?
     /// Everything else (too many attempts, network), shown in the banner above Reset password.
     private(set) var error: AuthError?
+    /// A link was not used while this screen was shown: the notice tells the user to open it where the code was asked (D31).
+    private(set) var linkNotice = false
     private(set) var isSending = false
     private(set) var isResending = false
     /// 0 when the code can be requested again.
@@ -34,6 +36,7 @@ final class ResetPasswordViewModel {
 
     @ObservationIgnored private var countdown: Task<Void, Never>?
     @ObservationIgnored private var hasLoaded = false
+    @ObservationIgnored private var incomingLinks: Task<Void, Never>?
     @ObservationIgnored private var isPasswordEdited = false
 
     @ObservationIgnored private let repository: any AuthRepository
@@ -56,6 +59,8 @@ final class ResetPasswordViewModel {
             return
         }
         email = pendingEmail
+        // Subscribed before `load()` returns, so a link opened right after is not missed.
+        observeIncomingLinks(await repository.incomingLinks())
         startCountdown()
     }
 
@@ -102,6 +107,24 @@ final class ResetPasswordViewModel {
 }
 
 private extension ResetPasswordViewModel {
+    /// Follows the links that matched the pending flow: the code of the link replaces the field, and verifying stays the user's tap (D8, D10).
+    func observeIncomingLinks(_ links: AsyncStream<LinkEvent<AuthLink>>) {
+        incomingLinks?.cancel()
+        incomingLinks = Task { [weak self] in
+            for await event in links {
+                guard let self else { return }
+                switch event {
+                case .link(.resetPassword(let incoming)):
+                    code = incoming.rawValue
+                    linkNotice = false
+                    await repository.discardLink()
+                case .unused: linkNotice = true
+                default: break
+                }
+            }
+        }
+    }
+
     var passwordValidationError: CredentialsError? {
         Password(new: newPassword) == nil ? .invalidPassword : nil
     }

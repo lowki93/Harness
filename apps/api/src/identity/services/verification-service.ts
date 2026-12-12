@@ -17,6 +17,8 @@ export interface VerificationServiceDependencies {
   readonly verifications: EmailVerificationRepository
   readonly mailer: Mailer
   readonly now: () => Date
+  // Public web origin the code link points to (D29).
+  readonly appBaseUrl: string
   // One send cap per address, shared with the email change (D23).
   readonly sendThrottle: ReturnType<typeof createVerificationSendThrottle>
 }
@@ -26,12 +28,13 @@ export const createVerificationService = ({
   verifications,
   mailer,
   now,
+  appBaseUrl,
   sendThrottle,
 }: VerificationServiceDependencies) => {
 
   // Starts the send without awaiting it (D20): the mailer never throws and logs its own failures.
   const sendCode = (user: { readonly id: string; readonly email: string }, code: string) => {
-    void mailer.send(verificationEmail({ to: user.email, code }))
+    void mailer.send(verificationEmail({ to: user.email, code, appBaseUrl }))
     logInfo("auth_verification_sent", { user_id: user.id })
   }
 

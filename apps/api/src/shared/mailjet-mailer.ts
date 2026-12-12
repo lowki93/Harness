@@ -1,6 +1,6 @@
 import type { MailjetConfig } from "./config"
 import { logError, logInfo } from "./log"
-import type { MailFailureReason, Mailer, MailMessage, SendResult } from "./mailer"
+import type { MailFailureReason, Mailer, MailMessage, MailTemplate, SendResult } from "./mailer"
 
 export interface MailjetMailerOptions {
   // Injected by tests; defaults to the runtime's fetch (Bun and Workers).
@@ -10,6 +10,7 @@ export interface MailjetMailerOptions {
 
 const SendUrl = "https://api.mailjet.com/v3.1/send"
 const DefaultTimeoutMs = 10_000
+const CodeTemplates = new Set<MailTemplate>(["signup-code", "password-reset-code", "email-change-code"])
 const TimeoutCodes = new Set(["ECONNABORTED", "ETIMEDOUT"])
 
 interface Failure {
@@ -93,6 +94,8 @@ export const createMailjetMailer = (config: MailjetConfig, options: MailjetMaile
               TemplateID: config.templateIds[message.template],
               TemplateLanguage: true,
               Variables: message.variables,
+              // The code emails carry a link into the app: Mailjet must not rewrite it through a tracking redirect (D18).
+              ...(CodeTemplates.has(message.template) ? { TrackClicks: "disabled" } : {}),
             },
           ],
         }),

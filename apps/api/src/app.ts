@@ -19,6 +19,7 @@ import type { Mailer } from "./shared/mailer"
 import type { ProfileEvents } from "./shared/profile-events"
 import { openApiTags } from "./shared/openapi-tags"
 import type { Background } from "./shared/request-pool"
+import { registerWellKnown } from "./well-known"
 
 // Who may read /docs and /openapi.json: everyone in development, the password holder on deployments, nobody without a password.
 export type DocsAccess =
@@ -37,6 +38,8 @@ export interface AppDependencies {
   readonly passwordResetRepository: PasswordResetRepository
   readonly mailer: Mailer
   readonly now: () => Date
+  // Public web origin the code emails link to (D29).
+  readonly appBaseUrl: string
   readonly cookieSecure: boolean
   readonly clientAddress: ClientAddress
   // Off unless the caller opens or guards the docs.
@@ -64,6 +67,7 @@ export const createApp = ({
   passwordResetRepository,
   mailer,
   now,
+  appBaseUrl,
   cookieSecure,
   clientAddress,
   docsAccess = { mode: "off" },
@@ -100,6 +104,8 @@ export const createApp = ({
     }
   })
 
+  registerWellKnown(app)
+
   registerIdentity(app, {
     userRepository,
     sessionRepository,
@@ -108,6 +114,7 @@ export const createApp = ({
     passwordResetRepository,
     mailer,
     now,
+    appBaseUrl,
     cookieSecure,
     clientAddress,
     profileEvents,

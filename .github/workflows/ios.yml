@@ -28,6 +28,7 @@ jobs:
         run: |
           udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')))")
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+      # -skipMacroValidation: a fresh runner has not trusted the swift-case-paths macro that swift-url-routing pulls in.
       - name: Test
         run: >
           xcodebuild
@@ -37,4 +38,5 @@ jobs:
           -derivedDataPath "$RUNNER_TEMP/harness-ios-dd"
           CODE_SIGN_IDENTITY=-
           CODE_SIGNING_REQUIRED=NO
+          -skipMacroValidation
           test

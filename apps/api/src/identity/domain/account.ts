@@ -29,10 +29,22 @@ export interface StoredEmailChange {
 }
 
 // The code goes to the address to confirm, with the same mechanics as sign-up (D6).
-export const emailChangeCodeEmail = ({ to, code }: { readonly to: string; readonly code: string }): MailMessage => ({
+export const emailChangeCodeEmail = ({
+  to,
+  code,
+  appBaseUrl,
+}: {
+  readonly to: string
+  readonly code: string
+  readonly appBaseUrl: string
+}): MailMessage => ({
   to,
   template: "email-change-code",
-  variables: { code, expiresInMinutes: String(CODE_LIFETIME_MS / 60_000) },
+  variables: {
+    code,
+    expiresInMinutes: String(CODE_LIFETIME_MS / 60_000),
+    link: `${appBaseUrl}/code-link/email-change#${code}`,
+  },
 })
 
 // Security notice to the old address once the change is confirmed (D10, D20). No variable carries the new address.

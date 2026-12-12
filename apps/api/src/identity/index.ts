@@ -52,6 +52,7 @@ export interface IdentityDependencies {
   readonly passwordResetRepository: PasswordResetRepository
   readonly mailer: Mailer
   readonly now: () => Date
+  readonly appBaseUrl: string
   readonly cookieSecure: boolean
   readonly clientAddress: ClientAddress
   readonly avatarStorage?: AvatarStorage
@@ -70,6 +71,7 @@ export const registerIdentity = (
     passwordResetRepository,
     mailer,
     now,
+    appBaseUrl,
     cookieSecure,
     clientAddress,
     avatarStorage,
@@ -84,6 +86,7 @@ export const registerIdentity = (
     verifications: emailVerificationRepository,
     mailer,
     now,
+    appBaseUrl,
     sendThrottle,
   })
   const sessionService = createSessionService({
@@ -101,6 +104,7 @@ export const registerIdentity = (
     verification,
     mailer,
     now,
+    appBaseUrl,
     profileEvents,
   })
   const authController = createAuthController({ userService, sessionService, verification, passwordReset, cookieSecure, clientAddress })
@@ -125,6 +129,7 @@ export const registerIdentity = (
     emailChanges: emailChangeRepository,
     mailer,
     now,
+    appBaseUrl,
     sendThrottle,
     profileEvents,
     ...(avatarStorage === undefined ? {} : { avatarStorage }),

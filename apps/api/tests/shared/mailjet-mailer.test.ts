@@ -22,7 +22,7 @@ const config: MailjetConfig = {
 const message: MailMessage = {
   to: "private@example.com",
   template: "signup-code",
-  variables: { code: "123456", expiresInMinutes: "15" },
+  variables: { code: "123456", expiresInMinutes: "15", link: "https://harness.example.com/code-link/verify#123456" },
 }
 
 const setup = (behaviour: FakeMailjetBehaviour) => {
@@ -56,10 +56,31 @@ describe("createMailjetMailer request", () => {
           To: [{ Email: "private@example.com" }],
           TemplateID: 101,
           TemplateLanguage: true,
-          Variables: { code: "123456", expiresInMinutes: "15" },
+          Variables: { code: "123456", expiresInMinutes: "15", link: "https://harness.example.com/code-link/verify#123456" },
+          TrackClicks: "disabled",
         },
       ],
     })
+  })
+
+  test("disables click tracking for every code email so the link is not rewritten", async () => {
+    const { mailer, calls } = setup({ kind: "ok" })
+
+    for (const template of ["signup-code", "password-reset-code", "email-change-code"] as const) {
+      await mailer.send({ to: "a@example.com", template, variables: { code: "123456", expiresInMinutes: "15", link: "https://harness.example.com/code-link/x#123456" } })
+    }
+
+    for (const call of calls) {
+      expect((call.body as { Messages: { TrackClicks?: string }[] }).Messages[0]?.TrackClicks).toBe("disabled")
+    }
+  })
+
+  test("leaves click tracking untouched for the notice emails", async () => {
+    const { mailer, calls } = setup({ kind: "ok" })
+
+    await mailer.send({ to: "a@example.com", template: "password-changed", variables: { changedAt: "2026-01-01 00:00 UTC" } })
+
+    expect((calls[0]?.body as { Messages: object[] }).Messages[0]).not.toHaveProperty("TrackClicks")
   })
 
   test("uses the template id of the message's template", async () => {

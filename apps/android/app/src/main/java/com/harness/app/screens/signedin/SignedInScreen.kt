@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.harness.app.R
+import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.components.brand.BrandHeader
 import com.harness.app.design.components.control.HarnessButton
 import com.harness.app.design.style.button.HarnessButtonVariant
@@ -47,6 +48,9 @@ internal fun SignedInScreen(viewModel: SignedInViewModel) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
+        }
+        if (state.showsLinkNotice) {
+            ErrorBanner(stringResource(R.string.auth_notice_code_link), Modifier.fillMaxWidth())
         }
         Spacer(Modifier.weight(1f))
         HarnessButton(

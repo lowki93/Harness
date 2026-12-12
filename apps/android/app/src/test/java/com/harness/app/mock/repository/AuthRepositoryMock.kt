@@ -1,5 +1,6 @@
 package com.harness.app.mock.repository
 
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
@@ -7,6 +8,7 @@ import com.harness.app.core.model.PendingPasswordReset
 import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.repository.AuthRepository
+import com.harness.app.core.repository.LinkInbox
 import kotlinx.coroutines.CompletableDeferred
 
 /**
@@ -26,6 +28,9 @@ internal class AuthRepositoryMock(
     private val recordedCalls = mutableListOf<Call>()
     val calls: List<Call> get() = recordedCalls
     var gate: CompletableDeferred<Unit>? = null
+
+    /** Drive the screens: a test opens a link, or keeps one for a code screen, on the real inbox. */
+    override val links = LinkInbox<AuthLink>()
 
     sealed interface Call {
         data class SignUp(val email: String, val password: String) : Call

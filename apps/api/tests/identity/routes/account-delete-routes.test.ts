@@ -27,6 +27,7 @@ const setup = () => {
     ...repositories,
     mailer: { send: (message) => active.send(message) },
     now: () => current,
+    appBaseUrl: "https://harness.example.com",
     cookieSecure: true,
     clientAddress: () => "unknown",
     avatarStorage: avatars.storage,

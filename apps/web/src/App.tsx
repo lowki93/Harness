@@ -4,6 +4,7 @@ import { BrandHeader } from "./components/brand/BrandHeader"
 import { ChangeEmailPage } from "./pages/ChangeEmailPage"
 import { ConfirmEmailChangePage } from "./pages/ConfirmEmailChangePage"
 import { ChangePasswordPage } from "./pages/ChangePasswordPage"
+import { CodeLinkPage } from "./pages/CodeLinkPage"
 import { CheckEmailPage } from "./pages/CheckEmailPage"
 import { DevicesPage } from "./pages/DevicesPage"
 import { DeleteUserPage } from "./pages/DeleteUserPage"
@@ -76,6 +77,10 @@ const Page = ({ route }: { route: Route }) => {
       return <SecurityPage />
     case "/account/email/verify":
       return <ConfirmEmailChangePage />
+    case "/code-link/verify":
+    case "/code-link/reset":
+    case "/code-link/email-change":
+      return <CodeLinkPage />
     default:
       return route satisfies never
   }

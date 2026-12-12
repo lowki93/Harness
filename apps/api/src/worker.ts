@@ -29,10 +29,13 @@ export interface WorkerRuntime {
 }
 
 const PREFIX = "/api"
+const WELL_KNOWN = "/.well-known/"
 
 // Only the exact /api segment is stripped: /api -> /, /api/x -> /x, /apix stays unrouted.
+// /.well-known/* reaches the app as is (D15).
 const stripPrefix = (request: Request) => {
   const url = new URL(request.url)
+  if (url.pathname.startsWith(WELL_KNOWN)) return request
   if (url.pathname !== PREFIX && !url.pathname.startsWith(`${PREFIX}/`)) return undefined
   url.pathname = url.pathname.slice(PREFIX.length) || "/"
   return new Request(url.toString(), request)
@@ -53,7 +56,7 @@ export const createWorkerHandler = (build: (env: Env) => WorkerRuntime) => {
   let runtime: WorkerRuntime | undefined
   return {
     async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
-      // run_worker_first only sends /api/* here, so anything else is a misrouted request.
+      // run_worker_first only sends /api/* and /.well-known/* here, so anything else is a misrouted request.
       const rewritten = stripPrefix(request)
       if (rewritten === undefined) return Response.json({ code: "not_found" }, { status: 404 })
       try {

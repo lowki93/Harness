@@ -34,6 +34,12 @@ struct ConfirmEmailScreen: View {
                         .bannerBackground()
                 }
 
+                if viewModel.linkNotice {
+                    ErrorBanner(message: formatter.string(for: SignOutReason.codeLinkNotUsed))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .bannerBackground()
+                }
+
                 VStack(spacing: .md) {
                     Button(action: verify) {
                         HStack(spacing: .xs) {

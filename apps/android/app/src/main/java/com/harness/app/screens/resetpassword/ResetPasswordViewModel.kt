@@ -3,6 +3,7 @@ package com.harness.app.screens.resetpassword
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.harness.app.app.Navigator
+import com.harness.app.app.auth.AuthLink
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.CredentialsError
@@ -14,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -36,6 +38,8 @@ internal data class ResetPasswordUiState(
     /** Seconds left before Resend code is available again; 0 when it is. */
     val resendSeconds: Int = 0,
     val countdownAnnouncement: CountdownAnnouncement? = null,
+    /** A link of another flow was opened while this screen is shown: open it where the code was asked for, or type the code (D31). */
+    val showsLinkNotice: Boolean = false,
     internal val isPasswordEdited: Boolean = false,
 ) {
     private val invalidPassword: CredentialsError? get() = if (Password.new(password) == null) CredentialsError.InvalidPassword else null
@@ -71,11 +75,22 @@ internal class ResetPasswordViewModel(
     // A code was just requested to reach this screen, so Resend code waits 60 s from the start (D11).
     init {
         startCountdown()
+        // A link of this flow sets the code, replacing the text, and never submits (D8, AC2, AC6).
+        viewModelScope.launch {
+            repository.links.keptLinks.filterIsInstance<AuthLink.ResetPassword>().collect {
+                onCodeChange(it.code)
+                repository.links.consumeKept()
+            }
+        }
+        // A link that is not of this screen's flow, opened while it is shown: the pending flow stays and this says why (D31, AC5).
+        viewModelScope.launch {
+            repository.links.notices.collect { mutableState.update { it.copy(showsLinkNotice = true) } }
+        }
     }
 
     /** Keeps the digits of what was typed, pasted or autofilled, at most six. */
     fun onCodeChange(input: String) =
-        mutableState.update { it.copy(code = VerificationCode.sanitize(input), codeError = null) }
+        mutableState.update { it.copy(code = VerificationCode.sanitize(input), codeError = null, showsLinkNotice = false) }
 
     fun onPasswordChange(password: String) = mutableState.update { it.withPassword(password) }
 

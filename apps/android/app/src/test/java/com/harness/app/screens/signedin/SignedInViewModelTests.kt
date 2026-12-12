@@ -1,5 +1,7 @@
 package com.harness.app.screens.signedin
 
+import com.harness.app.app.auth.AuthLink
+import com.harness.app.app.main.AppLink
 import com.harness.app.app.main.AppRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
@@ -12,6 +14,9 @@ import com.harness.app.mock.repository.AuthRepositoryMock
 import com.harness.app.mock.repository.AuthRepositoryMock.Call
 import com.harness.app.mock.repository.UserRepositoryMock
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -272,6 +277,80 @@ class SignedInViewModelTests {
             users.states.value = SessionState.SignedOut
 
             assertEquals("ada@example.com", viewModel.state.value.email)
+        }
+    }
+
+    class IncomingLink {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val auth = AuthRepositoryMock()
+        private var users = UserRepositoryMock()
+        private val navigator = NavigatorMock<AppRoute>()
+        private val viewModel by lazy { SignedInViewModel(User("ada@example.com"), auth, users, navigator) }
+
+        @Test
+        fun givenALinkThatMatchedNoEmailChange_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {
+            viewModel
+            users.links.open(AppLink.ConfirmEmail("654321"))
+
+            assertEquals(1, navigator.popToRootCount)
+            assertTrue(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenALinkOfTheOtherFlow_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {
+            viewModel
+            auth.links.open(AuthLink.VerifyEmail("654321"))
+
+            assertEquals(1, navigator.popToRootCount)
+            assertTrue(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenAMatchedLinkAndNoCodeScreen_whenItArrives_thenPushesConfirmEmailWhichKeepsTheCode() = runTest {
+            users = UserRepositoryMock(pendingEmailChange = "new@example.com")
+            viewModel
+            users.links.open(AppLink.ConfirmEmail("654321"))
+
+            assertEquals(listOf(AppRoute.ConfirmEmail), navigator.pushes)
+            assertEquals(AppLink.ConfirmEmail("654321"), users.links.keptLinks.first())
+        }
+
+        @Test
+        fun givenALinkOfAnotherFlowWhileConfirmEmailIsShown_whenItArrives_thenThePendingChangeAndTheStackAreUntouched() = runTest {
+            users = UserRepositoryMock(pendingEmailChange = "new@example.com")
+            navigator.current = AppRoute.ConfirmEmail
+            val notices = mutableListOf<Unit>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { users.links.notices.collect { notices += it } }
+            viewModel
+
+            auth.links.open(AuthLink.VerifyEmail("654321"))
+
+            assertEquals(0, navigator.popToRootCount)
+            assertEquals(0, navigator.popCount)
+            assertTrue(navigator.pushes.isEmpty())
+            assertEquals(1, notices.size)
+            assertEquals("new@example.com", users.pendingEmailChange)
+            assertTrue(users.calls.none { it is UserRepositoryMock.Call.CancelEmailChange })
+        }
+
+        @Test
+        fun givenAMalformedEmailChangeLinkAndNoCodeScreen_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {
+            viewModel
+            users.links.open(AppLink.Malformed)
+
+            assertEquals(1, navigator.popToRootCount)
+            assertTrue(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
+        fun givenTheLinkNotice_whenOpeningAScreen_thenTheNoticeGoes() {
+            viewModel
+            users.links.open(AppLink.ConfirmEmail("654321"))
+
+            viewModel.security()
+
+            assertFalse(viewModel.state.value.showsLinkNotice)
         }
     }
 }

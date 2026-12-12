@@ -16,6 +16,8 @@ struct HarnessApp: App {
                 }
             }
             .task { await appDependencies.observeEnvironment() }
+            // On the group that exists from the first frame, so a link that starts the app is never dropped (D32).
+            .onOpenURL { url in Task { await appDependencies.open(url: url) } }
             .environmentPicker()
         }
     }

@@ -31,6 +31,16 @@ protocol AuthRepository: Sendable {
     func resetPassword(code: VerificationCode, newPassword: Password) async throws(AuthError)
     /// "Back to log in": forgets the pending reset and the prefill.
     func dropPasswordReset() async
+
+    /// Keeps the link, replacing an earlier one, until a screen has read it (D32). Whether a flow is pending is checked by the readers.
+    func open(_ link: AuthLink) async
+    /// The kept link first, if any, then each new one; the log in view model routes it, the code screens fill their code from it
+    /// and never verify.
+    func incomingLinks() async -> AsyncStream<LinkEvent<AuthLink>>
+    /// The kept link has been read: nothing is replayed to the next listener.
+    func discardLink() async
+    /// Tells the code screens listening that a link was not used, so the one shown takes the notice (D31).
+    func reportUnusedLink() async
 }
 
 final class DefaultAuthRepository: AuthRepository {
@@ -38,6 +48,7 @@ final class DefaultAuthRepository: AuthRepository {
     private let storage: any SessionStorage
     private let pending = PendingVerificationStore()
     private let passwordReset = PendingPasswordResetStore()
+    private let links = LinkSlot<LinkEvent<AuthLink>>()
 
     init(networkService: any AuthNetworkService, storage: any SessionStorage) {
         self.networkService = networkService
@@ -48,6 +59,8 @@ final class DefaultAuthRepository: AuthRepository {
     func signUp(email: Email, password: Password) async throws(AuthError) -> AuthOutcome {
         let verification = try await networkService.signUp(email: email, password: password)
         await pending.set(verification)
+        // A new flow starts: a code kept from an earlier link must not prefill its code screen.
+        await links.discard()
         return .verificationRequired(email: verification.email)
     }
 
@@ -62,6 +75,7 @@ final class DefaultAuthRepository: AuthRepository {
             return .signedIn
         case .verificationRequired(let verification):
             await pending.set(verification)
+            await links.discard()
             return .verificationRequired(email: verification.email)
         }
     }
@@ -113,6 +127,7 @@ final class DefaultAuthRepository: AuthRepository {
     func requestPasswordReset(email: Email) async throws(AuthError) {
         let token = try await networkService.requestPasswordReset(email: email)
         await passwordReset.set(PendingPasswordReset(email: email.rawValue, token: token))
+        await links.discard()
     }
 
     func pendingResetEmail() async -> String? {
@@ -131,6 +146,23 @@ final class DefaultAuthRepository: AuthRepository {
 
     func dropPasswordReset() async {
         await passwordReset.clear()
+        await links.discard()
+    }
+
+    func open(_ link: AuthLink) async {
+        await links.keep(.link(link))
+    }
+
+    func incomingLinks() async -> AsyncStream<LinkEvent<AuthLink>> {
+        await links.stream()
+    }
+
+    func discardLink() async {
+        await links.discard()
+    }
+
+    func reportUnusedLink() async {
+        await links.publish(.unused)
     }
 }
 

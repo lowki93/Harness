@@ -20,10 +20,11 @@
 | Sign up | Creating an Unverified user with an email and a password typed twice; the person then verifies their email with a Verification code and is signed in. |
 | Verified user | A User whose email ownership was proven with a Verification code; only a Verified user can hold a User session ([ADR-0022](../tech/adr/0022-signup-email-verification-by-code.md)). |
 | Unverified user | A User who signed up but has not yet entered a correct Verification code; holds no User session and can reach nothing. |
-| Verification code | The 6-digit code emailed to a User, valid 15 minutes, one active at a time, voided after 5 wrong attempts; it is typed into the check-your-email screen, never followed as a link. |
+| Verification code | The 6-digit code emailed to a User, valid 15 minutes, one active at a time, voided after 5 wrong attempts; it is typed into the check-your-email screen, or prefilled there by the Code link; it is never verified by following a link ([ADR-0031](../tech/adr/0031-code-emails-carry-a-link-that-prefills-the-code.md)). |
+| Code link | The button in a code email that opens the code screen on the client holding the pending flow with the Verification code prefilled; it never verifies by itself and works on the same device only ([ADR-0031](../tech/adr/0031-code-emails-carry-a-link-that-prefills-the-code.md)). |
 | Email change | A signed-in User replacing their email: a Verification code is sent to the new email and the old one stays the login until it is confirmed ([ADR-0023](../tech/adr/0023-edit-email-and-password.md)). |
 | Password change | A signed-in User setting a new password after giving the current one; every other User session is revoked, this device stays signed in. |
-| Password reset | A signed-out User who forgot their password setting a new one with a Verification code emailed to them, no link; it signs them in, revokes every other User session and verifies an Unverified user ([ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md)). |
+| Password reset | A signed-out User who forgot their password setting a new one with a Verification code emailed to them (typed or prefilled by the Code link, never reset by a link alone); it signs them in, revokes every other User session and verifies an Unverified user ([ADR-0024](../tech/adr/0024-password-reset-by-emailed-code.md)). |
 | User deletion | A signed-in User permanently removing their own User and everything attached, after re-entering their password; the UI says "Delete account" ([ADR-0025](../tech/adr/0025-user-deletion.md)). |
 | Log in | Starting a User session with an email and password. |
 | Log out | Ending this device's User session on the server and clearing local state, even if the server call fails. |

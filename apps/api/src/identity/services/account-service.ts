@@ -23,6 +23,8 @@ export interface AccountServiceDependencies {
   readonly emailChanges: EmailChangeRepository
   readonly mailer: Mailer
   readonly now: () => Date
+  // Public web origin the code link points to (D29).
+  readonly appBaseUrl: string
   // One send cap per address, shared with sign-up verification (D23).
   readonly sendThrottle: ReturnType<typeof createVerificationSendThrottle>
   // Absent when photo storage is unavailable: deleting a User then has no photo to purge.
@@ -38,6 +40,7 @@ export const createAccountService = ({
   emailChanges,
   mailer,
   now,
+  appBaseUrl,
   sendThrottle,
   avatarStorage,
   background = () => {},
@@ -59,7 +62,7 @@ export const createAccountService = ({
 
   // Starts the send without awaiting it (D20): the mailer never throws and logs its own failures.
   const sendCode = (to: string, code: string) => {
-    void mailer.send(emailChangeCodeEmail({ to, code }))
+    void mailer.send(emailChangeCodeEmail({ to, code, appBaseUrl }))
   }
 
   // Best effort (D14, D25): the account is already gone, so a storage failure is logged by id for a later cleanup and never surfaces.

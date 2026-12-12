@@ -25,6 +25,7 @@ const setup = (mailerOverride?: Mailer) => {
     ...repositories,
     mailer: mailerOverride ?? recording.mailer,
     now: () => current,
+    appBaseUrl: "https://harness.example.com",
     cookieSecure: true,
     clientAddress: () => "unknown",
   })

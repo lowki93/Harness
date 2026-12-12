@@ -1,7 +1,7 @@
 export const MailTemplateVariables = {
-  "signup-code": ["code", "expiresInMinutes"],
-  "password-reset-code": ["code", "expiresInMinutes"],
-  "email-change-code": ["code", "expiresInMinutes"],
+  "signup-code": ["code", "expiresInMinutes", "link"],
+  "password-reset-code": ["code", "expiresInMinutes", "link"],
+  "email-change-code": ["code", "expiresInMinutes", "link"],
   "password-changed": ["changedAt"],
   "email-changed": ["changedAt"],
   "account-deleted": ["deletedAt"],

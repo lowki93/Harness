@@ -57,6 +57,7 @@ struct SignedInScreen: View {
         .padding(.lg)
         .background(Color.background)
         .toolbar(.hidden, for: .navigationBar)
+        .onAppear(perform: viewModel.load)
         .task { await viewModel.observeSession() }
         .task { await viewModel.observeProfile() }
         // Shows again after a screen popped back: read the status of the change that just ended.

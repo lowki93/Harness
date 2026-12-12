@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
+import { installFakeBroadcastChannel, sendLink } from "../support/fake-broadcast-channel"
 
 type Handler = (request: Request) => Response | Promise<Response>
 
@@ -345,5 +346,51 @@ describe("CheckEmailPage resend countdown", () => {
     expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument()
     expect(window.location.pathname).toBe("/login")
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+})
+
+describe("CheckEmailPage with a code link from another tab", () => {
+  beforeEach(() => {
+    localStorage.clear()
+    installFakeBroadcastChannel()
+  })
+
+  test("replaces the typed code with the link's code, acks, and sends nothing", async () => {
+    const fetch = stubApi()
+    await reachCheckEmail()
+    typeCode("111")
+
+    const replies = sendLink({ kind: "auth", link: { kind: "verifyEmail", code: "482971" } })
+    await waitFor(() => expect(codeInput()).toHaveValue("482971"))
+    await flush()
+
+    expect(replies).toEqual([{ type: "ack" }])
+    expect(callsTo(fetch, verifyPath)).toHaveLength(0)
+  })
+
+  test("shows the same error for a wrong prefilled code as for a typed one", async () => {
+    stubApi({ [verifyPath]: () => Response.json({ code: "incorrect_code" }, { status: 400 }) })
+    await reachCheckEmail()
+    sendLink({ kind: "auth", link: { kind: "verifyEmail", code: "482971" } })
+    await waitFor(() => expect(codeInput()).toHaveValue("482971"))
+
+    fireEvent.click(verifyButton())
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect code")
+  })
+
+  test("ignores a link of another flow: no change, no ack", async () => {
+    stubApi()
+    await reachCheckEmail()
+    typeCode("111")
+
+    const replies = [
+      sendLink({ kind: "auth", link: { kind: "resetPassword", code: "482971" } }),
+      sendLink({ kind: "app", link: { kind: "confirmEmail", code: "482971" } }),
+    ]
+    await flush()
+
+    expect(codeInput()).toHaveValue("111")
+    expect(replies).toEqual([[], []])
   })
 })
