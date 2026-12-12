@@ -99,8 +99,6 @@ internal class SignedInViewModel(
 
     fun security() = open(AppRoute.Security)
 
-    fun devices() = open(AppRoute.Devices)
-
     fun editProfile() = open(AppRoute.Profile)
 
     /**

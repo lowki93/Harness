@@ -29,6 +29,13 @@ class SecurityViewModelTests {
         }
 
         @Test
+        fun givenDevices_thenPushesTheDevicesRoute() {
+            viewModel.devices()
+
+            assertEquals(listOf(AppRoute.Devices), navigator.pushes)
+        }
+
+        @Test
         fun givenDeleteUser_thenPushesTheDeleteUserRoute() {
             viewModel.deleteUser()
 

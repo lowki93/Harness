@@ -82,13 +82,6 @@ class SignedInViewModelTests {
         }
 
         @Test
-        fun givenDevices_thenPushesTheDevicesRoute() {
-            viewModel.devices()
-
-            assertEquals(listOf(AppRoute.Devices), navigator.pushes)
-        }
-
-        @Test
         fun givenSecurity_thenPushesTheSecurityRoute() {
             viewModel.security()
 
