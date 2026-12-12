@@ -143,14 +143,14 @@ One GitHub Actions workflow per part (`api.yml`, `web.yml`, `docs.yml`, `ios.yml
 
 `mail-templates.yml` runs on pushes to `main` that touch its paths.
 
-| Workflow | Triggering paths |
+| Workflow | Runs when these paths change |
 |---|---|
 | `api.yml` | `apps/api/**`, `packages/contract/**`, `packages/web-client/**`, `package.json`, `tsconfig.base.json`, `bun.lock`, `compose.yaml`, the workflow |
 | `web.yml` | `apps/web/**`, `packages/web-client/**`, `packages/contract/**`, `package.json`, `tsconfig.base.json`, `bun.lock`, the workflow |
 | `ios.yml` | `apps/ios/**`, the workflow |
 | `android.yml` | `apps/android/**`, the workflow |
 | `docs.yml` | `docs/**`, `.claude/rules/**`, `README.md`, `scripts/check-docs.ts`, the workflow (checks relative Markdown links and JSON files) |
-| `changes.yml` | called by `pull-request.yml` and `main.yml`: flags each part whose paths above changed (diff against the pull request base, or the previous `main` for a push); a change to `changes.yml`, `pull-request.yml` or `main.yml` flags every part |
+| `changes.yml` | called by `pull-request.yml` and `main.yml`: flags each part whose paths above changed (diff against the pull request base, or the previous `main` for a push); a change to `changes.yml`, or to the calling workflow (`pull-request.yml` on a pull request, `main.yml` on a push), flags every part |
 | `pull-request.yml` | every pull request: runs each of `api.yml`, `web.yml`, `docs.yml`, `ios.yml` and `android.yml` whose part changed, then `checks` |
 | `main.yml` | every push to `main` and manual runs: runs each part workflow whose part the push changed, then deploys when `api` or `web` paths changed (see [Staging](#staging)); a manual run from `main` (Actions, Main, Run workflow) runs the ticked parts: api, web, docs, ios, android, and deploys when api or web is ticked |
 

@@ -2,8 +2,8 @@ name: changes
 
 # Which parts a run concerns, shared by the Main and Pull request workflows so both use the same paths:
 # on a pull request, the parts it touches (diff against its base); on a push, the parts the push touched
-# (an unknown base runs everything); on a manual run, the ticked ones. A change to this file, main.yml
-# or pull-request.yml runs everything.
+# (an unknown base runs everything); on a manual run, the ticked ones. A change to this file, or to the
+# calling workflow (pull-request.yml on a pull request, main.yml on a push), runs everything.
 on:
   workflow_call:
     outputs:
@@ -54,8 +54,11 @@ jobs:
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             all=true
           else
-            files=$(git diff --name-only "$BASE" "$GITHUB_SHA")
-            if grep -qE '^\.github/workflows/(changes|main|pull-request)\.yml$' <<< "$files"; then all=true; fi
+            # --no-renames lists a moved file under its old path too, so moving a file out of a part still runs it.
+            files=$(git diff --no-renames --name-only "$BASE" "$GITHUB_SHA")
+            # A change to the workflow that runs this, or to this file, runs everything.
+            if [ "$EVENT" = pull_request ]; then own=pull-request; else own=main; fi
+            if grep -qE "^\.github/workflows/(changes|$own)\.yml$" <<< "$files"; then all=true; fi
           fi
           flag() {
             if [ "$all" = true ] || grep -qE "$2" <<< "$files"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"
