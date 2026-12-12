@@ -15,14 +15,15 @@ The code emails carry an "Open Harness" link ([ADR-0031](tech/adr/0031-code-emai
   - Local debug builds (optional, for testing): `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
   - Both can be listed side by side.
 
-### iOS: Associated Domains not enabled
+### iOS: Associated Domains removed from the app
 
-- **Where**: the Apple Developer portal; the app side is done (`apps/ios/Harness/Harness.entitlements` holds `applinks:harness-staging.kevinbudain.fr`).
-- **Effect**: iOS does not hand the link to the app, so it opens in Safari. A device build with the entitlement cannot be signed without it.
-- **Needs**: a paid Apple Developer Program membership; the free Personal Team does not offer Associated Domains.
+- **Where**: the app no longer declares the Associated Domains entitlement: it was removed so the app builds on a device with team `3LBE9NZPCG`, which does not offer the capability. The link handling itself (`linkRouter`, `.onOpenURL`) is in place and tested.
+- **Effect**: iOS does not hand the link to the app, so it opens in Safari.
+- **Needs**: a paid Apple Developer Program membership; the free Personal Team does not offer Associated Domains, and a device build carrying the entitlement fails to sign without it.
 - **Fix**:
   1. Enable the Associated Domains capability on the App ID `com.harness.app`, then regenerate the provisioning profile.
-  2. Check that the Team ID in `apple-app-site-association` (`6ER5525RHJ`, in `apps/api/src/well-known.ts`) matches the Team ID on the Membership page; fix it there if not. Xcode's signing settings locally picked team `3LBE9NZPCG`, which does not match: whichever team holds the paid membership is the one to use.
+  2. In Xcode, Harness target, Signing & Capabilities: add the Associated Domains capability with the domain `applinks:harness-staging.kevinbudain.fr`. Xcode creates `Harness/Harness.entitlements` and sets `CODE_SIGN_ENTITLEMENTS` in Debug and Release.
+  3. Set the Team ID in `apple-app-site-association` (`apps/api/src/well-known.ts`, today `6ER5525RHJ`) to the paid team's ID, from the Membership page; the project signs with `3LBE9NZPCG`, which does not match.
 
 ### Device check pending
 
