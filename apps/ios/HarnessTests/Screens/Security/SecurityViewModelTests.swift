@@ -30,4 +30,13 @@ struct SecurityViewModelTests {
 
         #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.deleteUser])
     }
+
+    @MainActor @Test static func whenShowDevices_thenPushesTheRoute() {
+        let router = RouterSpy(root: AppRoute.home)
+        let sut = SecurityViewModel(router: router)
+
+        sut.showDevices()
+
+        #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.devices])
+    }
 }

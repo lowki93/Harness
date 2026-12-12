@@ -11,6 +11,9 @@ export const SecurityPage = () => (
     <Button variant="secondary" onClick={() => navigate("/account/password")}>
       Change password
     </Button>
+    <Button variant="secondary" onClick={() => navigate("/account/devices")}>
+      Devices
+    </Button>
     <div className="page-danger">
       <Button variant="danger" onClick={() => navigate("/account/delete")}>
         Delete account

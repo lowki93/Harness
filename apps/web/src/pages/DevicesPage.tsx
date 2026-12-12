@@ -96,7 +96,7 @@ export const DevicesPage = () => {
 
   return (
     <section className="page">
-      <PageBar title="Devices" href="/" onBack={followLink("/")} />
+      <PageBar title="Devices" href="/account/security" onBack={followLink("/account/security")} />
       <p className="page-hint">Where you're logged in. Log out any device you don't recognise.</p>
       {error ? <ErrorBanner>{apiErrorMessage(error, "devices")}</ErrorBanner> : null}
       {list.isPending ? <p className="page-hint">Loading devices</p> : null}

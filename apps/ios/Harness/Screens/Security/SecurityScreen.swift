@@ -15,6 +15,11 @@ struct SecurityScreen: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.secondary)
+            Button(action: viewModel.showDevices) {
+                Text("Devices")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.secondary)
             Spacer()
             Button(action: viewModel.showDeleteUser) {
                 Text("Delete account")
