@@ -13,7 +13,7 @@ const assetLinks = [
     target: {
       namespace: "android_app",
       package_name: "com.harness.app",
-      // TODO: replace with the SHA-256 fingerprint of the release signing certificate.
+      // TODO: replace with the SHA-256 fingerprint of the release signing certificate (docs/known-issues.md).
       sha256_cert_fingerprints: ["TODO:REPLACE_WITH_RELEASE_SHA256_CERT_FINGERPRINT"],
     },
   },
