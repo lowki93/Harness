@@ -305,26 +305,6 @@ describe("SignedInPage", () => {
     expect(screen.queryByRole("button", { name: "Change password" })).not.toBeInTheDocument()
   })
 
-  test("offers Devices as a secondary button right after Sign-in & security", () => {
-    stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
-
-    renderAt("/")
-
-    const names = screen.getAllByRole("button").map((button) => button.textContent)
-    expect(names.indexOf("Devices")).toBe(names.indexOf("Sign-in & security") + 1)
-    expect(screen.getByRole("button", { name: "Devices" })).toHaveAttribute("data-variant", "secondary")
-  })
-
-  test("opens the Devices page at /account/devices", async () => {
-    stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
-    renderAt("/")
-
-    fireEvent.click(screen.getByRole("button", { name: "Devices" }))
-
-    expect(await screen.findByRole("heading", { name: "Devices" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/account/devices")
-  })
-
   test("opens the Sign-in & security page at /account/security", async () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
     renderAt("/")
@@ -468,7 +448,7 @@ describe("SignedInPage profile card", () => {
 
     const buttons = (await screen.findAllByRole("button")).map((button) => button.textContent)
 
-    expect(buttons).toEqual(["Edit profile", "Sign-in & security", "Devices", "Log out"])
+    expect(buttons).toEqual(["Edit profile", "Sign-in & security", "Log out"])
     expect(screen.getByRole("button", { name: "Edit profile" })).toHaveAttribute("data-variant", "primary")
   })
 
@@ -586,12 +566,12 @@ describe("SignedInPage live profile", () => {
     act(() => live().emitProfile(ada))
     await settle(queryClient)
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] })
-    fireEvent.click(screen.getByRole("button", { name: "Devices" }))
+    fireEvent.click(screen.getByRole("button", { name: "Sign-in & security" }))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(6 * 60 * 1000)
     })
     vi.useRealTimers()
-    await screen.findByRole("heading", { name: "Devices" })
+    await screen.findByRole("heading", { name: "Sign-in & security" })
     const before = meCalls(fetch).length
 
     fireEvent.click(screen.getByRole("link", { name: /Back/ }))

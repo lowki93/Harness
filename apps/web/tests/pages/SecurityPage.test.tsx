@@ -74,6 +74,17 @@ describe("SecurityPage", () => {
     expect(window.location.pathname).toBe("/account/security")
   })
 
+  test("offers Devices as a secondary button that opens /account/devices", async () => {
+    renderAt("/account/security")
+
+    const button = screen.getByRole("button", { name: "Devices" })
+    expect(button).toHaveAttribute("data-variant", "secondary")
+    fireEvent.click(button)
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Devices" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/devices")
+  })
+
   test("Change password opens /account/password and its Back returns here", async () => {
     renderAt("/account/security")
 
@@ -86,11 +97,11 @@ describe("SecurityPage", () => {
     expect(window.location.pathname).toBe("/account/security")
   })
 
-  test("offers a danger button Delete account after Change password that opens /account/delete and its Back returns here", async () => {
+  test("offers a danger button Delete account after Change password and Devices that opens /account/delete and its Back returns here", async () => {
     renderAt("/account/security")
 
     const buttons = screen.getAllByRole("button").map((button) => button.textContent)
-    expect(buttons).toEqual(["Change email", "Change password", "Delete account"])
+    expect(buttons).toEqual(["Change email", "Change password", "Devices", "Delete account"])
     const button = screen.getByRole("button", { name: "Delete account" })
     expect(button).toHaveAttribute("data-variant", "danger")
 

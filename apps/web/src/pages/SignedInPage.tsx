@@ -21,7 +21,7 @@ export const SignedInPage = () => {
     if (status) setShown(status)
   }, [status])
 
-  const open = (path: "/account/profile" | "/account/security" | "/account/devices") => {
+  const open = (path: "/account/profile" | "/account/security") => {
     clearStatus()
     navigate(path)
   }
@@ -43,9 +43,6 @@ export const SignedInPage = () => {
       <Button onClick={() => open("/account/profile")}>Edit profile</Button>
       <Button variant="secondary" onClick={() => open("/account/security")}>
         Sign-in & security
-      </Button>
-      <Button variant="secondary" onClick={() => open("/account/devices")}>
-        Devices
       </Button>
       <Button variant="secondary" loading={mutation.isPending} onClick={() => mutation.mutate()}>
         Log out

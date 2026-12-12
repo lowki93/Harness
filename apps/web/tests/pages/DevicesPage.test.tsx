@@ -110,15 +110,15 @@ describe("DevicesPage", () => {
     expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument()
   })
 
-  test("shows a Devices title and a Back link to the signed-in page", async () => {
+  test("shows a Devices title and a Back link to Sign-in & security", async () => {
     stubApi([thisDevice])
     renderAt("/account/devices")
 
     expect(screen.getByRole("heading", { level: 1, name: "Devices" })).toBeInTheDocument()
     fireEvent.click(screen.getByRole("link", { name: "Back" }))
 
-    expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
+    expect(await screen.findByRole("button", { name: "Change email" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/security")
   })
 
   test("lists this device first with a This device marker, no button and Active today", async () => {
