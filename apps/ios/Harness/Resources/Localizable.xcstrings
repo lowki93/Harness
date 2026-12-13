@@ -61,12 +61,32 @@
         }
       }
     },
+    "Loading notifications": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement des notifications"
+          }
+        }
+      }
+    },
     "Loading profile": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Chargement du profil"
+          }
+        }
+      }
+    },
+    "Loading settings": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement des réglages"
           }
         }
       }

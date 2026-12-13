@@ -22,6 +22,29 @@ struct NotificationSettingsViewModelTests {
             #expect(!sut.isLoaded)
         }
 
+        @MainActor @Test static func givenNothingLoaded_whenCreated_thenIsLoading() {
+            let sut = NotificationSettingsViewModel(repository: NotificationRepositoryMock())
+
+            #expect(sut.isLoading)
+        }
+
+        @MainActor @Test static func givenSavedMatrix_whenLoad_thenIsNoLongerLoading() async {
+            let repository = NotificationRepositoryMock(settingsResults: [.success(NotificationSettingsViewModelTests.saved)])
+            let sut = NotificationSettingsViewModel(repository: repository)
+
+            await sut.load()
+
+            #expect(!sut.isLoading)
+        }
+
+        @MainActor @Test static func givenFailure_whenLoad_thenIsNoLongerLoading() async {
+            let sut = NotificationSettingsViewModel(repository: NotificationRepositoryMock(settingsResults: [.failure(.transport)]))
+
+            await sut.load()
+
+            #expect(!sut.isLoading)
+        }
+
         @MainActor @Test static func givenSavedMatrix_whenLoad_thenSwitchesShowItAndAreEnabled() async {
             let repository = NotificationRepositoryMock(settingsResults: [.success(NotificationSettingsViewModelTests.saved)])
             let sut = NotificationSettingsViewModel(repository: repository)
