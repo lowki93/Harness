@@ -122,6 +122,66 @@ struct SignedInViewModelTests {
         }
     }
 
+    enum Notifications {
+        /// AC12: Settings holds a Notifications row that opens the switch matrix.
+        @MainActor @Test static func whenShowNotifications_thenPushesTheNotificationSettingsRoute() {
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(router: router)
+
+            sut.showNotifications()
+
+            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.notificationSettings])
+        }
+
+        @MainActor @Test static func givenShownStatus_whenShowNotifications_thenTheStatusGoes() async {
+            let users = UserRepositoryMock(changeStatus: .passwordChanged)
+            let sut = makeSUT(users: users)
+            await sut.refreshStatus()
+
+            sut.showNotifications()
+
+            #expect(sut.status == nil)
+        }
+    }
+
+    enum LinkWithAnotherTabSelected {
+        private static let code = VerificationCode("482971")!
+
+        /// A link can arrive while Notifications is the selected tab: Settings is brought forward so the code screen is seen.
+        @MainActor @Test static func givenPendingEmailChange_whenLink_thenSelectsTheSettingsTabBeforePushing() async {
+            let users = UserRepositoryMock(pendingEmail: "new@example.com")
+            let tabRouter = TabRouterSpy(root: AppRoute.home)
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(users: users, router: router, tabRouter: tabRouter)
+
+            await sut.handle(LinkEvent.link(AppLink.confirmEmail(code)))
+
+            #expect(tabRouter.changedTabs.map { $0 as? AppTab } == [.settings])
+            #expect(router.pushedRoutes.map { $0 as? AppRoute } == [.confirmEmail])
+        }
+
+        @MainActor @Test static func givenNoPendingChange_whenLink_thenSelectsTheSettingsTabAndShowsTheNotice() async {
+            let users = UserRepositoryMock(pendingEmail: nil)
+            let tabRouter = TabRouterSpy(root: AppRoute.home)
+            let router = RouterSpy(root: AppRoute.home)
+            let sut = makeSUT(users: users, router: router, tabRouter: tabRouter)
+
+            await sut.handle(LinkEvent.link(AppLink.confirmEmail(code)))
+
+            #expect(tabRouter.changedTabs.map { $0 as? AppTab } == [.settings])
+            #expect(sut.status == .codeLinkNotUsed)
+        }
+
+        @MainActor @Test static func givenLinkOfTheSignedOutFlow_whenHandle_thenSelectsTheSettingsTab() async {
+            let tabRouter = TabRouterSpy(root: AppRoute.home)
+            let sut = makeSUT(tabRouter: tabRouter)
+
+            await sut.handle(LinkEvent.link(AuthLink.verifyEmail(code)))
+
+            #expect(tabRouter.changedTabs.map { $0 as? AppTab } == [.settings])
+        }
+    }
+
     enum EditProfile {
         @MainActor @Test static func whenShowProfile_thenPushesTheRoute() {
             let router = RouterSpy(root: AppRoute.home)
@@ -392,7 +452,8 @@ struct SignedInViewModelTests {
     user: User = User(email: "ada@example.com"),
     auth: AuthRepositoryMock = AuthRepositoryMock(),
     users: UserRepositoryMock = UserRepositoryMock(),
-    router: RouterSpy = RouterSpy(root: AppRoute.home)
+    router: RouterSpy = RouterSpy(root: AppRoute.home),
+    tabRouter: (any TabRouterModel)? = nil
 ) -> SignedInViewModel {
-    SignedInViewModel(user: user, authRepository: auth, userRepository: users, router: router)
+    SignedInViewModel(user: user, authRepository: auth, userRepository: users, router: router, tabRouter: tabRouter)
 }

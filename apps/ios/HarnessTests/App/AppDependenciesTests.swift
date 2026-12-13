@@ -20,6 +20,34 @@ struct AppDependenciesTests {
         #expect(!viewModel.canSave)
     }
 
+    @Test func givenEnvironmentSwitched_whenNotificationsRequested_thenItTargetsTheNewBaseURL() async throws {
+        await sut.makeEnvironmentRepository().select(.dev)
+
+        _ = try? await sut.makeNotificationRepository().notifications()
+
+        let request = try #require(await session.requests.first)
+        #expect(request.url?.host() == "equal-catering-tropics.ngrok-free.dev")
+    }
+
+    /// The Bearer token is added by the client for each notification endpoint (D48).
+    @Test func givenSavedSession_whenNotificationsRequested_thenCarriesTheStoredBearerOnTheNotificationRoute() async throws {
+        try await sut.sessionStorage.save(Session(token: "tok_abc123", email: "ada@example.com"))
+        let service = sut.makeNotificationNetworkService()
+
+        _ = try? await service.notifications()
+
+        let request = try #require(await session.requests.first)
+        #expect(request.url?.path() == "/api/v1/users/me/notifications")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok_abc123")
+    }
+
+    @Test func whenMakeNotificationSettingsViewModel_thenEverySwitchStartsOn() {
+        let viewModel = sut.makeNotificationSettingsViewModel()
+
+        #expect(viewModel.isOn(.newSignIn, .push))
+        #expect(!viewModel.isLoaded)
+    }
+
     @Test func whenMakeURLSession_thenRequestTimeoutIsTenSeconds() {
         #expect(sut.makeURLSession().configuration.timeoutIntervalForRequest == 10)
     }

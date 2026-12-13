@@ -73,8 +73,20 @@ final class AppDependencies {
         ResetPasswordViewModel(repository: makeAuthRepository(), clock: ContinuousClock(), router: router)
     }
 
-    func makeSignedInViewModel(user: User, router: any RouterModel) -> SignedInViewModel {
-        SignedInViewModel(user: user, authRepository: makeAuthRepository(), userRepository: makeUserRepository(), router: router)
+    func makeSignedInViewModel(user: User, router: any RouterModel, tabRouter: (any TabRouterModel)? = nil) -> SignedInViewModel {
+        SignedInViewModel(user: user, authRepository: makeAuthRepository(), userRepository: makeUserRepository(), router: router, tabRouter: tabRouter)
+    }
+
+    func makeAppFlowViewModel(user: User) -> AppFlowViewModel {
+        AppFlowViewModel(user: user, userRepository: makeUserRepository(), imageLoader: URLSessionAvatarImageLoader())
+    }
+
+    func makeNotificationsViewModel() -> NotificationsViewModel {
+        NotificationsViewModel(repository: makeNotificationRepository())
+    }
+
+    func makeNotificationSettingsViewModel() -> NotificationSettingsViewModel {
+        NotificationSettingsViewModel(repository: makeNotificationRepository())
     }
 
     func makeProfileViewModel(router: any RouterModel) -> ProfileViewModel {
@@ -129,6 +141,10 @@ final class AppDependencies {
         currentRepositories.user
     }
 
+    func makeNotificationRepository() -> some NotificationRepository {
+        currentRepositories.notification
+    }
+
     // MARK: - Services
 
     func makeAuthNetworkService() -> some AuthNetworkService {
@@ -137,6 +153,10 @@ final class AppDependencies {
 
     func makeUserNetworkService() -> some UserNetworkService {
         DefaultUserNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
+    }
+
+    func makeNotificationNetworkService() -> some NotificationNetworkService {
+        DefaultNotificationNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
     }
 
     func makeAvatarImageProcessor() -> some AvatarImageProcessor {
@@ -216,14 +236,17 @@ private extension AppDependencies {
         let environment: APIEnvironment?
         let auth: DefaultAuthRepository
         let user: DefaultUserRepository
+        let notification: DefaultNotificationRepository
     }
 
     var currentRepositories: Repositories {
         if let repositories, repositories.environment == activeEnvironment.current { return repositories }
+        let user = DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage, uploadService: makeAvatarUploadService())
         let built = Repositories(
             environment: activeEnvironment.current,
             auth: DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage),
-            user: DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage, uploadService: makeAvatarUploadService())
+            user: user,
+            notification: DefaultNotificationRepository(networkService: makeNotificationNetworkService(), storage: sessionStorage, userRepository: user)
         )
         repositories = built
         return built

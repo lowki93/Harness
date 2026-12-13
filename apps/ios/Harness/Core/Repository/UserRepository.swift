@@ -68,6 +68,11 @@ protocol UserRepository: Sendable {
     func discardLink() async
     /// Tells the code screen listening that a link was not used, so it shows the notice (D31).
     func reportUnusedLink() async
+
+    /// Ends a session a call rejected, unless it changed since `startedAt` (a generation read before the call): the single owner of
+    /// the rule. `.sessionExpired` records the reason Log in reads once (D58), `.signedOut` stays silent, any other error does nothing.
+    /// A pending email change goes with the session.
+    func endRejectedSession(startedAt: Int, error: AuthError) async
 }
 
 actor DefaultUserRepository: UserRepository {
@@ -281,6 +286,18 @@ actor DefaultUserRepository: UserRepository {
         defer { signOutReason = nil }
         return signOutReason
     }
+
+    func endRejectedSession(startedAt generation: Int, error: AuthError) async {
+        switch error {
+        case .sessionExpired:
+            if await endSession(ifGenerationIs: generation, reason: .sessionExpired) { pendingEmail = nil }
+        case .signedOut:
+            // A silent sign-out records nothing.
+            if await endSession(ifGenerationIs: generation, reason: nil) { pendingEmail = nil }
+        default:
+            break
+        }
+    }
 }
 
 private extension DefaultUserRepository {
@@ -298,17 +315,7 @@ private extension DefaultUserRepository {
         do {
             return try await operation()
         } catch {
-            switch error {
-            case .sessionExpired:
-                pendingEmail = nil
-                await endSession(ifGenerationIs: generation, reason: .sessionExpired)
-            case .signedOut:
-                // A silent sign-out records nothing.
-                pendingEmail = nil
-                await endSession(ifGenerationIs: generation, reason: nil)
-            default:
-                break
-            }
+            await endRejectedSession(startedAt: generation, error: error)
             throw error
         }
     }
@@ -327,11 +334,15 @@ private extension DefaultUserRepository {
 
     /// The reason is recorded before the clear publishes signed out, so Log in finds it whenever it asks (D58),
     /// and is rolled back when the session changed meanwhile: only a refresh that really ended the session explains it.
-    func endSession(ifGenerationIs generation: Int, reason: SignOutReason?) async {
+    /// Returns whether the session was cleared: false when it changed since `generation`.
+    @discardableResult
+    func endSession(ifGenerationIs generation: Int, reason: SignOutReason?) async -> Bool {
         let previous = signOutReason
         if let reason { signOutReason = reason }
-        if await !storage.clear(ifGenerationIs: generation) {
+        let cleared = await storage.clear(ifGenerationIs: generation)
+        if !cleared {
             signOutReason = previous
         }
+        return cleared
     }
 }

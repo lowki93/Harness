@@ -29,13 +29,16 @@ final class SignedInViewModel {
     @ObservationIgnored private let authRepository: any AuthRepository
     @ObservationIgnored private let userRepository: any UserRepository
     @ObservationIgnored private let router: any RouterModel
+    /// The tab bar, to bring Settings forward when a link arrives while another tab is selected; `nil` outside a tab bar.
+    @ObservationIgnored private let tabRouter: (any TabRouterModel)?
     @ObservationIgnored private let linkObserver = LinkObserver()
 
-    init(user: User, authRepository: any AuthRepository, userRepository: any UserRepository, router: any RouterModel) {
+    init(user: User, authRepository: any AuthRepository, userRepository: any UserRepository, router: any RouterModel, tabRouter: (any TabRouterModel)? = nil) {
         self.email = user.email
         self.authRepository = authRepository
         self.userRepository = userRepository
         self.router = router
+        self.tabRouter = tabRouter
     }
 
     /// Follows the session state until the stream ends or the caller is cancelled: a confirmed email change shows here.
@@ -96,6 +99,7 @@ final class SignedInViewModel {
         switch event {
         case .link(.confirmEmail):
             if await userRepository.pendingEmailChange() != nil {
+                tabRouter?.change(tab: AppTab.settings)
                 if currentRoute != .confirmEmail { router.push(AppRoute.confirmEmail) }
             } else {
                 await notUsed(isMalformed: false, discard: userRepository.discardLink)
@@ -124,6 +128,11 @@ final class SignedInViewModel {
         router.push(AppRoute.security)
     }
 
+    func showNotifications() {
+        status = nil
+        router.push(AppRoute.notificationSettings)
+    }
+
     /// The repository always clears the local session, even when the API call fails;
     /// the session state then swaps the root back to Log in (D59).
     func logOut() async {
@@ -139,6 +148,7 @@ private extension SignedInViewModel {
     /// With Confirm email shown nothing is popped, so leaving it does not cancel the change: it takes the notice for a link of
     /// another flow and nothing for a malformed one. Without it: back to this screen with the notice (AC4, AC5, AC7).
     func notUsed(isMalformed: Bool, discard: () async -> Void) async {
+        tabRouter?.change(tab: AppTab.settings)
         await discard()
         if currentRoute == .confirmEmail {
             if !isMalformed { await userRepository.reportUnusedLink() }

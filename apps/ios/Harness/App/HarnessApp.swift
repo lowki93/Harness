@@ -2,6 +2,10 @@ import SwiftUI
 
 @main
 struct HarnessApp: App {
+    init() {
+        AppFlowScreen.styleBadge()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {

@@ -13,12 +13,14 @@ extension AppRoute: RouteDestination {
 private struct AppRouteDestination: View {
     @Environment(\.signedInUser) private var user
     @Environment(\.router) private var router
+    @Environment(\.tabRouter) private var tabRouter
+    @Environment(\.notificationsViewModel) private var notifications
     let route: AppRoute
 
     var body: some View {
         switch (route, user) {
         case (.home, let user?):
-            SignedInScreen(viewModel: appDependencies.makeSignedInViewModel(user: user, router: router))
+            SignedInScreen(viewModel: appDependencies.makeSignedInViewModel(user: user, router: router, tabRouter: tabRouter))
         case (.home, nil):
             // Unreachable: AppFlowScreen is only shown while signed in, with the user set.
             EmptyView()
@@ -36,6 +38,12 @@ private struct AppRouteDestination: View {
             DevicesScreen(viewModel: appDependencies.makeDevicesViewModel())
         case (.security, _):
             SecurityScreen(viewModel: appDependencies.makeSecurityViewModel(router: router))
+        case (.notifications, _):
+            if let notifications {
+                NotificationsScreen(viewModel: notifications)
+            }
+        case (.notificationSettings, _):
+            NotificationSettingsScreen(viewModel: appDependencies.makeNotificationSettingsViewModel())
         }
     }
 }
