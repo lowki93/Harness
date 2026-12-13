@@ -61,7 +61,7 @@
 /* A static loading block, shaped like the content it stands for. No animation (ADR 0030 D24). */
 .placeholder {
   display: block;
-  background: var(--color-field);
+  background: var(--color-border);
 }
 
 .placeholder[data-shape="bar"],
