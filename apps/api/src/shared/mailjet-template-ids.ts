@@ -8,8 +8,6 @@ export const MailjetTemplateIds = {
   "password-changed": 8596324,
   "email-changed": 8596325,
   "account-deleted": 8596326,
-  // PLACEHOLDER ids (D31): the next two numbers in the sequence. Replace them with the real ids in a follow-up once
-  // main has pushed the templates. Until then Mailjet refuses these sends; the notifications service logs it, never failing the action.
-  "new-sign-in": 8596327,
-  "device-logged-out": 8596328,
+  "new-sign-in": 8628237,
+  "device-logged-out": 8628238,
 } as const satisfies Record<MailTemplate, number>
