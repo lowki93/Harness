@@ -16,7 +16,7 @@ final class NotificationsViewModel {
     private var readSequence = 0
     private var hasEnded = false
 
-    /// Nothing read yet: the screen shows a spinner instead of the empty state.
+    /// Nothing read yet: the screen shows placeholders instead of the empty state.
     var isLoading: Bool { !hasLoaded && error == nil }
     var isEmpty: Bool { hasLoaded && items.isEmpty }
     /// The API lists 50 at most: a full list says so in its footer.

@@ -87,8 +87,7 @@ private extension NotificationSettingsScreen {
             Placeholder(shape: .bar)
                 .frame(width: .xxxxl, height: .xxs)
             Spacer()
-            Capsule()
-                .fill(.field)
+            Placeholder(shape: .pill)
                 .frame(width: .xl, height: .sm)
         }
         .frame(minHeight: .xxl)
