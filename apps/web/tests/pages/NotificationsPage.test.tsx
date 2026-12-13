@@ -156,6 +156,28 @@ describe("NotificationsPage", () => {
     expect(screen.queryByRole("link", { name: /unread/ })).not.toBeInTheDocument()
   })
 
+  test("does not show read notifications as new again when the page is visited again", async () => {
+    let read = false
+    stubApi({
+      [listPath]: () => Response.json({ items: [{ ...signIn, read }], unreadCount: read ? 0 : 1 }),
+      [readPath]: () => {
+        read = true
+        return new Response(null, { status: 204 })
+      },
+    })
+    renderAt("/notifications")
+    await screen.findByText("New")
+    await waitFor(() => expect(read).toBe(true))
+
+    fireEvent.click(screen.getByRole("link", { name: "Settings" }))
+    await screen.findByRole("button", { name: "Log out" })
+    fireEvent.click(screen.getByRole("link", { name: "Notifications" }))
+
+    await screen.findByText("Pixel 8 signed in to your account.")
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(screen.queryByText("New")).not.toBeInTheDocument()
+  })
+
   test("refetches when the tab becomes visible and marks the new arrivals read", async () => {
     let served = listOf([loggedOut], 0)
     const fetch = stubApi({ [listPath]: () => served() })

@@ -34,15 +34,20 @@ export const NotificationSettingsPage = () => {
   // The switch moves at once; a failed save puts the matrix back as it was (D25, AC17).
   const save = useMutation({
     mutationFn: saveNotificationSettings,
-    onMutate: (next) => {
+    onMutate: async (next) => {
+      // A refetch already in flight would bring the old matrix back over the new one.
+      await queryClient.cancelQueries({ queryKey: notificationSettingsKey })
       const previous = queryClient.getQueryData<NotificationSettings>(notificationSettingsKey)
       queryClient.setQueryData(notificationSettingsKey, next)
       return { previous }
     },
-    onError: (error, _next, context) => {
-      queryClient.setQueryData(notificationSettingsKey, context?.previous)
+    onSuccess: (saved) => queryClient.setQueryData(notificationSettingsKey, saved),
+    onError: (error, next, context) => {
+      // Only while the cache still holds this save's own value: after a sign-out it holds nothing, or another user's matrix.
+      if (queryClient.getQueryData(notificationSettingsKey) === next) queryClient.setQueryData(notificationSettingsKey, context?.previous)
       dropIfUnauthenticated(error)
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: notificationSettingsKey }),
   })
 
   useEffect(() => {
@@ -87,6 +92,7 @@ export const NotificationSettingsPage = () => {
                     <Switch
                       label={`${title} by ${channelTitle.toLowerCase()}`}
                       checked={current[type][channel]}
+                      disabled={save.isPending}
                       onChange={(value) => flip(type, channel, value)}
                     />
                   </td>

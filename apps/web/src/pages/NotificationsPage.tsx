@@ -23,8 +23,11 @@ export const NotificationsPage = () => {
 
   const markRead = useMutation({
     mutationFn: markNotificationsRead,
+    // The cache matches the server: everything is read, so a later visit does not show it as new again.
     onSuccess: () =>
-      queryClient.setQueryData(notificationsKey, (current: typeof list.data) => (current ? { ...current, unreadCount: 0 } : current)),
+      queryClient.setQueryData(notificationsKey, (current: typeof list.data) =>
+        current ? { ...current, unreadCount: 0, items: current.items.map((item) => ({ ...item, read: true })) } : current,
+      ),
     onError: dropIfUnauthenticated,
   })
   const { mutate: markAllRead } = markRead

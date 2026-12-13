@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, test, vi } from "vitest"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
 
 type Handler = (request: Request) => Response | Promise<Response>
@@ -50,6 +50,10 @@ describe("NotificationSettingsPage", () => {
     localStorage.setItem("harness.email", "ada@example.com")
   })
 
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   test("shows the four switches, all on for a user who never changed them", async () => {
     stubApi({ [settingsPath]: () => Response.json(allOn) })
 
@@ -84,9 +88,12 @@ describe("NotificationSettingsPage", () => {
   })
 
   test("saves the whole matrix at once when a switch is flipped", async () => {
+    let stored = allOn
     const fetch = stubApi({
-      [settingsPath]: (request) =>
-        request.method === "PUT" ? Response.json({ ...allOn, newSignIn: { email: false, push: true } }) : Response.json(allOn),
+      [settingsPath]: async (request) => {
+        if (request.method === "PUT") stored = await request.clone().json()
+        return Response.json(stored)
+      },
     })
     renderAt("/settings/notifications")
 
@@ -156,6 +163,136 @@ describe("NotificationSettingsPage", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
     expect(screen.queryByRole("switch")).not.toBeInTheDocument()
+  })
+
+  test("keeps a saved switch when the tab refetches during the save, and a later flip does not undo it", async () => {
+    let stored = allOn
+    let releasePut: () => void = () => {}
+    const fetch = stubApi({
+      [settingsPath]: async (request) => {
+        if (request.method === "PUT") {
+          const body = await request.clone().json()
+          await new Promise<void>((resolve) => {
+            releasePut = resolve
+          })
+          stored = body
+          return Response.json(stored)
+        }
+        return Response.json(stored)
+      },
+    })
+    renderAt("/settings/notifications")
+    fireEvent.click(await screen.findByRole("switch", { name: "New sign-in by email" }))
+    await waitFor(() => expect(putsTo(fetch)).toHaveLength(1))
+
+    const state = vi.spyOn(document, "visibilityState", "get")
+    act(() => {
+      state.mockReturnValue("hidden")
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+      state.mockReturnValue("visible")
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+    })
+    await act(async () => {
+      releasePut()
+    })
+
+    await waitFor(() => expect(screen.getByRole("switch", { name: "New sign-in by email" })).toHaveAttribute("aria-checked", "false"))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByRole("switch", { name: "New sign-in by email" })).toHaveAttribute("aria-checked", "false")
+    fireEvent.click(screen.getByRole("switch", { name: "Device logged out by push" }))
+    await waitFor(() => expect(putsTo(fetch)).toHaveLength(2))
+    expect(await putsTo(fetch)[1]?.json()).toEqual({ ...allOn, newSignIn: { email: false, push: true }, deviceLoggedOut: { email: true, push: false } })
+  })
+
+  test("does not let another flip start while a save is in flight", async () => {
+    let releasePut: () => void = () => {}
+    stubApi({
+      [settingsPath]: async (request) => {
+        if (request.method !== "PUT") return Response.json(allOn)
+        await new Promise<void>((resolve) => {
+          releasePut = resolve
+        })
+        return Response.json(allOn)
+      },
+    })
+    renderAt("/settings/notifications")
+    fireEvent.click(await screen.findByRole("switch", { name: "New sign-in by email" }))
+
+    await waitFor(() => expect(screen.getByRole("switch", { name: "New sign-in by push" })).toBeDisabled())
+    await act(async () => {
+      releasePut()
+    })
+    await waitFor(() => expect(screen.getByRole("switch", { name: "New sign-in by push" })).toBeEnabled())
+  })
+
+  test("never shows the previous user's switches after a save fails once they are gone", async () => {
+    let releasePut: () => void = () => {}
+    let releaseGraceGet: () => void = () => {}
+    let loggedInAsGrace = false
+    stubApi({
+      "/api/v1/auth/log-in": () => {
+        loggedInAsGrace = true
+        return Response.json({ token: "secret", email: "grace@example.com" })
+      },
+      [settingsPath]: async (request) => {
+        if (request.method === "PUT") {
+          await new Promise<void>((resolve) => {
+            releasePut = resolve
+          })
+          return Response.json({ code: "internal_error" }, { status: 500 })
+        }
+        if (!loggedInAsGrace) return Response.json(allOn)
+        await new Promise<void>((resolve) => {
+          releaseGraceGet = resolve
+        })
+        return Response.json({ newSignIn: { email: false, push: false }, deviceLoggedOut: { email: false, push: false } })
+      },
+    })
+    renderAt("/settings/notifications")
+    fireEvent.click(await screen.findByRole("switch", { name: "New sign-in by email" }))
+    fireEvent.click(screen.getByRole("link", { name: "Back" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Log out" }))
+    await screen.findByRole("heading", { name: "Log in" })
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "grace@example.com" } })
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+    await screen.findByRole("heading", { level: 1, name: "Notifications" })
+    fireEvent.click(screen.getByRole("link", { name: "Settings" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Notifications" }))
+    await screen.findByText("Loading settings")
+
+    await act(async () => {
+      releasePut()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument()
+    await act(async () => {
+      releaseGraceGet()
+    })
+    expect(await screen.findByRole("switch", { name: "New sign-in by email" })).toHaveAttribute("aria-checked", "false")
+  })
+
+  test("signs out when the settings load answers 401", async () => {
+    stubApi({ [settingsPath]: () => Response.json({ code: "session_expired" }, { status: 401 }) })
+
+    renderAt("/settings/notifications")
+
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument()
+    expect(screen.getByText("Your session has expired, please log in again")).toBeInTheDocument()
+  })
+
+  test("signs out when a save answers 401", async () => {
+    stubApi({
+      [settingsPath]: (request) =>
+        request.method === "PUT" ? Response.json({ code: "unauthenticated" }, { status: 401 }) : Response.json(allOn),
+    })
+    renderAt("/settings/notifications")
+
+    fireEvent.click(await screen.findByRole("switch", { name: "New sign-in by email" }))
+
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument()
+    expect(localStorage.getItem("harness.email")).toBeNull()
   })
 
   test("Back returns to Settings", async () => {

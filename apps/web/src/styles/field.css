@@ -237,7 +237,7 @@
   width: var(--size-xxs);
   height: var(--size-xxs);
   border-radius: 50%;
-  background: var(--color-surface);
+  background: var(--color-switch-thumb);
 }
 
 .switch[aria-checked="true"] .switch-track {
