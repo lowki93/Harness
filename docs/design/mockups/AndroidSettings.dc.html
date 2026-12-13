@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Android settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: {{t.bg}}; color: {{t.text}}; font-family: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif">
+<div style="flex: 1; min-height: 0; padding: 56px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: center">
+<div style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 9px; border: 1.5px solid {{t.accent}}; display: flex; align-items: center; justify-content: center"><span style="font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace; font-size: 17px; font-weight: 600; color: {{t.accent}}">H_</span></div>
+<span style="font-size: 17px; font-weight: 600">Harness</span>
+</div>
+<div style="display: flex; gap: 16px; align-items: center; padding: 20px; border-radius: 12px; background: {{t.surface}}; border: 1px solid {{t.border}}">
+<div role="img" aria-label="Profile photo" style="width: 56px; height: 56px; flex: none; box-sizing: border-box; border-radius: 50%; border: 2px solid {{t.accent}}; background: {{t.avBg}}"></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 17px; font-weight: 600">Ada Lovelace</span>
+<span style="font-size: 13px; color: {{t.text2}}">@ada</span>
+<span style="font-size: 15px; font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace; word-break: break-all">ada@example.com</span>
+</div>
+</div>
+<div style="margin-top: auto"></div>
+<button type="button" style="height: 52px; border-radius: 8px; border: 0; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 16px; font-weight: 600; font-family: inherit">Edit profile</button>
+<button type="button" style="height: 52px; border-radius: 8px; border: 1px solid {{t.fieldBorder}}; background: transparent; color: {{t.text}}; font-size: 16px; font-weight: 600; font-family: inherit">Sign-in &amp; security</button>
+<a href="AndroidNotificationSettings.dc.html" style="height: 52px; box-sizing: border-box; border-radius: 8px; border: 1px solid {{t.fieldBorder}}; background: transparent; color: {{t.text}}; font-size: 16px; font-weight: 600; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px">Notifications</a>
+<button type="button" style="height: 52px; border-radius: 8px; border: 1px solid {{t.fieldBorder}}; background: transparent; color: {{t.text}}; font-size: 16px; font-weight: 600; font-family: inherit">Log out</button>
+</div>
+<nav aria-label="Navigation" style="height: 80px; box-sizing: border-box; padding: 12px 0 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: {{t.surface}}">
+<a href="AndroidNotifications.dc.html" aria-label="Notifications, 2 unread" style="display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; text-decoration: none; color: {{t.text2}}">
+<span style="position: relative; width: 64px; height: 32px; display: flex; align-items: center; justify-content: center"><span aria-hidden="true" style="position: absolute; top: 0; left: 34px; min-width: 16px; height: 16px; box-sizing: border-box; padding: 0 4px; border-radius: 8px; background: {{t.badge}}; color: {{t.onBadge}}; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">2</span><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></span>
+<span style="font-size: 12px; font-weight: 600">Notifications</span>
+</a>
+<a href="AndroidSettings.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; text-decoration: none; color: {{t.text}}">
+<span style="width: 64px; height: 32px; border-radius: 16px; background: {{t.indicator}}; display: flex; align-items: center; justify-content: center; color: {{t.accent}}"><span aria-hidden="true" style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid {{t.accent}}; background: linear-gradient(135deg, {{t.accent}} 0%, {{t.surface}} 100%)"></span></span>
+<span style="font-size: 12px; font-weight: 600">Settings</span>
+</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const T = {
+dark: { bg: '#0E1211', tabRing: '#7E948E', badge: '#F2B8B5', onBadge: '#601410', surface: '#161C1A', border: '#26302D', fieldBorder: '#5E716B', text: '#E6F2EE', text2: '#9DB3AC', muted: '#7E948E', accent: '#5DCAA5', onAccent: '#04342C', indicator: '#1F3A32' },
+light: { bg: '#F5F8F7', tabRing: '#5F716C', badge: '#B3261E', onBadge: '#FFFFFF', surface: '#FFFFFF', border: '#D5DEDB', fieldBorder: '#7A8C87', text: '#0F1A17', text2: '#4A5E58', muted: '#5F716C', accent: '#0F6E56', onAccent: '#FFFFFF', indicator: '#D3EDE5' }
+};
+const t = { ...(T[this.props.mode ?? 'dark'] ?? T.dark) };
+t.avBg = 'linear-gradient(135deg, ' + t.accent + ' 0%, ' + t.surface + ' 100%)';
+return { t };
+}
+}
+</script>
+</body>
+</html>

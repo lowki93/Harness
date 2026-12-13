@@ -7,7 +7,7 @@ The cross-platform design system of the web, iOS and Android apps: tokens, compo
 | What | Where |
 |---|---|
 | Reference mockup canvas | https://claude.ai/artifact/JCN2fvfmbcPzXh4cfnVVHs |
-| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (27 files) |
+| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (50 files) |
 | Icon master | [icon.svg](icon.svg): dark-tile `H_` monogram, 1024 viewBox, shapes only (no font) |
 
 To change the design, edit the files in `mockups/`, then republish them to the canvas as the canvas's `project/` files (Artifact tool, same URL). Commit the sources with the change.
@@ -32,6 +32,12 @@ Colours (WCAG AA verified, see Contrast):
 | danger-bg | `#2A1716` | `#FCEBEA` |
 | danger-border | `#5C2B28` | `#F2B8B5` |
 | scrim | `rgba(0,0,0,0.6)` | `rgba(15,26,23,0.4)` |
+| tab-indicator | `#1F3A32` | `#D3EDE5` |
+| unread-bg | `#12201C` | `#EAF4F1` |
+| badge | `#F2B8B5` | `#B3261E` |
+| on-badge | `#601410` | `#FFFFFF` |
+
+`tab-indicator` is the selected-tab fill (Android navigation bar indicator; the iOS tab bar pill is `accent` at 16% dark / 12% light over the system bar material). `unread-bg` tints an unread row on Android. `badge` / `on-badge` are the unread-count badge on the iOS and Android Notifications tab (the system red is not used: white on it is only 3.4:1); web shows its count in `accent` / `on-accent`. The unread dot is `accent`. The switch off state uses `border-field` (track on web, outline and thumb on Android); iOS keeps the native `Toggle`, tinted `accent`.
 
 Type (system sans and system mono only, no downloaded fonts):
 
@@ -51,6 +57,7 @@ Spacing, radius, sizes:
 | Spacing scale | 4 · 8 · 12 · 16 · 24 · 32 |
 | Radius | sm 8 · md 12 · lg 20 (controls and small monogram sm, cards md, large monogram lg) |
 | Field height | 48 |
+| Switch | web track 40 × 24 and thumb 20 inside a 44 × 44 target; Android 52 × 32 inside a 56-high row; iOS native 51 × 31 inside a 52-high row; the whole row or cell is the target |
 | Size scale | 8 · 16 · 20 · 32 · 40 · 44 · 48 · 52 · 56 · 88, named `xxxs…xxxxl` on every platform; 56 is the ProfileCard avatar, 88 the Profile avatar (every platform) and the large monogram |
 | Code box (CodeField) | 48 wide × 56 high; the 56 is the `codeBox` size |
 | Button height (primary and secondary) | 52 |
@@ -89,8 +96,20 @@ Monogram (`H_`, mono 600, accent):
 | Spinner | indeterminate, accent | all |
 | Startup | Monogram + Spinner on the background | native |
 | ApiStatus | footer status text | web only |
+| TopNavigation | web header with the brand at the start and the two page tabs Notifications and Settings, always visible at every width (no menu); each tab is a link with an icon and a label, at least 44 px high; current tab: `aria-current="page"`, `text` colour and a 2 px `accent` underline, the other `text-secondary`; the Notifications tab carries the unread count; the Settings tab shows the Avatar (22, profile photo or initials) before the label; the nav is named "Main"; signed in, the app lands on Notifications. Replaces the BrandHeader on the signed-in pages | web only |
+| TabBar | two tabs, Notifications then Settings, opening on Settings; each tab has an icon and a label and is named by its label, the Notifications tab "Notifications, N unread" when N > 0; the selected tab is announced as selected. iOS: the native floating tab bar (`TabView`, SwiftRouting `TabRouter`), selected pill `accent` at 16% / 12%, labels 10 / 600, tab at least 44 pt (54 high); Android: Material 3 navigation bar (80 dp high, `surface`), 64 × 32 `tab-indicator` pill around the selected icon, labels 12 / 600, tab at least 48 dp. The Settings tab icon is the Avatar (24) in place of a glyph (ring `accent` selected, `text-muted` otherwise), rebuilt when the profile photo changes | iOS, Android |
+| Badge | unread count on the Notifications tab; iOS and Android: pill with `badge` fill and `on-badge` count (12 / 600 on iOS, 11 / 700 on Android), at least 16 high; web: `accent` pill with `on-accent` count (12 / 700, 20 high); hidden at 0, "99+" above 99; decorative, the count is read through the tab's accessible name ("Notifications, 2 unread"); native badge: iOS `badgeValue`, Android `BadgedBox` | all |
+| UnreadDot | 8 dot in `accent` before the notification's title on mobile (Android after the time) marking an unread notification; accessible name "Unread" (the row reads "Unread, " first), never colour alone; web marks a new notification with a "New" chip (12 / 600, `accent` text and border) and an `accent` card border instead | all |
+| NotificationRow | one notification: icon tile (40 mobile, 36 web; `accent` sign-in glyph, `danger` logged-out glyph, decorative), title Headline 17 / 600 (Android 16), body Label 13 in `text-secondary`, time Label 13 in `text-muted`; mobile rows are separated by `border` inside a `surface` card (iOS) or a full-width list (Android, unread rows on `unread-bg`), web rows are separate `surface` cards; the row reads as one element ("New sign-in, Chrome on macOS signed in to your account, 14:02", prefixed "Unread" when new); not interactive in v1, no target; a footer "Showing your 50 most recent notifications." (Label, `text-muted`) closes the list | all |
+| EmptyState | no notifications: bell glyph (40, `text-muted`), "No notifications yet" Headline 17 / 600 and one Label line in `text-secondary`, centred (mobile on the screen, web inside a `surface` card); no action | all |
+| SwitchRow | a labelled on/off control for the notification matrix, saved at once on a flip and reverted with an ErrorBanner on failure; role `switch` with `aria-checked` / the native toggle trait, named by its row ("Email" under "New sign-in"; web: "New sign-in by email"); on: `accent` track, thumb `on-accent`; off: `border-field` track (web) or outline (Android) with a white (web) or `border-field` (Android) thumb; iOS: native `Toggle` tinted `accent`; states default, pressed, disabled (opacity `--opacity-md`), focus ring on web and Android; web lays the matrix as a table (rows the two notification types, columns Email and Push, each cell a 44 px switch), mobile as one grouped card per type with an Email and a Push row (min 52 high iOS, 56 dp Android) | all |
+| PushNote | iOS only: info card at the end of Notification settings ("Push notifications are sent to your Android devices. This iPhone shows them here, in the Notifications tab."), `surface` card, info glyph and Label in `text-secondary`, no action; web shows the same sentence as plain Label text | iOS, web |
+| PermissionCard | Android, first visit to Notifications: `surface` card (md radius) with Headline "Get alerts on this phone", one Label line and two actions, "Not now" (accent text link) and "Allow" (accent button, `on-accent`), both at least 48 dp; "Not now" is remembered and not asked again | Android |
+| BlockedBanner | Android, Notification settings, when the system notification permission is off: `danger-bg` card with `danger-border`, a heading in `danger` ("Notifications are blocked on this phone"), a Label in `text`, and a "Open system settings" `danger` text link at least 48 dp; announced politely (`role="status"`); the push switches stay editable | Android |
 
 Primary, secondary, danger, accent-link and danger-link are named variants of the native control, not separate components.
+
+Notifications screens (D26, D27, D30, D41, ADR-0033): web signed in lands on Notifications and has a TopNavigation; iOS and Android show a TabBar (Notifications, Settings) opening on Settings, with the Settings screen unchanged apart from a "Notifications" row (secondary button, 52 high) opening Notification settings, a pushed screen with Back and the title like any other. Mockups: `Notifications*`, `NotificationSettings*`, `SignedIn*` (iOS), `Android*` (Android), `Web*Notification*` and `WebSettings*` (web), each in dark and light, with the empty list, the Android permission card and the blocked banner.
 
 ## Conventions per platform
 
@@ -107,5 +126,5 @@ Screens only compose components and never hard-code a colour or size.
 | Rule | Detail |
 |---|---|
 | Token sync | Tokens are mirrored by hand on each platform (ADR-0019, D23). Change this README and the mockup first, then the three places. Add a generator if they drift. |
-| Contrast | WCAG AA in light and dark: text 4.5:1, large text and UI boundaries 3:1. Verified pairs: text, text-secondary, text-muted on background / surface; on-accent on accent; danger on danger-bg; danger on background and on surface (danger-link: light 6.12:1 and 6.54:1, dark 7.90:1 and 7.23:1); border-field on field and background; accent on background and surface (accent-link: light 5.81:1 and 6.20:1, dark 9.39:1 and 8.61:1); CodeField box borders (accent and danger on field) and `code` text on field. A new pair must be checked before use. |
+| Contrast | WCAG AA in light and dark: text 4.5:1, large text and UI boundaries 3:1. Verified pairs: text, text-secondary, text-muted on background / surface; on-accent on accent; danger on danger-bg; danger on background and on surface (danger-link: light 6.12:1 and 6.54:1, dark 7.90:1 and 7.23:1); border-field on field and background; accent on background and surface (accent-link: light 5.81:1 and 6.20:1, dark 9.39:1 and 8.61:1); CodeField box borders (accent and danger on field) and `code` text on field. Notifications pairs (light and dark; ratios are light / dark): accent on `tab-indicator` 5.03 / 6.12 and on the iOS pill 5.22 / 5.56, text on `tab-indicator` 14.41 / 10.70, text-secondary on `tab-indicator` 5.61 / 5.54; text on the iOS bar material 17.79 / 13.49 (bar approximated by an opaque fill); text-secondary on surface 6.92 / 7.80 (Android bar and web header); on-badge on `badge` 6.54 / 7.66 (non-text: `badge` on surface 6.54 / 10.12); on-accent on accent 6.20 / 6.82 (web badge, switch thumb on); the unread dot, accent on surface 6.20 / 8.61 and on `unread-bg` 5.53 / 8.37 (3:1 needed); text 15.85 / 14.65, text-secondary 6.17 / 7.59 and text-muted 4.60 / 5.21 on `unread-bg`; text-muted on surface 5.17 / 5.36; `border-field` on surface 3.54 / 3.33 and on background 3.31 / 3.64 (off switch, 3:1 needed); white thumb on `border-field` 3.54 / 5.18; text 15.43 / 14.85 on `danger-bg` (BlockedBanner body). Exception: the iOS native `Toggle` off track is drawn by the system and is below 3:1 against the card; its state is carried by the thumb position and the toggle value read by VoiceOver, not by colour alone. A new pair must be checked before use. |
 | Verification | Each redesign PR attaches light and dark screenshots of the screens it changes (D24). No UI or snapshot test infrastructure; behaviour stays in web page tests and native ViewModel tests. |
