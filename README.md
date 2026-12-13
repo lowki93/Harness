@@ -169,6 +169,7 @@ Configure the GitHub environment `staging` (Settings, Environments) and restrict
 | `MAILJET_API_KEY`, `MAILJET_API_SECRET` | Mailjet, same names as the API variables |
 | `MAIL_FROM` | Sender, passed to the Worker as a plain var |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `AVATAR_PUBLIC_BASE_URL` | Avatar storage, see [Avatar storage](#avatar-storage-cloudflare-r2) |
+| `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | Android push, see [Android push (FCM)](#android-push-fcm) |
 | `DOCS_PASSWORD` | At least 16 characters: `/api/docs` and `/api/openapi.json` ask for the user `harness` and this password |
 
 The Cloudflare API token needs `Workers Scripts: Edit` on the account, and the permissions to attach a custom domain: `Workers Routes: Edit` and `DNS: Edit` on the zone `kevinbudain.fr`.
@@ -221,6 +222,25 @@ One-time setup, done by the owner in the Cloudflare dashboard:
 7. **Local development.** Add the five variables, with the dev bucket values, to `apps/api/.env.local` for `bun run dev`, and to `apps/api/.dev.vars` for `wrangler dev` (both untracked).
 
 Known limits: photos are public by link, and the upload throttle (10 per hour per User) is per Worker isolate on staging.
+
+## Android push (FCM)
+
+Notifications reach the other Android Devices of a User through Firebase Cloud Messaging (HTTP v1, see [ADR 0034](docs/tech/adr/0034-notifications-backend-context-data-api-and-fcm-delivery.md)). The API signs in with a Firebase service account and reads three secrets. All three set selects the FCM sender; any one missing switches push off in every environment: the API still starts and sends no push (the log says `push_disabled` once per start, naming the missing variables, never a value).
+
+| Variable | Meaning |
+|---|---|
+| `FCM_PROJECT_ID` | Firebase project id |
+| `FCM_CLIENT_EMAIL` | `client_email` of the service account key |
+| `FCM_PRIVATE_KEY` | `private_key` of the service account key, the PEM text (line breaks may be the two characters `\n`) |
+
+One-time setup, done by the owner:
+
+1. **Firebase project.** In the Firebase console, create a project and add the Android app (`google-services.json` is added to the Android app by its own task, never committed).
+2. **Service account.** Project settings, Service accounts, Generate new private key. Copy `project_id`, `client_email` and `private_key` from the downloaded JSON, then delete the file.
+3. **GitHub `staging` environment** (Settings, Environments, staging): add the secrets `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY`. The deploy passes them to the Worker as secrets, they are never in `wrangler.jsonc`.
+4. **Local development.** Add the three variables to `apps/api/.env.local` for `bun run dev`, and to `apps/api/.dev.vars` for `wrangler dev` (both untracked). Leave them out to run without push.
+
+A token FCM reports as `UNREGISTERED` is deleted from the API; any other failure is logged as `push_failed` (reason and count only, never a token) and never fails the action that caused the notification.
 
 ## Contributor setup
 

@@ -11,3 +11,8 @@ COOKIE_SECURE=false
 # R2_SECRET_ACCESS_KEY=
 # R2_BUCKET=
 # AVATAR_PUBLIC_BASE_URL=
+# Android push (Firebase Cloud Messaging, see the README "Android push (FCM)" runbook). Set all three or none:
+# any missing one switches push off without an error. FCM_PRIVATE_KEY is the service account's PEM, line breaks as \n.
+# FCM_PROJECT_ID=
+# FCM_CLIENT_EMAIL=
+# FCM_PRIVATE_KEY=

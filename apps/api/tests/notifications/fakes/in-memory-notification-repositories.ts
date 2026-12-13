@@ -4,6 +4,7 @@ import type { Notification } from "../../../src/notifications/domain/notificatio
 import type { OptOut } from "../../../src/notifications/domain/notification-settings"
 import type { NotificationRepository } from "../../../src/notifications/repositories/notification-repository"
 import type { NotificationSettingsRepository } from "../../../src/notifications/repositories/notification-settings-repository"
+import type { PushRegistrationRepository } from "../../../src/notifications/repositories/push-registration-repository"
 
 interface NotificationRecord extends Notification {
   readonly userId: string
@@ -68,5 +69,35 @@ export const createInMemoryNotificationSettingsRepository = (
       if (optOuts.length === 0) optOutsByUser.delete(userId)
       else optOutsByUser.set(userId, [...optOuts])
     },
+  }
+}
+
+// A registration lives with its session, like the composite foreign key with ON DELETE CASCADE (AC25): the identity
+// double tells this one when a session goes (a user going takes its sessions first), and `ownerOf` answers who owns a live session.
+export const createInMemoryPushRegistrationRepository = ({
+  ownerOf,
+  onSessionRemoved,
+}: {
+  readonly ownerOf: (sessionId: string) => string | undefined
+  readonly onSessionRemoved: (listener: (sessionId: string) => void) => void
+}): PushRegistrationRepository => {
+  const bySession = new Map<string, { readonly userId: string; readonly token: string }>()
+  onSessionRemoved((sessionId) => void bySession.delete(sessionId))
+
+  return {
+    upsert: async ({ sessionId, userId, token }) => {
+      if (ownerOf(sessionId) !== userId) return false
+      for (const [otherSessionId, other] of bySession) if (other.token === token && otherSessionId !== sessionId) bySession.delete(otherSessionId)
+      bySession.set(sessionId, { userId, token })
+      return true
+    },
+    remove: async (sessionId) => void bySession.delete(sessionId),
+    removeByToken: async (token) => {
+      for (const [sessionId, registration] of bySession) if (registration.token === token) bySession.delete(sessionId)
+    },
+    listOthers: async (userId, exceptSessionId) =>
+      [...bySession]
+        .filter(([sessionId, registration]) => registration.userId === userId && sessionId !== exceptSessionId)
+        .map(([sessionId, registration]) => ({ sessionId, token: registration.token })),
   }
 }

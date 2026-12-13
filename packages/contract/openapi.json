@@ -19,7 +19,7 @@
     },
     {
       "name": "Notifications",
-      "description": "The signed-in user's notifications: list, mark read and settings"
+      "description": "The signed-in user's notifications: list, mark read, settings and the Android push registration"
     }
   ],
   "components": {
@@ -591,6 +591,19 @@
         "required": [
           "email",
           "push"
+        ]
+      },
+      "PushRegistration": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "token"
         ]
       }
     },
@@ -1936,6 +1949,84 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/users/me/push-registration": {
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushRegistration"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The token is stored for the current session, and taken off any other session that held it"
+          },
+          "400": {
+            "description": "The token is missing or not 1 to 4096 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The current session has no registration any more, whether or not it had one"
           },
           "401": {
             "description": "There is no valid session",

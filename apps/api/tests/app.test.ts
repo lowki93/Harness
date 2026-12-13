@@ -117,13 +117,13 @@ describe("GET /openapi.json", () => {
         ? "Health"
         : path.startsWith("/v1/auth/")
           ? "Auth"
-          : path.startsWith("/v1/users/me/notification")
+          : path.startsWith("/v1/users/me/notification") || path === "/v1/users/me/push-registration"
             ? "Notifications"
             : "Account"
     const operations = Object.entries(document.paths).flatMap(([path, methods]) =>
       Object.values(methods).map((operation) => ({ path, tags: operation.tags })),
     )
-    expect(operations).toHaveLength(26)
+    expect(operations).toHaveLength(28)
     for (const { path, tags } of operations) expect(tags).toEqual([tagFor(path)])
     for (const path of Object.keys(document.paths)) {
       expect(path === "/health" || path.startsWith("/v1/auth/") || path === "/v1/users/me" || path.startsWith("/v1/users/me/")).toBe(true)
