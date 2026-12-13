@@ -79,7 +79,7 @@ export const NotificationSettingsPage = () => {
       <p className="page-hint">Choose how you hear about activity on your account. Every notification always shows on your Notifications page.</p>
       {error ? <ErrorBanner>{apiErrorMessage(error, "notifications")}</ErrorBanner> : null}
       {settings.isPending ? (
-        <div role="region" aria-label="Loading settings" aria-busy="true">
+        <div aria-busy="true">
           <p className="sr-only" role="status">
             Loading settings
           </p>
@@ -93,7 +93,7 @@ export const NotificationSettingsPage = () => {
                   </th>
                   {channels.map(({ channel }) => (
                     <td key={channel}>
-                      <Placeholder shape="tile" className="switch-matrix-placeholder-switch" />
+                      <Placeholder shape="pill" className="switch-matrix-placeholder-switch" />
                     </td>
                   ))}
                 </tr>

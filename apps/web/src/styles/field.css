@@ -218,10 +218,9 @@
 }
 
 .switch-matrix-placeholder-switch {
-  width: var(--size-lg);
-  height: var(--size-sm);
+  width: var(--size-md);
+  height: var(--size-xs);
   margin: 0 auto;
-  border-radius: var(--radius-lg);
 }
 
 .switch {

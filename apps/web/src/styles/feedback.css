@@ -69,6 +69,10 @@
   border-radius: var(--radius-sm);
 }
 
+.placeholder[data-shape="pill"] {
+  border-radius: var(--radius-lg);
+}
+
 .placeholder[data-shape="circle"] {
   border-radius: 50%;
 }
