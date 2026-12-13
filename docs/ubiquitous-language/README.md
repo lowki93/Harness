@@ -48,3 +48,7 @@
 | Reserved username | A username that cannot be chosen (admin, support, harness...), refused with the same "That username's taken" message as a taken one ([ADR-0029](../tech/adr/0029-user-profile.md)). |
 | Live update | A profile change pushed to the User's other open clients (web tabs, iOS, Android) without a refresh; falls back to reload-on-show when disconnected ([ADR-0029](../tech/adr/0029-user-profile.md), [ADR-0030](../tech/adr/0030-live-profile-updates-over-sse.md)). |
 | Profile stream | The long-lived `GET /v1/users/me/events` connection (Server-Sent Events) that carries a User's current profile on open and each later change, closed when its session ends ([ADR-0030](../tech/adr/0030-live-profile-updates-over-sse.md)). |
+| Notification | A record of account activity shown on the Notifications page of every app, also emailed and, on Android, pushed according to the User's Notification settings; not a security notice ([ADR-0032](../tech/adr/0032-notifications-types-channels-and-settings.md)). |
+| Notification type | The kind of event a Notification reports; v1 has new sign-in and device logged out. |
+| Notification settings | A User's switches, one per Notification type per channel (email, push), all on by default and the same on every app; the in-app list is never switched off. |
+| Push registration | An Android Device's FCM token tied to its User session; removed when that session ends, so a logged-out Device receives no push. |
