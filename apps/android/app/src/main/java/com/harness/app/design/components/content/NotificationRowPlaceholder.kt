@@ -8,14 +8,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import com.harness.app.design.components.feedback.Placeholder
 import com.harness.app.design.components.feedback.PlaceholderShape
-import com.harness.app.design.tokens.Radius
 import com.harness.app.design.tokens.Size
 import com.harness.app.design.tokens.Spacing
 
@@ -27,7 +24,7 @@ internal fun NotificationRowPlaceholder(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.Top,
         modifier = modifier.padding(horizontal = Spacing.Md, vertical = Spacing.Sm),
     ) {
-        Placeholder(Modifier.size(Size.Md).clip(RoundedCornerShape(Radius.Md)), PlaceholderShape.Tile)
+        Placeholder(Modifier.size(Size.Md), PlaceholderShape.Tile)
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xxs), modifier = Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.Xs), verticalAlignment = Alignment.CenterVertically) {
                 Placeholder(Modifier.width(Size.Xxxxl).height(Size.Xxs))

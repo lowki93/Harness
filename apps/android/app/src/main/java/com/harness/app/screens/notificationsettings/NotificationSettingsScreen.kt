@@ -2,12 +2,12 @@ package com.harness.app.screens.notificationsettings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -103,7 +103,7 @@ private fun LoadingRow() {
         modifier = Modifier.fillMaxWidth().height(Size.Xxxl).padding(horizontal = Spacing.Md),
     ) {
         Placeholder(Modifier.width(Size.Xxxxl).height(Size.Xxs))
-        Placeholder(Modifier.width(Size.Xxl).height(Size.Sm), PlaceholderShape.Circle)
+        Placeholder(Modifier.width(Size.Xxl).height(Size.Sm), PlaceholderShape.Pill)
     }
 }
 
