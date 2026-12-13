@@ -5,10 +5,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.harness.app.BuildConfig
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.app.main.AppRoute
+import com.harness.app.app.main.AppTabsViewModel
+import com.harness.app.app.main.TabSelector
 import com.harness.app.core.model.User
 import com.harness.app.core.repository.AuthRepository
 import com.harness.app.core.repository.DefaultAuthRepository
 import com.harness.app.core.repository.DefaultEnvironmentRepository
+import com.harness.app.core.repository.DefaultNotificationRepository
+import com.harness.app.core.repository.NotificationRepository
 import com.harness.app.core.repository.DefaultUserRepository
 import com.harness.app.core.repository.UserRepository
 import com.harness.app.core.services.network.ApiClient
@@ -22,6 +26,8 @@ import com.harness.app.core.services.network.auth.AuthNetworkService
 import com.harness.app.core.services.network.avatar.AvatarUploadService
 import com.harness.app.core.services.network.avatar.DefaultAvatarUploadService
 import com.harness.app.core.services.network.auth.DefaultAuthNetworkService
+import com.harness.app.core.services.network.notification.DefaultNotificationNetworkService
+import com.harness.app.core.services.network.notification.NotificationNetworkService
 import com.harness.app.core.services.network.user.DefaultUserNetworkService
 import com.harness.app.core.services.network.user.UserNetworkService
 import com.harness.app.core.services.storage.AesGcmTokenCipher
@@ -38,6 +44,8 @@ import com.harness.app.screens.devices.DevicesViewModel
 import com.harness.app.screens.environment.EnvironmentPickerViewModel
 import com.harness.app.screens.forgotpassword.ForgotPasswordViewModel
 import com.harness.app.screens.login.LogInViewModel
+import com.harness.app.screens.notifications.NotificationsViewModel
+import com.harness.app.screens.notificationsettings.NotificationSettingsViewModel
 import com.harness.app.screens.resetpassword.ResetPasswordViewModel
 import com.harness.app.screens.profile.ProfileViewModel
 import com.harness.app.screens.security.SecurityViewModel
@@ -91,6 +99,9 @@ internal class AppDependencies(context: Context) {
     private val authRepository by lazy { DefaultAuthRepository(makeAuthNetworkService(), sessionStorage) }
     private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), sessionStorage, makeAvatarUploadService()) }
 
+    /** One notification repository: the badge and the list share its unread count. */
+    private val notificationRepository by lazy { DefaultNotificationRepository(makeNotificationNetworkService(), sessionStorage) }
+
     // ViewModels
 
     fun makeEnvironmentPickerViewModel(): EnvironmentPickerViewModel = EnvironmentPickerViewModel(environmentRepository)
@@ -111,8 +122,15 @@ internal class AppDependencies(context: Context) {
     fun makeResetPasswordViewModel(navigator: Navigator<AuthRoute>): ResetPasswordViewModel =
         ResetPasswordViewModel(makeAuthRepository(), navigator)
 
-    fun makeSignedInViewModel(user: User, navigator: Navigator<AppRoute>): SignedInViewModel =
-        SignedInViewModel(user, makeAuthRepository(), makeUserRepository(), navigator)
+    fun makeAppTabsViewModel(user: User): AppTabsViewModel = AppTabsViewModel(user, makeUserRepository(), makeNotificationRepository())
+
+    fun makeNotificationsViewModel(): NotificationsViewModel = NotificationsViewModel(makeNotificationRepository())
+
+    fun makeNotificationSettingsViewModel(navigator: Navigator<AppRoute>): NotificationSettingsViewModel =
+        NotificationSettingsViewModel(makeNotificationRepository(), navigator)
+
+    fun makeSignedInViewModel(user: User, navigator: Navigator<AppRoute>, tabs: TabSelector): SignedInViewModel =
+        SignedInViewModel(user, makeAuthRepository(), makeUserRepository(), navigator, tabs)
 
     fun makeProfileViewModel(navigator: Navigator<AppRoute>): ProfileViewModel =
         ProfileViewModel(makeUserRepository(), makeAvatarImageProcessor(), navigator)
@@ -140,11 +158,15 @@ internal class AppDependencies(context: Context) {
 
     fun makeUserRepository(): UserRepository = userRepository
 
+    fun makeNotificationRepository(): NotificationRepository = notificationRepository
+
     // Services
 
     fun makeAuthNetworkService(): AuthNetworkService = DefaultAuthNetworkService(makeApiClient(), makeJson())
 
     fun makeUserNetworkService(): UserNetworkService = DefaultUserNetworkService(makeApiClient(), makeJson())
+
+    fun makeNotificationNetworkService(): NotificationNetworkService = DefaultNotificationNetworkService(makeApiClient(), makeJson())
 
     fun makeAvatarUploadService(): AvatarUploadService = DefaultAvatarUploadService(httpSession)
 

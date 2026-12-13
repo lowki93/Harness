@@ -117,4 +117,31 @@
     <string name="profile_remove_photo_title">Supprimer la photo ?</string>
     <string name="profile_remove_photo_message">Votre profil affichera vos initiales à la place.</string>
     <string name="back">Retour</string>
+
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_empty_title">Aucune notification</string>
+    <string name="notifications_empty_body">Les nouvelles connexions et les appareils déconnectés de votre compte apparaissent ici.</string>
+    <string name="notifications_footer">Vos 50 notifications les plus récentes sont affichées.</string>
+    <string name="notifications_loading">Chargement des notifications</string>
+    <string name="notification_new_sign_in_title">Nouvelle connexion</string>
+    <string name="notification_new_sign_in_body">%1$s s\'est connecté à votre compte.</string>
+    <string name="notification_device_logged_out_title">Appareil déconnecté</string>
+    <string name="notification_device_logged_out_body">%1$s a été déconnecté depuis %2$s.</string>
+    <string name="notification_yesterday">Hier</string>
+    <string name="notification_row_description">%1$s, %2$s, %3$s</string>
+    <string name="notification_row_unread_description">Non lue, %1$s, %2$s, %3$s</string>
+    <string name="tab_notifications">Notifications</string>
+    <string name="tab_notifications_unread">Notifications, %1$d non lues</string>
+    <string name="tab_settings">Réglages</string>
+    <string name="tab_bar_description">Principal</string>
+    <string name="signed_in_notifications">Notifications</string>
+    <string name="notification_settings_title">Notifications</string>
+    <string name="notification_settings_new_sign_in">Nouvelle connexion</string>
+    <string name="notification_settings_new_sign_in_hint">Quand quelqu\'un se connecte à votre compte.</string>
+    <string name="notification_settings_device_logged_out">Appareil déconnecté</string>
+    <string name="notification_settings_device_logged_out_hint">Quand un appareil est déconnecté de votre compte depuis un autre.</string>
+    <string name="notification_settings_email">E-mail</string>
+    <string name="notification_settings_push">Push</string>
+    <string name="notification_settings_switch_description">%1$s, %2$s</string>
+    <string name="notification_settings_security_emails">Les e-mails de sécurité (mot de passe modifié, e-mail modifié, compte supprimé) sont toujours envoyés.</string>
 </resources>

@@ -3,12 +3,14 @@ package com.harness.app.screens.signedin
 import com.harness.app.app.auth.AuthLink
 import com.harness.app.app.main.AppLink
 import com.harness.app.app.main.AppRoute
+import com.harness.app.app.main.AppTab
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
 import com.harness.app.core.model.Profile
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.User
 import com.harness.app.mock.app.NavigatorMock
+import com.harness.app.mock.app.TabSelectorMock
 import com.harness.app.mock.coroutines.MainDispatcherRule
 import com.harness.app.mock.repository.AuthRepositoryMock
 import com.harness.app.mock.repository.AuthRepositoryMock.Call
@@ -34,7 +36,7 @@ class SignedInViewModelTests {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()
         private val viewModel by lazy {
-            SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), NavigatorMock())
+            SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), NavigatorMock(), TabSelectorMock())
         }
 
         @Test
@@ -50,7 +52,7 @@ class SignedInViewModelTests {
         val mainDispatcher = MainDispatcherRule()
         private val repository = AuthRepositoryMock()
         private val viewModel by lazy {
-            SignedInViewModel(User("ada@example.com"), repository, UserRepositoryMock(), NavigatorMock())
+            SignedInViewModel(User("ada@example.com"), repository, UserRepositoryMock(), NavigatorMock(), TabSelectorMock())
         }
 
         @Test
@@ -78,7 +80,7 @@ class SignedInViewModelTests {
         val mainDispatcher = MainDispatcherRule()
         private val navigator = NavigatorMock<AppRoute>()
         private val viewModel by lazy {
-            SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), navigator)
+            SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), navigator, TabSelectorMock())
         }
 
         @Test
@@ -89,6 +91,32 @@ class SignedInViewModelTests {
         }
     }
 
+    class NotificationsRow {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val navigator = NavigatorMock<AppRoute>()
+
+        @Test
+        fun givenNotifications_thenPushesTheNotificationSettingsRoute() {
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), navigator, TabSelectorMock())
+
+            viewModel.notifications()
+
+            assertEquals(listOf(AppRoute.NotificationSettings), navigator.pushes)
+        }
+
+        @Test
+        fun givenAShownStatus_whenOpeningNotificationSettings_thenTheStatusGoesAway() = runTest {
+            val users = UserRepositoryMock(changeStatus = ChangeStatus.PasswordChanged)
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, navigator, TabSelectorMock())
+            viewModel.onShown()
+
+            viewModel.notifications()
+
+            assertNull(viewModel.state.value.status)
+        }
+    }
+
     class EditProfileNavigation {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()
@@ -96,7 +124,7 @@ class SignedInViewModelTests {
 
         @Test
         fun givenEditProfile_thenPushesTheProfileRoute() {
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), navigator)
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), navigator, TabSelectorMock())
 
             viewModel.editProfile()
 
@@ -106,7 +134,7 @@ class SignedInViewModelTests {
         @Test
         fun givenAShownStatus_whenOpeningTheProfile_thenTheStatusGoesAway() = runTest {
             val users = UserRepositoryMock(changeStatus = ChangeStatus.PasswordChanged)
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, navigator)
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, navigator, TabSelectorMock())
             viewModel.onShown()
 
             viewModel.editProfile()
@@ -121,7 +149,7 @@ class SignedInViewModelTests {
 
         @Test
         fun givenTheStoreIsEmpty_whenCreated_thenIsLoadingWithTheEmail() {
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), UserRepositoryMock(), NavigatorMock(), TabSelectorMock())
 
             assertTrue(viewModel.state.value.isLoading)
             assertNull(viewModel.state.value.profile)
@@ -132,7 +160,7 @@ class SignedInViewModelTests {
         fun givenAProfile_whenTheScreenIsShown_thenTheCardShowsItAndIsNotLoading() = runTest {
             val saved = Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/a.jpg")
             val users = UserRepositoryMock(profile = saved)
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
 
             viewModel.onShown()
 
@@ -143,7 +171,7 @@ class SignedInViewModelTests {
         @Test
         fun givenTheScreenIsShown_whenTheProfileIsRead_thenAsksTheRepositoryToRefreshUnlessLive() = runTest {
             val users = UserRepositoryMock()
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
 
             viewModel.onShown()
 
@@ -153,7 +181,7 @@ class SignedInViewModelTests {
         @Test
         fun givenTheStreamIsLive_whenTheScreenIsShownAgain_thenNothingIsFetched() = runTest {
             val users = UserRepositoryMock(profile = Profile("ada@example.com", "ada", null, null))
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
             viewModel.onShown()
             users.isLive = true
             users.profile = Profile("ada@example.com", "other", null, null)
@@ -166,7 +194,7 @@ class SignedInViewModelTests {
         @Test
         fun givenTheProfileChangedOnAnotherDevice_whenTheStoreChanges_thenTheCardShowsItWithNoAction() = runTest {
             val users = UserRepositoryMock()
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
 
             users.profileStore.value = Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/a.jpg")
 
@@ -179,7 +207,7 @@ class SignedInViewModelTests {
         @Test
         fun givenTheFirstReadFails_whenTheScreenIsShown_thenTheCardFallsBackToTheEmail() = runTest {
             val users = UserRepositoryMock(profileError = AuthError.Transport)
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
 
             viewModel.onShown()
 
@@ -196,7 +224,7 @@ class SignedInViewModelTests {
         @Test
         fun givenAPasswordChange_whenTheScreenIsShown_thenShowsPasswordChanged() = runTest {
             val users = UserRepositoryMock(changeStatus = ChangeStatus.PasswordChanged)
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
 
             viewModel.onShown()
 
@@ -206,7 +234,7 @@ class SignedInViewModelTests {
         @Test
         fun givenAnEmailChange_whenTheScreenIsShown_thenShowsEmailChanged() = runTest {
             val users = UserRepositoryMock(changeStatus = ChangeStatus.EmailChanged)
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
 
             viewModel.onShown()
 
@@ -216,7 +244,7 @@ class SignedInViewModelTests {
         @Test
         fun givenTheStatusWasConsumed_whenTheScreenIsShownAgain_thenTheStatusStaysAndIsNotConsumedTwice() = runTest {
             val users = UserRepositoryMock(changeStatus = ChangeStatus.PasswordChanged)
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
             viewModel.onShown()
 
             viewModel.onShown()
@@ -228,7 +256,7 @@ class SignedInViewModelTests {
         @Test
         fun givenAShownStatus_whenOpeningSecurity_thenTheStatusGoesAway() = runTest {
             val users = UserRepositoryMock(changeStatus = ChangeStatus.PasswordChanged)
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
             viewModel.onShown()
 
             viewModel.security()
@@ -244,7 +272,7 @@ class SignedInViewModelTests {
         @Test
         fun givenAConfirmedEmailChange_whenTheSessionStateChanges_thenShowsTheNewEmail() = runTest {
             val users = UserRepositoryMock(SessionState.SignedIn(User("ada@example.com")))
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
 
             users.states.value = SessionState.SignedIn(User("new@example.com"))
 
@@ -254,7 +282,7 @@ class SignedInViewModelTests {
         @Test
         fun givenALoadedProfile_whenTheEmailChanges_thenKeepsTheProfileFieldsWithTheNewEmail() = runTest {
             val users = UserRepositoryMock(SessionState.SignedIn(User("ada@example.com")), profile = Profile("ada@example.com", "ada", "Ada", null))
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
             viewModel.onShown()
 
             users.states.value = SessionState.SignedIn(User("new@example.com"))
@@ -265,7 +293,7 @@ class SignedInViewModelTests {
         @Test
         fun givenSignedOutState_whenItIsEmitted_thenKeepsTheLastEmail() = runTest {
             val users = UserRepositoryMock(SessionState.SignedIn(User("ada@example.com")))
-            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock())
+            val viewModel = SignedInViewModel(User("ada@example.com"), AuthRepositoryMock(), users, NavigatorMock(), TabSelectorMock())
 
             users.states.value = SessionState.SignedOut
 
@@ -279,7 +307,16 @@ class SignedInViewModelTests {
         private val auth = AuthRepositoryMock()
         private var users = UserRepositoryMock()
         private val navigator = NavigatorMock<AppRoute>()
-        private val viewModel by lazy { SignedInViewModel(User("ada@example.com"), auth, users, navigator) }
+        private val tabs = TabSelectorMock()
+        private val viewModel by lazy { SignedInViewModel(User("ada@example.com"), auth, users, navigator, tabs) }
+
+        @Test
+        fun givenALink_whenItArrivesWhileAnotherTabIsShown_thenSelectsTheSettingsTab() {
+            viewModel
+            users.links.open(AppLink.ConfirmEmail("654321"))
+
+            assertEquals(listOf(AppTab.Settings), tabs.selections)
+        }
 
         @Test
         fun givenALinkThatMatchedNoEmailChange_whenItArrives_thenPopsToRootAndShowsTheLinkNotice() {

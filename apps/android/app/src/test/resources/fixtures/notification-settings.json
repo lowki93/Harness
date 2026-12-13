@@ -1,0 +1,4 @@
+{
+  "newSignIn": { "email": true, "push": false },
+  "deviceLoggedOut": { "email": false, "push": true }
+}

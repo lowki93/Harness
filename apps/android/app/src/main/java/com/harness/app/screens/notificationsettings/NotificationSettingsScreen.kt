@@ -1,0 +1,116 @@
+package com.harness.app.screens.notificationsettings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.harness.app.R
+import com.harness.app.core.model.NotificationChannel
+import com.harness.app.core.model.NotificationSettings
+import com.harness.app.core.model.NotificationType
+import com.harness.app.design.components.content.BackBar
+import com.harness.app.design.components.content.FormColumn
+import com.harness.app.design.components.control.SwitchRow
+import com.harness.app.design.components.feedback.ErrorBanner
+import com.harness.app.design.formatter.NotificationFormatter
+import com.harness.app.design.formatter.stringResource
+import com.harness.app.design.style.card.cardBackground
+import com.harness.app.design.theme.HarnessTheme
+import com.harness.app.design.tokens.Spacing
+
+/** Notification settings: one card per notification type with an Email and a Push switch, each saved as soon as it is flipped (D16, D18). */
+@Composable
+internal fun NotificationSettingsScreen(viewModel: NotificationSettingsViewModel) {
+    val state by viewModel.state.collectAsState()
+    FormColumn(modifier = Modifier.fillMaxSize()) {
+        BackBar(stringResource(R.string.notification_settings_title), onBack = viewModel::back, modifier = Modifier.fillMaxWidth())
+        state.error?.let { ErrorBanner(stringResource(NotificationFormatter.error(it)), Modifier.fillMaxWidth()) }
+        if (state.isLoading) {
+            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        }
+        state.settings?.let { settings ->
+            SettingsGroup(
+                type = NotificationType.NewSignIn,
+                title = stringResource(R.string.notification_settings_new_sign_in),
+                hint = stringResource(R.string.notification_settings_new_sign_in_hint),
+                settings = settings,
+                enabled = !state.isSaving,
+                onChange = viewModel::set,
+            )
+            SettingsGroup(
+                type = NotificationType.DeviceLoggedOut,
+                title = stringResource(R.string.notification_settings_device_logged_out),
+                hint = stringResource(R.string.notification_settings_device_logged_out_hint),
+                settings = settings,
+                enabled = !state.isSaving,
+                onChange = viewModel::set,
+            )
+            Text(
+                text = stringResource(R.string.notification_settings_security_emails),
+                style = MaterialTheme.typography.labelMedium,
+                color = HarnessTheme.palette.textMuted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroup(
+    type: NotificationType,
+    title: String,
+    hint: String,
+    settings: NotificationSettings,
+    enabled: Boolean,
+    onChange: (NotificationType, NotificationChannel, Boolean) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { heading() },
+        )
+        Column(modifier = Modifier.fillMaxWidth().cardBackground()) {
+            ChannelRow(type, NotificationChannel.Email, title, stringResource(R.string.notification_settings_email), settings, enabled, onChange)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            ChannelRow(type, NotificationChannel.Push, title, stringResource(R.string.notification_settings_push), settings, enabled, onChange)
+        }
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.Xs),
+        )
+    }
+}
+
+@Composable
+private fun ChannelRow(
+    type: NotificationType,
+    channel: NotificationChannel,
+    title: String,
+    label: String,
+    settings: NotificationSettings,
+    enabled: Boolean,
+    onChange: (NotificationType, NotificationChannel, Boolean) -> Unit,
+) {
+    SwitchRow(
+        label = label,
+        description = stringResource(R.string.notification_settings_switch_description, title, label),
+        checked = settings[type][channel],
+        onCheckedChange = { onChange(type, channel, it) },
+        enabled = enabled,
+    )
+}
