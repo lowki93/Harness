@@ -36,3 +36,7 @@ Notifications ([ADR-0032](tech/adr/0032-notifications-types-channels-and-setting
 ## Android push waits for Firebase
 
 The Android push code ships but sends nothing until the owner creates the Firebase project and provides `google-services.json` and the server service account in the GitHub `staging` environment. Everything else works without it.
+
+## Notification emails wait for Mailjet template ids
+
+The two notification email templates are pushed by the mail-templates workflow on `main` ([ADR-0034](tech/adr/0034-notifications-backend-context-data-api-and-fcm-delivery.md)). Until a follow-up change puts the real ids in `mailjet-template-ids.ts`, notification emails fail in Mailjet mode, are logged, and never fail the action. In-app notifications and push are unaffected.

@@ -1,0 +1,55 @@
+# 0034 - Notifications backend: context, data model, API contract and FCM delivery
+
+**Status:** Accepted
+**Date:** 2026-12-13
+
+## Context
+
+[ADR-0032](0032-notifications-types-channels-and-settings.md) fixes what notifications are. This ADR fixes how the API stores, exposes and delivers them, within [ADR-0016](0016-api-layering-by-bounded-context-and-versioned-routes.md) layering, the Mailjet mail path ([ADR-0026](0026-email-sending-via-mailjet-send-api-and-templates.md)) and the Workers free plan ([ADR-0027](0027-staging-on-cloudflare-workers.md)).
+
+## Decision
+
+**Bounded context (D32).** New `src/notifications/` (routes, controllers, services, repositories, database). Identity services call an injected `Notifier` port, like the mailer. The notification row is written inside the request; email and push go out in the background (`waitUntil` on Workers). A notify failure never fails the calling action.
+
+**Data model (D33).** Migration 0007:
+
+| Table | Columns |
+|---|---|
+| `notifications` | id, user_id (FK, cascade), type, device_label, actor_device_label, created_at, read_at (null = unread) |
+| `notification_opt_outs` | user_id, type, channel; only switched-off cells, no row = on |
+| `push_registrations` | session_id (PK, FK `user_sessions` cascade), user_id, token (unique) |
+
+**API (D34).** Under `/v1/users/me`, session auth:
+
+| Route | Behaviour |
+|---|---|
+| `GET /notifications` | `{items (max 50, newest first), unreadCount}`, no side effect |
+| `POST /notifications/read` | marks all read, 204 |
+| `GET` / `PUT /notification-settings` | full matrix `{newSignIn:{email,push}, deviceLoggedOut:{email,push}}` |
+| `PUT` / `DELETE /push-registration` | `{token}` for the current session |
+
+**FCM delivery (D35).** FCM HTTP v1 called directly with `fetch`: RS256 service-account JWT signed with WebCrypto, access token cached per isolate. Secrets `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`; any missing = push disabled, no error. An UNREGISTERED or invalid-token answer deletes the registration. Tokens are never logged.
+
+**Unread freshness (D36).** Clients fetch `GET /notifications` on open, on app foreground / web tab visible, and on Android push receipt. No new SSE event; the tab avatar reuses the existing profile stream ([ADR-0030](0030-live-profile-updates-over-sse.md)) unchanged.
+
+**Mail templates (D31).** The two notification email templates are pushed by the mail-templates workflow on `main`; their real ids land in `mailjet-template-ids.ts` in a follow-up change. Until then notification emails fail in Mailjet mode, are logged, and never fail the action.
+
+**Test seams (D40).** Existing seams plus one new port, `PushSender`: route tests via `app.request` with in-memory repos, `RecordingMailer` and a recording `PushSender` fake; the FCM sender is unit-tested with a fake `fetch` like Mailjet; Kysely repos run the contract suites.
+
+**Logging and design (D41).** Logs: `notification_created` (user_id, type), `push_sent` / `push_failed` (count, status), `push_registration_removed`; never tokens, emails or device labels. New design components (tabs, switch, badge, notification row) and light/dark mockups go to `docs/design` with contrast checked.
+
+## Rationale
+
+Ports match the existing pattern; no event bus or queue is needed at two types. Storing only opt-outs gives default-on without backfill. Session cascade drops push tokens on any log out. No SDK fits Workers, so `fetch` + WebCrypto. A live count would touch the port, the Durable Object and three clients for no spec need. No other users' ids appear in paths; GET stays side-effect free.
+
+## Consequences
+
+- One new port (`PushSender`) and one migration.
+- Notification emails do not send in Mailjet mode until the template ids follow ([known-issues.md](../../known-issues.md)).
+- The access token cache is per isolate, so cold isolates re-sign a JWT.
+
+## History
+
+| Date | Change |
+|---|---|
+| 2026-12-13 | Created |
