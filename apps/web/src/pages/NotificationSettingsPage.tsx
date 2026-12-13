@@ -1,0 +1,105 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect } from "react"
+import { PageBar } from "../components/content/PageBar"
+import { Switch } from "../components/control/Switch"
+import { ErrorBanner } from "../components/feedback/ErrorBanner"
+import { apiErrorMessage } from "../services/messages"
+import {
+  type NotificationSettings,
+  notificationSettingsKey,
+  notificationSettingsQuery,
+  saveNotificationSettings,
+} from "../services/requests/notifications"
+import { followLink } from "../services/router"
+import { useSession } from "../services/session"
+
+type NotificationType = keyof NotificationSettings
+type Channel = keyof NotificationSettings[NotificationType]
+
+const rows = [
+  { type: "newSignIn", title: "New sign-in", hint: "When someone signs in to your account." },
+  { type: "deviceLoggedOut", title: "Device logged out", hint: "When a device is logged out from another one." },
+] as const satisfies readonly { type: NotificationType; title: string; hint: string }[]
+
+const channels = [
+  { channel: "email", title: "Email" },
+  { channel: "push", title: "Push" },
+] as const satisfies readonly { channel: Channel; title: string }[]
+
+export const NotificationSettingsPage = () => {
+  const { dropIfUnauthenticated } = useSession()
+  const queryClient = useQueryClient()
+  const settings = useQuery(notificationSettingsQuery)
+
+  // The switch moves at once; a failed save puts the matrix back as it was (D25, AC17).
+  const save = useMutation({
+    mutationFn: saveNotificationSettings,
+    onMutate: (next) => {
+      const previous = queryClient.getQueryData<NotificationSettings>(notificationSettingsKey)
+      queryClient.setQueryData(notificationSettingsKey, next)
+      return { previous }
+    },
+    onError: (error, _next, context) => {
+      queryClient.setQueryData(notificationSettingsKey, context?.previous)
+      dropIfUnauthenticated(error)
+    },
+  })
+
+  useEffect(() => {
+    if (settings.error) dropIfUnauthenticated(settings.error)
+  }, [settings.error, dropIfUnauthenticated])
+
+  const current = settings.data
+  const flip = (type: NotificationType, channel: Channel, value: boolean) => {
+    // One save at a time, so a failure can put back exactly what it changed.
+    if (!current || save.isPending) return
+    save.mutate({ ...current, [type]: { ...current[type], [channel]: value } })
+  }
+
+  const error = settings.error ?? save.error
+  return (
+    <section className="page">
+      <PageBar title="Notifications" href="/settings" onBack={followLink("/settings")} />
+      <p className="page-hint">Choose how you hear about activity on your account. Every notification always shows on your Notifications page.</p>
+      {error ? <ErrorBanner>{apiErrorMessage(error, "notifications")}</ErrorBanner> : null}
+      {settings.isPending ? <p className="page-hint" role="status">Loading settings</p> : null}
+      {current ? (
+        <table className="switch-matrix">
+          <thead>
+            <tr>
+              <th scope="col">Notification</th>
+              {channels.map(({ channel, title }) => (
+                <th key={channel} scope="col">
+                  {title}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ type, title, hint }) => (
+              <tr key={type}>
+                <th scope="row">
+                  <span className="switch-matrix-title">{title}</span>
+                  <span className="switch-matrix-hint">{hint}</span>
+                </th>
+                {channels.map(({ channel, title: channelTitle }) => (
+                  <td key={channel}>
+                    <Switch
+                      label={`${title} by ${channelTitle.toLowerCase()}`}
+                      checked={current[type][channel]}
+                      onChange={(value) => flip(type, channel, value)}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      <div className="page-notes">
+        <p>Push notifications are sent to the Harness app on your Android devices.</p>
+        <p>Security emails (password changed, email changed, account deleted) are always sent.</p>
+      </div>
+    </section>
+  )
+}

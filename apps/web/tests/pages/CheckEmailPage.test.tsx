@@ -91,15 +91,15 @@ describe("CheckEmailPage", () => {
     expect(callsTo(fetch, verifyPath)).toHaveLength(0)
   })
 
-  test("verifies the code and shows the signed-in page, storing the email as log in does", async () => {
+  test("verifies the code and lands on the Notifications page, storing the email as log in does", async () => {
     const fetch = stubApi({ [verifyPath]: () => Response.json({ token: "secret", email: "ada@example.com" }) })
     await reachCheckEmail()
 
     typeCode("482971")
     fireEvent.click(verifyButton())
 
-    await waitFor(() => expect(window.location.pathname).toBe("/"))
-    expect(await screen.findByText("ada@example.com")).toBeInTheDocument()
+    await waitFor(() => expect(window.location.pathname).toBe("/notifications"))
+    expect(await screen.findByRole("heading", { level: 1, name: "Notifications" })).toBeInTheDocument()
     expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
     expect(localStorage).toHaveLength(1)
     expect(await callsTo(fetch, verifyPath)[0]?.[0].json()).toEqual({ verificationToken: "token-123", code: "482971" })

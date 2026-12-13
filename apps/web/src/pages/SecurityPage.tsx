@@ -4,7 +4,7 @@ import { followLink, navigate } from "../services/router"
 
 export const SecurityPage = () => (
   <section className="page">
-    <PageBar title="Sign-in & security" href="/" onBack={followLink("/")} />
+    <PageBar title="Sign-in & security" href="/settings" onBack={followLink("/settings")} />
     <Button variant="secondary" onClick={() => navigate("/account/email")}>
       Change email
     </Button>

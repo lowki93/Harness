@@ -128,20 +128,20 @@ describe("ResetPasswordPage", () => {
     expect(resetButton()).not.toHaveAttribute("aria-disabled", "true")
   })
 
-  test("posts the token, the code and the password and lands on the signed-in page on a 200", async () => {
+  test("posts the token, the code and the password and lands on the Notifications page on a 200", async () => {
     const fetch = stubApi({ [confirmPath]: () => Response.json({ token: "secret", email: "ada@example.com" }) })
     await reachChoosePassword()
 
     fill()
     fireEvent.click(resetButton())
 
-    expect(await screen.findByText("Signed in as")).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { level: 1, name: "Notifications" })).toBeInTheDocument()
     expect(await callsTo(fetch, confirmPath)[0]?.[0].json()).toEqual({
       resetToken: "reset-123",
       code: "482971",
       newPassword: "correct horse",
     })
-    await waitFor(() => expect(window.location.pathname).toBe("/"))
+    await waitFor(() => expect(window.location.pathname).toBe("/notifications"))
     expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
   })
 

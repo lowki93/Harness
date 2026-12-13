@@ -21,14 +21,14 @@ export const SignedInPage = () => {
     if (status) setShown(status)
   }, [status])
 
-  const open = (path: "/account/profile" | "/account/security") => {
+  const open = (path: "/account/profile" | "/account/security" | "/settings/notifications") => {
     clearStatus()
     navigate(path)
   }
 
   return (
     <section className="page">
-      <h1 className="sr-only">Signed in</h1>
+      <h1 className="page-title">Settings</h1>
       <ProfileCard
         email={profile?.email ?? email ?? ""}
         username={profile?.username}
@@ -43,6 +43,9 @@ export const SignedInPage = () => {
       <Button onClick={() => open("/account/profile")}>Edit profile</Button>
       <Button variant="secondary" onClick={() => open("/account/security")}>
         Sign-in & security
+      </Button>
+      <Button variant="secondary" onClick={() => open("/settings/notifications")}>
+        Notifications
       </Button>
       <Button variant="secondary" loading={mutation.isPending} onClick={() => mutation.mutate()}>
         Log out

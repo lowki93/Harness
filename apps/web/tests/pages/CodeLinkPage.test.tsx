@@ -99,7 +99,7 @@ describe("CodeLinkPage", () => {
     renderAt("/code-link/email-change#482971")
     await elapse(500)
 
-    expect(window.location.pathname).toBe("/")
+    expect(window.location.pathname).toBe("/settings")
     expect(screen.getByText(fallback)).toBeInTheDocument()
   })
 

@@ -80,15 +80,14 @@ describe("LogInPage", () => {
     expect(window.location.pathname).toBe("/login")
   })
 
-  test("logs in and lands on the signed-in page with the account email", async () => {
+  test("logs in and lands on the Notifications page", async () => {
     const fetch = stubApi({ [logInPath]: () => Response.json({ token: "secret", email: "ada@example.com" }) })
     renderAt("/login")
 
     fillAndSubmit("Ada@Example.com", "correct horse")
 
-    expect(await screen.findByText("ada@example.com")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
+    expect(await screen.findByRole("heading", { level: 1, name: "Notifications" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/notifications")
     expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
     const request = fetch.mock.calls.map(([call]) => call).find((call) => new URL(call.url).pathname === logInPath)
     expect(await request?.json()).toEqual({ email: "Ada@Example.com", password: "correct horse" })

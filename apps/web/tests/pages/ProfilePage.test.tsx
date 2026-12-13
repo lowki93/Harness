@@ -148,7 +148,7 @@ describe("ProfilePage", () => {
     fireEvent.click(save())
 
     expect(await screen.findByText("Kevin Bacon")).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
+    expect(window.location.pathname).toBe("/settings")
     expect(saves(fetch)).toHaveLength(1)
     expect(await (saves(fetch)[0]?.[0] as Request).json()).toEqual({ username: "kevin_b", fullName: "Kevin Bacon" })
   })
@@ -168,7 +168,7 @@ describe("ProfilePage", () => {
     expect(save().querySelector("[data-spinner]")).toBeInTheDocument()
     expect(window.location.pathname).toBe("/account/profile")
     finish(Response.json({ ...ada, fullName: "Ada King" }))
-    await waitFor(() => expect(window.location.pathname).toBe("/"))
+    await waitFor(() => expect(window.location.pathname).toBe("/settings"))
   })
 
   test("clears a field that is emptied, sending null", async () => {

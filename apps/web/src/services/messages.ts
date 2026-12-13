@@ -3,7 +3,7 @@ import type { PhotoError } from "./photo-file"
 import type { ProfileError } from "./profile-input"
 import { HttpError } from "./requests/errors"
 
-export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "devices" | "updateProfile"
+export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "devices" | "updateProfile" | "notifications"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
 
@@ -31,6 +31,7 @@ const invalidInputMessage = (context: AuthContext) => {
     case "resetPassword":
     case "devices":
     case "updateProfile":
+    case "notifications":
       return genericMessage
     default:
       return context satisfies never

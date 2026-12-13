@@ -164,3 +164,77 @@ a:hover {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The signed-in header: the brand, then the two page tabs, visible at every width (D30). */
+.top-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-sm) var(--space-md) 0;
+  border-bottom: var(--stroke-xs) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.top-navigation > .brand-header {
+  align-self: center;
+}
+
+.top-navigation nav {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.top-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--size-lg);
+  padding: 0 var(--space-sm);
+  border-bottom: var(--stroke-md) solid transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--text-tab);
+  font-weight: 600;
+}
+
+.top-tab:hover {
+  text-decoration: none;
+}
+
+.top-tab[aria-current="page"] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.top-tab > svg {
+  width: var(--size-xs);
+  height: var(--size-xs);
+}
+
+.page-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.page-footnote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+  text-align: center;
+}
+
+.page-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: 0 var(--space-xxs);
+  color: var(--color-text-secondary);
+  font-size: var(--text-label);
+  line-height: 1.4;
+}
+
+.page-notes p {
+  margin: 0;
+}
