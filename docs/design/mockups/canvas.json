@@ -42,22 +42,25 @@
 "AndroidSettingsLight.dc.html":{"x":3290,"y":6000,"w":390,"h":844,"title":"Android · Settings · light"},
 "AndroidNotificationSettingsLight.dc.html":{"x":3760,"y":6000,"w":390,"h":844,"title":"Android · Notification settings · light"},
 "AndroidNotificationSettingsBlockedLight.dc.html":{"x":4230,"y":6000,"w":390,"h":844,"title":"Android · Notification settings · blocked · light"},
+"AndroidNotificationsEmpty.dc.html":{"x":4700,"y":6000,"w":390,"h":844,"title":"Android · Notifications · empty · dark"},
+"AndroidNotificationsEmptyLight.dc.html":{"x":5170,"y":6000,"w":390,"h":844,"title":"Android · Notifications · empty · light"},
 "WebNotifications.dc.html":{"x":0,"y":7200,"w":1280,"h":800,"title":"Web · Notifications · dark"},
 "WebNotificationsEmpty.dc.html":{"x":1360,"y":7200,"w":1280,"h":800,"title":"Web · Notifications · empty · dark"},
 "WebSettings.dc.html":{"x":2720,"y":7200,"w":1280,"h":800,"title":"Web · Settings · dark"},
 "WebNotificationSettings.dc.html":{"x":4080,"y":7200,"w":1280,"h":800,"title":"Web · Notification settings · dark"},
 "WebNotificationsLight.dc.html":{"x":5440,"y":7200,"w":1280,"h":800,"title":"Web · Notifications · light"},
 "WebSettingsLight.dc.html":{"x":6800,"y":7200,"w":1280,"h":800,"title":"Web · Settings · light"},
-"WebNotificationSettingsLight.dc.html":{"x":8160,"y":7200,"w":1280,"h":800,"title":"Web · Notification settings · light"}
+"WebNotificationSettingsLight.dc.html":{"x":8160,"y":7200,"w":1280,"h":800,"title":"Web · Notification settings · light"},
+"WebNotificationsEmptyLight.dc.html":{"x":9520,"y":7200,"w":1280,"h":800,"title":"Web · Notifications · empty · light"}
 },
-"order":["Main.dc.html","Startup.dc.html","LogIn.dc.html","LogInError.dc.html","LogInLoading.dc.html","SignUp.dc.html","SignUpErrors.dc.html","SignedIn.dc.html","CheckEmail.dc.html","CheckEmailTyping.dc.html","Devices.dc.html","DevicesConfirm.dc.html","Profile.dc.html","ProfileUploading.dc.html","ProfileRemoveConfirm.dc.html","StartupLight.dc.html","LogInLight.dc.html","LogInErrorLight.dc.html","SignUpErrorsLight.dc.html","SignedInLight.dc.html","CheckEmailErrorLight.dc.html","DevicesLight.dc.html","Web.dc.html","WebLight.dc.html","WebDevices.dc.html","WebProfile.dc.html","Notifications.dc.html","NotificationsEmpty.dc.html","NotificationSettings.dc.html","NotificationsLight.dc.html","NotificationsEmptyLight.dc.html","NotificationSettingsLight.dc.html","AndroidNotifications.dc.html","AndroidNotificationsAsk.dc.html","AndroidSettings.dc.html","AndroidNotificationSettings.dc.html","AndroidNotificationSettingsBlocked.dc.html","AndroidNotificationsLight.dc.html","AndroidNotificationsAskLight.dc.html","AndroidSettingsLight.dc.html","AndroidNotificationSettingsLight.dc.html","AndroidNotificationSettingsBlockedLight.dc.html","WebNotifications.dc.html","WebNotificationsEmpty.dc.html","WebSettings.dc.html","WebNotificationSettings.dc.html","WebNotificationsLight.dc.html","WebSettingsLight.dc.html","WebNotificationSettingsLight.dc.html"],
+"order":["Main.dc.html","Startup.dc.html","LogIn.dc.html","LogInError.dc.html","LogInLoading.dc.html","SignUp.dc.html","SignUpErrors.dc.html","SignedIn.dc.html","CheckEmail.dc.html","CheckEmailTyping.dc.html","Devices.dc.html","DevicesConfirm.dc.html","Profile.dc.html","ProfileUploading.dc.html","ProfileRemoveConfirm.dc.html","StartupLight.dc.html","LogInLight.dc.html","LogInErrorLight.dc.html","SignUpErrorsLight.dc.html","SignedInLight.dc.html","CheckEmailErrorLight.dc.html","DevicesLight.dc.html","Web.dc.html","WebLight.dc.html","WebDevices.dc.html","WebProfile.dc.html","Notifications.dc.html","NotificationsEmpty.dc.html","NotificationSettings.dc.html","NotificationsLight.dc.html","NotificationsEmptyLight.dc.html","NotificationSettingsLight.dc.html","AndroidNotifications.dc.html","AndroidNotificationsAsk.dc.html","AndroidSettings.dc.html","AndroidNotificationSettings.dc.html","AndroidNotificationSettingsBlocked.dc.html","AndroidNotificationsLight.dc.html","AndroidNotificationsAskLight.dc.html","AndroidSettingsLight.dc.html","AndroidNotificationSettingsLight.dc.html","AndroidNotificationSettingsBlockedLight.dc.html","AndroidNotificationsEmpty.dc.html","AndroidNotificationsEmptyLight.dc.html","WebNotifications.dc.html","WebNotificationsEmpty.dc.html","WebSettings.dc.html","WebNotificationSettings.dc.html","WebNotificationsLight.dc.html","WebSettingsLight.dc.html","WebNotificationSettingsLight.dc.html","WebNotificationsEmptyLight.dc.html"],
 "notes":{
 "t0":{"x":0,"y":-260,"text":"Identity and tokens","kind":"title1","maxW":1200},
 "t1":{"x":0,"y":740,"text":"Mobile (iOS and Android) · dark","kind":"title1","maxW":6560},
 "t2":{"x":0,"y":1940,"text":"Mobile (iOS and Android) · light","kind":"title1","maxW":4150},
 "t3":{"x":0,"y":3140,"text":"Web","kind":"title1","maxW":5360},
 "t4":{"x":0,"y":4540,"text":"Notifications · iOS · dark and light","kind":"title1","maxW":2750},
-"t5":{"x":0,"y":5740,"text":"Notifications · Android · dark and light","kind":"title1","maxW":4620},
-"t6":{"x":0,"y":6940,"text":"Notifications · Web · dark and light","kind":"title1","maxW":9500}
+"t5":{"x":0,"y":5740,"text":"Notifications · Android · dark and light","kind":"title1","maxW":5560},
+"t6":{"x":0,"y":6940,"text":"Notifications · Web · dark and light","kind":"title1","maxW":10800}
 },
 "designSystems":[]}
