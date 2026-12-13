@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto"
 
 import type { Notification } from "../../../src/notifications/domain/notification"
+import type { OptOut } from "../../../src/notifications/domain/notification-settings"
 import type { NotificationRepository } from "../../../src/notifications/repositories/notification-repository"
+import type { NotificationSettingsRepository } from "../../../src/notifications/repositories/notification-settings-repository"
 
 interface NotificationRecord extends Notification {
   readonly userId: string
@@ -49,6 +51,22 @@ export const createInMemoryNotificationRepository = (
         }
       }
       return changed
+    },
+  }
+}
+
+// Same cascade as the notifications double: the opt-outs go with their user (AC30).
+export const createInMemoryNotificationSettingsRepository = (
+  onUserRemoved: (listener: (userId: string) => void) => void,
+): NotificationSettingsRepository => {
+  const optOutsByUser = new Map<string, readonly OptOut[]>()
+  onUserRemoved((userId) => void optOutsByUser.delete(userId))
+
+  return {
+    listOptOuts: async (userId) => optOutsByUser.get(userId) ?? [],
+    replaceOptOuts: async (userId, optOuts) => {
+      if (optOuts.length === 0) optOutsByUser.delete(userId)
+      else optOutsByUser.set(userId, [...optOuts])
     },
   }
 }

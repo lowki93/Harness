@@ -19,7 +19,7 @@
     },
     {
       "name": "Notifications",
-      "description": "The signed-in user's notifications: list and mark read"
+      "description": "The signed-in user's notifications: list, mark read and settings"
     }
   ],
   "components": {
@@ -561,6 +561,36 @@
           "actorDeviceLabel",
           "createdAt",
           "read"
+        ]
+      },
+      "NotificationSettings": {
+        "type": "object",
+        "properties": {
+          "newSignIn": {
+            "$ref": "#/components/schemas/ChannelSwitches"
+          },
+          "deviceLoggedOut": {
+            "$ref": "#/components/schemas/ChannelSwitches"
+          }
+        },
+        "required": [
+          "newSignIn",
+          "deviceLoggedOut"
+        ]
+      },
+      "ChannelSwitches": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "boolean"
+          },
+          "push": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "email",
+          "push"
         ]
       }
     },
@@ -1814,6 +1844,98 @@
         "responses": {
           "204": {
             "description": "Every unread notification of the caller is marked read"
+          },
+          "401": {
+            "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/users/me/notification-settings": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's switches per notification type and channel; every switch is on until it is turned off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The full matrix was saved and is answered back",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a full matrix of booleans",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
             "description": "There is no valid session",

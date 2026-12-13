@@ -5,6 +5,7 @@ import { createPasswordResetDatabase } from "./identity/database/password-reset-
 import { createSessionDatabase } from "./identity/database/session-database"
 import { createUserDatabase } from "./identity/database/user-database"
 import { createNotificationDatabase } from "./notifications/database/notification-database"
+import { createNotificationSettingsDatabase } from "./notifications/database/notification-settings-database"
 import type { ClientAddress } from "./shared/client-address"
 import { parseAppBaseUrl, parseAvatarStorageConfig, parseConfig, parseDocsAccess, parseMailerConfig } from "./shared/config"
 import { createConsoleMailer } from "./shared/console-mailer"
@@ -56,6 +57,7 @@ export const createRuntime = (
     emailChangeRepository: createEmailChangeDatabase(database),
     passwordResetRepository: createPasswordResetDatabase(database),
     notificationRepository: createNotificationDatabase(database),
+    notificationSettingsRepository: createNotificationSettingsDatabase(database),
     mailer,
     now: () => new Date(),
     appBaseUrl,

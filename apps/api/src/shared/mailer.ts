@@ -5,6 +5,8 @@ export const MailTemplateVariables = {
   "password-changed": ["changedAt"],
   "email-changed": ["changedAt"],
   "account-deleted": ["deletedAt"],
+  "new-sign-in": ["deviceLabel", "signedInAt", "link"],
+  "device-logged-out": ["deviceLabel", "actorDeviceLabel", "loggedOutAt", "link"],
 } as const
 
 export type MailTemplate = keyof typeof MailTemplateVariables

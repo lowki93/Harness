@@ -114,6 +114,10 @@ const SampleValues = {
   link: "https://harness.example.com/code-link/verify#123456",
   changedAt: "2026-01-01 00:00 UTC",
   deletedAt: "2026-01-01 00:00 UTC",
+  deviceLabel: "Chrome on macOS",
+  actorDeviceLabel: "Safari on iPhone",
+  signedInAt: "2026-01-01 00:00 UTC",
+  loggedOutAt: "2026-01-01 00:00 UTC",
 } as const
 
 const messageErrorOf = (message: unknown): string | undefined => {

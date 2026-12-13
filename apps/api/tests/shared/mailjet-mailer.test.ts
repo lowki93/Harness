@@ -16,6 +16,8 @@ const config: MailjetConfig = {
     "password-changed": 104,
     "email-changed": 105,
     "account-deleted": 106,
+    "new-sign-in": 107,
+    "device-logged-out": 108,
   },
 }
 

@@ -1,0 +1,7 @@
+Your Harness account was signed in on a new device: {{var:deviceLabel}}.
+
+Signed in on {{var:signedInAt}}.
+
+View notifications: {{var:link}}
+
+If this was not you, change your password in Harness and log out the other devices.

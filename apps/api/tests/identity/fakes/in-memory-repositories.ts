@@ -10,7 +10,8 @@ import { isUsable, MAX_CODE_ATTEMPTS, type StoredVerification } from "../../../s
 import type { UserRepository } from "../../../src/identity/repositories/user-repository"
 import type { UserWithPasswordHash } from "../../../src/identity/domain/user"
 import type { NotificationRepository } from "../../../src/notifications/repositories/notification-repository"
-import { createInMemoryNotificationRepository } from "../../notifications/fakes/in-memory-notification-repositories"
+import type { NotificationSettingsRepository } from "../../../src/notifications/repositories/notification-settings-repository"
+import { createInMemoryNotificationRepository, createInMemoryNotificationSettingsRepository } from "../../notifications/fakes/in-memory-notification-repositories"
 
 interface ProfileRecord {
   username: string | null
@@ -34,6 +35,7 @@ export interface InMemoryRepositories {
   readonly emailChangeRepository: EmailChangeRepository
   readonly passwordResetRepository: PasswordResetRepository
   readonly notificationRepository: NotificationRepository
+  readonly notificationSettingsRepository: NotificationSettingsRepository
 }
 
 // The two repositories share one state, like tables of one database: a session lookup joins its user.
@@ -51,6 +53,9 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     for (const listener of userRemovedListeners) listener(userId)
   }
   const notificationRepository = createInMemoryNotificationRepository((listener) => userRemovedListeners.push(listener))
+  const notificationSettingsRepository = createInMemoryNotificationSettingsRepository((listener) =>
+    userRemovedListeners.push(listener),
+  )
 
   const userRepository: UserRepository = {
     create: async ({ email, passwordHash }) => {
@@ -282,5 +287,6 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     emailChangeRepository,
     passwordResetRepository,
     notificationRepository,
+    notificationSettingsRepository,
   }
 }
