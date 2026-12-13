@@ -6,6 +6,7 @@ struct Placeholder: View {
     enum Shape {
         case bar
         case circle
+        case pill
         case tile
     }
 
@@ -19,6 +20,10 @@ struct Placeholder: View {
                 .accessibilityHidden(true)
         case .circle:
             Circle()
+                .fill(.field)
+                .accessibilityHidden(true)
+        case .pill:
+            Capsule()
                 .fill(.field)
                 .accessibilityHidden(true)
         }
