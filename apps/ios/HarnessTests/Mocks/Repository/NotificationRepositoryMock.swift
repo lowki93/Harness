@@ -18,6 +18,7 @@ extension NotificationItem {
 /// Each result list answers its call in order, the last one again and again.
 /// With `holdingRead: n`, the n-th `notifications()` call (from 1) takes its result, then suspends until `release()`: a late answer can be simulated.
 /// With `holdsMarkRead`, `markAllRead()` suspends until `releaseMarkRead()`.
+/// With `holdsUpdate`, `updateSettings(_:)` suspends until `releaseUpdate()`.
 actor NotificationRepositoryMock: NotificationRepository {
     enum Call: Equatable {
         case notifications
@@ -31,6 +32,7 @@ actor NotificationRepositoryMock: NotificationRepository {
     private let markReadResult: Result<Void, AuthError>
     private var settingsResults: [Result<NotificationSettings, AuthError>]
     private let updateResult: Result<NotificationSettings, AuthError>?
+    private var updateResults: [Result<NotificationSettings, AuthError>]
     private let holdingRead: Int?
     private var readCount = 0
     private let holdsMarkRead: Bool
@@ -38,28 +40,38 @@ actor NotificationRepositoryMock: NotificationRepository {
     /// Yields once when `markAllRead()` starts waiting.
     nonisolated let markStarted: AsyncStream<Void>
     private let markStartedContinuation: AsyncStream<Void>.Continuation
+    private let holdsUpdate: Bool
+    private var updateContinuation: CheckedContinuation<Void, Never>?
+    /// Yields once when `updateSettings(_:)` starts waiting.
+    nonisolated let updateStarted: AsyncStream<Void>
+    private let updateStartedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
     /// Yields once when the first read starts waiting.
     nonisolated let heldCallStarted: AsyncStream<Void>
     private let startedContinuation: AsyncStream<Void>.Continuation
 
-    /// `updateResult` nil answers each update with the matrix it received.
+    /// `updateResults`, when given, answer the updates in order (the last one again); else `updateResult` nil answers each update with the matrix it received.
     init(
         listResults: [Result<NotificationList, AuthError>] = [.success(NotificationList(items: [], unreadCount: 0))],
         markReadResult: Result<Void, AuthError> = .success(()),
         settingsResults: [Result<NotificationSettings, AuthError>] = [.success(NotificationSettings(newSignIn: .allOn, deviceLoggedOut: .allOn))],
         updateResult: Result<NotificationSettings, AuthError>? = nil,
+        updateResults: [Result<NotificationSettings, AuthError>] = [],
         holdingRead: Int? = nil,
-        holdsMarkRead: Bool = false
+        holdsMarkRead: Bool = false,
+        holdsUpdate: Bool = false
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
         (markStarted, markStartedContinuation) = AsyncStream.makeStream()
+        (updateStarted, updateStartedContinuation) = AsyncStream.makeStream()
+        self.holdsUpdate = holdsUpdate
         self.holdingRead = holdingRead
         self.holdsMarkRead = holdsMarkRead
         self.listResults = listResults
         self.markReadResult = markReadResult
         self.settingsResults = settingsResults
         self.updateResult = updateResult
+        self.updateResults = updateResults
     }
 
     func notifications() async throws(AuthError) -> NotificationList {
@@ -93,7 +105,20 @@ actor NotificationRepositoryMock: NotificationRepository {
 
     func updateSettings(_ settings: NotificationSettings) async throws(AuthError) -> NotificationSettings {
         calls.append(.updateSettings(settings))
+        if holdsUpdate {
+            await withCheckedContinuation { continuation in
+                updateContinuation = continuation
+                updateStartedContinuation.yield()
+            }
+        }
+        if !updateResults.isEmpty { return try (updateResults.count > 1 ? updateResults.removeFirst() : updateResults[0]).get() }
         return try (updateResult ?? .success(settings)).get()
+    }
+
+    /// Resumes the held update.
+    func releaseUpdate() {
+        updateContinuation?.resume()
+        updateContinuation = nil
     }
 
     /// Resumes the held mark-read.

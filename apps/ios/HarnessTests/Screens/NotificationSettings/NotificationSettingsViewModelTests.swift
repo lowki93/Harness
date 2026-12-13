@@ -78,6 +78,62 @@ struct NotificationSettingsViewModelTests {
             #expect(sut.error == .transport)
         }
 
+        /// AC16/AC17: a flip while a save runs is refused, so the screen never shows a value the server does not hold.
+        @MainActor @Test static func givenSaveRunning_whenSecondFlip_thenItIsRefusedAndSwitchesAreLocked() async {
+            let repository = NotificationRepositoryMock(settingsResults: [.success(NotificationSettingsViewModelTests.saved)], holdsUpdate: true)
+            let sut = NotificationSettingsViewModel(repository: repository)
+            await sut.load()
+            var started = repository.updateStarted.makeAsyncIterator()
+
+            let first = Task { await sut.set(.newSignIn, .push, to: true) }
+            await started.next()
+            #expect(sut.isSaving)
+            await sut.set(.deviceLoggedOut, .push, to: false)
+            #expect(sut.isOn(.deviceLoggedOut, .push))
+            await repository.releaseUpdate()
+            await first.value
+
+            #expect(!sut.isSaving)
+            let updates = await repository.calls.filter { if case .updateSettings = $0 { true } else { false } }
+            #expect(updates.count == 1)
+        }
+
+        /// The matrix the PUT returns is what the screen shows.
+        @MainActor @Test static func givenServerReturnsAnotherMatrix_whenFlipSucceeds_thenScreenShowsTheReturnedMatrix() async {
+            let returned = NotificationSettings(newSignIn: .allOn, deviceLoggedOut: ChannelSwitches(email: false, push: false))
+            let repository = NotificationRepositoryMock(
+                settingsResults: [.success(NotificationSettingsViewModelTests.saved)],
+                updateResult: .success(returned)
+            )
+            let sut = NotificationSettingsViewModel(repository: repository)
+            await sut.load()
+
+            await sut.set(.newSignIn, .push, to: true)
+
+            #expect(sut.settings == returned)
+        }
+
+        /// A failure restores the last saved matrix, which the previous successful save moved.
+        @MainActor @Test static func givenEarlierFlipSaved_whenNextFlipFails_thenScreenGoesBackToThatSavedMatrix() async {
+            let afterFirst = NotificationSettings(
+                newSignIn: ChannelSwitches(email: true, push: true),
+                deviceLoggedOut: ChannelSwitches(email: false, push: true)
+            )
+            let repository = NotificationRepositoryMock(
+                settingsResults: [.success(NotificationSettingsViewModelTests.saved)],
+                updateResults: [.success(afterFirst), .failure(.transport)]
+            )
+            let sut = NotificationSettingsViewModel(repository: repository)
+            await sut.load()
+            await sut.set(.newSignIn, .push, to: true)
+
+            await sut.set(.deviceLoggedOut, .push, to: false)
+
+            #expect(sut.settings == afterFirst)
+            #expect(!sut.isSaving)
+            #expect(sut.error == .transport)
+        }
+
         @MainActor @Test static func givenEarlierError_whenFlipSucceeds_thenErrorClears() async {
             let repository = NotificationRepositoryMock(settingsResults: [.failure(.transport), .success(NotificationSettingsViewModelTests.saved)])
             let sut = NotificationSettingsViewModel(repository: repository)

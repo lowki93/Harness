@@ -69,7 +69,7 @@ private extension NotificationSettingsScreen {
         .foregroundStyle(.textPrimary)
         .tint(.accent)
         .frame(minHeight: .xxl)
-        .disabled(!viewModel.isLoaded)
+        .disabled(!viewModel.isLoaded || viewModel.isSaving)
         .accessibilityLabel(formatter.switchLabel(kind, channel))
     }
 

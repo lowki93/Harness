@@ -7,9 +7,13 @@ final class NotificationSettingsViewModel {
     private(set) var settings = NotificationSettings(newSignIn: .allOn, deviceLoggedOut: .allOn)
     /// The saved matrix was read: before that the switches are disabled, so a flip never overwrites a matrix that was not seen.
     private(set) var isLoaded = false
+    /// A save is running: the switches are locked, so saves never overlap and the screen never shows a value the server does not hold (AC16, AC17).
+    private(set) var isSaving = false
     /// The last failure, shown above the switches.
     private(set) var error: AuthError?
 
+    /// The last matrix the server holds: a failed save puts the screen back to it.
+    @ObservationIgnored private var saved = NotificationSettings(newSignIn: .allOn, deviceLoggedOut: .allOn)
     @ObservationIgnored private let repository: any NotificationRepository
 
     init(repository: any NotificationRepository) {
@@ -22,7 +26,8 @@ final class NotificationSettingsViewModel {
 
     func load() async {
         do {
-            settings = try await repository.settings()
+            saved = try await repository.settings()
+            settings = saved
             isLoaded = true
             error = nil
         } catch {
@@ -30,16 +35,18 @@ final class NotificationSettingsViewModel {
         }
     }
 
-    /// Saves at once, with no save button (AC16). On failure only that switch goes back, and an error shows (AC17).
+    /// Saves at once, with no save button (AC16). A flip while a save runs is refused. On success the saved matrix the server returns is shown; on failure the last saved matrix comes back and an error shows (AC17).
     func set(_ kind: NotificationKind, _ channel: NotificationChannel, to isOn: Bool) async {
-        let previous = settings[kind][channel]
-        guard previous != isOn else { return }
+        guard !isSaving, settings[kind][channel] != isOn else { return }
+        isSaving = true
+        defer { isSaving = false }
         settings[kind][channel] = isOn
         do {
-            _ = try await repository.updateSettings(settings)
+            saved = try await repository.updateSettings(settings)
+            settings = saved
             error = nil
         } catch {
-            settings[kind][channel] = previous
+            settings = saved
             show(error)
         }
     }
