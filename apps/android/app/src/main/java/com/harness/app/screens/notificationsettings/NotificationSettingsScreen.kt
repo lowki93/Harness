@@ -1,5 +1,7 @@
 package com.harness.app.screens.notificationsettings
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.harness.app.R
 import com.harness.app.core.model.NotificationChannel
 import com.harness.app.core.model.NotificationSettings
@@ -23,6 +27,7 @@ import com.harness.app.core.model.NotificationType
 import com.harness.app.design.components.content.BackBar
 import com.harness.app.design.components.content.FormColumn
 import com.harness.app.design.components.control.SwitchRow
+import com.harness.app.design.components.feedback.BlockedBanner
 import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.formatter.NotificationFormatter
 import com.harness.app.design.formatter.stringResource
@@ -34,8 +39,27 @@ import com.harness.app.design.tokens.Spacing
 @Composable
 internal fun NotificationSettingsScreen(viewModel: NotificationSettingsViewModel) {
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+    // Back from system settings: the banner follows what the user allowed there.
+    LifecycleResumeEffect(Unit) {
+        viewModel.onShown()
+        onPauseOrDispose { }
+    }
     FormColumn(modifier = Modifier.fillMaxSize()) {
         BackBar(stringResource(R.string.notification_settings_title), onBack = viewModel::back, modifier = Modifier.fillMaxWidth())
+        if (state.isPushBlocked) {
+            BlockedBanner(
+                title = stringResource(R.string.push_blocked_title),
+                body = stringResource(R.string.push_blocked_body),
+                actionLabel = stringResource(R.string.push_blocked_action),
+                onAction = {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         state.error?.let { ErrorBanner(stringResource(NotificationFormatter.error(it)), Modifier.fillMaxWidth()) }
         if (state.isLoading) {
             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)

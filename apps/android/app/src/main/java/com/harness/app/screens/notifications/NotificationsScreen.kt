@@ -1,5 +1,9 @@
 package com.harness.app.screens.notifications
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +38,7 @@ import com.harness.app.core.model.NotificationType
 import com.harness.app.design.components.content.NotificationRow
 import com.harness.app.design.components.content.ScreenTitle
 import com.harness.app.design.components.feedback.ErrorBanner
+import com.harness.app.design.components.feedback.PermissionCard
 import com.harness.app.design.formatter.NotificationFormatter
 import com.harness.app.design.formatter.stringResource
 import com.harness.app.design.theme.HarnessTheme
@@ -59,6 +64,26 @@ internal fun NotificationsScreen(viewModel: NotificationsViewModel) {
         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
     ) {
         ScreenTitle(stringResource(R.string.notifications_title), Modifier.padding(horizontal = Spacing.Lg, vertical = Spacing.Sm))
+        if (state.showsPermissionCard) {
+            val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                viewModel.onPermissionCardAnswered()
+            }
+            PermissionCard(
+                title = stringResource(R.string.push_permission_title),
+                body = stringResource(R.string.push_permission_body),
+                allowLabel = stringResource(R.string.push_permission_allow),
+                notNowLabel = stringResource(R.string.push_permission_not_now),
+                onAllow = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        viewModel.onPermissionCardAnswered()
+                    }
+                },
+                onNotNow = viewModel::onPermissionCardAnswered,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.Md),
+            )
+        }
         state.error?.let { ErrorBanner(stringResource(NotificationFormatter.error(it)), Modifier.fillMaxWidth().padding(horizontal = Spacing.Md)) }
         when {
             state.isLoading -> LoadingState()

@@ -66,4 +66,15 @@ class LinkTests {
         assertNull(Link.parse(""))
         assertNull(Link.parse("not a url ## %%"))
     }
+
+    @Test
+    fun givenThePushTapAction_whenReadingTheAction_thenOpensTheNotificationsTab() {
+        assertEquals(Link.App(AppLink.OpenNotifications), Link.fromAction(Link.OPEN_NOTIFICATIONS_ACTION))
+    }
+
+    @Test
+    fun givenAnotherOrNoAction_whenReadingTheAction_thenIsNull() {
+        assertNull(Link.fromAction("android.intent.action.MAIN"))
+        assertNull(Link.fromAction(null))
+    }
 }

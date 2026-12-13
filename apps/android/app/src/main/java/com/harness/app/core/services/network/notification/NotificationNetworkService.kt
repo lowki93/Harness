@@ -20,6 +20,12 @@ internal interface NotificationNetworkService {
 
     /** Saves the whole matrix and returns the saved one. */
     suspend fun updateSettings(settings: NotificationSettings): NotificationSettings
+
+    /** Registers [token] for the current session; the API moves it from another session if it was there. */
+    suspend fun registerPush(token: String)
+
+    /** Removes the current session's registration. */
+    suspend fun unregisterPush()
 }
 
 internal class DefaultNotificationNetworkService(
@@ -41,6 +47,14 @@ internal class DefaultNotificationNetworkService(
 
     override suspend fun updateSettings(settings: NotificationSettings): NotificationSettings = decode {
         json.decodeFromString<NotificationSettingsApiModel>(send(NotificationEndpoint.UpdateSettings(settings)).decodeToString()).toModel()
+    }
+
+    override suspend fun registerPush(token: String) {
+        send(NotificationEndpoint.RegisterPush(token))
+    }
+
+    override suspend fun unregisterPush() {
+        send(NotificationEndpoint.UnregisterPush)
     }
 
     private suspend fun send(endpoint: NotificationEndpoint): ByteArray = try {

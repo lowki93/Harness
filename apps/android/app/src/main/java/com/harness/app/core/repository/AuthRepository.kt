@@ -63,6 +63,8 @@ internal interface AuthRepository {
 internal class DefaultAuthRepository(
     private val networkService: AuthNetworkService,
     private val storage: SessionStorage,
+    /** Removes this device's push registration while the token is still stored; any failure is ignored (AC25). */
+    private val unregisterPush: suspend () -> Unit = {},
 ) : AuthRepository {
 
     @Volatile
@@ -120,6 +122,11 @@ internal class DefaultAuthRepository(
         // Whatever the outcome, even an unreadable store or a cancelled call, the local session is cleared.
         try {
             if (storage.loadOrNull() != null) {
+                try {
+                    unregisterPush()
+                } catch (error: AuthError) {
+                    // Best effort: ending the session on the server removes the registration anyway.
+                }
                 try {
                     networkService.logOut()
                 } catch (error: AuthError) {

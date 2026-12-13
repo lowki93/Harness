@@ -88,6 +88,15 @@ Under `app/src/main/java/com/harness/app/`:
 - Below the screen, composables are stateless (conventions 5). UI-only state (password visibility, focus) is remembered in the screen and passed down.
 - Accessibility and UX: labelled fields, IME Next/Done, autofill `ContentType` (`Username`, `Password`, `NewPassword`), show/hide password, error lines in a polite live region, submit disabled with a progress indicator while sending, edge-to-edge insets.
 
+### Push (D11, D19, D21, D39)
+
+- Push is optional. `app/google-services.json` (gitignored, never committed) makes the build apply the Google services plugin; without it Firebase is not initialised and `PushAvailability.isAvailable` is false, so no token is sent and no permission card or banner shows (AC29). `firebase-messaging` is always on the classpath, behind the BOM in the version catalog.
+- `core/services/push/`: `PushAvailability` (`FirebasePushAvailability`: availability and the current FCM token), `NotificationPermission` (`AndroidNotificationPermission`: the system permission, always granted below Android 13, and the remembered "asked once" flag), `PushMessage` (parses the data-only message, ignoring unknown types), `PushNotificationPresenter` (the localized notification from `NotificationFormatter`, the `account_activity` channel created in `HarnessApplication`, a tap intent with `Link.OPEN_NOTIFICATIONS_ACTION`), `HarnessMessagingService` (token refresh, message receipt).
+- `NotificationRepository.registerPush()` sends the current token and `registerPush(token)` a refreshed one (no session, nothing sent); `AppTabsViewModel` registers each time a signed-in flow starts. `AuthRepository.logOut()` calls `unregisterPush` before the API log out, ignoring failures: the session cascade is the guarantee (AC25).
+- A push tap reaches `MainActivity.onNewIntent` with the action; `Link.fromAction` turns it into `AppLink.OpenNotifications`, which `SignedInViewModel` answers by showing the Notifications tab. Receipt refreshes the unread count through `NotificationRepository.notifications()`.
+- The card (`PermissionCard`, on the Notifications screen) shows once while push is available and the permission is off; "Allow", the system answer or "Not now" mark it asked. The blocked banner (`BlockedBanner`, in notification settings) shows when push is available, the card was answered and the permission is still off; the switches stay editable.
+- Never log an FCM token: `NotificationEndpoint.RegisterPush` is a plain class that prints no token.
+
 ### Storage
 
 - Storage services serialise access with a `Mutex` (the Kotlin equivalent of the iOS actor) and run I/O on the injected dispatcher.

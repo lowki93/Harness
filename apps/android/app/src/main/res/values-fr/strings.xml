@@ -144,4 +144,13 @@
     <string name="notification_settings_push">Push</string>
     <string name="notification_settings_switch_description">%1$s, %2$s</string>
     <string name="notification_settings_security_emails">Les e-mails de sécurité (mot de passe modifié, e-mail modifié, compte supprimé) sont toujours envoyés.</string>
+    <string name="push_permission_title">Recevez des alertes sur ce téléphone</string>
+    <string name="push_permission_body">Autorisez les notifications pour être averti tout de suite des nouvelles connexions et des appareils déconnectés.</string>
+    <string name="push_permission_allow">Autoriser</string>
+    <string name="push_permission_not_now">Pas maintenant</string>
+    <string name="push_blocked_title">Les notifications sont bloquées sur ce téléphone</string>
+    <string name="push_blocked_body">Vos réglages push sont enregistrés, mais ce téléphone ne les affichera pas tant que vous n\'autorisez pas les notifications pour Harness.</string>
+    <string name="push_blocked_action">Ouvrir les réglages du système</string>
+    <string name="push_channel_name">Activité du compte</string>
+    <string name="push_channel_description">Nouvelles connexions et appareils déconnectés de votre compte.</string>
 </resources>

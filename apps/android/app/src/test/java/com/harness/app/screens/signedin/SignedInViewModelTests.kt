@@ -374,6 +374,17 @@ class SignedInViewModelTests {
         }
 
         @Test
+        fun givenAPushTap_whenItArrives_thenShowsTheNotificationsTabAndLeavesTheStackAlone() {
+            viewModel
+            users.links.open(AppLink.OpenNotifications)
+
+            assertEquals(listOf(AppTab.Notifications), tabs.selections)
+            assertEquals(0, navigator.popToRootCount)
+            assertTrue(navigator.pushes.isEmpty())
+            assertFalse(viewModel.state.value.showsLinkNotice)
+        }
+
+        @Test
         fun givenTheLinkNotice_whenOpeningAScreen_thenTheNoticeGoes() {
             viewModel
             users.links.open(AppLink.ConfirmEmail("654321"))

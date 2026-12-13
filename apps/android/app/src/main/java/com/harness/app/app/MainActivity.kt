@@ -72,8 +72,9 @@ class MainActivity : ComponentActivity() {
     private fun open(intent: Intent) {
         val dependencies = (application as HarnessApplication).dependencies
         val url = intent.data?.toString()
-        // A `/code-link/` URL with a bad code is handed as malformed, so a code screen of its flow stays and any other shows the notice (AC7).
-        when (val link = Link.parse(url) ?: Link.malformed(url)) {
+        // A push tap carries an action and no URL (D19). A `/code-link/` URL with a bad code is handed as malformed,
+        // so a code screen of its flow stays and any other shows the notice (AC7).
+        when (val link = Link.fromAction(intent.action) ?: Link.parse(url) ?: Link.malformed(url)) {
             is Link.Auth -> dependencies.makeAuthRepository().links.open(link.link)
             is Link.App -> dependencies.makeUserRepository().links.open(link.link)
             null -> Unit

@@ -14,8 +14,14 @@ internal sealed interface Link {
     data class App(val link: AppLink) : Link
 
     companion object {
+        /** The action of the intent a push notification carries; reading it needs no Android class, so it runs in unit tests. */
+        const val OPEN_NOTIFICATIONS_ACTION = "com.harness.app.action.OPEN_NOTIFICATIONS"
+
         private val codePattern = Regex("[0-9]{6}")
         private val pathPattern = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://[^/?#]*(/[^?#]*)")
+
+        /** A push tap opens the Notifications tab (D19); any other action is not a link. */
+        fun fromAction(action: String?): Link? = if (action == OPEN_NOTIFICATIONS_ACTION) App(AppLink.OpenNotifications) else null
 
         /**
          * `/code-link/(verify|reset|email-change)` with exactly six digits in the fragment, anything else `null` (AC7, D10).

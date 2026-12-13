@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.NotificationItem
 import com.harness.app.core.repository.NotificationRepository
+import com.harness.app.core.services.push.NotificationPermission
+import com.harness.app.core.services.push.PushAvailability
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,12 +21,18 @@ internal data class NotificationsUiState(
     val items: List<NotificationItem> = emptyList(),
     val isLoading: Boolean = true,
     val error: AuthError? = null,
+    /** First visit with push available and the system permission off: the card asks once (D21, AC26). */
+    val showsPermissionCard: Boolean = false,
 ) {
     /** Nothing to list: loaded, no failure, no item. */
     val isEmpty: Boolean get() = !isLoading && error == null && items.isEmpty()
 }
 
-internal class NotificationsViewModel(private val repository: NotificationRepository) : ViewModel() {
+internal class NotificationsViewModel(
+    private val repository: NotificationRepository,
+    private val push: PushAvailability,
+    private val permission: NotificationPermission,
+) : ViewModel() {
 
     private val mutableState = MutableStateFlow(NotificationsUiState())
     val state: StateFlow<NotificationsUiState> = mutableState.asStateFlow()
@@ -35,6 +43,7 @@ internal class NotificationsViewModel(private val repository: NotificationReposi
      * then marks everything read when something was unread (D17). A failed mark is silent: the next visit marks again.
      */
     fun onShown() {
+        mutableState.update { it.copy(showsPermissionCard = shouldAsk()) }
         if (isReading) return
         isReading = true
         viewModelScope.launch {
@@ -51,6 +60,17 @@ internal class NotificationsViewModel(private val repository: NotificationReposi
             }
         }
     }
+
+    /**
+     * "Allow" came back from the system dialog, or "Not now" was tapped: either way the card is answered, never shows again,
+     * and a refusal is what the blocked banner in notification settings reports (D21, AC26, AC27).
+     */
+    fun onPermissionCardAnswered() {
+        permission.markAsked()
+        mutableState.update { it.copy(showsPermissionCard = false) }
+    }
+
+    private fun shouldAsk(): Boolean = push.isAvailable && !permission.isGranted() && !permission.hasAsked
 
     private suspend fun markAllRead() {
         try {

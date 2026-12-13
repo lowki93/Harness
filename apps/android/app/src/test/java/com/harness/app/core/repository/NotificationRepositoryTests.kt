@@ -9,8 +9,10 @@ import com.harness.app.core.model.NotificationSettings
 import com.harness.app.core.model.NotificationType
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SignOutReason
+import com.harness.app.core.services.push.PushAvailability
 import com.harness.app.mock.services.network.AvatarUploadServiceMock
 import com.harness.app.mock.services.network.NotificationNetworkServiceMock
+import com.harness.app.mock.services.push.PushAvailabilityMock
 import com.harness.app.mock.services.network.NotificationNetworkServiceMock.Call
 import com.harness.app.mock.services.network.UserNetworkServiceMock
 import com.harness.app.mock.services.storage.SessionStorageMock
@@ -22,6 +24,7 @@ import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
@@ -33,7 +36,8 @@ private fun notificationRepository(
     service: NotificationNetworkServiceMock,
     storage: SessionStorageMock,
     users: UserRepository = DefaultUserRepository(UserNetworkServiceMock(), storage, AvatarUploadServiceMock()),
-) = DefaultNotificationRepository(service, storage, users)
+    push: PushAvailability = PushAvailabilityMock(),
+) = DefaultNotificationRepository(service, storage, users, push)
 
 private val matrix = NotificationSettings(ChannelSwitches(email = true, push = false), ChannelSwitches(email = false, push = true))
 
@@ -228,6 +232,92 @@ class NotificationRepositoryTests {
             repository.reset()
 
             assertEquals(0, repository.unreadCount.value)
+        }
+    }
+
+    class PushRegistration {
+        private val storage = SessionStorageMock(storedSession)
+
+        @Test
+        fun givenAvailablePush_whenRegistering_thenSendsTheCurrentToken() = runTest {
+            val service = NotificationNetworkServiceMock()
+            val repository = notificationRepository(service, storage, push = PushAvailabilityMock(token = "fcm_tok_1"))
+
+            repository.registerPush()
+
+            assertEquals(listOf<Call>(Call.RegisterPush("fcm_tok_1")), service.calls)
+        }
+
+        @Test
+        fun givenUnavailablePush_whenRegistering_thenSendsNothing() = runTest {
+            val service = NotificationNetworkServiceMock()
+            val repository = notificationRepository(service, storage, push = PushAvailabilityMock(isAvailable = false))
+
+            repository.registerPush()
+
+            assertTrue(service.calls.isEmpty())
+        }
+
+        @Test
+        fun givenNoTokenYet_whenRegistering_thenSendsNothing() = runTest {
+            val service = NotificationNetworkServiceMock()
+            val repository = notificationRepository(service, storage, push = PushAvailabilityMock(token = null))
+
+            repository.registerPush()
+
+            assertTrue(service.calls.isEmpty())
+        }
+
+        @Test
+        fun givenARefreshedToken_whenRegistering_thenSendsIt() = runTest {
+            val service = NotificationNetworkServiceMock()
+            val repository = notificationRepository(service, storage, push = PushAvailabilityMock())
+
+            repository.registerPush("fcm_tok_2")
+
+            assertEquals(listOf<Call>(Call.RegisterPush("fcm_tok_2")), service.calls)
+        }
+
+        @Test
+        fun givenNoSession_whenAnotherTokenArrives_thenSendsNothing() = runTest {
+            val service = NotificationNetworkServiceMock()
+            val repository = notificationRepository(service, SessionStorageMock(), push = PushAvailabilityMock())
+
+            repository.registerPush("fcm_tok_2")
+
+            assertTrue(service.calls.isEmpty())
+        }
+
+        @Test
+        fun givenAFailure_whenRegistering_thenThrowsItAndKeepsTheSession() = runTest {
+            val service = NotificationNetworkServiceMock(pushResult = Result.failure(AuthError.Transport))
+            val repository = notificationRepository(service, storage, push = PushAvailabilityMock())
+
+            val error = runCatching { repository.registerPush() }.exceptionOrNull()
+
+            assertEquals(AuthError.Transport, error)
+            assertNotNull(storage.session)
+        }
+
+        @Test
+        fun givenARejectedToken_whenRegistering_thenThrowsItAndClearsTheSession() = runTest {
+            val service = NotificationNetworkServiceMock(pushResult = Result.failure(AuthError.SignedOut))
+            val repository = notificationRepository(service, storage, push = PushAvailabilityMock())
+
+            val error = runCatching { repository.registerPush() }.exceptionOrNull()
+
+            assertEquals(AuthError.SignedOut, error)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenARegistration_whenUnregistering_thenDeletesIt() = runTest {
+            val service = NotificationNetworkServiceMock()
+            val repository = notificationRepository(service, storage, push = PushAvailabilityMock())
+
+            repository.unregisterPush()
+
+            assertEquals(listOf<Call>(Call.UnregisterPush), service.calls)
         }
     }
 }

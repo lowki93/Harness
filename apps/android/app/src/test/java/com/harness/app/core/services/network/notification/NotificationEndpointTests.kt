@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,6 +66,34 @@ class NotificationEndpointTests {
                 ),
             )
             assertEquals(expected, Json.decodeFromString<JsonObject>(requireNotNull(endpoint.body).decodeToString()))
+        }
+    }
+
+    class PushRegistration {
+        @Test
+        fun givenRegisterPush_thenPutsTheTokenAuthenticated() {
+            val endpoint = NotificationEndpoint.RegisterPush("fcm_tok_123")
+
+            assertEquals("/v1/users/me/push-registration", endpoint.path)
+            assertEquals(HttpMethod.PUT, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            val expected = JsonObject(mapOf("token" to JsonPrimitive("fcm_tok_123")))
+            assertEquals(expected, Json.decodeFromString<JsonObject>(requireNotNull(endpoint.body).decodeToString()))
+        }
+
+        @Test
+        fun givenRegisterPush_whenPrinted_thenTheTokenNeverShows() {
+            assertFalse(NotificationEndpoint.RegisterPush("fcm_tok_123").toString().contains("fcm_tok_123"))
+        }
+
+        @Test
+        fun givenUnregisterPush_thenDeletesWithoutABodyAuthenticated() {
+            val endpoint = NotificationEndpoint.UnregisterPush
+
+            assertEquals("/v1/users/me/push-registration", endpoint.path)
+            assertEquals(HttpMethod.DELETE, endpoint.method)
+            assertNull(endpoint.body)
+            assertTrue(endpoint.requiresAuthentication)
         }
     }
 }

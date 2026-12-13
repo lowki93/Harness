@@ -26,6 +26,9 @@ internal class AuthNetworkServiceMock(
     val calls: List<Call> get() = recordedCalls
     var gate: CompletableDeferred<Unit>? = null
 
+    /** Runs when a log out call starts, so a test can record the order of calls across mocks. */
+    var onLogOut: (() -> Unit)? = null
+
     sealed interface Call {
         data class SignUp(val email: String, val password: String) : Call
         data class LogIn(val email: String, val password: String) : Call
@@ -73,6 +76,7 @@ internal class AuthNetworkServiceMock(
     }
 
     override suspend fun logOut() {
+        onLogOut?.invoke()
         recordedCalls += Call.LogOut
         gate?.await()
         logOutResult.getOrThrow()

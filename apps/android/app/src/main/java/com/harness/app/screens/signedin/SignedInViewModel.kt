@@ -81,6 +81,11 @@ internal class SignedInViewModel(
      * (D31, AC4, AC5). A malformed email-change link while Confirm email is shown changes nothing (AC7).
      */
     private fun onLink(link: Link) {
+        // A push tap only shows the Notifications tab; the Settings stack stays as it is (D19).
+        if ((link as? Link.App)?.link == AppLink.OpenNotifications) {
+            tabs.select(AppTab.Notifications)
+            return
+        }
         // This model outlives the Settings tab being hidden: a link shows the tab its screens live in (D26).
         tabs.select(AppTab.Settings)
         val isShown = navigator.current == AppRoute.ConfirmEmail
