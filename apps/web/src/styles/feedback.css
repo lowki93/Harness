@@ -43,3 +43,17 @@
 .api-status[data-state="error"] .api-status-dot {
   background: var(--color-danger);
 }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-xs);
+  height: var(--size-xs);
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}

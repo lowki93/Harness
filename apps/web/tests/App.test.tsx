@@ -99,7 +99,7 @@ describe("App", () => {
       ),
     )
 
-    renderApp("/")
+    renderApp("/settings")
 
     expect((await screen.findByText("API: ok")).closest("[role=status]")).not.toBeNull()
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()

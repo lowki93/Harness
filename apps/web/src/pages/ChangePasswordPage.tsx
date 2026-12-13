@@ -36,7 +36,7 @@ export const ChangePasswordPage = () => {
     mutationFn: changePassword,
     onSuccess: () => {
       announce("Password changed")
-      navigate("/")
+      navigate("/settings")
     },
     onError: dropIfUnauthenticated,
   })

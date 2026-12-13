@@ -30,7 +30,7 @@ export const ConfirmEmailChangePage = () => {
     onSuccess: (profile) => {
       queryClient.setQueryData(profileKey, profile)
       storeEmail(profile.email)
-      navigate("/")
+      navigate("/settings")
     },
     onError: dropIfUnauthenticated,
   })
@@ -89,7 +89,7 @@ export const ConfirmEmailChangePage = () => {
 
   return (
     <section className="page">
-      <PageBar title="Check your email" href="/" onBack={followLink("/")} />
+      <PageBar title="Check your email" href="/settings" onBack={followLink("/settings")} />
       <p className="page-lead">
         We sent a 6-digit code to <span className="page-email">{email}</span>
       </p>

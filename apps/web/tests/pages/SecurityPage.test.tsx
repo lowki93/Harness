@@ -43,7 +43,7 @@ describe("SecurityPage", () => {
     renderAt("/account/security")
 
     expect(screen.getByRole("heading", { level: 1, name: "Sign-in & security" })).toBeInTheDocument()
-    expect(document.querySelector(".brand-header")).toBeNull()
+    expect(document.querySelector(".app-card .brand-header")).toBeNull()
   })
 
   test("Back returns to the signed-in page", async () => {
@@ -52,7 +52,7 @@ describe("SecurityPage", () => {
     fireEvent.click(screen.getByRole("link", { name: "Back" }))
 
     expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
+    expect(window.location.pathname).toBe("/settings")
   })
 
   test("offers Change email and Change password as secondary buttons", () => {

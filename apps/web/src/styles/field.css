@@ -149,3 +149,102 @@
   font-size: var(--text-mono);
   word-break: break-all;
 }
+
+/* The notification matrix: rows the two notification types, columns Email and Push. */
+.switch-matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--radius-md);
+  border: var(--stroke-xs) solid var(--color-border);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.switch-matrix th {
+  font-weight: 400;
+  text-align: left;
+}
+
+.switch-matrix thead th {
+  padding: var(--space-sm) var(--space-xs);
+  color: var(--color-text-secondary);
+  font-size: var(--text-label);
+  text-align: center;
+}
+
+.switch-matrix thead th:first-child {
+  padding-left: var(--space-md);
+  text-align: left;
+}
+
+.switch-matrix tbody th,
+.switch-matrix tbody td {
+  border-top: var(--stroke-xs) solid var(--color-border);
+}
+
+.switch-matrix tbody th {
+  padding: var(--space-sm) var(--space-md);
+}
+
+.switch-matrix tbody td {
+  padding: 0 var(--space-xxs);
+  text-align: center;
+}
+
+.switch-matrix-title {
+  display: block;
+  font-weight: 600;
+}
+
+.switch-matrix-hint {
+  display: block;
+  margin-top: var(--space-xxs);
+  color: var(--color-text-secondary);
+  font-size: var(--text-label);
+  line-height: 1.4;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-lg);
+  height: var(--size-lg);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.switch[aria-disabled="true"] {
+  opacity: var(--opacity-md);
+  cursor: default;
+}
+
+.switch-track {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: var(--size-md);
+  height: var(--size-xs);
+  padding: var(--stroke-md);
+  border-radius: var(--radius-lg);
+  background: var(--color-border-field);
+}
+
+.switch-thumb {
+  width: var(--size-xxs);
+  height: var(--size-xxs);
+  border-radius: 50%;
+  background: var(--color-switch-thumb);
+}
+
+.switch[aria-checked="true"] .switch-track {
+  justify-content: flex-end;
+  background: var(--color-accent);
+}
+
+.switch[aria-checked="true"] .switch-thumb {
+  background: var(--color-on-accent);
+}

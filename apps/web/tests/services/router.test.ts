@@ -15,14 +15,22 @@ describe("resolveRoute", () => {
     expect(resolveRoute("/signup", false, false, false)).toBe("/signup")
   })
 
-  test("keeps a signed-in user on /", () => {
-    expect(resolveRoute("/", true, false, false)).toBe("/")
+  test("sends a signed-in user on / to /notifications, the landing page", () => {
+    expect(resolveRoute("/", true, false, false)).toBe("/notifications")
   })
 
-  test("sends a signed-in user on /login, /signup or an unknown path to /", () => {
-    expect(resolveRoute("/login", true, false, false)).toBe("/")
-    expect(resolveRoute("/signup", true, false, false)).toBe("/")
-    expect(resolveRoute("/nope", true, false, false)).toBe("/")
+  test("sends a signed-in user on /login, /signup or an unknown path to /notifications", () => {
+    expect(resolveRoute("/login", true, false, false)).toBe("/notifications")
+    expect(resolveRoute("/signup", true, false, false)).toBe("/notifications")
+    expect(resolveRoute("/nope", true, false, false)).toBe("/notifications")
+  })
+
+  test.each(["/notifications", "/settings", "/settings/notifications"] as const)("keeps a signed-in user on %s", (path) => {
+    expect(resolveRoute(path, true, false, false)).toBe(path)
+  })
+
+  test.each(["/notifications", "/settings", "/settings/notifications"])("sends a signed-out visitor of %s to /login", (path) => {
+    expect(resolveRoute(path, false, false, false)).toBe("/login")
   })
 })
 
@@ -40,9 +48,9 @@ describe("resolveRoute with a pending verification", () => {
     expect(resolveRoute("/signup", false, true, false)).toBe("/signup")
   })
 
-  test("sends a signed-in user on /verify to /", () => {
-    expect(resolveRoute("/verify", true, true, false)).toBe("/")
-    expect(resolveRoute("/verify", true, false, false)).toBe("/")
+  test("sends a signed-in user on /verify to /notifications", () => {
+    expect(resolveRoute("/verify", true, true, false)).toBe("/notifications")
+    expect(resolveRoute("/verify", true, false, false)).toBe("/notifications")
   })
 })
 
@@ -60,13 +68,13 @@ describe("resolveRoute for the account pages", () => {
     expect(resolveRoute("/account/email/verify", true, false, true)).toBe("/account/email/verify")
   })
 
-  test("sends a signed-in user without a pending email change (refresh) from /account/email/verify to /", () => {
-    expect(resolveRoute("/account/email/verify", true, false, false)).toBe("/")
+  test("sends a signed-in user without a pending email change (refresh) from /account/email/verify to /notifications", () => {
+    expect(resolveRoute("/account/email/verify", true, false, false)).toBe("/notifications")
   })
 
-  test("sends a signed-in user on /account or an unknown account path to /", () => {
-    expect(resolveRoute("/account", true, false, false)).toBe("/")
-    expect(resolveRoute("/account/other", true, false, true)).toBe("/")
+  test("sends a signed-in user on /account or an unknown account path to /notifications", () => {
+    expect(resolveRoute("/account", true, false, false)).toBe("/notifications")
+    expect(resolveRoute("/account/other", true, false, true)).toBe("/notifications")
   })
 })
 
@@ -84,8 +92,8 @@ describe("resolveRoute for the password reset pages", () => {
     expect(resolveRoute("/password-reset/confirm", false, false, false, false)).toBe("/login")
   })
 
-  test.each(["/password-reset", "/password-reset/confirm"])("sends a signed-in user on %s to /", (path) => {
-    expect(resolveRoute(path, true, false, false, true)).toBe("/")
+  test.each(["/password-reset", "/password-reset/confirm"])("sends a signed-in user on %s to /notifications", (path) => {
+    expect(resolveRoute(path, true, false, false, true)).toBe("/notifications")
   })
 })
 
@@ -103,9 +111,9 @@ describe("navigate", () => {
     window.history.replaceState(null, "", "/login")
     const length = window.history.length
 
-    navigate("/", { replace: true })
+    navigate("/settings", { replace: true })
 
-    expect(window.location.pathname).toBe("/")
+    expect(window.location.pathname).toBe("/settings")
     expect(window.history.length).toBe(length)
   })
 })
@@ -134,6 +142,6 @@ describe("resolveRoute with a code link", () => {
 
   test("sends an unknown code-link flow to the usual fallback", () => {
     expect(resolveRoute("/code-link/other", false, false, false)).toBe("/login")
-    expect(resolveRoute("/code-link/other", true, false, false)).toBe("/")
+    expect(resolveRoute("/code-link/other", true, false, false)).toBe("/notifications")
   })
 })

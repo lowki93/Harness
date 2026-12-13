@@ -2,8 +2,8 @@ import { useState } from "react"
 import { Spinner } from "../control/Spinner"
 
 interface AvatarProps {
-  // card: 56 px (ProfileCard); page: 88 px (Profile page).
-  readonly size: "card" | "page"
+  // tab: 20 px (TopNavigation); card: 56 px (ProfileCard); page: 88 px (Profile page).
+  readonly size: "tab" | "card" | "page"
   readonly url: string | null
   readonly initials: string
   // An upload is in progress: a spinner covers the avatar (AC18).

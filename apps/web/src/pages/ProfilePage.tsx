@@ -153,7 +153,7 @@ const ProfileForm = ({ saved }: { readonly saved: Profile }) => {
     mutationFn: updateProfile,
     onSuccess: (profile) => {
       queryClient.setQueryData(profileKey, profile)
-      navigate("/")
+      navigate("/settings")
     },
     onError: dropIfUnauthenticated,
   })
@@ -238,7 +238,7 @@ export const ProfilePage = () => {
 
   return (
     <section className="page">
-      <PageBar title="Profile" href="/" onBack={followLink("/")} />
+      <PageBar title="Profile" href="/settings" onBack={followLink("/settings")} />
       {profile.isPending ? <p className="page-hint">Loading profile</p> : null}
       {profile.isError ? <ErrorBanner>{apiErrorMessage(profile.error, "updateProfile")}</ErrorBanner> : null}
       {profile.data ? <ProfileForm saved={profile.data} /> : null}

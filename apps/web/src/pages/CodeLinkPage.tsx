@@ -19,7 +19,7 @@ export const CodeLinkPage = () => {
     window.history.replaceState(null, "", window.location.pathname)
     const fallBack = () => {
       showNotice(codeLinkFallbackMessage)
-      navigate(signedIn ? "/" : "/login", { replace: true })
+      navigate(signedIn ? "/settings" : "/login", { replace: true })
     }
     if (!link) {
       fallBack()

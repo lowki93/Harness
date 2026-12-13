@@ -1,6 +1,8 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect } from "react"
 import { ApiStatus } from "./components/feedback/ApiStatus"
 import { BrandHeader } from "./components/brand/BrandHeader"
+import { TopNavigation } from "./components/content/TopNavigation"
 import { ChangeEmailPage } from "./pages/ChangeEmailPage"
 import { ConfirmEmailChangePage } from "./pages/ConfirmEmailChangePage"
 import { ChangePasswordPage } from "./pages/ChangePasswordPage"
@@ -10,16 +12,21 @@ import { DevicesPage } from "./pages/DevicesPage"
 import { DeleteUserPage } from "./pages/DeleteUserPage"
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage"
 import { LogInPage } from "./pages/LogInPage"
+import { NotificationSettingsPage } from "./pages/NotificationSettingsPage"
+import { NotificationsPage } from "./pages/NotificationsPage"
 import { ProfilePage } from "./pages/ProfilePage"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage"
 import { SecurityPage } from "./pages/SecurityPage"
 import { SignedInPage } from "./pages/SignedInPage"
 import { SignUpPage } from "./pages/SignUpPage"
+import { initials } from "./services/profile-input"
+import { notificationsQuery } from "./services/requests/notifications"
+import { profileQuery } from "./services/requests/users"
 import { navigate, resolveRoute, type Route, usePathname } from "./services/router"
 import { SessionProvider, useSession } from "./services/session"
 
-const Pages = () => {
-  const { email, pending, pendingEmailChange, clearEmailChange, pendingReset } = useSession()
+const useRoute = () => {
+  const { email, pending, pendingEmailChange, pendingReset } = useSession()
   const pathname = usePathname()
   const route = resolveRoute(
     pathname,
@@ -28,6 +35,35 @@ const Pages = () => {
     pendingEmailChange !== undefined,
     pendingReset !== undefined,
   )
+  return { pathname, route, signedIn: email !== undefined }
+}
+
+// The signed-in pages carry the top navigation; the email-link relay page does not.
+const hasNavigation = (route: Route, signedIn: boolean) => signedIn && !route.startsWith("/code-link/")
+
+// The unread count and the profile photo come from queries the pages share, kept for the whole signed-in session.
+const SignedInNavigation = ({ route }: { readonly route: Route }) => {
+  const { email, dropIfUnauthenticated } = useSession()
+  const queryClient = useQueryClient()
+  const notifications = useQuery(notificationsQuery)
+  // The page that shows the profile reloads it; here it is only read, and fetched when nothing else did.
+  const { data: profile } = useQuery({ ...profileQuery(queryClient), refetchOnMount: false })
+  useEffect(() => {
+    if (notifications.error) dropIfUnauthenticated(notifications.error)
+  }, [notifications.error, dropIfUnauthenticated])
+  return (
+    <TopNavigation
+      current={route === "/notifications" ? "notifications" : "settings"}
+      unreadCount={notifications.data?.unreadCount ?? 0}
+      avatarUrl={profile?.avatarUrl ?? null}
+      initials={initials({ fullName: profile?.fullName, username: profile?.username, email: profile?.email ?? email ?? "" })}
+    />
+  )
+}
+
+const Pages = () => {
+  const { pendingEmailChange, clearEmailChange } = useSession()
+  const { pathname, route } = useRoute()
 
   useEffect(() => {
     if (pathname !== route) navigate(route, { replace: true })
@@ -39,11 +75,10 @@ const Pages = () => {
     if (leftCodePage) clearEmailChange()
   }, [leftCodePage, clearEmailChange])
 
-  // The brand header shows only on the root screens; pushed screens start with their Back row.
-  const isRoot = route === "/login" || route === "/"
+  // The brand header shows on Log in; signed-in pages get it inside the top navigation.
   return (
     <>
-      {isRoot ? <BrandHeader /> : null}
+      {route === "/login" ? <BrandHeader /> : null}
       <Page route={route} />
     </>
   )
@@ -61,8 +96,12 @@ const Page = ({ route }: { route: Route }) => {
       return <ForgotPasswordPage />
     case "/password-reset/confirm":
       return <ResetPasswordPage />
-    case "/":
+    case "/notifications":
+      return <NotificationsPage />
+    case "/settings":
       return <SignedInPage />
+    case "/settings/notifications":
+      return <NotificationSettingsPage />
     case "/account/password":
       return <ChangePasswordPage />
     case "/account/email":
@@ -86,15 +125,25 @@ const Page = ({ route }: { route: Route }) => {
   }
 }
 
+const Shell = () => {
+  const { route, signedIn } = useRoute()
+  return (
+    <>
+      {hasNavigation(route, signedIn) ? <SignedInNavigation route={route} /> : null}
+      <div className="app-shell">
+        <main className="app-card">
+          <Pages />
+        </main>
+        <footer className="app-footer">
+          <ApiStatus />
+        </footer>
+      </div>
+    </>
+  )
+}
+
 export const App = () => (
   <SessionProvider>
-    <div className="app-shell">
-      <main className="app-card">
-        <Pages />
-      </main>
-      <footer className="app-footer">
-        <ApiStatus />
-      </footer>
-    </div>
+    <Shell />
   </SessionProvider>
 )

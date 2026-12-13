@@ -112,7 +112,7 @@ describe("ChangePasswordPage", () => {
     fireEvent.click(submitButton())
 
     expect(await screen.findByText("Password changed")).toHaveAttribute("role", "status")
-    expect(window.location.pathname).toBe("/")
+    expect(window.location.pathname).toBe("/settings")
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
     const request = callsTo(fetch, passwordPath)[0]?.[0]
     expect(await request?.clone().json()).toEqual({ currentPassword: "old password", newPassword: "new password" })

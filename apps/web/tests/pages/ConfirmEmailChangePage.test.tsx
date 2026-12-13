@@ -83,7 +83,7 @@ describe("ConfirmEmailChangePage", () => {
     fireEvent.click(verifyButton())
 
     expect(await screen.findByText("Email changed")).toHaveAttribute("role", "status")
-    expect(window.location.pathname).toBe("/")
+    expect(window.location.pathname).toBe("/settings")
     expect(screen.getByText("new@example.com")).toHaveClass("mono")
     expect(localStorage.getItem("harness.email")).toBe("new@example.com")
     const request = callsTo(fetch, verifyPath)[0]?.[0]
@@ -180,7 +180,7 @@ describe("ConfirmEmailChangePage", () => {
     expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
     expect(screen.queryByText("new@example.com")).not.toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
+    expect(window.location.pathname).toBe("/settings")
   })
 
   test("leaving by the browser Back button also cancels the pending change", async () => {
@@ -196,8 +196,8 @@ describe("ConfirmEmailChangePage", () => {
       window.dispatchEvent(new PopStateEvent("popstate"))
     })
 
-    expect(await screen.findByRole("button", { name: "Log out" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
+    expect(await screen.findByRole("heading", { level: 1, name: "Notifications" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/notifications")
   })
 
   test("starting another change replaces the pending email shown", async () => {
@@ -218,13 +218,13 @@ describe("ConfirmEmailChangePage", () => {
     expect(screen.queryByText("first@example.com")).not.toBeInTheDocument()
   })
 
-  test("a fresh render on the verify page (refresh) lands on the signed-in page", () => {
+  test("a fresh render on the verify page (refresh) lands on the Notifications page", () => {
     stubApi()
 
     renderAt("/account/email/verify")
 
-    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
+    expect(screen.getByRole("heading", { level: 1, name: "Notifications" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/notifications")
   })
 })
 

@@ -50,7 +50,7 @@ describe("SignedInPage", () => {
   test("shows the stored email and Log out at once, before the session check answers", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
@@ -59,7 +59,7 @@ describe("SignedInPage", () => {
   test("shows the email in the card and Log out as a secondary button", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(screen.getByText("Signed in as")).toHaveClass("sr-only")
     expect(screen.getByText("ada@example.com")).toHaveClass("mono")
@@ -69,14 +69,14 @@ describe("SignedInPage", () => {
 
   test("has no Delete account button", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
-    renderAt("/")
+    renderAt("/settings")
 
     expect(screen.queryByRole("button", { name: "Delete account" })).not.toBeInTheDocument()
   })
 
   test("keeps the Log out label, busy and disabled while the request is pending", async () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}), [logOutPath]: () => new Promise<Response>(() => {}) })
-    renderAt("/")
+    renderAt("/settings")
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }))
 
@@ -88,7 +88,7 @@ describe("SignedInPage", () => {
   test("stays signed in when the session check succeeds", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json({ email: "ada@example.com" }) })
 
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
 
     await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
     await settle(queryClient)
@@ -100,7 +100,7 @@ describe("SignedInPage", () => {
   test("goes to Log in without a message when the session is not authenticated", async () => {
     stubApi({ [mePath]: () => Response.json({ code: "unauthenticated" }, { status: 401 }) })
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
@@ -111,7 +111,7 @@ describe("SignedInPage", () => {
   test("checks the session once when the launch check answers 401", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json({ code: "unauthenticated" }, { status: 401 }) })
 
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     await screen.findByRole("heading", { name: "Log in" })
     await settle(queryClient)
 
@@ -123,7 +123,7 @@ describe("SignedInPage", () => {
       [mePath]: () => Response.json({ email: "ada@example.com" }),
       [logOutPath]: () => new Response(null, { status: 204 }),
     })
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
     await settle(queryClient)
 
@@ -137,7 +137,7 @@ describe("SignedInPage", () => {
   test("goes to Log in with the expiry message when the session expired", async () => {
     stubApi({ [mePath]: () => Response.json({ code: "session_expired" }, { status: 401 }) })
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Your session has expired, please log in again")
     expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument()
@@ -147,7 +147,7 @@ describe("SignedInPage", () => {
   test("stays signed in when the session check cannot reach the network", async () => {
     const fetch = stubApi({ [mePath]: () => Promise.reject(new TypeError("network down")) })
 
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
 
     await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
     await settle(queryClient)
@@ -160,7 +160,7 @@ describe("SignedInPage", () => {
   test("stays signed in when the session check gets a server error", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json({ code: "internal_error" }, { status: 500 }) })
 
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
 
     await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
     await settle(queryClient)
@@ -171,7 +171,7 @@ describe("SignedInPage", () => {
 
   test("does not check the session again when the connection comes back after a failed check", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json({ code: "internal_error" }, { status: 500 }) })
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
     await settle(queryClient)
 
@@ -186,7 +186,7 @@ describe("SignedInPage", () => {
 
   test("does not check the session again when a launch check that failed on the network is invalidated", async () => {
     const fetch = stubApi({ [mePath]: () => Promise.reject(new TypeError("network down")) })
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
     await settle(queryClient)
 
@@ -202,17 +202,17 @@ describe("SignedInPage", () => {
       [logOutPath]: () => new Response(null, { status: 204 }),
       "/api/v1/auth/log-in": () => Response.json({ token: "secret", email: "ada@example.com" }),
     })
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     await waitFor(() => expect(meCalls(fetch)).toHaveLength(1))
     fireEvent.click(screen.getByRole("button", { name: "Log out" }))
     await screen.findByRole("heading", { name: "Log in" })
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } })
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
     fireEvent.click(screen.getByRole("button", { name: "Log in" }))
-    await screen.findByRole("button", { name: "Log out" })
+    await screen.findByRole("navigation", { name: "Main" })
     await act(async () => {})
 
-    // The launch check, plus the profile load of the Signed-in screen shown after logging in; no second launch check.
+    // The launch check, plus the profile load of the top navigation shown after logging in; no second launch check.
     expect(meCalls(fetch)).toHaveLength(2)
     expect(queryClient.getQueryState(["session"])?.fetchStatus).toBe("fetching")
   })
@@ -227,18 +227,18 @@ describe("SignedInPage", () => {
       [logOutPath]: () => new Response(null, { status: 204 }),
       "/api/v1/auth/log-in": () => Response.json({ token: "secret", email: "ada@example.com" }),
     })
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     fireEvent.click(screen.getByRole("button", { name: "Log out" }))
     await screen.findByRole("heading", { name: "Log in" })
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "ada@example.com" } })
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
     fireEvent.click(screen.getByRole("button", { name: "Log in" }))
-    await screen.findByRole("button", { name: "Log out" })
+    await screen.findByRole("navigation", { name: "Main" })
 
     answerLaunchCheck(Response.json({ code: "unauthenticated" }, { status: 401 }))
     await settle(queryClient)
 
-    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument()
     expect(localStorage.getItem("harness.email")).toBe("ada@example.com")
   })
 
@@ -247,7 +247,7 @@ describe("SignedInPage", () => {
       [mePath]: () => Response.json({ email: "ada@example.com" }),
       [logOutPath]: () => new Response(null, { status: 204 }),
     })
-    renderAt("/")
+    renderAt("/settings")
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }))
 
@@ -261,7 +261,7 @@ describe("SignedInPage", () => {
       [mePath]: () => Response.json({ email: "ada@example.com" }),
       [logOutPath]: () => Promise.reject(new TypeError("network down")),
     })
-    renderAt("/")
+    renderAt("/settings")
 
     fireEvent.click(screen.getByRole("button", { name: "Log out" }))
 
@@ -269,27 +269,27 @@ describe("SignedInPage", () => {
     expect(localStorage.getItem("harness.email")).toBeNull()
   })
 
-  test("sends a signed-in user from /login to the signed-in page", () => {
+  test("sends a signed-in user from /login to the Notifications page", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
     renderAt("/login")
 
-    expect(screen.getByRole("button", { name: "Log out" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/")
+    expect(screen.getByRole("heading", { level: 1, name: "Notifications" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/notifications")
   })
 
-  test("sends a signed-in user from /signup to the signed-in page", () => {
+  test("sends a signed-in user from /signup to the Notifications page", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
     renderAt("/signup")
-    expect(window.location.pathname).toBe("/")
+    expect(window.location.pathname).toBe("/notifications")
   })
 
   test("sends a signed-out visitor of the signed-in page to Log in", () => {
     localStorage.clear()
     stubApi()
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument()
     expect(window.location.pathname).toBe("/login")
@@ -298,7 +298,7 @@ describe("SignedInPage", () => {
   test("offers Sign-in & security as a secondary button and no Change email or Change password", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(screen.getByRole("button", { name: "Sign-in & security" })).toHaveAttribute("data-variant", "secondary")
     expect(screen.queryByRole("button", { name: "Change email" })).not.toBeInTheDocument()
@@ -307,7 +307,7 @@ describe("SignedInPage", () => {
 
   test("opens the Sign-in & security page at /account/security", async () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
-    renderAt("/")
+    renderAt("/settings")
 
     fireEvent.click(screen.getByRole("button", { name: "Sign-in & security" }))
 
@@ -337,7 +337,7 @@ describe("SignedInPage", () => {
   test("shows no status text when nothing was changed", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(screen.queryByText(/changed$/)).not.toBeInTheDocument()
   })
@@ -393,7 +393,7 @@ describe("SignedInPage profile card", () => {
   test("shows the initials, full name, @username and email", async () => {
     stubProfileApi()
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument()
     expect(screen.getByText("@ada")).toBeInTheDocument()
@@ -404,7 +404,7 @@ describe("SignedInPage profile card", () => {
   test("shows the photo when the user has one", async () => {
     stubProfileApi({ ...profile, avatarUrl: "https://cdn.example.com/avatars/a.jpg" })
 
-    renderAt("/")
+    renderAt("/settings")
 
     await waitFor(() =>
       expect(screen.getByRole("img", { name: "Profile photo" })).toHaveAttribute(
@@ -417,7 +417,7 @@ describe("SignedInPage profile card", () => {
   test("shows the email initial and the email only when there is no profile", async () => {
     stubProfileApi({ ...profile, username: null, fullName: null })
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(await screen.findByRole("img", { name: "Profile photo" })).toHaveTextContent("A")
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
@@ -427,7 +427,7 @@ describe("SignedInPage profile card", () => {
   test("takes the initials from the username when there is no full name", async () => {
     stubProfileApi({ ...profile, fullName: null, username: "kevin_b" })
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(await screen.findByText("@kevin_b")).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "Profile photo" })).toHaveTextContent("K")
@@ -436,7 +436,7 @@ describe("SignedInPage profile card", () => {
   test("shows the email in the loading card at once, before the profile answers", () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
 
-    renderAt("/")
+    renderAt("/settings")
 
     expect(screen.getByRole("group", { name: "Loading profile" })).toBeInTheDocument()
     expect(screen.getByText("ada@example.com")).toBeInTheDocument()
@@ -444,17 +444,17 @@ describe("SignedInPage profile card", () => {
 
   test("puts Edit profile first, above Sign-in & security", async () => {
     stubProfileApi()
-    renderAt("/")
+    renderAt("/settings")
 
     const buttons = (await screen.findAllByRole("button")).map((button) => button.textContent)
 
-    expect(buttons).toEqual(["Edit profile", "Sign-in & security", "Log out"])
+    expect(buttons).toEqual(["Edit profile", "Sign-in & security", "Notifications", "Log out"])
     expect(screen.getByRole("button", { name: "Edit profile" })).toHaveAttribute("data-variant", "primary")
   })
 
   test("opens the Profile page from Edit profile", async () => {
     stubProfileApi()
-    renderAt("/")
+    renderAt("/settings")
 
     fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }))
 
@@ -464,7 +464,7 @@ describe("SignedInPage profile card", () => {
 
   test("reloads the profile each time the screen is shown", async () => {
     const api = stubProfileApi()
-    renderAt("/")
+    renderAt("/settings")
     await screen.findByText("Ada Lovelace")
     fireEvent.click(screen.getByRole("button", { name: "Edit profile" }))
     await screen.findByLabelText("Username")
@@ -500,7 +500,7 @@ describe("SignedInPage live profile", () => {
 
   test("holds exactly one event source across pages while signed in", async () => {
     stubApi({ [mePath]: () => Response.json(ada) })
-    renderAt("/")
+    renderAt("/settings")
     await screen.findByText("Ada Lovelace")
 
     fireEvent.click(screen.getByRole("button", { name: "Edit profile" }))
@@ -511,7 +511,7 @@ describe("SignedInPage live profile", () => {
 
   test("updates the username, full name and photo from an event with no action", async () => {
     stubApi({ [mePath]: () => Response.json(ada) })
-    renderAt("/")
+    renderAt("/settings")
     await screen.findByText("Ada Lovelace")
 
     act(() => live().emitProfile({ ...ada, username: "countess", fullName: "Ada King", avatarUrl: "https://cdn.example.com/a.jpg" }))
@@ -523,7 +523,7 @@ describe("SignedInPage live profile", () => {
 
   test("shows the static loading card with the email until the profile arrives", async () => {
     stubApi({ [mePath]: () => new Promise<Response>(() => {}) })
-    renderAt("/")
+    renderAt("/settings")
 
     expect(screen.getByRole("group", { name: "Loading profile" })).toHaveTextContent("ada@example.com")
     expect(screen.queryByRole("img", { name: "Profile photo" })).not.toBeInTheDocument()
@@ -536,7 +536,7 @@ describe("SignedInPage live profile", () => {
 
   test("falls back to the email card when the profile cannot load", async () => {
     stubApi({ [mePath]: () => Response.json({ code: "internal_error" }, { status: 500 }) })
-    renderAt("/")
+    renderAt("/settings")
 
     expect(await screen.findByRole("img", { name: "Profile photo" })).toBeInTheDocument()
     expect(screen.queryByRole("group", { name: "Loading profile" })).not.toBeInTheDocument()
@@ -544,7 +544,7 @@ describe("SignedInPage live profile", () => {
 
   test("does not ask GET /users/me when the screen is shown again while live", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json(ada) })
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     await screen.findByText("Ada Lovelace")
     act(() => live().emitProfile(ada))
     await settle(queryClient)
@@ -561,7 +561,7 @@ describe("SignedInPage live profile", () => {
 
   test("keeps the cached profile for the whole session: no fetch on return after 6 minutes away", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json(ada) })
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     await screen.findByText("Ada Lovelace")
     act(() => live().emitProfile(ada))
     await settle(queryClient)
@@ -590,7 +590,7 @@ describe("SignedInPage live profile", () => {
       "/api/v1/users/me/email": () => new Response(null, { status: 204 }),
       [verifyPath]: () => Response.json({ ...ada, email: "new@example.com" }),
     })
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     await screen.findByText("Ada Lovelace")
     act(() => live().emitProfile(ada))
     await settle(queryClient)
@@ -613,7 +613,7 @@ describe("SignedInPage live profile", () => {
 
   test("asks GET /users/me when the screen is shown again and the stream is not live", async () => {
     const fetch = stubApi({ [mePath]: () => Response.json(ada) })
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     await screen.findByText("Ada Lovelace")
     act(() => live().emitProfile(ada))
     fireEvent.click(screen.getByRole("button", { name: "Edit profile" }))
@@ -630,7 +630,7 @@ describe("SignedInPage live profile", () => {
 
   test("changes nothing visible when an event repeats the saved data", async () => {
     stubApi({ [mePath]: () => Response.json(ada) })
-    renderAt("/")
+    renderAt("/settings")
     const name = await screen.findByText("Ada Lovelace")
 
     act(() => live().emitProfile({ ...ada }))
@@ -640,7 +640,7 @@ describe("SignedInPage live profile", () => {
 
   test("closes the stream and clears the cached profile on sign-out", async () => {
     stubApi({ [mePath]: () => Response.json(ada), [logOutPath]: () => new Response(null, { status: 204 }) })
-    const queryClient = renderAt("/")
+    const queryClient = renderAt("/settings")
     await screen.findByText("Ada Lovelace")
     expect(queryClient.getQueryData(["profile"])).toBeDefined()
 

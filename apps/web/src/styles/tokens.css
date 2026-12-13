@@ -12,6 +12,7 @@
   --color-text-muted: #5f716c;
   --color-accent: #0f6e56;
   --color-on-accent: #ffffff;
+  --color-switch-thumb: #ffffff;
   --color-danger: #b3261e;
   --color-danger-bg: #fcebea;
   --color-danger-border: #f2b8b5;
@@ -26,6 +27,8 @@
   --text-label: 13px;
   --text-mono: 15px;
   --text-code: 24px;
+  --text-caption: 12px;
+  --text-tab: 15px;
 
   --space-xxs: 4px;
   --space-xs: 8px;

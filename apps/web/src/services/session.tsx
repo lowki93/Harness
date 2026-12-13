@@ -4,6 +4,7 @@ import { type AppLink, type AuthLink, codeLinkChannelName, type CodeLinkMessage,
 import { sessionExpiredMessage } from "./messages"
 import { openProfileEvents } from "./profile-events"
 import { HttpError } from "./requests/errors"
+import { notificationSettingsKey, notificationsKey } from "./requests/notifications"
 import { fetchCurrentUser, profileKey } from "./requests/users"
 import { navigate, type Route } from "./router"
 import { clearStoredEmail, readStoredEmail, saveStoredEmail } from "./session-storage"
@@ -94,10 +95,18 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     queryClient.removeQueries({ queryKey: ["session"] })
   }, [queryClient])
 
+  // Nothing of the previous user stays in the cache, not even a request still in flight.
+  const clearUserQueries = useCallback(() => {
+    for (const queryKey of [profileKey, notificationsKey, notificationSettingsKey]) {
+      void queryClient.cancelQueries({ queryKey })
+      queryClient.removeQueries({ queryKey })
+    }
+  }, [queryClient])
+
   const signIn = useCallback(
     (signedInEmail: string) => {
       dropLaunchCheck()
-      queryClient.removeQueries({ queryKey: profileKey })
+      clearUserQueries()
       saveStoredEmail(signedInEmail)
       setNotice(undefined)
       setPending(undefined)
@@ -107,20 +116,20 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       setStatus(undefined)
       setEmail(signedInEmail)
     },
-    [dropLaunchCheck, queryClient],
+    [dropLaunchCheck, clearUserQueries],
   )
 
   const signOut = useCallback(
     (message?: string) => {
       dropLaunchCheck()
-      queryClient.removeQueries({ queryKey: profileKey })
+      clearUserQueries()
       clearStoredEmail()
       setNotice(message)
       setPendingEmailChange(undefined)
       setStatus(undefined)
       setEmail(undefined)
     },
-    [dropLaunchCheck, queryClient],
+    [dropLaunchCheck, clearUserQueries],
   )
 
   const dropIfUnauthenticated = useCallback(
