@@ -135,6 +135,7 @@
     <string name="tab_settings">Réglages</string>
     <string name="tab_bar_description">Principal</string>
     <string name="signed_in_notifications">Notifications</string>
+    <string name="notification_settings_loading">Chargement des réglages</string>
     <string name="notification_settings_title">Notifications</string>
     <string name="notification_settings_new_sign_in">Nouvelle connexion</string>
     <string name="notification_settings_new_sign_in_hint">Quand quelqu\'un se connecte à votre compte.</string>
