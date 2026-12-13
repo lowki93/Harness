@@ -1,0 +1,7 @@
+A device was logged out of your Harness account: {{var:deviceLabel}}.
+
+It was logged out from {{var:actorDeviceLabel}} on {{var:loggedOutAt}}.
+
+View notifications: {{var:link}}
+
+If this was not you, change your password in Harness.

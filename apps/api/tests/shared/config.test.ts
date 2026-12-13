@@ -105,6 +105,8 @@ describe("parseMailerConfig", () => {
           "password-changed": 8596324,
           "email-changed": 8596325,
           "account-deleted": 8596326,
+          "new-sign-in": 8596327,
+          "device-logged-out": 8596328,
         },
       },
     })

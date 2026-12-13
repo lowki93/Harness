@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from "bun:test"
 
+import type { OptOut } from "../../../src/notifications/domain/notification-settings"
 import type { NotificationRepository } from "../../../src/notifications/repositories/notification-repository"
+import type { NotificationSettingsRepository } from "../../../src/notifications/repositories/notification-settings-repository"
+import type { Mailer } from "../../../src/shared/mailer"
 import { createNotificationService } from "../../../src/notifications/services/notification-service"
 import { createInMemoryRepositories } from "../../identity/fakes/in-memory-repositories"
+import { createRecordingMailer } from "../../shared/fakes/recording-mailer"
 
 const start = new Date("2026-01-01T10:00:00Z")
 const userId = "11111111-1111-4111-8111-111111111111"
@@ -21,13 +25,35 @@ afterEach(() => {
 
 const lines = (spy: Mock<typeof console.info>) => spy.mock.calls.map((call) => JSON.parse(String(call[0])) as Record<string, unknown>)
 
-const build = (wrap: (inner: NotificationRepository) => NotificationRepository = (inner) => inner) => {
+const appBaseUrl = "https://harness.example.com"
+
+const build = (
+  wrap: (inner: NotificationRepository) => NotificationRepository = (inner) => inner,
+  options: {
+    readonly wrapSettings?: (inner: NotificationSettingsRepository) => NotificationSettingsRepository
+    readonly wrapMailer?: (inner: Mailer) => Mailer
+  } = {},
+) => {
   const repositories = createInMemoryRepositories()
+  const recording = createRecordingMailer()
+  // Background tasks the service started, so a test waits for them like the Worker's waitUntil does.
+  const backgroundTasks: Promise<unknown>[] = []
   let current = start
-  const service = createNotificationService({ notifications: wrap(repositories.notificationRepository), now: () => current })
+  const service = createNotificationService({
+    notifications: wrap(repositories.notificationRepository),
+    settings: (options.wrapSettings ?? ((inner) => inner))(repositories.notificationSettingsRepository),
+    mailer: (options.wrapMailer ?? ((inner) => inner))(recording.mailer),
+    appBaseUrl,
+    background: (task) => void backgroundTasks.push(task),
+    now: () => current,
+  })
   return {
     service,
     repositories,
+    sent: recording.notificationEmails,
+    backgroundTasks,
+    settleBackground: async () => void (await Promise.all(backgroundTasks)),
+    optOut: (...optOuts: readonly OptOut[]) => repositories.notificationSettingsRepository.replaceOptOuts(userId, optOuts),
     advance: (milliseconds: number) => {
       current = new Date(current.getTime() + milliseconds)
     },
@@ -167,5 +193,180 @@ describe("NotificationService when the repository fails", () => {
     })
 
     expect(lines(error).some((line) => line["message"] === "notification_failed")).toBe(true)
+  })
+})
+
+describe("NotificationService email channel", () => {
+  const loggedOut = {
+    userId,
+    email,
+    actorSessionId: "s0",
+    actorDeviceLabel: "Safari on iPhone",
+    devices: [{ sessionId: "s1", deviceLabel: "Chrome on macOS" }],
+    at: start,
+  }
+
+  test("a new sign-in sends the new-sign-in email in the background with the Device, the UTC time and the link (AC18)", async () => {
+    const { service, sent, settleBackground, backgroundTasks } = build()
+
+    await service.newSignIn(signedIn)
+
+    expect(backgroundTasks).toHaveLength(1)
+    await settleBackground()
+    expect(sent).toEqual([
+      {
+        to: email,
+        template: "new-sign-in",
+        variables: {
+          deviceLabel: "Chrome on macOS",
+          signedInAt: "2026-01-01 10:00 UTC",
+          link: `${appBaseUrl}/notifications`,
+        },
+      },
+    ])
+  })
+
+  test("an unlabelled Device is named Unknown device", async () => {
+    const { service, sent, settleBackground } = build()
+
+    await service.newSignIn({ ...signedIn, deviceLabel: null })
+    await settleBackground()
+
+    expect(sent[0]?.variables).toMatchObject({ deviceLabel: "Unknown device" })
+  })
+
+  test("a remote log out sends one device-logged-out email per Device (AC18)", async () => {
+    const { service, sent, settleBackground } = build()
+
+    await service.devicesLoggedOut({
+      ...loggedOut,
+      devices: [
+        { sessionId: "s1", deviceLabel: "Chrome on macOS" },
+        { sessionId: "s2", deviceLabel: "Firefox on Linux" },
+      ],
+    })
+    await settleBackground()
+
+    expect(sent.map((message) => message.template)).toEqual(["device-logged-out", "device-logged-out"])
+    expect(sent[0]).toEqual({
+      to: email,
+      template: "device-logged-out",
+      variables: {
+        deviceLabel: "Chrome on macOS",
+        actorDeviceLabel: "Safari on iPhone",
+        loggedOutAt: "2026-01-01 10:00 UTC",
+        link: `${appBaseUrl}/notifications`,
+      },
+    })
+  })
+
+  test("email off for new sign-ins sends no new-sign-in email but still records the notification (AC21, D7)", async () => {
+    const { service, sent, settleBackground, optOut } = build()
+    await optOut({ type: "new_sign_in", channel: "email" })
+
+    await service.newSignIn(signedIn)
+    await settleBackground()
+
+    expect(sent).toEqual([])
+    expect((await service.list(userId)).unreadCount).toBe(1)
+  })
+
+  test("email off for one type leaves the other type's email on", async () => {
+    const { service, sent, settleBackground, optOut } = build()
+    await optOut({ type: "new_sign_in", channel: "email" })
+
+    await service.devicesLoggedOut(loggedOut)
+    await settleBackground()
+
+    expect(sent.map((message) => message.template)).toEqual(["device-logged-out"])
+  })
+
+  test("push off alone does not stop the email", async () => {
+    const { service, sent, settleBackground, optOut } = build()
+    await optOut({ type: "new_sign_in", channel: "push" })
+
+    await service.newSignIn(signedIn)
+    await settleBackground()
+
+    expect(sent).toHaveLength(1)
+  })
+
+  test("settings are read at send time, so a later opt-out applies to the next notification", async () => {
+    const { service, sent, settleBackground, optOut } = build()
+    await service.newSignIn(signedIn)
+    await optOut({ type: "new_sign_in", channel: "email" })
+
+    await service.newSignIn(signedIn)
+    await settleBackground()
+
+    expect(sent).toHaveLength(1)
+  })
+
+  test("a rejecting mailer keeps the notification, never throws and logs notification_failed without the email or the Device (AC22)", async () => {
+    const { service } = build(undefined, {
+      wrapMailer: () => ({ send: async () => ({ ok: false, reason: "rejected" }) }),
+    })
+
+    await service.newSignIn(signedIn)
+    await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect((await service.list(userId)).items).toHaveLength(1)
+    const failed = lines(error).find((line) => line["message"] === "notification_failed")
+    expect(failed).toMatchObject({ user_id: userId, stage: "email" })
+    const serialised = JSON.stringify(lines(error))
+    expect(serialised).not.toContain(email)
+    expect(serialised).not.toContain("Chrome on macOS")
+  })
+
+  test("a throwing mailer keeps the notification and never fails the background task", async () => {
+    const { service, settleBackground } = build(undefined, {
+      wrapMailer: () => ({
+        send: async () => {
+          throw new Error("socket closed")
+        },
+      }),
+    })
+
+    await service.newSignIn(signedIn)
+    await settleBackground()
+
+    expect((await service.list(userId)).items).toHaveLength(1)
+    expect(lines(error).find((line) => line["message"] === "notification_failed")).toMatchObject({ stage: "email" })
+  })
+
+  test("an unreadable settings table keeps the notification, sends no email and logs notification_failed", async () => {
+    const { service, sent, settleBackground } = build(undefined, {
+      wrapSettings: (inner) => ({
+        ...inner,
+        listOptOuts: async () => {
+          throw new Error("connection refused")
+        },
+      }),
+    })
+
+    await service.newSignIn(signedIn)
+    await settleBackground()
+
+    expect((await service.list(userId)).items).toHaveLength(1)
+    expect(sent).toEqual([])
+    expect(lines(error).find((line) => line["message"] === "notification_failed")).toMatchObject({
+      user_id: userId,
+      stage: "settings",
+    })
+  })
+
+  test("no email is sent when the notification could not be recorded", async () => {
+    const { service, sent, settleBackground } = build((inner) => ({
+      ...inner,
+      create: async () => {
+        throw new Error("down")
+      },
+    }))
+
+    await service.newSignIn(signedIn)
+    await settleBackground()
+
+    expect(sent).toEqual([])
   })
 })

@@ -13,6 +13,7 @@ import type { SessionRepository } from "./identity/repositories/session-reposito
 import type { UserRepository } from "./identity/repositories/user-repository"
 import { createNotifications } from "./notifications"
 import type { NotificationRepository } from "./notifications/repositories/notification-repository"
+import type { NotificationSettingsRepository } from "./notifications/repositories/notification-settings-repository"
 import type { AvatarStorage } from "./shared/avatar-storage"
 import type { ClientAddress } from "./shared/client-address"
 import { logError } from "./shared/log"
@@ -39,6 +40,7 @@ export interface AppDependencies {
   readonly emailChangeRepository: EmailChangeRepository
   readonly passwordResetRepository: PasswordResetRepository
   readonly notificationRepository: NotificationRepository
+  readonly notificationSettingsRepository: NotificationSettingsRepository
   readonly mailer: Mailer
   readonly now: () => Date
   // Public web origin the code emails link to (D29).
@@ -69,6 +71,7 @@ export const createApp = ({
   emailChangeRepository,
   passwordResetRepository,
   notificationRepository,
+  notificationSettingsRepository,
   mailer,
   now,
   appBaseUrl,
@@ -110,7 +113,14 @@ export const createApp = ({
 
   registerWellKnown(app)
 
-  const notifications = createNotifications({ notificationRepository, now })
+  const notifications = createNotifications({
+    notificationRepository,
+    notificationSettingsRepository,
+    mailer,
+    appBaseUrl,
+    now,
+    ...(background === undefined ? {} : { background }),
+  })
 
   registerIdentity(app, {
     userRepository,

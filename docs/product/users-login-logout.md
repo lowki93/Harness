@@ -44,12 +44,16 @@ Every email Harness sends is a Mailjet template ([ADR-0026](../tech/adr/0026-ema
 | Password changed (notice) | the address in use | moment in UTC |
 | Email changed (notice) | the old address | moment in UTC (never the new address) |
 | Account deleted (notice) | the deleted address | moment in UTC |
+| New sign-in (notification) | the account's address | Device label (or "Unknown device"), moment in UTC, link to the web Notifications page |
+| Device logged out (notification) | the account's address | Device label, acting Device label (or "Unknown device"), moment in UTC, link to the web Notifications page |
+
+The last two are the email channel of [notifications](notifications.md): they follow the user's email switches, while the three notices above are always sent.
 
 - The moment reads "YYYY-MM-DD HH:MM UTC". Each email carries the same information in its HTML and text parts, English only.
 - The sender address comes from configuration, not from the templates; so does the sender name, else "Harness".
 - A send failure never blocks a flow, never shows an error and never delays the request; it is only logged, without the recipient, the code or the variables.
 - In development (only when `NODE_ENV=development`) nothing is sent: the template and its variables, code included, are written to the API console. Any other or unset `NODE_ENV` sends through Mailjet and the API refuses to start if a Mailjet setting is missing or invalid.
-- Before a first deployment the owner can run an opt-in check that sends the six templates to Mailjet in sandbox mode (nothing is delivered) and reports each result. It never runs in CI.
+- Before a first deployment the owner can run an opt-in check that sends the eight templates to Mailjet in sandbox mode (nothing is delivered) and reports each result. It never runs in CI.
 
 ## Code link in emails
 
