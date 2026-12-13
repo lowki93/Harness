@@ -14,8 +14,12 @@ struct NotificationSettingsScreen: View {
                         .bannerBackground()
                 }
 
-                ForEach(NotificationKind.allCases, id: \.self) { kind in
-                    group(for: kind)
+                if viewModel.isLoading {
+                    loadingGroups
+                } else {
+                    ForEach(NotificationKind.allCases, id: \.self) { kind in
+                        group(for: kind)
+                    }
                 }
 
                 pushNote
@@ -54,6 +58,40 @@ private extension NotificationSettingsScreen {
                 .font(.label)
                 .foregroundStyle(.textSecondary)
         }
+    }
+
+    /// One placeholder group per kind: a title bar over a card of two rows (a label bar and a switch-sized pill), read as one element.
+    var loadingGroups: some View {
+        VStack(alignment: .leading, spacing: .lg) {
+            ForEach(NotificationKind.allCases, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: .xs) {
+                    Placeholder(shape: .bar)
+                        .frame(width: .xxxxl, height: .xxs)
+                    VStack(spacing: 0) {
+                        loadingRow
+                        Divider().overlay(Color.border)
+                        loadingRow
+                    }
+                    .padding(.horizontal, .md)
+                    .background(.surface, in: RoundedRectangle(cornerRadius: .md))
+                    .overlay(RoundedRectangle(cornerRadius: .md).strokeBorder(.border, lineWidth: .xs))
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading settings")
+    }
+
+    var loadingRow: some View {
+        HStack {
+            Placeholder(shape: .bar)
+                .frame(width: .xxxxl, height: .xxs)
+            Spacer()
+            Capsule()
+                .fill(.field)
+                .frame(width: .xl, height: .sm)
+        }
+        .frame(minHeight: .xxl)
     }
 
     /// The native toggle, tinted `accent`: its state is read by VoiceOver as on or off (AC31).

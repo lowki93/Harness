@@ -17,8 +17,7 @@ struct NotificationsScreen: View {
             }
 
             if viewModel.isLoading {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
+                loadingList
             } else if viewModel.isEmpty {
                 emptyState
             } else {
@@ -53,6 +52,22 @@ private extension NotificationsScreen {
         }
         .accessibilityElement(children: .combine)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Three static rows shaped like `NotificationRow`, in the same card, read as one element.
+    var loadingList: some View {
+        VStack(spacing: .md) {
+            ForEach(0..<3, id: \.self) { index in
+                NotificationRowPlaceholder()
+                if index < 2 {
+                    Divider().overlay(Color.border)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardBackground()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading notifications")
     }
 
     var list: some View {
