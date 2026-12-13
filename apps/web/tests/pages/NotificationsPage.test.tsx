@@ -73,13 +73,18 @@ describe("NotificationsPage", () => {
     vi.restoreAllMocks()
   })
 
-  test("shows a labelled busy region of three hidden placeholder rows while loading, with no visible hint", async () => {
+  test("shows a busy block of three hidden placeholder rows while loading, with no visible hint", async () => {
     stubApi({ [listPath]: () => new Promise<Response>(() => {}) })
 
     renderAt("/")
 
-    const region = await screen.findByRole("region", { name: "Loading notifications" })
-    expect(region).toHaveAttribute("aria-busy", "true")
+    const status = await screen.findByText("Loading notifications")
+    expect(status).toHaveAttribute("role", "status")
+    const region = status.closest("[aria-busy='true']") as HTMLElement
+    expect(region).not.toBeNull()
+    expect(region).not.toHaveAttribute("role")
+    expect(region).not.toHaveAttribute("aria-label")
+    expect(screen.queryByRole("region")).not.toBeInTheDocument()
     expect(region.querySelectorAll("[data-shape][aria-hidden='true']").length).toBeGreaterThan(0)
     expect(region.querySelectorAll(".notification-placeholder")).toHaveLength(3)
     expect(within(region).getByRole("status")).toHaveClass("sr-only")

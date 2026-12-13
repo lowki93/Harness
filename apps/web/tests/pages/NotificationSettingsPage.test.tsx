@@ -57,13 +57,19 @@ describe("NotificationSettingsPage", () => {
     vi.restoreAllMocks()
   })
 
-  test("shows a labelled busy region of placeholder rows and no switches while loading", async () => {
+  test("shows a busy block of placeholder rows and no switches while loading", async () => {
     stubApi({ [settingsPath]: () => new Promise<Response>(() => {}) })
 
     renderAt("/settings/notifications")
 
-    const region = await screen.findByRole("region", { name: "Loading settings" })
-    expect(region).toHaveAttribute("aria-busy", "true")
+    const status = await screen.findByText("Loading settings")
+    expect(status).toHaveAttribute("role", "status")
+    const region = status.closest("[aria-busy='true']") as HTMLElement
+    expect(region).not.toBeNull()
+    expect(region).not.toHaveAttribute("role")
+    expect(region).not.toHaveAttribute("aria-label")
+    expect(screen.queryByRole("region")).not.toBeInTheDocument()
+    expect(region.querySelectorAll("[data-shape='pill']")).toHaveLength(4)
     expect(region.querySelectorAll("[data-shape][aria-hidden='true']").length).toBeGreaterThan(0)
     expect(within(region).getByRole("status")).toHaveTextContent("Loading settings")
     expect(screen.queryByRole("switch")).not.toBeInTheDocument()

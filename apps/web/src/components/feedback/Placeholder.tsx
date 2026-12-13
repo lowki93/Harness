@@ -1,5 +1,5 @@
 interface PlaceholderProps {
-  readonly shape: "bar" | "circle" | "tile"
+  readonly shape: "bar" | "circle" | "tile" | "pill"
   // The caller sizes it (width, height) from its own class; the component never sizes itself.
   readonly className?: string
 }

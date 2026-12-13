@@ -57,7 +57,7 @@ export const NotificationsPage = () => {
       </div>
       {list.error ? <ErrorBanner>{apiErrorMessage(list.error, "notifications")}</ErrorBanner> : null}
       {list.isPending ? (
-        <div role="region" aria-label="Loading notifications" aria-busy="true">
+        <div aria-busy="true">
           <p className="sr-only" role="status">
             Loading notifications
           </p>

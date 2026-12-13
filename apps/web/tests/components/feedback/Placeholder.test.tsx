@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest"
 import { Placeholder } from "../../../src/components/feedback/Placeholder"
 
 describe("Placeholder", () => {
-  test.each(["bar", "circle", "tile"] as const)("renders a %s hidden from assistive technology", (shape) => {
+  test.each(["bar", "circle", "tile", "pill"] as const)("renders a %s hidden from assistive technology", (shape) => {
     const { container } = render(<Placeholder shape={shape} />)
 
     const block = container.firstElementChild
