@@ -70,6 +70,13 @@ internal interface UserRepository {
     /** Clears the avatar; the profile then shows initials. Throws [AuthError] only. */
     suspend fun removeAvatar()
 
+    /**
+     * The one place a rejected session ends, for every repository: [AuthError.SessionExpired] records
+     * [SignOutReason.SessionExpired] and [AuthError.SignedOut] records nothing, then the session is cleared only if it
+     * is still [generation]. Any other [error] does nothing. Returns whether the session was cleared.
+     */
+    suspend fun endRejectedSession(generation: Int, error: AuthError): Boolean
+
     /** Why the last refresh ended the session, once: the next call returns `null` (D58). */
     suspend fun consumeSignOutReason(): SignOutReason?
 
@@ -164,12 +171,8 @@ internal class DefaultUserRepository(
         try {
             return networkService.me()
         } catch (error: AuthError) {
-            when (error) {
-                AuthError.SessionExpired -> endSession(startedAt, SignOutReason.SessionExpired)
-                // A silent sign-out records nothing.
-                AuthError.SignedOut -> endSession(startedAt, reason = null)
-                else -> Unit
-            }
+            // A silent sign-out records nothing.
+            endRejectedSession(startedAt, error)
             throw error
         }
     }
@@ -281,10 +284,18 @@ internal class DefaultUserRepository(
      * The reason is recorded before the clear publishes signed out, so Log in finds it whenever it asks (D58),
      * and is rolled back when the session changed meanwhile: only a refresh that really ended the session explains it.
      */
-    private suspend fun endSession(generation: Int, reason: SignOutReason?) = mutex.withLock {
+    private suspend fun endSession(generation: Int, reason: SignOutReason?): Boolean = mutex.withLock {
         val previous = signOutReason
         if (reason != null) signOutReason = reason
-        if (!storage.clear(ifGenerationIs = generation)) signOutReason = previous
+        val cleared = storage.clear(ifGenerationIs = generation)
+        if (!cleared) signOutReason = previous
+        cleared
+    }
+
+    override suspend fun endRejectedSession(generation: Int, error: AuthError): Boolean = when (error) {
+        AuthError.SessionExpired -> endSession(generation, SignOutReason.SessionExpired)
+        AuthError.SignedOut -> endSession(generation, reason = null)
+        else -> false
     }
 
     private suspend fun recordStatus(status: ChangeStatus) = mutex.withLock { changeStatus = status }
@@ -296,11 +307,7 @@ internal class DefaultUserRepository(
         try {
             return request(generation)
         } catch (error: AuthError) {
-            when (error) {
-                AuthError.SessionExpired -> endSession(generation, SignOutReason.SessionExpired)
-                AuthError.SignedOut -> endSession(generation, reason = null)
-                else -> Unit
-            }
+            endRejectedSession(generation, error)
             if (error == AuthError.SessionExpired || error == AuthError.SignedOut) pendingEmailChange = null
             throw error
         }

@@ -136,6 +136,8 @@ internal class UserRepositoryMock(
         profileStore.value = profileStore.value?.copy(avatarUrl = null)
     }
 
+    override suspend fun endRejectedSession(generation: Int, error: AuthError): Boolean = false
+
     override suspend fun consumeSignOutReason(): SignOutReason? = signOutReason.also { signOutReason = null }
 
     /** The real rule: `true` once, like one process. */

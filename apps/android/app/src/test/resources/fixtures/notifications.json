@@ -1,0 +1,29 @@
+{
+  "items": [
+    {
+      "id": "6f1c1a52-2b7e-4a0e-9d0a-1d6f0c1b7a01",
+      "type": "new_sign_in",
+      "deviceLabel": "Chrome on macOS",
+      "actorDeviceLabel": null,
+      "createdAt": "2026-12-06T14:02:00Z",
+      "read": false
+    },
+    {
+      "id": "6f1c1a52-2b7e-4a0e-9d0a-1d6f0c1b7a02",
+      "type": "device_logged_out",
+      "deviceLabel": "Harness app on iPhone",
+      "actorDeviceLabel": "Safari on macOS",
+      "createdAt": "2026-12-06T09:15:00Z",
+      "read": true
+    },
+    {
+      "id": "6f1c1a52-2b7e-4a0e-9d0a-1d6f0c1b7a03",
+      "type": "new_sign_in",
+      "deviceLabel": null,
+      "actorDeviceLabel": null,
+      "createdAt": "2026-12-05T10:00:00Z",
+      "read": true
+    }
+  ],
+  "unreadCount": 3
+}

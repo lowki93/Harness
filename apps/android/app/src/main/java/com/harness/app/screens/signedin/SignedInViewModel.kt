@@ -6,6 +6,8 @@ import com.harness.app.app.Link
 import com.harness.app.app.Navigator
 import com.harness.app.app.main.AppLink
 import com.harness.app.app.main.AppRoute
+import com.harness.app.app.main.AppTab
+import com.harness.app.app.main.TabSelector
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
 import com.harness.app.core.model.Profile
@@ -44,6 +46,7 @@ internal class SignedInViewModel(
     private val authRepository: AuthRepository,
     private val userRepository: UserRepository,
     private val navigator: Navigator<AppRoute>,
+    private val tabs: TabSelector,
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(SignedInUiState(email = user.email))
@@ -78,6 +81,8 @@ internal class SignedInViewModel(
      * (D31, AC4, AC5). A malformed email-change link while Confirm email is shown changes nothing (AC7).
      */
     private fun onLink(link: Link) {
+        // This model outlives the Settings tab being hidden: a link shows the tab its screens live in (D26).
+        tabs.select(AppTab.Settings)
         val isShown = navigator.current == AppRoute.ConfirmEmail
         val app = (link as? Link.App)?.link
         when {
@@ -100,6 +105,8 @@ internal class SignedInViewModel(
     fun security() = open(AppRoute.Security)
 
     fun editProfile() = open(AppRoute.Profile)
+
+    fun notifications() = open(AppRoute.NotificationSettings)
 
     /**
      * Called each time the screen shows: reads the one-shot status a change screen left (D27) and asks for the profile
