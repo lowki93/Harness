@@ -36,8 +36,9 @@ Colours (WCAG AA verified, see Contrast):
 | unread-bg | `#12201C` | `#EAF4F1` |
 | badge | `#F2B8B5` | `#B3261E` |
 | on-badge | `#601410` | `#FFFFFF` |
+| switch-thumb | `#FFFFFF` | `#FFFFFF` |
 
-`tab-indicator` is the selected-tab fill (Android navigation bar indicator; the iOS tab bar pill is `accent` at 16% dark / 12% light over the system bar material). `unread-bg` tints an unread row on Android. `badge` / `on-badge` are the unread-count badge on the iOS and Android Notifications tab (the system red is not used: white on it is only 3.4:1); web shows its count in `accent` / `on-accent`. The unread dot is `accent`. The switch off state uses `border-field` (track on web, outline and thumb on Android); iOS keeps the native `Toggle`, tinted `accent`.
+`tab-indicator` is the selected-tab fill (Android navigation bar indicator; the iOS tab bar pill is `accent` at 16% dark / 12% light over the system bar material). `unread-bg` tints an unread row on Android. `badge` / `on-badge` are the unread-count badge on the iOS and Android Notifications tab (the system red is not used: white on it is only 3.4:1); web shows its count in `accent` / `on-accent`. The unread dot is `accent`. The switch off state uses `border-field` (track on web, outline and thumb on Android); the web thumb is `switch-thumb`, white in both schemes; iOS keeps the native `Toggle`, tinted `accent`.
 
 Type (system sans and system mono only, no downloaded fonts):
 

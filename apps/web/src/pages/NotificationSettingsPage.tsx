@@ -30,6 +30,7 @@ export const NotificationSettingsPage = () => {
   const { dropIfUnauthenticated } = useSession()
   const queryClient = useQueryClient()
   const settings = useQuery(notificationSettingsQuery)
+  const findQuery = () => queryClient.getQueryCache().find({ queryKey: notificationSettingsKey })
 
   // The switch moves at once; a failed save puts the matrix back as it was (D25, AC17).
   const save = useMutation({
@@ -38,13 +39,19 @@ export const NotificationSettingsPage = () => {
       // A refetch already in flight would bring the old matrix back over the new one.
       await queryClient.cancelQueries({ queryKey: notificationSettingsKey })
       const previous = queryClient.getQueryData<NotificationSettings>(notificationSettingsKey)
-      queryClient.setQueryData(notificationSettingsKey, next)
-      return { previous }
+      // What the cache really holds now: setQueryData shares structure, so it is not `next` itself.
+      const shown = queryClient.setQueryData(notificationSettingsKey, next)
+      return { previous, shown, query: findQuery() }
     },
-    onSuccess: (saved) => queryClient.setQueryData(notificationSettingsKey, saved),
-    onError: (error, next, context) => {
-      // Only while the cache still holds this save's own value: after a sign-out it holds nothing, or another user's matrix.
-      if (queryClient.getQueryData(notificationSettingsKey) === next) queryClient.setQueryData(notificationSettingsKey, context?.previous)
+    // After a sign-out the entry is a new query (or gone): this save must not touch it.
+    onSuccess: (saved, _next, context) => {
+      if (findQuery() === context?.query) queryClient.setQueryData(notificationSettingsKey, saved)
+    },
+    onError: (error, _next, context) => {
+      // Put the matrix back only if the cache still holds this save's own value.
+      if (context && findQuery() === context.query && queryClient.getQueryData(notificationSettingsKey) === context.shown) {
+        queryClient.setQueryData(notificationSettingsKey, context.previous)
+      }
       dropIfUnauthenticated(error)
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: notificationSettingsKey }),

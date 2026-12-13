@@ -31,6 +31,7 @@ describe("Switch", () => {
     fireEvent.click(screen.getByRole("switch"))
 
     expect(onChange).not.toHaveBeenCalled()
-    expect(screen.getByRole("switch")).toBeDisabled()
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-disabled", "true")
+    expect(screen.getByRole("switch")).not.toBeDisabled()
   })
 })

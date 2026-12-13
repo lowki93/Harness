@@ -218,11 +218,130 @@ describe("NotificationSettingsPage", () => {
     renderAt("/settings/notifications")
     fireEvent.click(await screen.findByRole("switch", { name: "New sign-in by email" }))
 
-    await waitFor(() => expect(screen.getByRole("switch", { name: "New sign-in by push" })).toBeDisabled())
+    await waitFor(() => expect(screen.getByRole("switch", { name: "New sign-in by push" })).toHaveAttribute("aria-disabled", "true"))
     await act(async () => {
       releasePut()
     })
-    await waitFor(() => expect(screen.getByRole("switch", { name: "New sign-in by push" })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole("switch", { name: "New sign-in by push" })).toHaveAttribute("aria-disabled", "false"))
+  })
+
+  test("keeps keyboard focus on the switch that was pressed while it saves", async () => {
+    let releasePut: () => void = () => {}
+    stubApi({
+      [settingsPath]: async (request) => {
+        if (request.method !== "PUT") return Response.json(allOn)
+        await new Promise<void>((resolve) => {
+          releasePut = resolve
+        })
+        return Response.json({ ...allOn, newSignIn: { email: false, push: true } })
+      },
+    })
+    renderAt("/settings/notifications")
+    const pressed = await screen.findByRole("switch", { name: "New sign-in by email" })
+    pressed.focus()
+
+    fireEvent.click(pressed)
+
+    await waitFor(() => expect(pressed).toHaveAttribute("aria-disabled", "true"))
+    expect(pressed).not.toBeDisabled()
+    expect(document.activeElement).toBe(pressed)
+    await act(async () => {
+      releasePut()
+    })
+    await waitFor(() => expect(pressed).toHaveAttribute("aria-disabled", "false"))
+    expect(document.activeElement).toBe(pressed)
+  })
+
+  test("ignores a click on a switch while a save is in flight", async () => {
+    let releasePut: () => void = () => {}
+    const fetch = stubApi({
+      [settingsPath]: async (request) => {
+        if (request.method !== "PUT") return Response.json(allOn)
+        await new Promise<void>((resolve) => {
+          releasePut = resolve
+        })
+        return Response.json(allOn)
+      },
+    })
+    renderAt("/settings/notifications")
+    fireEvent.click(await screen.findByRole("switch", { name: "New sign-in by email" }))
+    await waitFor(() => expect(putsTo(fetch)).toHaveLength(1))
+
+    fireEvent.click(screen.getByRole("switch", { name: "New sign-in by push" }))
+    await act(async () => {
+      releasePut()
+    })
+
+    expect(putsTo(fetch)).toHaveLength(1)
+  })
+
+  test("puts the switch back when the save fails and the settings cannot be read again either", async () => {
+    let apiDown = false
+    stubApi({
+      [settingsPath]: (request) => {
+        if (apiDown) return Promise.reject(new TypeError("network down"))
+        if (request.method === "PUT") {
+          apiDown = true
+          return Promise.reject(new TypeError("network down"))
+        }
+        return Response.json(allOn)
+      },
+    })
+    renderAt("/settings/notifications")
+
+    fireEvent.click(await screen.findByRole("switch", { name: "New sign-in by push" }))
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByRole("switch", { name: "New sign-in by push" })).toHaveAttribute("aria-checked", "true")
+  })
+
+  test("never shows the previous user's switches after a save succeeds once they are gone", async () => {
+    let releasePut: () => void = () => {}
+    let releaseGraceGet: () => void = () => {}
+    let loggedInAsGrace = false
+    stubApi({
+      "/api/v1/auth/log-in": () => {
+        loggedInAsGrace = true
+        return Response.json({ token: "secret", email: "grace@example.com" })
+      },
+      [settingsPath]: async (request) => {
+        if (request.method === "PUT") {
+          await new Promise<void>((resolve) => {
+            releasePut = resolve
+          })
+          return Response.json({ ...allOn, newSignIn: { email: false, push: true } })
+        }
+        if (!loggedInAsGrace) return Response.json(allOn)
+        await new Promise<void>((resolve) => {
+          releaseGraceGet = resolve
+        })
+        return Response.json({ newSignIn: { email: true, push: true }, deviceLoggedOut: { email: false, push: false } })
+      },
+    })
+    renderAt("/settings/notifications")
+    fireEvent.click(await screen.findByRole("switch", { name: "New sign-in by email" }))
+    fireEvent.click(screen.getByRole("link", { name: "Back" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Log out" }))
+    await screen.findByRole("heading", { name: "Log in" })
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "grace@example.com" } })
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+    await screen.findByRole("heading", { level: 1, name: "Notifications" })
+    fireEvent.click(screen.getByRole("link", { name: "Settings" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Notifications" }))
+    await screen.findByText("Loading settings")
+
+    await act(async () => {
+      releasePut()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument()
+    await act(async () => {
+      releaseGraceGet()
+    })
+    expect(await screen.findByRole("switch", { name: "New sign-in by email" })).toHaveAttribute("aria-checked", "true")
   })
 
   test("never shows the previous user's switches after a save fails once they are gone", async () => {

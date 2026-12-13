@@ -217,7 +217,7 @@
   cursor: pointer;
 }
 
-.switch:disabled {
+.switch[aria-disabled="true"] {
   opacity: var(--opacity-md);
   cursor: default;
 }

@@ -14,8 +14,11 @@ export const Switch = ({ label, checked, disabled = false, onChange }: SwitchPro
     role="switch"
     aria-checked={checked}
     aria-label={label}
-    disabled={disabled}
-    onClick={() => onChange(!checked)}
+    // Not native `disabled`: that would drop keyboard focus from the switch just pressed.
+    aria-disabled={disabled}
+    onClick={() => {
+      if (!disabled) onChange(!checked)
+    }}
   >
     <span className="switch-track" aria-hidden="true">
       <span className="switch-thumb" />
