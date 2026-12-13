@@ -15,6 +15,7 @@ A record of activity on their account, shown on a Notifications page in every ap
 
 - Lists the 50 most recent notifications, newest first; each says what happened, on which Device and when. Older ones are kept but not shown (no pagination yet).
 - Unread notifications are marked; the entry point shows the unread count. Showing the page marks everything read. There is no per-item read, delete or dismiss.
+- While loading, the list shows 3 static placeholder rows shaped like a notification (no spinner, no visible loading text), announced once as "Loading notifications". Once loaded, the empty state or an error replaces them; they never show beside either.
 - With none, an empty state explains what will show there.
 - A User only ever sees their own notifications. They are deleted with the User, with settings and push registrations.
 
@@ -26,6 +27,7 @@ A record of activity on their account, shown on a Notifications page in every ap
 ## Notification settings
 
 - One switch per type per channel (email, push); same on every app, per User. All on by default, for new and existing Users.
+- While loading, the screen shows a static placeholder shaped like the settings layout (web: matrix rows; iOS and Android: groups with label and switch-sized rows), with no switches, announced once as "Loading settings". Pattern: [ADR-0036](../tech/adr/0036-static-loading-placeholders-by-default.md).
 - Each switch saves at once; if saving fails it returns to its position and an error shows.
 - Email off for a type means no email for it; the in-app list is unaffected.
 - On iOS the push switches show with a note that push goes to the User's Android Devices.
