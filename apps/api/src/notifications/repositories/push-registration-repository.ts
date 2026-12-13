@@ -20,6 +20,7 @@ export interface PushRegistrationRepository {
   readonly remove: (sessionId: string) => Promise<void>
   // Drops a token FCM answered is dead; leaves a session that has since registered another token alone.
   readonly removeByToken: (token: string) => Promise<void>
-  // The user's registrations except the acting session's, in no particular order.
-  readonly listOthers: (userId: string, exceptSessionId: string) => Promise<readonly PushRegistration[]>
+  // The user's registrations except the acting session's, in no particular order. A session last used before
+  // `activeSince` is expired (ADR-0013) and is left out: an expired Device is no push target (AC23).
+  readonly listOthers: (userId: string, exceptSessionId: string, activeSince: Date) => Promise<readonly PushRegistration[]>
 }

@@ -27,6 +27,7 @@ export interface NotificationsDependencies {
   readonly appBaseUrl: string
   readonly background?: Background
   readonly now: () => Date
+  readonly sessionLifetimeMs: number
 }
 
 // Builds the notifications context in two steps: identity needs the notifier before it registers its session
@@ -40,6 +41,7 @@ export const createNotifications = ({
   appBaseUrl,
   background,
   now,
+  sessionLifetimeMs,
 }: NotificationsDependencies) => {
   const service = createNotificationService({
     notifications: notificationRepository,
@@ -49,6 +51,7 @@ export const createNotifications = ({
     mailer,
     appBaseUrl,
     now,
+    sessionLifetimeMs,
     ...(background === undefined ? {} : { background }),
   })
   const controller = createNotificationController(service)

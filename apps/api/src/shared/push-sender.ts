@@ -11,7 +11,10 @@ export interface PushData {
 
 export type PushFailureReason = "unregistered" | "rejected" | "unreachable" | "timeout"
 
-export type PushResult = { readonly ok: true } | { readonly ok: false; readonly reason: PushFailureReason }
+// `status` is the HTTP status the provider answered, when it answered at all: it is logged, never the body.
+export type PushResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: PushFailureReason; readonly status?: string }
 
 export interface PushSender {
   // False when no provider is configured: callers then skip reading registrations at all (AC29).

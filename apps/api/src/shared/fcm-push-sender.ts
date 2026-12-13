@@ -175,7 +175,7 @@ export const createFcmPushSender = (config: FcmConfig, options: FcmPushSenderOpt
         if (response.status === 401) cached = undefined
         const body = parseJson(await response.text().catch(() => ""))
         if (isDeadToken(response.status, body)) return { ok: false, reason: "unregistered" }
-        return { ok: false, reason: failureFromStatus(response.status).reason }
+        return { ok: false, reason: failureFromStatus(response.status).reason, status: String(response.status) }
       } catch (error) {
         return { ok: false, reason: failureFromError(error).reason }
       }

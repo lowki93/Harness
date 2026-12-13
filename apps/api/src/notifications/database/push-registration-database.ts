@@ -33,12 +33,14 @@ export const createPushRegistrationDatabase = (database: Kysely<Database>): Push
     await database.deleteFrom("push_registrations").where("token", "=", token).execute()
   },
 
-  listOthers: async (userId, exceptSessionId) => {
+  listOthers: async (userId, exceptSessionId, activeSince) => {
     const rows = await database
       .selectFrom("push_registrations")
-      .select(["session_id", "token"])
-      .where("user_id", "=", userId)
-      .where("session_id", "!=", exceptSessionId)
+      .innerJoin("user_sessions", "user_sessions.id", "push_registrations.session_id")
+      .select(["push_registrations.session_id", "push_registrations.token"])
+      .where("push_registrations.user_id", "=", userId)
+      .where("push_registrations.session_id", "!=", exceptSessionId)
+      .where("user_sessions.last_used_at", ">=", activeSince)
       .execute()
     return rows.map((row) => ({ sessionId: row.session_id, token: row.token }))
   },

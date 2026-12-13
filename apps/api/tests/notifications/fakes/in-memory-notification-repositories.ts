@@ -73,12 +73,13 @@ export const createInMemoryNotificationSettingsRepository = (
 }
 
 // A registration lives with its session, like the composite foreign key with ON DELETE CASCADE (AC25): the identity
-// double tells this one when a session goes (a user going takes its sessions first), and `ownerOf` answers who owns a live session.
+// double tells this one when a session goes (a user going takes its sessions first), and `sessionOf` answers who owns a
+// live session and when it was last used.
 export const createInMemoryPushRegistrationRepository = ({
-  ownerOf,
+  sessionOf,
   onSessionRemoved,
 }: {
-  readonly ownerOf: (sessionId: string) => string | undefined
+  readonly sessionOf: (sessionId: string) => { readonly userId: string; readonly lastUsedAt: Date } | undefined
   readonly onSessionRemoved: (listener: (sessionId: string) => void) => void
 }): PushRegistrationRepository => {
   const bySession = new Map<string, { readonly userId: string; readonly token: string }>()
@@ -86,7 +87,7 @@ export const createInMemoryPushRegistrationRepository = ({
 
   return {
     upsert: async ({ sessionId, userId, token }) => {
-      if (ownerOf(sessionId) !== userId) return false
+      if (sessionOf(sessionId)?.userId !== userId) return false
       for (const [otherSessionId, other] of bySession) if (other.token === token && otherSessionId !== sessionId) bySession.delete(otherSessionId)
       bySession.set(sessionId, { userId, token })
       return true
@@ -95,9 +96,14 @@ export const createInMemoryPushRegistrationRepository = ({
     removeByToken: async (token) => {
       for (const [sessionId, registration] of bySession) if (registration.token === token) bySession.delete(sessionId)
     },
-    listOthers: async (userId, exceptSessionId) =>
+    listOthers: async (userId, exceptSessionId, activeSince) =>
       [...bySession]
-        .filter(([sessionId, registration]) => registration.userId === userId && sessionId !== exceptSessionId)
+        .filter(
+          ([sessionId, registration]) =>
+            registration.userId === userId &&
+            sessionId !== exceptSessionId &&
+            (sessionOf(sessionId)?.lastUsedAt ?? new Date(0)) >= activeSince,
+        )
         .map(([sessionId, registration]) => ({ sessionId, token: registration.token })),
   }
 }

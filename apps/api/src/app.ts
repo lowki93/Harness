@@ -11,6 +11,7 @@ import type { EmailVerificationRepository } from "./identity/repositories/email-
 import type { PasswordResetRepository } from "./identity/repositories/password-reset-repository"
 import type { SessionRepository } from "./identity/repositories/session-repository"
 import type { UserRepository } from "./identity/repositories/user-repository"
+import { SESSION_LIFETIME_SECONDS } from "./identity/services/session-service"
 import { createNotifications } from "./notifications"
 import type { NotificationRepository } from "./notifications/repositories/notification-repository"
 import type { NotificationSettingsRepository } from "./notifications/repositories/notification-settings-repository"
@@ -128,6 +129,7 @@ export const createApp = ({
     mailer,
     appBaseUrl,
     now,
+    sessionLifetimeMs: SESSION_LIFETIME_SECONDS * 1000,
     ...(background === undefined ? {} : { background }),
   })
 

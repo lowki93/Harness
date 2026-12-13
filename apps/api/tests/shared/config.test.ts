@@ -314,6 +314,12 @@ describe("parsePushConfig", () => {
     }
   })
 
+  test("a whitespace-only variable counts as unset", () => {
+    for (const name of Object.keys(complete)) {
+      expect(parsePushConfig({ ...complete, [name]: "  \n\t " })).toEqual({ mode: "disabled", missing: [name] })
+    }
+  })
+
   test("with nothing set every variable is listed as missing", () => {
     expect(parsePushConfig({})).toEqual({ mode: "disabled", missing: ["FCM_PROJECT_ID", "FCM_CLIENT_EMAIL", "FCM_PRIVATE_KEY"] })
   })

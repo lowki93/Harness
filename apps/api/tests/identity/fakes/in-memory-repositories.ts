@@ -65,7 +65,7 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     for (const listener of sessionRemovedListeners) listener(sessionId)
   }
   const pushRegistrationRepository = createInMemoryPushRegistrationRepository({
-    ownerOf: (sessionId) => sessions.get(sessionId)?.userId,
+    sessionOf: (sessionId) => sessions.get(sessionId),
     onSessionRemoved: (listener) => sessionRemovedListeners.push(listener),
   })
   const notificationRepository = createInMemoryNotificationRepository((listener) => userRemovedListeners.push(listener))

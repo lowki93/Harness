@@ -175,19 +175,20 @@ describe("createFcmPushSender answers", () => {
     },
   } as const
 
+  // `status` is the HTTP status FCM answered; there is none when it never answered.
   test.each([
-    ["UNREGISTERED", unregistered, "unregistered"],
-    ["an invalid registration token", invalidToken, "unregistered"],
-    ["another invalid argument", { kind: "http", status: 400, body: { error: { status: "INVALID_ARGUMENT" } } }, "rejected"],
-    ["a permission error", { kind: "http", status: 403, body: { error: { status: "PERMISSION_DENIED" } } }, "rejected"],
-    ["a quota error", { kind: "http", status: 429, body: {} }, "unreachable"],
-    ["an FCM outage", { kind: "http", status: 503, body: {} }, "unreachable"],
-    ["a network error", { kind: "network" }, "unreachable"],
-    ["a slow answer", { kind: "slow" }, "timeout"],
-  ] as const)("maps %s to %s", async (_name, answer, reason) => {
+    ["UNREGISTERED", unregistered, "unregistered", undefined],
+    ["an invalid registration token", invalidToken, "unregistered", undefined],
+    ["another invalid argument", { kind: "http", status: 400, body: { error: { status: "INVALID_ARGUMENT" } } }, "rejected", "400"],
+    ["a permission error", { kind: "http", status: 403, body: { error: { status: "PERMISSION_DENIED" } } }, "rejected", "403"],
+    ["a quota error", { kind: "http", status: 429, body: {} }, "unreachable", "429"],
+    ["an FCM outage", { kind: "http", status: 503, body: {} }, "unreachable", "503"],
+    ["a network error", { kind: "network" }, "unreachable", undefined],
+    ["a slow answer", { kind: "slow" }, "timeout", undefined],
+  ] as const)("maps %s to %s", async (_name, answer, reason, status) => {
     const { sender } = setup({ sendAnswer: () => answer })
 
-    expect(await sender.send({ token, data })).toEqual({ ok: false, reason })
+    expect(await sender.send({ token, data })).toEqual({ ok: false, reason, ...(status === undefined ? {} : { status }) })
   })
 
   test("a 401 drops the cached access token so the next send signs in again", async () => {
@@ -200,7 +201,7 @@ describe("createFcmPushSender answers", () => {
       },
     })
 
-    expect(await sender.send({ token, data })).toEqual({ ok: false, reason: "rejected" })
+    expect(await sender.send({ token, data })).toEqual({ ok: false, reason: "rejected", status: "401" })
     expect(await sender.send({ token, data })).toEqual({ ok: true })
     expect(tokenCalls()).toHaveLength(2)
   })

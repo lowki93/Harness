@@ -74,7 +74,7 @@ const userIdOf = async (context: Context) => {
 
 // Every token registered for the user, whichever session holds it.
 const registeredTokens = async (context: Context) =>
-  (await context.repositories.pushRegistrationRepository.listOthers(await userIdOf(context), randomUUID()))
+  (await context.repositories.pushRegistrationRepository.listOthers(await userIdOf(context), randomUUID(), new Date(0)))
     .map((registration) => registration.token)
     .sort()
 

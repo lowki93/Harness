@@ -53,6 +53,7 @@ const build = (
     appBaseUrl,
     background: (task) => void backgroundTasks.push(task),
     now: () => current,
+    sessionLifetimeMs: 30 * 24 * 60 * 60 * 1000,
   })
   return {
     service,
@@ -561,7 +562,7 @@ describe("NotificationService push channel", () => {
     await settleBackground()
 
     expect(recording.sent.map((message) => message.token).sort()).toEqual([laptop, secret].sort())
-    expect((await repositories.pushRegistrationRepository.listOthers(id, newSession)).map((entry) => entry.token)).toEqual([laptop])
+    expect((await repositories.pushRegistrationRepository.listOthers(id, newSession, new Date(0))).map((entry) => entry.token)).toEqual([laptop])
     expect(lines(info).find((line) => line["message"] === "push_registration_removed")).toMatchObject({ user_id: id, reason: "unregistered" })
     expect(JSON.stringify([...lines(info), ...lines(error)])).not.toContain(secret)
   })
@@ -578,11 +579,47 @@ describe("NotificationService push channel", () => {
       await settleBackground()
 
       expect((await service.list(id)).items).toHaveLength(1)
-      expect(await repositories.pushRegistrationRepository.listOthers(id, newSession)).toHaveLength(1)
+      expect(await repositories.pushRegistrationRepository.listOthers(id, newSession, new Date(0))).toHaveLength(1)
       expect(lines(error).find((line) => line["message"] === "push_failed")).toMatchObject({ user_id: id, type: "new_sign_in", reason, count: "1" })
       expect(JSON.stringify([...lines(info), ...lines(error)])).not.toContain(secret)
     },
   )
+
+  test("push_failed carries the HTTP status FCM answered, never the token", async () => {
+    const recording = createRecordingPushSender({ [secret]: { ok: false, reason: "rejected", status: "403" } })
+    const { service, settleBackground, userId: id, open } = await withDevices({ pushSender: recording.sender })
+    await open("Safari on iPhone", secret)
+    const newSession = await open("Chrome on macOS")
+
+    await service.newSignIn({ ...signedIn, userId: id, sessionId: newSession })
+    await settleBackground()
+
+    expect(lines(error).find((line) => line["message"] === "push_failed")).toMatchObject({ reason: "rejected", status: "403", count: "1" })
+    expect(JSON.stringify(lines(error))).not.toContain(secret)
+  })
+
+  test("a Device whose session expired (idle for more than 30 days) receives no push (AC23)", async () => {
+    const { service, push, settleBackground, userId: id, open, repositories, advance } = await withDevices()
+    await open("Safari on iPhone", phone)
+    await open("Firefox on Linux", laptop)
+    advance(31 * 24 * 60 * 60 * 1000)
+    const newSession = await repositories.sessionRepository.create({
+      userId: id,
+      tokenHash: "new-hash",
+      now: new Date(start.getTime() + 31 * 24 * 60 * 60 * 1000),
+      expectedPasswordHash: "hash",
+      deviceLabel: "Chrome on macOS",
+    })
+    if (newSession === undefined) throw new Error("session not created")
+    // The laptop was used again the day before; the phone was not.
+    const laptopSession = (await repositories.pushRegistrationRepository.listOthers(id, newSession, new Date(0))).find((entry) => entry.token === laptop)
+    await repositories.sessionRepository.touch(laptopSession?.sessionId ?? "", new Date(start.getTime() + 30 * 24 * 60 * 60 * 1000))
+
+    await service.newSignIn({ ...signedIn, userId: id, sessionId: newSession, at: new Date(start.getTime() + 31 * 24 * 60 * 60 * 1000) })
+    await settleBackground()
+
+    expect(push.sent.map((message) => message.token)).toEqual([laptop])
+  })
 
   test("a throwing sender is logged as push_failed, the next token is still tried and nothing throws", async () => {
     const sent: string[] = []

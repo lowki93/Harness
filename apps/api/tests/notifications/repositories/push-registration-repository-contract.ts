@@ -15,6 +15,9 @@ export interface PushRegistrationRepositoryTrio {
 }
 
 const now = new Date("2026-01-01T10:00:00Z")
+const DAY = 24 * 60 * 60 * 1000
+// The sliding window identity applies: a session idle for longer than this is expired.
+const activeSince = new Date(now.getTime() - 30 * DAY)
 
 // Every test creates its own users, sessions and tokens, so a shared database needs no cleanup.
 export const describePushRegistrationRepositoryContract = (name: string, createRepositories: () => PushRegistrationRepositoryTrio) => {
@@ -24,11 +27,11 @@ export const describePushRegistrationRepositoryContract = (name: string, createR
       if (user === "email_taken") throw new Error("unexpected email_taken")
       return user.id
     }
-    const createSession = async ({ sessionRepository }: PushRegistrationRepositoryTrio, userId: string) => {
+    const createSession = async ({ sessionRepository }: PushRegistrationRepositoryTrio, userId: string, at: Date = now) => {
       const sessionId = await sessionRepository.create({
         userId,
         tokenHash: randomUUID(),
-        now,
+        now: at,
         expectedPasswordHash: "hash",
         deviceLabel: "Chrome on macOS",
       })
@@ -49,7 +52,7 @@ export const describePushRegistrationRepositoryContract = (name: string, createR
       return { repositories, userId, first, second, firstToken, secondToken }
     }
     const tokensOf = async (repositories: PushRegistrationRepositoryTrio, userId: string) =>
-      (await repositories.pushRegistrationRepository.listOthers(userId, randomUUID())).map((registration) => registration.token).sort()
+      (await repositories.pushRegistrationRepository.listOthers(userId, randomUUID(), activeSince)).map((registration) => registration.token).sort()
 
     test("stores the token of the session and lists it for the user's other sessions", async () => {
       const repositories = createRepositories()
@@ -60,13 +63,13 @@ export const describePushRegistrationRepositoryContract = (name: string, createR
 
       expect(await repositories.pushRegistrationRepository.upsert({ sessionId, userId, token, now })).toBe(true)
 
-      expect(await repositories.pushRegistrationRepository.listOthers(userId, actingId)).toEqual([{ sessionId, token }])
+      expect(await repositories.pushRegistrationRepository.listOthers(userId, actingId, activeSince)).toEqual([{ sessionId, token }])
     })
 
     test("never lists the acting session's own registration", async () => {
       const { repositories, userId, first, second, secondToken } = await registered()
 
-      expect(await repositories.pushRegistrationRepository.listOthers(userId, first)).toEqual([{ sessionId: second, token: secondToken }])
+      expect(await repositories.pushRegistrationRepository.listOthers(userId, first, activeSince)).toEqual([{ sessionId: second, token: secondToken }])
     })
 
     test("never lists another user's registrations", async () => {
@@ -75,9 +78,38 @@ export const describePushRegistrationRepositoryContract = (name: string, createR
       const strangerSession = await createSession(repositories, strangerId)
       await repositories.pushRegistrationRepository.upsert({ sessionId: strangerSession, userId: strangerId, token: newToken(), now })
 
-      expect((await repositories.pushRegistrationRepository.listOthers(userId, first)).map((entry) => entry.sessionId)).not.toContain(
+      expect((await repositories.pushRegistrationRepository.listOthers(userId, first, activeSince)).map((entry) => entry.sessionId)).not.toContain(
         strangerSession,
       )
+    })
+
+    test("never lists a session idle for more than 30 days, and lists one at the edge of the window", async () => {
+      const repositories = createRepositories()
+      const userId = await createUser(repositories)
+      const acting = await createSession(repositories, userId)
+      const expired = await createSession(repositories, userId, new Date(activeSince.getTime() - 1))
+      const edge = await createSession(repositories, userId, activeSince)
+      const expiredToken = newToken()
+      const edgeToken = newToken()
+      await repositories.pushRegistrationRepository.upsert({ sessionId: expired, userId, token: expiredToken, now })
+      await repositories.pushRegistrationRepository.upsert({ sessionId: edge, userId, token: edgeToken, now })
+
+      expect(await repositories.pushRegistrationRepository.listOthers(userId, acting, activeSince)).toEqual([
+        { sessionId: edge, token: edgeToken },
+      ])
+    })
+
+    test("a session used again after a long idle is listed again", async () => {
+      const repositories = createRepositories()
+      const userId = await createUser(repositories)
+      const acting = await createSession(repositories, userId)
+      const idle = await createSession(repositories, userId, new Date(activeSince.getTime() - DAY))
+      const token = newToken()
+      await repositories.pushRegistrationRepository.upsert({ sessionId: idle, userId, token, now })
+
+      await repositories.sessionRepository.touch(idle, now)
+
+      expect(await repositories.pushRegistrationRepository.listOthers(userId, acting, activeSince)).toEqual([{ sessionId: idle, token }])
     })
 
     test("registering again replaces the session's token", async () => {
@@ -95,9 +127,9 @@ export const describePushRegistrationRepositoryContract = (name: string, createR
 
       await repositories.pushRegistrationRepository.upsert({ sessionId: second, userId, token: firstToken, now })
 
-      expect(await repositories.pushRegistrationRepository.listOthers(userId, randomUUID())).toEqual([{ sessionId: second, token: firstToken }])
+      expect(await repositories.pushRegistrationRepository.listOthers(userId, randomUUID(), activeSince)).toEqual([{ sessionId: second, token: firstToken }])
       expect(await tokensOf(repositories, userId)).not.toContain(secondToken)
-      expect((await repositories.pushRegistrationRepository.listOthers(userId, second)).map((entry) => entry.sessionId)).not.toContain(first)
+      expect((await repositories.pushRegistrationRepository.listOthers(userId, second, activeSince)).map((entry) => entry.sessionId)).not.toContain(first)
     })
 
     test("a token moves between users too, as when two accounts share a phone", async () => {

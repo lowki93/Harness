@@ -22,6 +22,8 @@ export interface NotificationServiceDependencies {
   // Runs the sends after the response; the Worker binds it to waitUntil. Absent runs them unawaited.
   readonly background?: Background
   readonly now: () => Date
+  // How long a session may sit idle before it expires; identity's rule, passed in so a push never reaches an expired Device (AC23).
+  readonly sessionLifetimeMs: number
 }
 
 // The notifications context: it is the Notifier identity calls, and it answers the list and read routes.
@@ -34,6 +36,7 @@ export const createNotificationService = ({
   appBaseUrl,
   background = () => {},
   now,
+  sessionLifetimeMs,
 }: NotificationServiceDependencies) => {
   // Writes the row in the request (AC6). Never throws: a failure is logged by user and stage only, never with a label
   // or an email (D41), and the action that caused the notification still succeeds (AC22).
@@ -66,7 +69,7 @@ export const createNotificationService = ({
   // registration is deleted (AC22); the Worker may already have closed the database by then, which is logged by stage.
   const pushAll = async (userId: string, type: string, tokens: readonly string[], data: PushData) => {
     let sent = 0
-    const failures = new Map<string, number>()
+    const failures = new Map<string, { reason: string; status: string | undefined; count: number }>()
     for (const token of tokens) {
       const result = await pushSender.send({ token, data }).catch((): PushResult => {
         return { ok: false, reason: "unreachable" }
@@ -84,11 +87,18 @@ export const createNotificationService = ({
         }
         continue
       }
-      failures.set(result.reason, (failures.get(result.reason) ?? 0) + 1)
+      const key = `${result.reason}:${result.status ?? ""}`
+      failures.set(key, { reason: result.reason, status: result.status, count: (failures.get(key)?.count ?? 0) + 1 })
     }
     if (sent > 0) logInfo("push_sent", { user_id: userId, type, count: String(sent) })
-    for (const [reason, count] of failures) {
-      logError("push_failed", new Error(reason), { user_id: userId, type, reason, count: String(count) })
+    for (const { reason, status, count } of failures.values()) {
+      logError("push_failed", new Error(reason), {
+        user_id: userId,
+        type,
+        reason,
+        count: String(count),
+        ...(status === undefined ? {} : { status }),
+      })
     }
   }
 
@@ -97,7 +107,7 @@ export const createNotificationService = ({
   const sendPush = async (userId: string, notification: Notification, actingSessionId: string) => {
     let registrations: readonly PushRegistration[]
     try {
-      registrations = await pushRegistrations.listOthers(userId, actingSessionId)
+      registrations = await pushRegistrations.listOthers(userId, actingSessionId, new Date(now().getTime() - sessionLifetimeMs))
     } catch (error) {
       logError("notification_failed", error, { user_id: userId, stage: "push" })
       return

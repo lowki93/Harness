@@ -170,10 +170,15 @@ const FcmVariables = ["FCM_PROJECT_ID", "FCM_CLIENT_EMAIL", "FCM_PRIVATE_KEY"] a
 
 // Push (D35, AC29): all three secrets select the FCM sender, any missing one disables push in every environment.
 // It is never a startup failure; the result names the missing variables, never a value.
+// A value of spaces only counts as unset; a set value is kept as is (the PEM keeps its line breaks).
+const FcmValue = z.string().refine((value) => value.trim() !== "")
+
 export const parsePushConfig = (env: Record<string, string | undefined>): PushConfig => {
-  const projectId = env["FCM_PROJECT_ID"]
-  const clientEmail = env["FCM_CLIENT_EMAIL"]
-  const privateKey = env["FCM_PRIVATE_KEY"]
-  if (projectId && clientEmail && privateKey) return { mode: "fcm", fcm: { projectId, clientEmail, privateKey } }
-  return { mode: "disabled", missing: FcmVariables.filter((name) => !env[name]) }
+  const projectId = FcmValue.safeParse(env["FCM_PROJECT_ID"])
+  const clientEmail = FcmValue.safeParse(env["FCM_CLIENT_EMAIL"])
+  const privateKey = FcmValue.safeParse(env["FCM_PRIVATE_KEY"])
+  if (projectId.success && clientEmail.success && privateKey.success) {
+    return { mode: "fcm", fcm: { projectId: projectId.data, clientEmail: clientEmail.data, privateKey: privateKey.data } }
+  }
+  return { mode: "disabled", missing: FcmVariables.filter((name) => !FcmValue.safeParse(env[name]).success) }
 }

@@ -115,3 +115,52 @@ describe("createRequestPool background", () => {
   })
 })
 
+
+describe("createRequestPool settled", () => {
+  test("waits for every background task and send of the request, failed ones included", async () => {
+    const scope = createRequestPool()
+    const mailer = scope.keepAlive({ send: async () => ({ ok: true }) })
+    const requestPool = fakePool("a")
+    const finished: string[] = []
+    const later = (name: string, fail = false) =>
+      new Promise<void>((resolve, reject) =>
+        setTimeout(() => {
+          finished.push(name)
+          if (fail) reject(new Error("boom"))
+          else resolve()
+        }, 5),
+      )
+
+    scope.run(requestPool, noWait, () => {
+      scope.background(later("first", true))
+      scope.background(later("second"))
+      void mailer.send({ to: "a@x.test", template: "password-changed", variables: { changedAt: "now" } })
+    })
+    await scope.settled(requestPool)
+
+    expect(finished.sort()).toEqual(["first", "second"])
+  })
+
+  test("also waits for a task that a background task starts", async () => {
+    const scope = createRequestPool()
+    const requestPool = fakePool("a")
+    let nestedDone = false
+
+    scope.run(requestPool, noWait, () =>
+      scope.background(
+        Promise.resolve().then(() =>
+          scope.background(new Promise<void>((resolve) => setTimeout(() => ((nestedDone = true), resolve()), 5))),
+        ),
+      ),
+    )
+    await scope.settled(requestPool)
+
+    expect(nestedDone).toBe(true)
+  })
+
+  test("a request with no background work settles at once", async () => {
+    const scope = createRequestPool()
+
+    await expect(scope.settled(fakePool("a"))).resolves.toBeUndefined()
+  })
+})
