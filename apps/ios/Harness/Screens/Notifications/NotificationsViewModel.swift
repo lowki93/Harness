@@ -39,15 +39,15 @@ final class NotificationsViewModel {
     }
 
     /// Reads the list and the count, with no side effect: the badge stays honest while another tab is shown (D36).
-    /// Returns whether the list was read. A read that a later read or a mark-read overtook, or that answers after the flow ended,
-    /// writes nothing: one writer at a time, so a slow answer never brings back an old count or list.
+    /// Returns whether this read was applied. A read that a later read or a mark-read overtook, or that answers after the flow ended,
+    /// writes nothing and returns false: one writer at a time, so a slow answer never brings back an old count or list.
     @discardableResult
     func refresh() async -> Bool {
         readSequence += 1
         let sequence = readSequence
         do {
             let list = try await repository.notifications()
-            guard isCurrent(sequence) else { return true }
+            guard isCurrent(sequence) else { return false }
             items = list.items
             unreadCount = list.unreadCount
             hasLoaded = true

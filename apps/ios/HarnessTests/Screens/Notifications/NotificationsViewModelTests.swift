@@ -117,9 +117,14 @@ struct NotificationsViewModelTests {
         }
 
         /// The flow ended (sign out) while the read was in flight: the next account is never marked read for this one.
+        /// A count is already present, so only the `hasEnded` guard stops the mark.
         @MainActor @Test static func givenFlowEndsDuringRead_whenReadAnswers_thenDoesNotMarkRead() async {
-            let repository = NotificationRepositoryMock(listResults: [.success(NotificationsViewModelTests.list(unread: 2))], holdingRead: 1)
+            let repository = NotificationRepositoryMock(
+                listResults: [.success(NotificationsViewModelTests.list(unread: 2)), .success(NotificationsViewModelTests.list(unread: 2))],
+                holdingRead: 2
+            )
             let sut = NotificationsViewModel(repository: repository)
+            await sut.refresh()
             let show = Task { await sut.show() }
             var started = repository.heldCallStarted.makeAsyncIterator()
             await started.next()
@@ -128,8 +133,35 @@ struct NotificationsViewModelTests {
             await repository.release()
             await show.value
 
-            #expect(await repository.calls == [.notifications])
-            #expect(sut.unreadCount == 0)
+            #expect(await repository.calls == [.notifications, .notifications])
+            #expect(sut.unreadCount == 2)
+        }
+
+        /// AC8: only the show whose read was applied marks read; an overtaken read never marks on a stale count.
+        /// The applied show's mark fails here, so the count it left is the one a stale mark would wrongly trust.
+        @MainActor @Test static func givenTwoShowsOverlap_whenTheFirstReadAnswersLast_thenOnlyTheAppliedReadMarks() async {
+            let repository = NotificationRepositoryMock(
+                listResults: [
+                    .success(NotificationsViewModelTests.list(unread: 3)),
+                    .success(NotificationList(items: [.fixture(id: "a"), .fixture(id: "b"), .fixture(id: "c")], unreadCount: 4))
+                ],
+                markReadResult: .failure(.transport),
+                holdingRead: 1
+            )
+            let sut = NotificationsViewModel(repository: repository)
+            let first = Task { await sut.show() }
+            var started = repository.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            await sut.show()
+
+            await repository.release()
+            await first.value
+
+            let calls = await repository.calls
+            #expect(calls == [.notifications, .notifications, .markAllRead])
+            #expect(sut.items.count == 3)
+            // The applied show's mark failed: the count stays for the next try, and the overtaken show did not mark on its stale one.
+            #expect(sut.unreadCount == 4)
         }
 
         /// A refresh that started before the mark and answers after it must not bring the old count back.

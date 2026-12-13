@@ -151,10 +151,12 @@ struct NotificationRepositoryTests {
             var started = service.heldCallStarted.makeAsyncIterator()
             await started.next()
             try await storage.save(grace)
+            try await users.requestEmailChange(newEmail: .fixture("grace.new@example.com"), currentPassword: "secret")
             await service.release()
             _ = await call.result
 
             #expect(await storage.session == grace)
+            #expect(await users.pendingEmailChange() == "grace.new@example.com")
             #expect(await users.consumeSignOutReason() == nil)
         }
     }
