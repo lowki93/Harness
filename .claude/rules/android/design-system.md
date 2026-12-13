@@ -28,6 +28,8 @@ How Android screens use the shared design system. Source of truth for tokens, co
 - Sizes: targets 48 dp minimum (`Size.Xl`), fields `Size.Xl`, buttons `Size.Xxl`, controls `Radius.Sm`, cards `Radius.Md`.
 - Keep accessibility on the component: field labels, `ContentType` autofill, IME actions, error text in a polite live region (`ErrorBanner`, `FieldError`).
 - Screens compose components and never hard-code a colour or size.
+- Loading remote content: show the static `Placeholder` (`design/components/feedback/Placeholder.kt`) shaped like the content, with one accessible label; no spinner, no shimmer. Spinners stay for in-place actions (ADR-0036).
+  One semantics node carries the label (`clearAndSetSemantics`).
 
 ## 4) Verification
 

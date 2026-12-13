@@ -30,6 +30,8 @@ How the iOS app consumes the design system. Source of truth: [docs/design/README
 - Screen-specific text stays in the String Catalog; components take `LocalizedStringKey` for labels and a formatted `String` for error messages (`ios/conventions §6`).
 - Keep accessibility: the password eye button keeps its "Show password" / "Hide password" labels, and `textContentType` stays set on credential fields.
 - Helpers are private extensions, and switches are flat (`ios/conventions §2`).
+- Loading remote content: show the static `Placeholder` (`Design/Components/Feedback/Placeholder.swift`) shaped like the content, with one accessible label; no spinner, no shimmer. Spinners stay for in-place actions (ADR-0036).
+  One accessibility element carries the label (`accessibilityElement(children: .ignore)`).
 
 ## 4) Verification
 
