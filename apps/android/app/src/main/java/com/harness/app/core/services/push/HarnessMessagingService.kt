@@ -29,15 +29,20 @@ class HarnessMessagingService : FirebaseMessagingService() {
         }
     }
 
-    /** Shows the localized notification, then refreshes the unread count so the badge is right when the app opens (D36). */
+    /**
+     * Shows the localized notification only while a session is stored (AC25), then refreshes the unread count so the
+     * badge is right when the app opens (D36). A logged-out device shows nothing and calls nothing.
+     */
     override fun onMessageReceived(message: RemoteMessage) {
         val push = PushMessage.parse(message.data) ?: return
-        dependencies.makePushNotificationPresenter().show(push)
         val repository = dependencies.makeNotificationRepository()
+        val signedIn = runBlocking { withTimeoutOrNull(WORK_TIMEOUT_MS) { repository.hasSession() } } ?: false
+        if (!signedIn) return
+        dependencies.makePushNotificationPresenter().show(push)
         runBlocking {
             withTimeoutOrNull(WORK_TIMEOUT_MS) {
                 try {
-                    repository.notifications()
+                    repository.refreshUnreadCount()
                 } catch (error: AuthError) {
                     // The badge refreshes on the next foreground.
                 }

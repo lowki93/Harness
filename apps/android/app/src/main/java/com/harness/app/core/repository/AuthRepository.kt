@@ -65,6 +65,8 @@ internal class DefaultAuthRepository(
     private val storage: SessionStorage,
     /** Removes this device's push registration while the token is still stored; any failure is ignored (AC25). */
     private val unregisterPush: suspend () -> Unit = {},
+    /** Deletes the FCM token on this device, so a logged-out device stops getting pushes even when the server log out fails (AC25). */
+    private val deletePushToken: suspend () -> Unit = {},
 ) : AuthRepository {
 
     @Volatile
@@ -126,6 +128,13 @@ internal class DefaultAuthRepository(
                     unregisterPush()
                 } catch (error: AuthError) {
                     // Best effort: ending the session on the server removes the registration anyway.
+                }
+                try {
+                    deletePushToken()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    // Best effort: a dead token is purged by the server once FCM answers UNREGISTERED.
                 }
                 try {
                     networkService.logOut()

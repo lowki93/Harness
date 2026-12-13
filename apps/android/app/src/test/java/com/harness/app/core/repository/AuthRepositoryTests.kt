@@ -436,6 +436,37 @@ class AuthRepositoryTests {
         }
 
         @Test
+        fun givenStoredSession_whenLoggingOut_thenDeletesTheFcmToken() = runTest {
+            var deletions = 0
+
+            DefaultAuthRepository(AuthNetworkServiceMock(), storage, deletePushToken = { deletions++ }).logOut()
+
+            assertEquals(1, deletions)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenTheApiIsUnreachable_whenLoggingOut_thenStillDeletesTheFcmToken() = runTest {
+            var deletions = 0
+            val network = AuthNetworkServiceMock(logOutResult = Result.failure(AuthError.Transport))
+
+            DefaultAuthRepository(network, storage, unregisterPush = { throw AuthError.Transport }, deletePushToken = { deletions++ }).logOut()
+
+            assertEquals(1, deletions)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenTheTokenDeletionFails_whenLoggingOut_thenStillLogsOutAndClears() = runTest {
+            val network = AuthNetworkServiceMock()
+
+            DefaultAuthRepository(network, storage, deletePushToken = { throw IllegalStateException("fcm") }).logOut()
+
+            assertEquals(listOf<Call>(Call.LogOut), network.calls)
+            assertNull(storage.session)
+        }
+
+        @Test
         fun givenNoSession_whenLoggingOut_thenNoPushRemoval() = runTest {
             var removals = 0
 

@@ -16,6 +16,9 @@ internal interface PushAvailability {
 
     /** The current FCM token; `null` when push is unavailable or the token could not be read. */
     suspend fun token(): String?
+
+    /** Deletes the FCM token on this device, best effort, so a logged-out device stops getting pushes (AC25). */
+    suspend fun deleteToken()
 }
 
 internal class FirebasePushAvailability(private val context: Context) : PushAvailability {
@@ -35,6 +38,20 @@ internal class FirebasePushAvailability(private val context: Context) : PushAvai
             throw error
         } catch (error: Exception) {
             null
+        }
+    }
+
+    override suspend fun deleteToken() {
+        if (!isAvailable) return
+        try {
+            suspendCancellableCoroutine { continuation ->
+                FirebaseMessaging.getInstance().deleteToken()
+                    .addOnCompleteListener { continuation.resume(Unit) }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            // Best effort: the server drops a dead token when FCM answers UNREGISTERED.
         }
     }
 }

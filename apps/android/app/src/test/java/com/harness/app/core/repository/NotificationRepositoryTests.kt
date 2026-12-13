@@ -22,6 +22,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -222,6 +223,53 @@ class NotificationRepositoryTests {
         }
     }
 
+    class PushReceipt {
+        @Test
+        fun givenAStoredSession_thenHasSession() = runTest {
+            assertTrue(notificationRepository(NotificationNetworkServiceMock(), SessionStorageMock(storedSession)).hasSession())
+        }
+
+        @Test
+        fun givenNoSession_thenHasNoSession() = runTest {
+            assertFalse(notificationRepository(NotificationNetworkServiceMock(), SessionStorageMock()).hasSession())
+        }
+
+        @Test
+        fun givenAStoredSession_whenRefreshingFromAPush_thenPublishesTheUnreadCount() = runTest {
+            val service = NotificationNetworkServiceMock(feedResult = Result.success(feed))
+            val repository = notificationRepository(service, SessionStorageMock(storedSession))
+
+            repository.refreshUnreadCount()
+
+            assertEquals(4, repository.unreadCount.value)
+        }
+
+        @Test
+        fun givenNoSession_whenRefreshingFromAPush_thenNoRequestAndTheGenerationIsUnchanged() = runTest {
+            val storage = SessionStorageMock()
+            val service = NotificationNetworkServiceMock(feedResult = Result.failure(AuthError.SignedOut))
+            val repository = notificationRepository(service, storage)
+            val before = storage.generation()
+
+            repository.refreshUnreadCount()
+
+            assertTrue(service.calls.isEmpty())
+            assertEquals(before, storage.generation())
+        }
+
+        @Test
+        fun givenALogInInFlight_whenAPushArrivesWhileSignedOut_thenTheLogInIsSaved() = runTest {
+            val storage = SessionStorageMock()
+            val service = NotificationNetworkServiceMock(feedResult = Result.failure(AuthError.SignedOut))
+            val repository = notificationRepository(service, storage)
+            val startedAt = storage.generation()
+
+            repository.refreshUnreadCount()
+
+            assertTrue(storage.save(Session("tok_new", "grace@example.com"), ifGenerationIs = startedAt))
+        }
+    }
+
     class Reset {
         @Test
         fun givenAnUnreadCount_whenReset_thenItIsZero() = runTest {
@@ -308,6 +356,41 @@ class NotificationRepositoryTests {
 
             assertEquals(AuthError.SignedOut, error)
             assertNull(storage.session)
+        }
+
+        @Test
+        fun givenNoSession_whenARequestWithoutTokenIsRejected_thenTheGenerationIsUnchanged() = runTest {
+            val emptyStorage = SessionStorageMock()
+            val service = NotificationNetworkServiceMock(pushResult = Result.failure(AuthError.SignedOut))
+            val repository = notificationRepository(service, emptyStorage, push = PushAvailabilityMock())
+            val before = emptyStorage.generation()
+
+            val error = runCatching { repository.registerPush() }.exceptionOrNull()
+
+            assertEquals(AuthError.SignedOut, error)
+            assertEquals(before, emptyStorage.generation())
+        }
+
+        @Test
+        fun givenAnExpiredSession_whenUnregistering_thenTheSessionAndTheSignOutReasonAreUntouched() = runTest {
+            val service = NotificationNetworkServiceMock(unregisterResult = Result.failure(AuthError.SessionExpired))
+            val users = DefaultUserRepository(UserNetworkServiceMock(), storage, AvatarUploadServiceMock())
+            val repository = notificationRepository(service, storage, users, PushAvailabilityMock())
+
+            runCatching { repository.unregisterPush() }
+
+            assertNull(users.consumeSignOutReason())
+            assertNotNull(storage.session)
+        }
+
+        @Test
+        fun givenUnavailablePush_whenUnregistering_thenSendsNothing() = runTest {
+            val service = NotificationNetworkServiceMock()
+            val repository = notificationRepository(service, storage, push = PushAvailabilityMock(isAvailable = false))
+
+            repository.unregisterPush()
+
+            assertTrue(service.calls.isEmpty())
         }
 
         @Test

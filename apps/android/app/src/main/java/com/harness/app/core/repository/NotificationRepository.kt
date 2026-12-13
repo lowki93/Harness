@@ -10,6 +10,8 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Throws [AuthError]; a rejected session is ended here, like in the user repository, so the root swaps to Log in (D59). */
 internal interface NotificationRepository {
@@ -36,6 +38,12 @@ internal interface NotificationRepository {
     /** Removes this session's push registration (best effort at log out; the session cascade is the guarantee, AC25). */
     suspend fun unregisterPush()
 
+    /** Whether a session is stored: a push is shown only then (AC25). */
+    suspend fun hasSession(): Boolean
+
+    /** Refreshes the unread count after a push; with no stored session nothing is requested. */
+    suspend fun refreshUnreadCount()
+
     /** Forgets the unread count: called when a signed-in flow starts, so a previous user's count never shows. */
     fun reset()
 }
@@ -48,6 +56,9 @@ internal class DefaultNotificationRepository(
 ) : NotificationRepository {
 
     private val count = MutableStateFlow(0)
+
+    /** Makes the generation check and the count write one step, whatever thread the answer arrives on. */
+    private val publishLock = Mutex()
     override val unreadCount: StateFlow<Int> = count.asStateFlow()
 
     override suspend fun notifications(): NotificationFeed = guarded { generation ->
@@ -75,18 +86,29 @@ internal class DefaultNotificationRepository(
         guarded { networkService.registerPush(token) }
     }
 
-    override suspend fun unregisterPush() = guarded { networkService.unregisterPush() }
+    /** Not `guarded`: log out owns ending the session, so a rejected removal never records a sign-out reason. */
+    override suspend fun unregisterPush() {
+        if (!push.isAvailable) return
+        networkService.unregisterPush()
+    }
 
     override fun reset() {
         count.value = 0
     }
 
     /** Writes the shared count only while [generation] is still the current session, so a late answer never shows on another user's badge. */
-    private suspend fun publish(value: Int, generation: Int) {
+    private suspend fun publish(value: Int, generation: Int) = publishLock.withLock {
         if (storage.generation() == generation) count.value = value
     }
 
-    private suspend fun hasSession(): Boolean = try {
+    override suspend fun refreshUnreadCount() {
+        // The generation is read first, then the session: the request belongs to the session found.
+        val generation = storage.generation()
+        if (!hasSession()) return
+        guarded(generation) { networkService.notifications().also { publish(it.unreadCount, generation) } }
+    }
+
+    override suspend fun hasSession(): Boolean = try {
         storage.load() != null
     } catch (error: CancellationException) {
         throw error
@@ -98,12 +120,18 @@ internal class DefaultNotificationRepository(
      * Runs [request] with the generation read before it: a rejected session is ended by the user repository, the one owner
      * (so Log in explains an expired one), only if it is still the current one. Any other failure keeps the session.
      */
-    private suspend fun <T> guarded(request: suspend (generation: Int) -> T): T {
-        val generation = storage.generation()
+    private suspend fun <T> guarded(request: suspend (generation: Int) -> T): T = guarded(storage.generation(), request)
+
+    /**
+     * A request sent with no token is not a rejected session: a `401` ends a session only when one was stored when the
+     * request started, so it never bumps the generation under a sign in in flight.
+     */
+    private suspend fun <T> guarded(generation: Int, request: suspend (generation: Int) -> T): T {
+        val hadSession = hasSession()
         try {
             return request(generation)
         } catch (error: AuthError) {
-            if (users.endRejectedSession(generation, error)) count.value = 0
+            if (hadSession && users.endRejectedSession(generation, error)) count.value = 0
             throw error
         }
     }

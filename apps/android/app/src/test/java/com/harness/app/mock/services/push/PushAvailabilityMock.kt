@@ -8,4 +8,11 @@ internal class PushAvailabilityMock(
     private val token: String? = "fcm_tok_1",
 ) : PushAvailability {
     override suspend fun token(): String? = token
+
+    var deletedTokens = 0
+        private set
+
+    override suspend fun deleteToken() {
+        deletedTokens++
+    }
 }

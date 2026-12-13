@@ -7,7 +7,7 @@ import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Replays fixed results and records every call in [calls]; [gate] holds a call in flight until completed.
- * [feedResult] answers the list (read when the call starts), [markReadResult] the mark-all-read, [settingsResult] the read and [updateResult] the save, [pushResult] both push registration calls.
+ * [feedResult] answers the list (read when the call starts), [markReadResult] the mark-all-read, [settingsResult] the read and [updateResult] the save, [pushResult] both push registration calls ([unregisterResult] overrides the removal).
  */
 internal class NotificationNetworkServiceMock(
     var feedResult: Result<NotificationFeed> = Result.success(NotificationFeed(emptyList(), 0)),
@@ -15,6 +15,7 @@ internal class NotificationNetworkServiceMock(
     private val settingsResult: Result<NotificationSettings> = Result.success(NotificationSettings.AllOn),
     private val updateResult: Result<NotificationSettings>? = null,
     private val pushResult: Result<Unit> = Result.success(Unit),
+    private val unregisterResult: Result<Unit> = pushResult,
 ) : NotificationNetworkService {
     private val recordedCalls = mutableListOf<Call>()
     val calls: List<Call> get() = recordedCalls
@@ -65,6 +66,6 @@ internal class NotificationNetworkServiceMock(
     override suspend fun unregisterPush() {
         recordedCalls += Call.UnregisterPush
         gate?.await()
-        pushResult.getOrThrow()
+        unregisterResult.getOrThrow()
     }
 }

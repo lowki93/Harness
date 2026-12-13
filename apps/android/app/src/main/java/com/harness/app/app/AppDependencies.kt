@@ -102,7 +102,12 @@ internal class AppDependencies(context: Context) {
 
     /** One of each repository: the user repository holds the in-memory sign-out reason (D58). */
     private val authRepository by lazy {
-        DefaultAuthRepository(makeAuthNetworkService(), sessionStorage, unregisterPush = { notificationRepository.unregisterPush() })
+        DefaultAuthRepository(
+            makeAuthNetworkService(),
+            sessionStorage,
+            unregisterPush = { notificationRepository.unregisterPush() },
+            deletePushToken = { makePushAvailability().deleteToken() },
+        )
     }
     private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), sessionStorage, makeAvatarUploadService()) }
 

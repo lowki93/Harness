@@ -36,6 +36,7 @@ internal class NotificationRepositoryMock(
         data object RegisterPush : Call
         data class RegisterPushToken(val token: String) : Call
         data object UnregisterPush : Call
+        data object RefreshUnreadCount : Call
         data class UpdateSettings(val settings: NotificationSettings) : Call
     }
 
@@ -72,6 +73,14 @@ internal class NotificationRepositoryMock(
         updateError?.let { throw it }
         this.settings = settings
         return settings
+    }
+
+    var signedIn = true
+
+    override suspend fun hasSession(): Boolean = signedIn
+
+    override suspend fun refreshUnreadCount() {
+        recordedCalls += Call.RefreshUnreadCount
     }
 
     override fun reset() {
