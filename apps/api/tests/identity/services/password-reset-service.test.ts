@@ -31,6 +31,7 @@ const build = (wrapResets: (inner: PasswordResetRepository) => PasswordResetRepo
     now: context.now,
     appBaseUrl,
     profileEvents: context.profileEvents.events,
+    notifier: context.notifier,
   })
   const resetMails = (to = email) => context.sentTo(to).filter((message) => message.template === "password-reset-code")
   return { ...context, service, resets, resetMails }
@@ -96,6 +97,36 @@ describe("PasswordResetService.confirm", () => {
       ok: false,
       code: "incorrect_code",
     })
+  })
+
+  test("signing in after the reset notifies one new sign-in for the new session with its Device label and time", async () => {
+    const context = build()
+    const { resetToken, code } = await requested(context)
+    context.advance(60 * 1000)
+
+    const result = await context.service.confirm({ resetToken, code, newPassword, source, deviceLabel: "Firefox on Linux" })
+
+    if (!result.ok) throw new Error("unexpected")
+    const opened = await context.sessionService.authenticate(result.token)
+    if (!opened.ok) throw new Error("unexpected")
+    expect(context.signedInNotices).toEqual([
+      {
+        userId: opened.session.userId,
+        email,
+        sessionId: opened.session.sessionId,
+        deviceLabel: "Firefox on Linux",
+        at: context.now(),
+      },
+    ])
+  })
+
+  test("a failed confirm notifies nothing", async () => {
+    const context = build()
+    const { resetToken, code } = await requested(context)
+
+    await context.service.confirm({ resetToken, code: wrongCodeOf(code), newPassword, source })
+
+    expect(context.signedInNotices).toHaveLength(0)
   })
 
   test("answers code_expired when the code is unusable", async () => {

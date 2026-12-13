@@ -110,6 +110,24 @@ describe("POST /v1/users/me/delete", () => {
     expect((await me(context, stranger.token)).status).toBe(200)
   })
 
+  test("deletes the User's notifications and leaves another User's alone", async () => {
+    const context = setup()
+    const sessionA = await signUpVerified(context.app, context.recording)
+    await logIn(context)
+    await signUpVerified(context.app, context.recording, "grace@example.com")
+    await postJson(context.app, "/v1/auth/log-in", { email: "grace@example.com", password })
+    const userId = (await context.repositories.userRepository.findByEmail(email))?.id ?? ""
+    const strangerId = (await context.repositories.userRepository.findByEmail("grace@example.com"))?.id ?? ""
+    const { notificationRepository } = context.repositories
+    expect(await notificationRepository.countUnread(userId)).toBe(1)
+
+    await deleteUser(context, sessionA.token, { currentPassword: password })
+
+    expect(await notificationRepository.countUnread(userId)).toBe(0)
+    expect(await notificationRepository.listNewest(userId, 10)).toHaveLength(0)
+    expect(await notificationRepository.countUnread(strangerId)).toBe(1)
+  })
+
   test("purges the User's photos in the background and leaves another User's alone", async () => {
     const context = setup()
     const { token } = await signUpVerified(context.app, context.recording)

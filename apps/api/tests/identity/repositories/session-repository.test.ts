@@ -52,7 +52,7 @@ if (databaseUrl === undefined) {
       release()
       await reset
 
-      expect(await creating).toBe(false)
+      expect(await creating).toBeUndefined()
       expect(await sessionRepository.findByTokenHash(tokenHash)).toBeUndefined()
     })
   })

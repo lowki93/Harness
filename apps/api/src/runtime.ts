@@ -4,6 +4,7 @@ import { createEmailVerificationDatabase } from "./identity/database/email-verif
 import { createPasswordResetDatabase } from "./identity/database/password-reset-database"
 import { createSessionDatabase } from "./identity/database/session-database"
 import { createUserDatabase } from "./identity/database/user-database"
+import { createNotificationDatabase } from "./notifications/database/notification-database"
 import type { ClientAddress } from "./shared/client-address"
 import { parseAppBaseUrl, parseAvatarStorageConfig, parseConfig, parseDocsAccess, parseMailerConfig } from "./shared/config"
 import { createConsoleMailer } from "./shared/console-mailer"
@@ -54,6 +55,7 @@ export const createRuntime = (
     emailVerificationRepository: createEmailVerificationDatabase(database),
     emailChangeRepository: createEmailChangeDatabase(database),
     passwordResetRepository: createPasswordResetDatabase(database),
+    notificationRepository: createNotificationDatabase(database),
     mailer,
     now: () => new Date(),
     appBaseUrl,

@@ -28,3 +28,15 @@ The code emails carry an "Open Harness" link ([ADR-0031](tech/adr/0031-code-emai
 ### Device check pending
 
 Once either platform is set up, check on a device: a link that launches the closed app, and a link of another flow while a code screen is shown (AC12 of the work item, decisions D30 and D31 in ADR-0031).
+
+## No push notifications on iOS
+
+Notifications ([ADR-0032](tech/adr/0032-notifications-types-channels-and-settings.md)) reach iOS in the app and by email only. iOS push needs the Push Notifications capability, which the free Personal Team does not offer, so the push switches on iOS apply to the User's Android Devices. Revisit when the project moves to a paid Apple Developer account, the same trigger as Associated Domains above.
+
+## Android push waits for Firebase
+
+The Android push code ships but sends nothing until the owner creates the Firebase project and provides `google-services.json` and the server service account in the GitHub `staging` environment. Everything else works without it.
+
+## Notification emails wait for Mailjet template ids
+
+The two notification email templates are pushed by the mail-templates workflow on `main` ([ADR-0034](tech/adr/0034-notifications-backend-context-data-api-and-fcm-delivery.md)). Until a follow-up change puts the real ids in `mailjet-template-ids.ts`, notification emails fail in Mailjet mode, are logged, and never fail the action. In-app notifications and push are unaffected.

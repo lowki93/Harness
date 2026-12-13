@@ -9,6 +9,8 @@ import type { StoredEmailChange } from "../../../src/identity/domain/account"
 import { isUsable, MAX_CODE_ATTEMPTS, type StoredVerification } from "../../../src/identity/domain/verification"
 import type { UserRepository } from "../../../src/identity/repositories/user-repository"
 import type { UserWithPasswordHash } from "../../../src/identity/domain/user"
+import type { NotificationRepository } from "../../../src/notifications/repositories/notification-repository"
+import { createInMemoryNotificationRepository } from "../../notifications/fakes/in-memory-notification-repositories"
 
 interface ProfileRecord {
   username: string | null
@@ -31,6 +33,7 @@ export interface InMemoryRepositories {
   readonly emailVerificationRepository: EmailVerificationRepository
   readonly emailChangeRepository: EmailChangeRepository
   readonly passwordResetRepository: PasswordResetRepository
+  readonly notificationRepository: NotificationRepository
 }
 
 // The two repositories share one state, like tables of one database: a session lookup joins its user.
@@ -42,6 +45,12 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
   const verifications = new Map<string, StoredVerification>()
   const emailChanges = new Map<string, StoredEmailChange>()
   const passwordResets = new Map<string, StoredPasswordReset>()
+  // Other contexts' tables that reference users: they drop a user's rows when it goes, like ON DELETE CASCADE.
+  const userRemovedListeners: ((userId: string) => void)[] = []
+  const cascadeUserRemoved = (userId: string) => {
+    for (const listener of userRemovedListeners) listener(userId)
+  }
+  const notificationRepository = createInMemoryNotificationRepository((listener) => userRemovedListeners.push(listener))
 
   const userRepository: UserRepository = {
     create: async ({ email, passwordHash }) => {
@@ -80,6 +89,7 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       emailChanges.delete(holder.id)
       passwordResets.delete(holder.id)
       for (const [sessionId, session] of sessions) if (session.userId === holder.id) sessions.delete(sessionId)
+      cascadeUserRemoved(holder.id)
     },
     findProfile: async (id) => {
       const user = users.get(id)
@@ -107,22 +117,23 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       emailChanges.delete(id)
       passwordResets.delete(id)
       for (const [sessionId, session] of sessions) if (session.userId === id) sessions.delete(sessionId)
+      cascadeUserRemoved(id)
       return true
     },
   }
 
   const sessionRepository: SessionRepository = {
     create: async ({ userId, tokenHash, now, expectedPasswordHash, deviceLabel }) => {
-      if (users.get(userId)?.passwordHash !== expectedPasswordHash) return false
+      if (users.get(userId)?.passwordHash !== expectedPasswordHash) return undefined
       const id = randomUUID()
       sessions.set(id, { id, userId, tokenHash, deviceLabel, createdAt: now, lastUsedAt: now })
-      return true
+      return id
     },
     findByTokenHash: async (tokenHash) => {
       const session = [...sessions.values()].find((candidate) => candidate.tokenHash === tokenHash)
       const user = session === undefined ? undefined : users.get(session.userId)
       if (session === undefined || user === undefined) return undefined
-      return { sessionId: session.id, userId: user.id, email: user.email, lastUsedAt: session.lastUsedAt }
+      return { sessionId: session.id, userId: user.id, email: user.email, deviceLabel: session.deviceLabel, lastUsedAt: session.lastUsedAt }
     },
     listActive: async (userId, since) =>
       [...sessions.values()]
@@ -141,19 +152,20 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       sessions.delete(sessionId)
     },
     deleteForUser: async (userId, sessionId) => {
-      if (sessions.get(sessionId)?.userId !== userId) return 0
+      const session = sessions.get(sessionId)
+      if (session?.userId !== userId) return undefined
       sessions.delete(sessionId)
-      return 1
+      return { sessionId, deviceLabel: session.deviceLabel }
     },
     deleteOthers: async (userId, keepSessionId) => {
-      let count = 0
+      const ended: { sessionId: string; deviceLabel: string | null }[] = []
       for (const [id, session] of sessions) {
         if (session.userId === userId && id !== keepSessionId) {
           sessions.delete(id)
-          count += 1
+          ended.push({ sessionId: id, deviceLabel: session.deviceLabel })
         }
       }
-      return count
+      return ended
     },
   }
 
@@ -263,5 +275,12 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     },
   }
 
-  return { userRepository, sessionRepository, emailVerificationRepository, emailChangeRepository, passwordResetRepository }
+  return {
+    userRepository,
+    sessionRepository,
+    emailVerificationRepository,
+    emailChangeRepository,
+    passwordResetRepository,
+    notificationRepository,
+  }
 }

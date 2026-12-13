@@ -9,6 +9,7 @@ import { createUserController } from "./controllers/user-controller"
 import type { AvatarStorage } from "../shared/avatar-storage"
 import type { ClientAddress } from "../shared/client-address"
 import type { Mailer } from "../shared/mailer"
+import type { Notifier } from "../shared/notifier"
 import type { ProfileEvents } from "../shared/profile-events"
 import type { Background } from "../shared/request-pool"
 import type { EmailChangeRepository } from "./repositories/email-change-repository"
@@ -58,6 +59,7 @@ export interface IdentityDependencies {
   readonly avatarStorage?: AvatarStorage
   readonly background?: Background
   readonly profileEvents: ProfileEvents
+  readonly notifier: Notifier
 }
 
 // Wires repositories -> services -> controllers -> routes for the identity context.
@@ -77,6 +79,7 @@ export const registerIdentity = (
     avatarStorage,
     background,
     profileEvents,
+    notifier,
   }: IdentityDependencies,
 ) => {
   // One send cap per address, shared by sign-up verification and the email change (D23).
@@ -95,6 +98,7 @@ export const registerIdentity = (
     verification,
     now,
     profileEvents,
+    notifier,
   })
   const userService = createUserService({ users: userRepository, verification, now })
   const passwordReset = createPasswordResetService({
@@ -106,6 +110,7 @@ export const registerIdentity = (
     now,
     appBaseUrl,
     profileEvents,
+    notifier,
   })
   const authController = createAuthController({ userService, sessionService, verification, passwordReset, cookieSecure, clientAddress })
   const profileService = createProfileService({
