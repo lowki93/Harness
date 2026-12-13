@@ -26,6 +26,8 @@ export interface WorkerRuntime {
   readonly fetch: (request: Request) => Response | Promise<Response>
   readonly openPool: () => RequestPool
   readonly withPool: <T>(pool: RequestPool, waitUntil: WorkerContext["waitUntil"], run: () => T) => T
+  // Resolves once the request's background tasks and sends finished; they may still query its pool.
+  readonly settled: (pool: RequestPool) => Promise<void>
 }
 
 const PREFIX = "/api"
@@ -72,8 +74,8 @@ export const createWorkerHandler = (build: (env: Env) => WorkerRuntime) => {
       try {
         return await current.withPool(pool, (promise) => ctx.waitUntil(promise), () => current.fetch(rewritten))
       } finally {
-        // Close the request's pool once the response is sent.
-        ctx.waitUntil(pool.end())
+        // Close the request's pool once the response is sent and its background work (dead-token pruning) is done.
+        ctx.waitUntil(current.settled(pool).then(() => pool.end()))
       }
     },
   }
@@ -93,5 +95,6 @@ export default createWorkerHandler((env) => {
     // The pool is created lazily by pg: no socket opens until a query runs.
     openPool: () => createPool(config.databaseUrl),
     withPool: (pool, waitUntil, run) => requestPool.run(pool as ReturnType<typeof createPool>, waitUntil, run),
+    settled: (pool) => requestPool.settled(pool as ReturnType<typeof createPool>),
   }
 })

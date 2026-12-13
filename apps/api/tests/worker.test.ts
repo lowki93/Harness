@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import type { DurableObjectNamespace } from "../src/worker/durable-object-types"
+import { createRequestPool } from "../src/shared/request-pool"
 import { createWorkerHandler, profileEventsFor, stringVars, type Env, type RequestPool, type WorkerContext, type WorkerRuntime } from "../src/worker"
 
 interface FakePool extends RequestPool {
@@ -33,6 +34,7 @@ const setup = () => {
         current = pool as FakePool
         return run()
       },
+      settled: async () => {},
     }
   }
   return { seen, pools, builds, waited, waitUntilSeen, ctx, handler: createWorkerHandler(build) }
@@ -113,6 +115,47 @@ describe("worker fetch", () => {
     expect(pools.map((pool) => pool.closed)).toEqual([true, true])
   })
 
+  test("ends the request's pool only after its background tasks settle, so they can still use it (dead-token pruning)", async () => {
+    const requestPool = createRequestPool()
+    const order: string[] = []
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const ended: boolean[] = []
+    const runtime: WorkerRuntime = {
+      fetch: async () => {
+        // Like pushAll: starts after the handler, queries the pool once the response is out.
+        requestPool.background(
+          gate.then(async () => {
+            const client = await requestPool.pool.connect().catch((error: Error) => error)
+            order.push(client instanceof Error ? `task failed: ${client.message}` : "task connected")
+          }),
+        )
+        return new Response("ok")
+      },
+      openPool: () => ({
+        connect: async () => {
+          if (ended.length > 0) throw new Error("Cannot use a pool after calling end on the pool")
+          return "client"
+        },
+        end: async () => {
+          ended.push(true)
+          order.push("pool ended")
+        },
+      }) as never,
+      withPool: (pool, waitUntil, run) => requestPool.run(pool as never, waitUntil, run),
+      settled: (pool) => requestPool.settled(pool as never),
+    }
+    const waited: Promise<unknown>[] = []
+    const handler = createWorkerHandler(() => runtime)
+
+    await handler.fetch(new Request("https://h.test/api/health"), {}, { waitUntil: (promise) => void waited.push(promise) })
+    expect(order).toEqual([])
+    release()
+    await Promise.all(waited)
+
+    expect(order).toEqual(["task connected", "pool ended"])
+  })
+
   test("registers sends through a waitUntil bound to the context, as the Workers runtime requires", async () => {
     class StrictContext implements WorkerContext {
       readonly registered: Promise<unknown>[] = []
@@ -139,6 +182,7 @@ describe("worker fetch", () => {
       fetch: async () => new Response("ok"),
       openPool: () => ({ end: async () => {} }),
       withPool: (_pool, _waitUntil, run) => run(),
+      settled: async () => {},
     }
     const handler = createWorkerHandler(() => {
       attempts += 1

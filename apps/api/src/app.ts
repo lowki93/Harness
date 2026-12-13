@@ -11,15 +11,18 @@ import type { EmailVerificationRepository } from "./identity/repositories/email-
 import type { PasswordResetRepository } from "./identity/repositories/password-reset-repository"
 import type { SessionRepository } from "./identity/repositories/session-repository"
 import type { UserRepository } from "./identity/repositories/user-repository"
+import { SESSION_LIFETIME_SECONDS } from "./identity/services/session-service"
 import { createNotifications } from "./notifications"
 import type { NotificationRepository } from "./notifications/repositories/notification-repository"
 import type { NotificationSettingsRepository } from "./notifications/repositories/notification-settings-repository"
+import type { PushRegistrationRepository } from "./notifications/repositories/push-registration-repository"
 import type { AvatarStorage } from "./shared/avatar-storage"
 import type { ClientAddress } from "./shared/client-address"
 import { logError } from "./shared/log"
 import { createInProcessProfileEvents } from "./shared/in-process-profile-events"
 import type { Mailer } from "./shared/mailer"
 import type { ProfileEvents } from "./shared/profile-events"
+import { disabledPushSender, type PushSender } from "./shared/push-sender"
 import { openApiTags } from "./shared/openapi-tags"
 import type { Background } from "./shared/request-pool"
 import { registerWellKnown } from "./well-known"
@@ -41,6 +44,7 @@ export interface AppDependencies {
   readonly passwordResetRepository: PasswordResetRepository
   readonly notificationRepository: NotificationRepository
   readonly notificationSettingsRepository: NotificationSettingsRepository
+  readonly pushRegistrationRepository: PushRegistrationRepository
   readonly mailer: Mailer
   readonly now: () => Date
   // Public web origin the code emails link to (D29).
@@ -51,6 +55,8 @@ export interface AppDependencies {
   readonly docsAccess?: DocsAccess
   // Absent means photo storage is unavailable (D30).
   readonly avatarStorage?: AvatarStorage
+  // Absent means push is off: no registration is read and nothing is sent (AC29).
+  readonly pushSender?: PushSender
   // Runs best-effort work after the response; the Worker binds it to waitUntil. Absent runs it unawaited.
   readonly background?: Background
   // Fan-out of live profile events (D16). Absent means one in-process hub, as on Bun.
@@ -72,6 +78,7 @@ export const createApp = ({
   passwordResetRepository,
   notificationRepository,
   notificationSettingsRepository,
+  pushRegistrationRepository,
   mailer,
   now,
   appBaseUrl,
@@ -79,6 +86,7 @@ export const createApp = ({
   clientAddress,
   docsAccess = { mode: "off" },
   avatarStorage,
+  pushSender = disabledPushSender,
   background,
   profileEvents = createInProcessProfileEvents(),
 }: AppDependencies) => {
@@ -116,9 +124,12 @@ export const createApp = ({
   const notifications = createNotifications({
     notificationRepository,
     notificationSettingsRepository,
+    pushRegistrationRepository,
+    pushSender,
     mailer,
     appBaseUrl,
     now,
+    sessionLifetimeMs: SESSION_LIFETIME_SECONDS * 1000,
     ...(background === undefined ? {} : { background }),
   })
 

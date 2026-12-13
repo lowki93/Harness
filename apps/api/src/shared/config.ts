@@ -48,6 +48,17 @@ export interface MailjetConfig {
   readonly templateIds: Readonly<Record<MailTemplate, number>>
 }
 
+// FCM service-account values (D35): secrets, read from env only.
+export interface FcmConfig {
+  readonly projectId: string
+  readonly clientEmail: string
+  readonly privateKey: string
+}
+
+export type PushConfig =
+  | { readonly mode: "disabled"; readonly missing: readonly string[] }
+  | { readonly mode: "fcm"; readonly fcm: FcmConfig }
+
 export type MailerConfig =
   | { readonly mode: "console" }
   | { readonly mode: "mailjet"; readonly mailjet: MailjetConfig }
@@ -153,4 +164,21 @@ export const parseAppBaseUrl = (env: Record<string, string | undefined>): string
   const parsed = PublicBaseUrl.safeParse(value)
   if (!parsed.success) throw invalid("APP_BASE_URL", "an http(s) URL")
   return parsed.data
+}
+
+const FcmVariables = ["FCM_PROJECT_ID", "FCM_CLIENT_EMAIL", "FCM_PRIVATE_KEY"] as const
+
+// Push (D35, AC29): all three secrets select the FCM sender, any missing one disables push in every environment.
+// It is never a startup failure; the result names the missing variables, never a value.
+// A value of spaces only counts as unset; a set value is kept as is (the PEM keeps its line breaks).
+const FcmValue = z.string().refine((value) => value.trim() !== "")
+
+export const parsePushConfig = (env: Record<string, string | undefined>): PushConfig => {
+  const projectId = FcmValue.safeParse(env["FCM_PROJECT_ID"])
+  const clientEmail = FcmValue.safeParse(env["FCM_CLIENT_EMAIL"])
+  const privateKey = FcmValue.safeParse(env["FCM_PRIVATE_KEY"])
+  if (projectId.success && clientEmail.success && privateKey.success) {
+    return { mode: "fcm", fcm: { projectId: projectId.data, clientEmail: clientEmail.data, privateKey: privateKey.data } }
+  }
+  return { mode: "disabled", missing: FcmVariables.filter((name) => !FcmValue.safeParse(env[name]).success) }
 }

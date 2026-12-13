@@ -8,6 +8,7 @@ import {
   parseMailerConfig,
   parseMailjetConfig,
   parseMailjetCredentials,
+  parsePushConfig,
 } from "../../src/shared/config"
 
 describe("parseConfig", () => {
@@ -284,5 +285,42 @@ describe("parseAppBaseUrl", () => {
     expect(parseAppBaseUrl({ NODE_ENV: "development" })).toBe("http://localhost:5173")
     expect(parseAppBaseUrl({ NODE_ENV: "development", APP_BASE_URL: "" })).toBe("http://localhost:5173")
     expect(parseAppBaseUrl({ NODE_ENV: "development", APP_BASE_URL: "http://localhost:3000" })).toBe("http://localhost:3000")
+  })
+})
+
+describe("parsePushConfig", () => {
+  const complete = {
+    FCM_PROJECT_ID: "harness-test",
+    FCM_CLIENT_EMAIL: "sender@harness-test.iam.gserviceaccount.com",
+    FCM_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n",
+  }
+
+  test("all three variables select the FCM sender", () => {
+    expect(parsePushConfig(complete)).toEqual({
+      mode: "fcm",
+      fcm: { projectId: "harness-test", clientEmail: complete.FCM_CLIENT_EMAIL, privateKey: complete.FCM_PRIVATE_KEY },
+    })
+  })
+
+  test("any missing or empty variable disables push in every environment and names what is missing, never a value", () => {
+    for (const environment of [undefined, "development", "staging", "production"]) {
+      for (const name of Object.keys(complete)) {
+        for (const value of [undefined, ""]) {
+          const env = { ...complete, ...(environment === undefined ? {} : { NODE_ENV: environment }), [name]: value }
+
+          expect(parsePushConfig(env)).toEqual({ mode: "disabled", missing: [name] })
+        }
+      }
+    }
+  })
+
+  test("a whitespace-only variable counts as unset", () => {
+    for (const name of Object.keys(complete)) {
+      expect(parsePushConfig({ ...complete, [name]: "  \n\t " })).toEqual({ mode: "disabled", missing: [name] })
+    }
+  })
+
+  test("with nothing set every variable is listed as missing", () => {
+    expect(parsePushConfig({})).toEqual({ mode: "disabled", missing: ["FCM_PROJECT_ID", "FCM_CLIENT_EMAIL", "FCM_PRIVATE_KEY"] })
   })
 })

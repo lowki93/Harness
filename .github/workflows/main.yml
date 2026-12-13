@@ -104,5 +104,22 @@ jobs:
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           AVATAR_PUBLIC_BASE_URL: ${{ secrets.AVATAR_PUBLIC_BASE_URL }}
+      # Missing config means push off, never a failed deploy (D11): wrangler-action throws on an unset secret, so the
+      # FCM ones are uploaded here, and only when all three are set. Unset ones leave the Worker's secrets as they are.
+      - name: Upload FCM secrets
+        working-directory: apps/api
+        run: |
+          if [ -z "$FCM_PROJECT_ID" ] || [ -z "$FCM_CLIENT_EMAIL" ] || [ -z "$FCM_PRIVATE_KEY" ]; then
+            echo "FCM secrets are not all set: push stays off"
+            exit 0
+          fi
+          jq -n --arg a "$FCM_PROJECT_ID" --arg b "$FCM_CLIENT_EMAIL" --arg c "$FCM_PRIVATE_KEY" \
+            '{FCM_PROJECT_ID: $a, FCM_CLIENT_EMAIL: $b, FCM_PRIVATE_KEY: $c}' | bunx wrangler@4.171.0 secret bulk --env staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FCM_PROJECT_ID: ${{ secrets.FCM_PROJECT_ID }}
+          FCM_CLIENT_EMAIL: ${{ secrets.FCM_CLIENT_EMAIL }}
+          FCM_PRIVATE_KEY: ${{ secrets.FCM_PRIVATE_KEY }}
       - name: Smoke test
         run: curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors https://harness-staging.kevinbudain.fr/api/health

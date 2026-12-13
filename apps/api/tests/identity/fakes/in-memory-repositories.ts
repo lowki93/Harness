@@ -11,7 +11,12 @@ import type { UserRepository } from "../../../src/identity/repositories/user-rep
 import type { UserWithPasswordHash } from "../../../src/identity/domain/user"
 import type { NotificationRepository } from "../../../src/notifications/repositories/notification-repository"
 import type { NotificationSettingsRepository } from "../../../src/notifications/repositories/notification-settings-repository"
-import { createInMemoryNotificationRepository, createInMemoryNotificationSettingsRepository } from "../../notifications/fakes/in-memory-notification-repositories"
+import type { PushRegistrationRepository } from "../../../src/notifications/repositories/push-registration-repository"
+import {
+  createInMemoryNotificationRepository,
+  createInMemoryNotificationSettingsRepository,
+  createInMemoryPushRegistrationRepository,
+} from "../../notifications/fakes/in-memory-notification-repositories"
 
 interface ProfileRecord {
   username: string | null
@@ -36,6 +41,7 @@ export interface InMemoryRepositories {
   readonly passwordResetRepository: PasswordResetRepository
   readonly notificationRepository: NotificationRepository
   readonly notificationSettingsRepository: NotificationSettingsRepository
+  readonly pushRegistrationRepository: PushRegistrationRepository
 }
 
 // The two repositories share one state, like tables of one database: a session lookup joins its user.
@@ -52,6 +58,16 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
   const cascadeUserRemoved = (userId: string) => {
     for (const listener of userRemovedListeners) listener(userId)
   }
+  // Every way a session ends goes through `endSession`, so the push registrations follow like ON DELETE CASCADE (AC25).
+  const sessionRemovedListeners: ((sessionId: string) => void)[] = []
+  const endSession = (sessionId: string) => {
+    sessions.delete(sessionId)
+    for (const listener of sessionRemovedListeners) listener(sessionId)
+  }
+  const pushRegistrationRepository = createInMemoryPushRegistrationRepository({
+    sessionOf: (sessionId) => sessions.get(sessionId),
+    onSessionRemoved: (listener) => sessionRemovedListeners.push(listener),
+  })
   const notificationRepository = createInMemoryNotificationRepository((listener) => userRemovedListeners.push(listener))
   const notificationSettingsRepository = createInMemoryNotificationSettingsRepository((listener) =>
     userRemovedListeners.push(listener),
@@ -93,7 +109,7 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       verifications.delete(holder.id)
       emailChanges.delete(holder.id)
       passwordResets.delete(holder.id)
-      for (const [sessionId, session] of sessions) if (session.userId === holder.id) sessions.delete(sessionId)
+      for (const [sessionId, session] of sessions) if (session.userId === holder.id) endSession(sessionId)
       cascadeUserRemoved(holder.id)
     },
     findProfile: async (id) => {
@@ -121,7 +137,7 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       verifications.delete(id)
       emailChanges.delete(id)
       passwordResets.delete(id)
-      for (const [sessionId, session] of sessions) if (session.userId === id) sessions.delete(sessionId)
+      for (const [sessionId, session] of sessions) if (session.userId === id) endSession(sessionId)
       cascadeUserRemoved(id)
       return true
     },
@@ -154,19 +170,19 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       if (session !== undefined) session.lastUsedAt = now
     },
     delete: async (sessionId) => {
-      sessions.delete(sessionId)
+      endSession(sessionId)
     },
     deleteForUser: async (userId, sessionId) => {
       const session = sessions.get(sessionId)
       if (session?.userId !== userId) return undefined
-      sessions.delete(sessionId)
+      endSession(sessionId)
       return { sessionId, deviceLabel: session.deviceLabel }
     },
     deleteOthers: async (userId, keepSessionId) => {
       const ended: { sessionId: string; deviceLabel: string | null }[] = []
       for (const [id, session] of sessions) {
         if (session.userId === userId && id !== keepSessionId) {
-          sessions.delete(id)
+          endSession(id)
           ended.push({ sessionId: id, deviceLabel: session.deviceLabel })
         }
       }
@@ -275,7 +291,7 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
       users.set(user.id, { ...user, passwordHash: newPasswordHash, verified: true })
       verifications.delete(user.id)
       emailChanges.delete(user.id)
-      for (const [id, session] of sessions) if (session.userId === user.id) sessions.delete(id)
+      for (const [id, session] of sessions) if (session.userId === user.id) endSession(id)
       return { userId: user.id, email: user.email }
     },
   }
@@ -288,5 +304,6 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     passwordResetRepository,
     notificationRepository,
     notificationSettingsRepository,
+    pushRegistrationRepository,
   }
 }

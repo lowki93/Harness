@@ -25,6 +25,7 @@ const app = createApp({
   passwordResetRepository: { save: unused, consumeAttempt: unused, consume: unused },
   notificationRepository: { create: unused, listNewest: unused, countUnread: unused, markAllRead: unused },
   notificationSettingsRepository: { listOptOuts: unused, replaceOptOuts: unused },
+  pushRegistrationRepository: { upsert: unused, remove: unused, removeByToken: unused, listOthers: unused },
   mailer: { send: unused },
   now: () => new Date(),
   appBaseUrl: "http://localhost:5173",

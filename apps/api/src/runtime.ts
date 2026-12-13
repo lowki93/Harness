@@ -6,15 +6,18 @@ import { createSessionDatabase } from "./identity/database/session-database"
 import { createUserDatabase } from "./identity/database/user-database"
 import { createNotificationDatabase } from "./notifications/database/notification-database"
 import { createNotificationSettingsDatabase } from "./notifications/database/notification-settings-database"
+import { createPushRegistrationDatabase } from "./notifications/database/push-registration-database"
 import type { ClientAddress } from "./shared/client-address"
-import { parseAppBaseUrl, parseAvatarStorageConfig, parseConfig, parseDocsAccess, parseMailerConfig } from "./shared/config"
+import { parseAppBaseUrl, parseAvatarStorageConfig, parseConfig, parseDocsAccess, parseMailerConfig, parsePushConfig } from "./shared/config"
 import { createConsoleMailer } from "./shared/console-mailer"
 import { createR2AvatarStorage } from "./shared/r2-avatar-storage"
 import { createCheckDatabase, createDatabase, createPool, type DelegatePool } from "./shared/database"
-import { configureLog } from "./shared/log"
+import { createFcmPushSender } from "./shared/fcm-push-sender"
+import { configureLog, logInfo } from "./shared/log"
 import type { Mailer } from "./shared/mailer"
 import { createMailjetMailer } from "./shared/mailjet-mailer"
 import type { ProfileEvents } from "./shared/profile-events"
+import { disabledPushSender } from "./shared/push-sender"
 import type { Background } from "./shared/request-pool"
 
 // Wiring shared by the Bun entry and the Worker (both build it once; the Worker once per isolate): env record -> config, log, pool, app.
@@ -46,6 +49,10 @@ export const createRuntime = (
     mailerConfig.mode === "console" ? createConsoleMailer() : createMailjetMailer(mailerConfig.mailjet),
   )
   configureLog({ serviceRevision: config.serviceRevision, environment: config.environment })
+  // Push (D35, AC29): all three FCM secrets select the FCM sender, any missing one disables push; never a startup failure.
+  const pushConfig = parsePushConfig(env)
+  if (pushConfig.mode === "disabled") logInfo("push_disabled", { missing: pushConfig.missing.join(",") })
+  const pushSender = pushConfig.mode === "fcm" ? createFcmPushSender(pushConfig.fcm) : disabledPushSender
   const pool = poolFor(config.databaseUrl)
   const database = createDatabase(pool)
 
@@ -58,6 +65,8 @@ export const createRuntime = (
     passwordResetRepository: createPasswordResetDatabase(database),
     notificationRepository: createNotificationDatabase(database),
     notificationSettingsRepository: createNotificationSettingsDatabase(database),
+    pushRegistrationRepository: createPushRegistrationDatabase(database),
+    pushSender,
     mailer,
     now: () => new Date(),
     appBaseUrl,
