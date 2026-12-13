@@ -10,8 +10,6 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** Throws [AuthError]; a rejected session is ended here, like in the user repository, so the root swaps to Log in (D59). */
 internal interface NotificationRepository {
@@ -57,8 +55,6 @@ internal class DefaultNotificationRepository(
 
     private val count = MutableStateFlow(0)
 
-    /** Makes the generation check and the count write one step, whatever thread the answer arrives on. */
-    private val publishLock = Mutex()
     override val unreadCount: StateFlow<Int> = count.asStateFlow()
 
     override suspend fun notifications(): NotificationFeed = guarded { generation ->
@@ -96,8 +92,11 @@ internal class DefaultNotificationRepository(
         count.value = 0
     }
 
-    /** Writes the shared count only while [generation] is still the current session, so a late answer never shows on another user's badge. */
-    private suspend fun publish(value: Int, generation: Int) = publishLock.withLock {
+    /**
+     * Writes the shared count only while [generation] is still the current session, so a late answer never shows on another
+     * user's badge. The check and the write are not one atomic step: a clear landing between them is not excluded here.
+     */
+    private suspend fun publish(value: Int, generation: Int) {
         if (storage.generation() == generation) count.value = value
     }
 

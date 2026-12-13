@@ -19,6 +19,7 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -453,6 +454,16 @@ class AuthRepositoryTests {
             DefaultAuthRepository(network, storage, unregisterPush = { throw AuthError.Transport }, deletePushToken = { deletions++ }).logOut()
 
             assertEquals(1, deletions)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenTheTokenDeletionNeverCompletes_whenLoggingOut_thenStillLogsOutAndClears() = runTest {
+            val network = AuthNetworkServiceMock()
+
+            DefaultAuthRepository(network, storage, deletePushToken = { awaitCancellation() }).logOut()
+
+            assertEquals(listOf<Call>(Call.LogOut), network.calls)
             assertNull(storage.session)
         }
 

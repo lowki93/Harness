@@ -21,8 +21,8 @@ import java.time.Instant
 internal class PushNotificationPresenter(
     private val context: Context,
     private val permission: NotificationPermission,
-) {
-    fun show(message: PushMessage) {
+) : PushDisplay {
+    override fun show(message: PushMessage) {
         if (!permission.isGranted()) return
         val item = message.toItem(Instant.now())
         val unknownDevice = context.getString(R.string.devices_unknown)

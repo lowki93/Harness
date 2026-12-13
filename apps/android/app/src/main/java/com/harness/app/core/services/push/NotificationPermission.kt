@@ -5,6 +5,8 @@ import android.content.Context
 import android.os.Build
 import com.harness.app.core.services.storage.KeyValueStore
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
@@ -32,11 +34,14 @@ internal class AndroidNotificationPermission(
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() ?: true
 
-    override suspend fun hasAsked(): Boolean = withContext(dispatcher) { store.string(KEY_ASKED) != null }
+    /** A write finishes before any later read starts, so a refusal is never read back as "not asked" (AC26). */
+    private val order = Mutex()
+
+    override suspend fun hasAsked(): Boolean = order.withLock { withContext(dispatcher) { store.string(KEY_ASKED) != null } }
 
     override suspend fun markAsked() {
         try {
-            withContext(dispatcher) { store.write(mapOf(KEY_ASKED to "true")) }
+            order.withLock { withContext(dispatcher) { store.write(mapOf(KEY_ASKED to "true")) } }
         } catch (error: IOException) {
             // Not remembered: the card shows once more, which is harmless.
         }

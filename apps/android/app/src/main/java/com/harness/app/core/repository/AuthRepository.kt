@@ -15,6 +15,7 @@ import com.harness.app.core.services.storage.SessionStorage
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The auth actions: sign up and log in save the session, or answer that a code is needed first, log out ends it (D57).
@@ -130,7 +131,8 @@ internal class DefaultAuthRepository(
                     // Best effort: ending the session on the server removes the registration anyway.
                 }
                 try {
-                    deletePushToken()
+                    // Offline, Google Play services can take long to answer: the local session must not wait for it.
+                    withTimeoutOrNull(PUSH_CLEANUP_TIMEOUT_MS) { deletePushToken() }
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
@@ -199,3 +201,5 @@ private suspend fun SessionStorage.loadOrNull(): Session? = try {
 } catch (error: Exception) {
     null
 }
+
+private const val PUSH_CLEANUP_TIMEOUT_MS = 5_000L
