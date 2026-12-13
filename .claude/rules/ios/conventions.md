@@ -37,9 +37,9 @@ Swift and SwiftUI coding rules for the iOS app in `apps/ios/` (iOS 18, Swift 6).
 All app navigation uses the SwiftRouting library (https://github.com/lowki93/swift-routing).
 
 - Routes are `Route` enums.
-- Two flows, each with its own `RoutingView` and route enum: `AuthFlow` (`AuthRoute { logIn, signUp, checkEmail }`, `App/Auth/`) and `AppFlow` (`AppRoute { home }`, `App/Main/`). Signed-in and signed-out routes never share an enum (D59).
+- Two flows, each with its own `RoutingView` and route enum: `AuthFlow` (`AuthRoute { logIn, signUp, checkEmail }`, `App/Auth/`) and `AppFlow` (`AppRoute { home, profile, …, notifications, notificationSettings }`, `App/Main/`). Signed-in and signed-out routes never share an enum (D59).
 - `RootScreen` switches between the flows on `RootViewModel.state` (`SessionState`, `nil` until the first value), which follows `UserRepository.sessionStates()`. View models never navigate after log in, sign up or log out: the state change swaps the root.
-- Inside a flow, `RoutingView` sits at the root of its hierarchy.
+- Inside a flow, `RoutingView` sits at the root of its hierarchy. `AppFlow` is the exception: it is a native tab bar (`RoutingTabView` over `AppTab { notifications, settings }`, opening on Settings, D26), one `RoutingView` per tab on the same `AppRoute` (Notifications is rooted at `.notifications`, Settings at `.home`). `AppFlowViewModel` follows the profile store for the Settings tab icon (the profile photo rendered to a `UIImage` by `TabAvatarImage`, D27, D28); the Notifications tab badge reads `NotificationsViewModel`, which `AppFlowScreen` owns and passes down the environment. View models that react to links take the optional `TabRouterModel` to bring their tab forward first.
 - `Router` performs push and present.
 - No raw `NavigationStack` or `NavigationLink(destination:)` for app navigation.
 - The SPM package is a dependency of the app target; routes and destinations live in `App/<Flow>/` (`<Name>Route`, `<Name>Route+Destination`, `<Name>FlowScreen`).

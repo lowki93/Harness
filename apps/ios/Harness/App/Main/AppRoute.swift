@@ -10,6 +10,9 @@ enum AppRoute: Route {
     case deleteUser
     case devices
     case security
+    /// Root of the Notifications tab.
+    case notifications
+    case notificationSettings
 
     var name: String {
         switch self {
@@ -21,6 +24,8 @@ enum AppRoute: Route {
         case .deleteUser: "deleteUser"
         case .devices: "devices"
         case .security: "security"
+        case .notifications: "notifications"
+        case .notificationSettings: "notificationSettings"
         }
     }
 }
