@@ -12,13 +12,15 @@ jobs:
     # Same Xcode as local development (27.2); macos-latest only ships Xcode 26.x.
     runs-on: xcode-27
     timeout-minutes: 30
+    env:
+      XCODE_VERSION: "27.2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Select Xcode 27.2
+      - name: Select Xcode ${{ env.XCODE_VERSION }}
         run: |
-          sudo xcode-select -s /Applications/Xcode_27.2.app
+          sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app"
           xcodebuild -version
       - name: Pick an iPhone simulator
         run: |
@@ -32,7 +34,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/harness-ios-spm
-          key: ios-spm-${{ runner.os }}-xcode-27.2-${{ hashFiles('apps/ios/Harness.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: ios-spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('apps/ios/Harness.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       # -skipMacroValidation: a fresh runner has not trusted the swift-case-paths macro that swift-url-routing pulls in.
       - name: Test
         run: >
@@ -46,3 +48,6 @@ jobs:
           CODE_SIGNING_REQUIRED=NO
           -skipMacroValidation
           test
+      - name: Simulator boot log
+        if: always()
+        run: cat "$RUNNER_TEMP/simulator-boot.log" || true
