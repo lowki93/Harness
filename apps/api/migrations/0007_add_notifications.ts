@@ -28,18 +28,31 @@ export const up = async (database: Kysely<unknown>) => {
     .execute()
 
   // One push token per session: every way a session ends drops its token with it (AC25).
+  // The composite foreign key ties a registration to the User who owns the session, so the two can never disagree.
+  await database.schema
+    .alterTable("user_sessions")
+    .addUniqueConstraint("user_sessions_id_user_id_unique", ["id", "user_id"])
+    .execute()
   await database.schema
     .createTable("push_registrations")
-    .addColumn("session_id", "uuid", (column) => column.primaryKey().references("user_sessions.id").onDelete("cascade"))
-    .addColumn("user_id", "uuid", (column) => column.notNull().references("users.id").onDelete("cascade"))
+    .addColumn("session_id", "uuid", (column) => column.primaryKey())
+    .addColumn("user_id", "uuid", (column) => column.notNull())
     .addColumn("token", "text", (column) => column.notNull().unique())
     .addColumn("created_at", "timestamptz", (column) => column.notNull())
+    .addForeignKeyConstraint(
+      "push_registrations_session_id_user_id_fkey",
+      ["session_id", "user_id"],
+      "user_sessions",
+      ["id", "user_id"],
+      (constraint) => constraint.onDelete("cascade"),
+    )
     .execute()
   await database.schema.createIndex("push_registrations_user_id_index").on("push_registrations").column("user_id").execute()
 }
 
 export const down = async (database: Kysely<unknown>) => {
   await database.schema.dropTable("push_registrations").execute()
+  await database.schema.alterTable("user_sessions").dropConstraint("user_sessions_id_user_id_unique").execute()
   await database.schema.dropTable("notification_opt_outs").execute()
   await database.schema.dropTable("notifications").execute()
 }

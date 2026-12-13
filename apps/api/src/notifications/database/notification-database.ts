@@ -3,20 +3,22 @@ import { randomUUID } from "node:crypto"
 import type { Kysely, Selectable } from "kysely"
 
 import type { Database } from "../../shared/database"
-import type { Notification, NotificationType } from "../domain/notification"
+import { isNotificationType, type Notification } from "../domain/notification"
 import type { NotificationRepository } from "../repositories/notification-repository"
 
 type Row = Selectable<Database["notifications"]>
 
-const toNotification = (row: Row): Notification => ({
-  id: row.id,
-  // The type column only ever receives NotificationType values from this adapter.
-  type: row.type as NotificationType,
-  deviceLabel: row.device_label,
-  actorDeviceLabel: row.actor_device_label,
-  createdAt: row.created_at,
-  read: row.read_at !== null,
-})
+const toNotification = (row: Row): Notification => {
+  if (!isNotificationType(row.type)) throw new Error(`Unknown notification type stored: ${row.type}`)
+  return {
+    id: row.id,
+    type: row.type,
+    deviceLabel: row.device_label,
+    actorDeviceLabel: row.actor_device_label,
+    createdAt: row.created_at,
+    read: row.read_at !== null,
+  }
+}
 
 export const createNotificationDatabase = (database: Kysely<Database>): NotificationRepository => ({
   create: async ({ userId, type, deviceLabel, actorDeviceLabel, createdAt }) => {

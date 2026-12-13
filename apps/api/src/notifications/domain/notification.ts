@@ -2,6 +2,9 @@ export const NotificationTypes = ["new_sign_in", "device_logged_out"] as const
 
 export type NotificationType = (typeof NotificationTypes)[number]
 
+export const isNotificationType = (value: string): value is NotificationType =>
+  (NotificationTypes as readonly string[]).includes(value)
+
 // What the list shows: the list is capped (D14), the unread count is not.
 export const LIST_LIMIT = 50
 
