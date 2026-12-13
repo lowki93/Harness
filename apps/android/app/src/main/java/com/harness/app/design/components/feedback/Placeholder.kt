@@ -11,14 +11,18 @@ import androidx.compose.ui.draw.clip
 import com.harness.app.design.tokens.Radius
 
 /** The shape a [Placeholder] stands in for. */
-internal enum class PlaceholderShape { Bar, Circle, Tile }
+internal enum class PlaceholderShape { Bar, Circle, Pill, Tile }
 
 /**
- * A static, `surfaceVariant` block standing in for content that is still loading (a bar for text, a circle for an avatar, a
+ * A static, `surfaceVariant` block standing in for content that is still loading (a bar for text, a circle for an avatar, a pill for a switch, a
  * tile for an icon). It never sizes itself: the caller passes the size through [modifier] and owns the loading semantics.
  */
 @Composable
 internal fun Placeholder(modifier: Modifier = Modifier, shape: PlaceholderShape = PlaceholderShape.Bar) {
-    val clipShape = if (shape == PlaceholderShape.Circle) CircleShape else RoundedCornerShape(Radius.Sm)
+    val clipShape = when (shape) {
+        PlaceholderShape.Circle, PlaceholderShape.Pill -> CircleShape
+        PlaceholderShape.Tile -> RoundedCornerShape(Radius.Md)
+        PlaceholderShape.Bar -> RoundedCornerShape(Radius.Sm)
+    }
     Box(modifier.clip(clipShape).background(MaterialTheme.colorScheme.surfaceVariant))
 }
