@@ -24,6 +24,15 @@ jobs:
         run: |
           udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')))")
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+      # A fresh simulator takes minutes to boot. Boot it now, in the background, so it boots while
+      # the packages resolve and the app compiles, instead of after the build.
+      - name: Boot the simulator
+        run: nohup xcrun simctl boot "$SIMULATOR_UDID" > "$RUNNER_TEMP/simulator-boot.log" 2>&1 &
+      # The resolved Swift packages, reused while Package.resolved and Xcode stay the same.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/harness-ios-spm
+          key: ios-spm-${{ runner.os }}-xcode-27.2-${{ hashFiles('apps/ios/Harness.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       # -skipMacroValidation: a fresh runner has not trusted the swift-case-paths macro that swift-url-routing pulls in.
       - name: Test
         run: >
@@ -32,6 +41,7 @@ jobs:
           -scheme Harness
           -destination "platform=iOS Simulator,id=$SIMULATOR_UDID"
           -derivedDataPath "$RUNNER_TEMP/harness-ios-dd"
+          -clonedSourcePackagesDirPath "$RUNNER_TEMP/harness-ios-spm"
           CODE_SIGN_IDENTITY=-
           CODE_SIGNING_REQUIRED=NO
           -skipMacroValidation
