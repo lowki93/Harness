@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Web notification settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; padding: 0 0 24px; display: flex; flex-direction: column; align-items: center; gap: 40px; background: {{t.bg}}; color: {{t.text}}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"><header style="align-self: stretch; height: 64px; box-sizing: border-box; padding: 0 32px; display: flex; align-items: center; gap: 24px; border-bottom: 1px solid {{t.border}}; background: {{t.surface}}"><div style="display: flex; gap: 10px; align-items: center; flex: 1"><div style="width: 32px; height: 32px; box-sizing: border-box; border-radius: 8px; border: 1.5px solid {{t.accent}}; display: flex; align-items: center; justify-content: center"><span style="font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace; font-size: 14px; font-weight: 600; color: {{t.accent}}">H_</span></div><span style="font-size: 17px; font-weight: 600">Harness</span></div><nav aria-label="Main" style="display: flex; gap: 8px; align-self: stretch; align-items: flex-end"><a href="WebNotifications.dc.html" aria-label="Notifications, 2 unread" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 2px solid transparent; color: {{t.text2}}; font-size: 15px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>Notifications<span aria-hidden="true" style="min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 6px; border-radius: 10px; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">2</span></a><a href="WebSettings.dc.html" aria-current="page" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 2px solid {{t.accent}}; color: {{t.text}}; font-size: 15px; font-weight: 600; text-decoration: none"><span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid {{t.accent}}; background: linear-gradient(135deg, {{t.accent}} 0%, {{t.surface}} 100%)"></span>Settings</a></nav></header>
+<div style="width: 440px; max-width: 100%; display: flex; flex-direction: column; gap: 16px">
+<div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px"><a href="WebSettings.dc.html" style="justify-self: start; min-height: 44px; display: flex; align-items: center; color: {{t.accent}}; font-size: 16px; text-decoration: none">‹ Back</a><h1 style="grid-column: 2; margin: 0; font-size: 17px; font-weight: 600">Notifications</h1></div>
+<p style="margin: -4px 0 8px; font-size: 13px; line-height: 1.4; color: {{t.text2}}">Choose how you hear about activity on your account. Every notification always shows on your Notifications page.</p>
+<table style="width: 100%; border-collapse: separate; border-spacing: 0; border-radius: 12px; background: {{t.surface}}; border: 1px solid {{t.border}}; overflow: hidden">
+<thead>
+<tr>
+<th scope="col" style="padding: 12px 16px; text-align: left; font-size: 13px; font-weight: 400; color: {{t.text2}}">Notification</th>
+<th scope="col" style="width: 72px; padding: 12px 8px; font-size: 13px; font-weight: 400; color: {{t.text2}}">Email</th>
+<th scope="col" style="width: 72px; padding: 12px 16px 12px 8px; font-size: 13px; font-weight: 400; color: {{t.text2}}">Push</th>
+</tr>
+</thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="2">
+<tr>
+<th scope="row" style="padding: 14px 16px; border-top: 1px solid {{t.border}}; text-align: left; font-weight: 400">
+<span style="display: block; font-size: 16px; font-weight: 600">{{r.title}}</span>
+<span style="display: block; margin-top: 4px; font-size: 13px; line-height: 1.4; color: {{t.text2}}">{{r.hint}}</span>
+</th>
+<sc-for list="{{r.cells}}" as="c" hint-placeholder-count="2">
+<td style="padding: 0 8px; border-top: 1px solid {{t.border}}; text-align: center">
+<button type="button" role="switch" aria-checked="{{c.on}}" aria-label="{{c.label}}" onClick="{{c.toggle}}" style="width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 20px; box-sizing: border-box; padding: 2px; border-radius: 10px; background: {{c.track}}; display: flex; justify-content: {{c.align}}"><span style="width: 16px; height: 16px; border-radius: 50%; background: {{c.thumb}}"></span></span></button>
+</td>
+</sc-for>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 0 4px; font-size: 13px; line-height: 1.4; color: {{t.text2}}">
+<span>Push notifications are sent to the Harness app on your Android devices.</span>
+<span>Security emails (password changed, email changed, account deleted) are always sent.</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const T = {
+dark: { bg: '#0E1211', surface: '#161C1A', border: '#26302D', text: '#E6F2EE', text2: '#9DB3AC', accent: '#5DCAA5', onAccent: '#04342C', off: '#5E716B', offThumb: '#FFFFFF' },
+light: { bg: '#F5F8F7', surface: '#FFFFFF', border: '#D5DEDB', text: '#0F1A17', text2: '#4A5E58', accent: '#0F6E56', onAccent: '#FFFFFF', off: '#7A8C87', offThumb: '#FFFFFF' }
+};
+const t = T[this.props.mode ?? 'dark'] ?? T.dark;
+const s = this.state ?? {};
+const def = [
+{ key: 'signIn', title: 'New sign-in', hint: 'When someone signs in to your account.' },
+{ key: 'loggedOut', title: 'Device logged out', hint: 'When a device is logged out from another one.' }
+];
+const rows = def.map((d) => ({ title: d.title, hint: d.hint, cells: ['Email', 'Push'].map((ch) => {
+const k = d.key + ch;
+const on = s[k] ?? true;
+return { label: d.title + ' by ' + ch.toLowerCase(), on: on ? 'true' : 'false', track: on ? t.accent : t.off, thumb: on ? t.onAccent : t.offThumb, align: on ? 'flex-end' : 'flex-start', toggle: () => this.setState({ [k]: !on }) };
+}) }));
+return { t, rows };
+}
+}
+</script>
+</body>
+</html>
