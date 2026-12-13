@@ -1,31 +1,27 @@
 package com.harness.app.design.components.content
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.harness.app.R
 import com.harness.app.core.model.Profile
+import com.harness.app.design.components.feedback.Placeholder
+import com.harness.app.design.components.feedback.PlaceholderShape
 import com.harness.app.design.style.card.cardBackground
 import com.harness.app.design.tokens.MonoTextStyle
-import com.harness.app.design.tokens.Radius
 import com.harness.app.design.tokens.Size
 import com.harness.app.design.tokens.Spacing
 
@@ -68,16 +64,15 @@ internal fun ProfileCard(email: String, profile: Profile?, isLoading: Boolean, m
 @Composable
 private fun LoadingProfileCard(email: String, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.profile_loading)
-    val placeholder = MaterialTheme.colorScheme.surfaceVariant
     Row(
         horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.cardBackground().padding(Spacing.Md).clearAndSetSemantics { contentDescription = label },
     ) {
-        Box(Modifier.size(AvatarSize.Card).clip(CircleShape).background(placeholder))
+        Placeholder(Modifier.size(AvatarSize.Card), PlaceholderShape.Circle)
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xxs)) {
-            Box(Modifier.width(Size.Xxxxl).height(Size.Xxs).clip(RoundedCornerShape(Radius.Sm)).background(placeholder))
-            Box(Modifier.width(Size.Xxxl).height(Size.Xxxs).clip(RoundedCornerShape(Radius.Sm)).background(placeholder))
+            Placeholder(Modifier.width(Size.Xxxxl).height(Size.Xxs))
+            Placeholder(Modifier.width(Size.Xxxl).height(Size.Xxxs))
             Text(text = email, style = MonoTextStyle, color = MaterialTheme.colorScheme.onSurface)
         }
     }

@@ -4,16 +4,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.harness.app.R
@@ -24,10 +29,13 @@ import com.harness.app.design.components.content.BackBar
 import com.harness.app.design.components.content.FormColumn
 import com.harness.app.design.components.control.SwitchRow
 import com.harness.app.design.components.feedback.ErrorBanner
+import com.harness.app.design.components.feedback.Placeholder
+import com.harness.app.design.components.feedback.PlaceholderShape
 import com.harness.app.design.formatter.NotificationFormatter
 import com.harness.app.design.formatter.stringResource
 import com.harness.app.design.style.card.cardBackground
 import com.harness.app.design.theme.HarnessTheme
+import com.harness.app.design.tokens.Size
 import com.harness.app.design.tokens.Spacing
 
 /** Notification settings: one card per notification type with an Email and a Push switch, each saved as soon as it is flipped (D16, D18). */
@@ -38,7 +46,7 @@ internal fun NotificationSettingsScreen(viewModel: NotificationSettingsViewModel
         BackBar(stringResource(R.string.notification_settings_title), onBack = viewModel::back, modifier = Modifier.fillMaxWidth())
         state.error?.let { ErrorBanner(stringResource(NotificationFormatter.error(it)), Modifier.fillMaxWidth()) }
         if (state.isLoading) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            LoadingState()
         }
         state.settings?.let { settings ->
             SettingsGroup(
@@ -63,6 +71,39 @@ internal fun NotificationSettingsScreen(viewModel: NotificationSettingsViewModel
                 color = HarnessTheme.palette.textMuted,
             )
         }
+    }
+}
+
+/** Two static placeholder groups, one per notification type (a title bar over a card of two label-and-switch rows), announced once as "Loading settings". */
+@Composable
+private fun LoadingState() {
+    val label = stringResource(R.string.notification_settings_loading)
+    Column(
+        verticalArrangement = Arrangement.spacedBy(Spacing.Md),
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = label },
+    ) {
+        repeat(2) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.Xs)) {
+                Placeholder(Modifier.width(Size.Xxxxl).height(Size.Xxs))
+                Column(modifier = Modifier.fillMaxWidth().cardBackground()) {
+                    LoadingRow()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    LoadingRow()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingRow() {
+    Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().height(Size.Xxxl).padding(horizontal = Spacing.Md),
+    ) {
+        Placeholder(Modifier.width(Size.Xxxxl).height(Size.Xxs))
+        Placeholder(Modifier.width(Size.Xxl).height(Size.Sm), PlaceholderShape.Circle)
     }
 }
 
