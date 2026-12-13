@@ -37,10 +37,11 @@ internal class NotificationSettingsViewModel(
     private val permission: NotificationPermission,
 ) : ViewModel() {
 
-    private val mutableState = MutableStateFlow(NotificationSettingsUiState(isPushBlocked = isPushBlocked()))
+    private val mutableState = MutableStateFlow(NotificationSettingsUiState())
     val state: StateFlow<NotificationSettingsUiState> = mutableState.asStateFlow()
 
     init {
+        refreshBanner()
         viewModelScope.launch {
             try {
                 val settings = repository.settings()
@@ -54,9 +55,13 @@ internal class NotificationSettingsViewModel(
     fun back() = navigator.pop()
 
     /** Called each time the screen shows, so the banner follows a change made in system settings. */
-    fun onShown() = mutableState.update { it.copy(isPushBlocked = isPushBlocked()) }
+    fun onShown() = refreshBanner()
 
-    private fun isPushBlocked(): Boolean = push.isAvailable && permission.hasAsked && !permission.isGranted()
+    private fun refreshBanner() {
+        viewModelScope.launch { mutableState.update { it.copy(isPushBlocked = isPushBlocked()) } }
+    }
+
+    private suspend fun isPushBlocked(): Boolean = push.isAvailable && permission.hasAsked() && !permission.isGranted()
 
     /** Saves at once: the new value shows immediately, and goes back with an error if the save fails (D18, AC15, AC17). */
     fun set(type: NotificationType, channel: NotificationChannel, enabled: Boolean) {

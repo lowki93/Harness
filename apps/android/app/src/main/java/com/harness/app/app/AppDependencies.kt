@@ -187,6 +187,7 @@ internal class AppDependencies(context: Context) {
         AndroidNotificationPermission(
             context = applicationContext,
             store = SharedPreferencesKeyValueStore(applicationContext.getSharedPreferences(PUSH_PREFERENCES, Context.MODE_PRIVATE)),
+            dispatcher = ioDispatcher,
         )
     }
 

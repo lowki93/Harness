@@ -43,7 +43,7 @@ internal class NotificationsViewModel(
      * then marks everything read when something was unread (D17). A failed mark is silent: the next visit marks again.
      */
     fun onShown() {
-        mutableState.update { it.copy(showsPermissionCard = shouldAsk()) }
+        viewModelScope.launch { mutableState.update { it.copy(showsPermissionCard = shouldAsk()) } }
         if (isReading) return
         isReading = true
         viewModelScope.launch {
@@ -66,11 +66,11 @@ internal class NotificationsViewModel(
      * and a refusal is what the blocked banner in notification settings reports (D21, AC26, AC27).
      */
     fun onPermissionCardAnswered() {
-        permission.markAsked()
         mutableState.update { it.copy(showsPermissionCard = false) }
+        viewModelScope.launch { permission.markAsked() }
     }
 
-    private fun shouldAsk(): Boolean = push.isAvailable && !permission.isGranted() && !permission.hasAsked
+    private suspend fun shouldAsk(): Boolean = push.isAvailable && !permission.isGranted() && !permission.hasAsked()
 
     private suspend fun markAllRead() {
         try {

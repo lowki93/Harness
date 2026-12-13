@@ -4,6 +4,8 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.Build
 import com.harness.app.core.services.storage.KeyValueStore
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import java.io.IOException
 
 /**
@@ -15,25 +17,26 @@ internal interface NotificationPermission {
     fun isGranted(): Boolean
 
     /** The card was answered ("Allow", "Not now" or the system dialog): it never shows again, and a refusal shows the blocked banner. */
-    val hasAsked: Boolean
+    suspend fun hasAsked(): Boolean
 
-    fun markAsked()
+    suspend fun markAsked()
 }
 
 internal class AndroidNotificationPermission(
     private val context: Context,
     private val store: KeyValueStore,
+    private val dispatcher: CoroutineDispatcher,
 ) : NotificationPermission {
 
     override fun isGranted(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() ?: true
 
-    override val hasAsked: Boolean get() = store.string(KEY_ASKED) != null
+    override suspend fun hasAsked(): Boolean = withContext(dispatcher) { store.string(KEY_ASKED) != null }
 
-    override fun markAsked() {
+    override suspend fun markAsked() {
         try {
-            store.write(mapOf(KEY_ASKED to "true"))
+            withContext(dispatcher) { store.write(mapOf(KEY_ASKED to "true")) }
         } catch (error: IOException) {
             // Not remembered: the card shows once more, which is harmless.
         }
