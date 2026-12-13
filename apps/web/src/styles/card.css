@@ -161,21 +161,21 @@
 }
 
 .profile-card-placeholder {
-  border-color: var(--color-border);
+  flex: none;
+  width: var(--size-xxxl);
+  height: var(--size-xxxl);
+  border: var(--stroke-md) solid var(--color-border);
 }
 
 .profile-card-bar {
-  display: block;
   height: var(--space-sm);
-  border-radius: var(--radius-sm);
-  background: var(--color-field);
 }
 
-.profile-card-bar[data-width="name"] {
+.profile-card-bar-name {
   width: var(--size-xxxxl);
 }
 
-.profile-card-bar[data-width="username"] {
+.profile-card-bar-username {
   width: var(--size-xxxl);
 }
 
@@ -313,6 +313,28 @@
 .notification-icon svg {
   width: var(--size-xs);
   height: var(--size-xs);
+}
+
+.notification-placeholder-icon {
+  flex: none;
+  width: var(--size-md);
+  height: var(--size-md);
+}
+
+.notification-placeholder-bar {
+  height: var(--space-sm);
+}
+
+.notification-placeholder-title {
+  width: var(--size-xxxxl);
+}
+
+.notification-placeholder-body {
+  width: 100%;
+}
+
+.notification-placeholder-time {
+  width: var(--size-xxxl);
 }
 
 .notification-info {

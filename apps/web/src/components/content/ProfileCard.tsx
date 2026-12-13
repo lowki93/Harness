@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { initials } from "../../services/profile-input"
+import { Placeholder } from "../feedback/Placeholder"
 import { Avatar } from "./Avatar"
 
 interface ProfileCardProps {
@@ -16,11 +17,11 @@ interface ProfileCardProps {
 export const ProfileCard = ({ email, username, fullName, avatarUrl, loading = false, children }: ProfileCardProps) =>
   loading ? (
     <div className="profile-card" role="group" aria-label="Loading profile">
-      <span className="avatar profile-card-placeholder" data-size="card" aria-hidden="true" />
+      <Placeholder shape="circle" className="profile-card-placeholder" />
       <div className="profile-card-info">
         <p className="sr-only">Signed in as</p>
-        <span className="profile-card-bar" data-width="name" aria-hidden="true" />
-        <span className="profile-card-bar" data-width="username" aria-hidden="true" />
+        <Placeholder shape="bar" className="profile-card-bar profile-card-bar-name" />
+        <Placeholder shape="bar" className="profile-card-bar profile-card-bar-username" />
         <p className="mono">{email}</p>
         {children}
       </div>

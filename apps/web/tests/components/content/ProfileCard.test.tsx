@@ -15,7 +15,8 @@ describe("ProfileCard", () => {
     const { container } = render(<ProfileCard {...props} loading />)
 
     expect(container.querySelector(".profile-card-placeholder")).toHaveAttribute("aria-hidden", "true")
-    expect(container.querySelectorAll(".profile-card-bar")).toHaveLength(2)
+    expect(container.querySelector("[data-shape='circle']")).toHaveClass("profile-card-placeholder")
+    expect(container.querySelectorAll(".profile-card-bar[data-shape='bar'][aria-hidden='true']")).toHaveLength(2)
     expect(screen.queryByRole("img", { name: "Profile photo" })).not.toBeInTheDocument()
     expect(container.querySelector("[aria-live], [role=status], [role=alert]")).toBeNull()
   })

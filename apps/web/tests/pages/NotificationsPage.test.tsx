@@ -73,6 +73,21 @@ describe("NotificationsPage", () => {
     vi.restoreAllMocks()
   })
 
+  test("shows a labelled busy region of three hidden placeholder rows while loading, with no visible hint", async () => {
+    stubApi({ [listPath]: () => new Promise<Response>(() => {}) })
+
+    renderAt("/")
+
+    const region = await screen.findByRole("region", { name: "Loading notifications" })
+    expect(region).toHaveAttribute("aria-busy", "true")
+    expect(region.querySelectorAll("[data-shape][aria-hidden='true']").length).toBeGreaterThan(0)
+    expect(region.querySelectorAll(".notification-placeholder")).toHaveLength(3)
+    expect(within(region).getByRole("status")).toHaveClass("sr-only")
+    expect(within(region).getByRole("status")).toHaveTextContent("Loading notifications")
+    expect(screen.queryByText("No notifications yet")).not.toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
   test("is where a signed-in user lands from the old home path", async () => {
     stubApi({ [listPath]: listOf([], 0) })
 

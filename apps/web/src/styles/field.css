@@ -205,6 +205,25 @@
   line-height: 1.4;
 }
 
+.switch-matrix-placeholder-title {
+  width: var(--size-xxxxl);
+  height: var(--space-sm);
+}
+
+.switch-matrix-placeholder-hint {
+  width: var(--size-xxxxxl);
+  max-width: 100%;
+  height: var(--space-sm);
+  margin-top: var(--space-xxs);
+}
+
+.switch-matrix-placeholder-switch {
+  width: var(--size-lg);
+  height: var(--size-sm);
+  margin: 0 auto;
+  border-radius: var(--radius-lg);
+}
+
 .switch {
   display: inline-flex;
   align-items: center;
