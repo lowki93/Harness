@@ -78,7 +78,7 @@ final class AppDependencies {
     }
 
     func makeAppFlowViewModel(user: User) -> AppFlowViewModel {
-        AppFlowViewModel(user: user, userRepository: makeUserRepository())
+        AppFlowViewModel(user: user, userRepository: makeUserRepository(), imageLoader: URLSessionAvatarImageLoader())
     }
 
     func makeNotificationsViewModel() -> NotificationsViewModel {
@@ -241,11 +241,12 @@ private extension AppDependencies {
 
     var currentRepositories: Repositories {
         if let repositories, repositories.environment == activeEnvironment.current { return repositories }
+        let user = DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage, uploadService: makeAvatarUploadService())
         let built = Repositories(
             environment: activeEnvironment.current,
             auth: DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage),
-            user: DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage, uploadService: makeAvatarUploadService()),
-            notification: DefaultNotificationRepository(networkService: makeNotificationNetworkService(), storage: sessionStorage)
+            user: user,
+            notification: DefaultNotificationRepository(networkService: makeNotificationNetworkService(), storage: sessionStorage, userRepository: user)
         )
         repositories = built
         return built

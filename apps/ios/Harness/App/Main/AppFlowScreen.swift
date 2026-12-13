@@ -34,7 +34,7 @@ struct AppFlowScreen: View {
                     } icon: {
                         TabAvatarImage(
                             initials: viewModel.profile.initials,
-                            url: viewModel.profile.avatarURL,
+                            photo: viewModel.tabPhoto,
                             isSelected: selectedTab == .settings
                         )
                     }
@@ -44,17 +44,21 @@ struct AppFlowScreen: View {
         .environment(\.signedInUser, user)
         .environment(\.notificationsViewModel, notifications)
         .task { await viewModel.observeProfile() }
+        // The tab item is only read to build the bar, so the photo is loaded here and follows the URL (AC13).
+        .task(id: viewModel.profile.avatarURL) { await viewModel.loadPhoto() }
         // The badge is read on open, though the app opens on Settings, and again each time the app comes back (D36).
         .task { await notifications.refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await notifications.foregrounded() } }
         }
-        .onAppear(perform: Self.styleBadge)
+        // The flow is gone (signed out): what a notification read still has in flight must not reach the next session.
+        .onDisappear(perform: notifications.end)
     }
 }
 
-private extension AppFlowScreen {
+extension AppFlowScreen {
     /// The unread badge uses the `badge` tokens: white on the system red is only 3.4:1, below AA.
+    /// Set once at launch, before any tab bar exists, since UIKit applies appearance values as a view enters a window.
     static func styleBadge() {
         let appearance = UITabBarAppearance()
         appearance.configureWithDefaultBackground()
@@ -67,7 +71,6 @@ private extension AppFlowScreen {
         appearance.inlineLayoutAppearance = item
         appearance.compactInlineLayoutAppearance = item
         UITabBar.appearance().standardAppearance = appearance
-        UITabBar.appearance().scrollEdgeAppearance = appearance
     }
 }
 

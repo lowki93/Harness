@@ -30,6 +30,7 @@ actor UserRepositoryMock: UserRepository {
         case incomingLinks
         case discardLink
         case reportUnusedLink
+        case endRejectedSession(startedAt: Int, error: AuthError)
     }
 
     private(set) var calls: [Call] = []
@@ -257,6 +258,10 @@ extension UserRepositoryMock {
 
     func discardLink() async {
         calls.append(.discardLink)
+    }
+
+    func endRejectedSession(startedAt: Int, error: AuthError) async {
+        calls.append(.endRejectedSession(startedAt: startedAt, error: error))
     }
 
     func reportUnusedLink() async {

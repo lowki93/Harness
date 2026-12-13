@@ -14,10 +14,13 @@ protocol NotificationRepository: Sendable {
 struct DefaultNotificationRepository: NotificationRepository {
     private let networkService: any NotificationNetworkService
     private let storage: any SessionStorage
+    /// The single owner of ending a rejected session and of its sign-out reason.
+    private let userRepository: any UserRepository
 
-    init(networkService: any NotificationNetworkService, storage: any SessionStorage) {
+    init(networkService: any NotificationNetworkService, storage: any SessionStorage, userRepository: any UserRepository) {
         self.networkService = networkService
         self.storage = storage
+        self.userRepository = userRepository
     }
 
     func notifications() async throws(AuthError) -> NotificationList {
@@ -38,8 +41,7 @@ struct DefaultNotificationRepository: NotificationRepository {
 }
 
 private extension DefaultNotificationRepository {
-    /// A rejected session is ended, as on refresh, unless it changed since the call started; any other failure keeps it.
-    /// No sign-out reason is recorded: the user repository owns it, and the next call that reaches it explains the end.
+    /// A rejected session is ended by the user repository, as on any other call, unless it changed since the call started.
     func endingSessionOnRejection<Result>(
         _ operation: () async throws(AuthError) -> Result
     ) async throws(AuthError) -> Result {
@@ -47,10 +49,7 @@ private extension DefaultNotificationRepository {
         do {
             return try await operation()
         } catch {
-            switch error {
-            case .sessionExpired, .signedOut: _ = await storage.clear(ifGenerationIs: startedAt)
-            default: break
-            }
+            await userRepository.endRejectedSession(startedAt: startedAt, error: error)
             throw error
         }
     }

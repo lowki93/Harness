@@ -104,6 +104,76 @@ struct NotificationsViewModelTests {
             #expect(sut.unreadCount == 2)
         }
 
+        /// AC8: a read that failed shows nothing new, so nothing is marked read behind the user's back.
+        @MainActor @Test static func givenReadFails_whenShow_thenDoesNotMarkRead() async {
+            let repository = NotificationRepositoryMock(listResults: [.success(NotificationsViewModelTests.list(unread: 2)), .failure(.transport)])
+            let sut = NotificationsViewModel(repository: repository)
+            await sut.refresh()
+
+            await sut.show()
+
+            #expect(await repository.calls == [.notifications, .notifications])
+            #expect(sut.unreadCount == 2)
+        }
+
+        /// The flow ended (sign out) while the read was in flight: the next account is never marked read for this one.
+        @MainActor @Test static func givenFlowEndsDuringRead_whenReadAnswers_thenDoesNotMarkRead() async {
+            let repository = NotificationRepositoryMock(listResults: [.success(NotificationsViewModelTests.list(unread: 2))], holdingRead: 1)
+            let sut = NotificationsViewModel(repository: repository)
+            let show = Task { await sut.show() }
+            var started = repository.heldCallStarted.makeAsyncIterator()
+            await started.next()
+
+            sut.end()
+            await repository.release()
+            await show.value
+
+            #expect(await repository.calls == [.notifications])
+            #expect(sut.unreadCount == 0)
+        }
+
+        /// A refresh that started before the mark and answers after it must not bring the old count back.
+        @MainActor @Test static func givenSlowRefreshStartedBeforeShow_whenItAnswersAfterMarkRead_thenCountStaysZero() async {
+            let repository = NotificationRepositoryMock(
+                listResults: [.success(NotificationsViewModelTests.list(unread: 5)), .success(NotificationsViewModelTests.list(unread: 2))],
+                holdingRead: 1
+            )
+            let sut = NotificationsViewModel(repository: repository)
+            let slow = Task { await sut.refresh() }
+            var started = repository.heldCallStarted.makeAsyncIterator()
+            await started.next()
+            await sut.show()
+
+            await repository.release()
+            await slow.value
+
+            #expect(sut.unreadCount == 0)
+            #expect(sut.items.count == 2)
+        }
+
+        /// A foreground refresh that started while the mark was in flight sees the old count: it must not undo the mark.
+        @MainActor @Test static func givenRefreshStartedDuringMarkRead_whenItAnswersAfterTheMark_thenCountStaysZero() async {
+            let repository = NotificationRepositoryMock(
+                listResults: [.success(NotificationsViewModelTests.list(unread: 2)), .success(NotificationsViewModelTests.list(unread: 2))],
+                holdingRead: 2,
+                holdsMarkRead: true
+            )
+            let sut = NotificationsViewModel(repository: repository)
+            let show = Task { await sut.show() }
+            var marking = repository.markStarted.makeAsyncIterator()
+            await marking.next()
+            let refresh = Task { await sut.refresh() }
+            var held = repository.heldCallStarted.makeAsyncIterator()
+            await held.next()
+
+            await repository.releaseMarkRead()
+            await show.value
+            await repository.release()
+            await refresh.value
+
+            #expect(sut.unreadCount == 0)
+        }
+
         @MainActor @Test static func givenReadAfterShow_whenRefreshAgain_thenItemsComeBackRead() async {
             let repository = NotificationRepositoryMock(listResults: [
                 .success(NotificationsViewModelTests.list()),

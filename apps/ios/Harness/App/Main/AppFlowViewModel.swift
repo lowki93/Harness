@@ -1,4 +1,5 @@
 import Observation
+import UIKit
 
 @MainActor
 @Observable
@@ -12,11 +13,16 @@ final class AppFlowViewModel {
         storedProfile ?? Profile(email: email)
     }
 
-    @ObservationIgnored private let userRepository: any UserRepository
+    /// The profile photo the tab icon draws; `nil` while it loads, when there is none or it cannot be read: the icon shows the initials.
+    private(set) var tabPhoto: UIImage?
 
-    init(user: User, userRepository: any UserRepository) {
+    @ObservationIgnored private let userRepository: any UserRepository
+    @ObservationIgnored private let imageLoader: any AvatarImageLoader
+
+    init(user: User, userRepository: any UserRepository, imageLoader: any AvatarImageLoader) {
         self.email = user.email
         self.userRepository = userRepository
+        self.imageLoader = imageLoader
     }
 
     /// Follows the profile store until the stream ends or the caller is cancelled: a photo uploaded, replaced or removed here,
@@ -25,5 +31,18 @@ final class AppFlowViewModel {
         for await profile in await userRepository.profileStates() {
             storedProfile = profile
         }
+    }
+
+    /// Loads the photo of the current profile for the tab icon. Run by the flow screen's `.task(id:)` on the photo URL, which is a
+    /// view that is on screen, unlike the tab item. A photo that arrives after the URL changed again is dropped.
+    func loadPhoto() async {
+        let url = profile.avatarURL
+        guard let url else {
+            tabPhoto = nil
+            return
+        }
+        let photo = await imageLoader.image(at: url)
+        guard !Task.isCancelled, profile.avatarURL == url else { return }
+        tabPhoto = photo
     }
 }

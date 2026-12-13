@@ -12,6 +12,9 @@ final class NotificationsViewModel {
     private var hasLoaded = false
     /// The Notifications tab is on screen: what arrives is read as it is seen.
     private var isShown = false
+    /// Numbers each read; only the newest one still to answer may write, and a mark-read overtakes all that started before it.
+    private var readSequence = 0
+    private var hasEnded = false
 
     /// Nothing read yet: the screen shows a spinner instead of the empty state.
     var isLoading: Bool { !hasLoaded && error == nil }
@@ -36,30 +39,45 @@ final class NotificationsViewModel {
     }
 
     /// Reads the list and the count, with no side effect: the badge stays honest while another tab is shown (D36).
-    func refresh() async {
+    /// Returns whether the list was read. A read that a later read or a mark-read overtook, or that answers after the flow ended,
+    /// writes nothing: one writer at a time, so a slow answer never brings back an old count or list.
+    @discardableResult
+    func refresh() async -> Bool {
+        readSequence += 1
+        let sequence = readSequence
         do {
             let list = try await repository.notifications()
+            guard isCurrent(sequence) else { return true }
             items = list.items
             unreadCount = list.unreadCount
             hasLoaded = true
             error = nil
+            return true
         } catch {
-            show(error)
+            if isCurrent(sequence) { show(error) }
+            return false
         }
     }
 
     /// The tab appears: reads the list, then marks everything read. The new ones stay marked on screen (AC8).
-    /// A failed mark leaves the count for the next time the tab is shown.
+    /// Nothing is marked after a failed read, or once the flow ended. A failed mark leaves the count for the next time.
     func show() async {
         isShown = true
-        await refresh()
-        guard unreadCount > 0 else { return }
+        guard await refresh(), !hasEnded, unreadCount > 0 else { return }
         do {
             try await repository.markAllRead()
+            guard !hasEnded else { return }
+            // Reads that started before this answer see the old count: they are overtaken.
+            readSequence += 1
             unreadCount = 0
         } catch {
             // Retried the next time the tab appears or the app comes back.
         }
+    }
+
+    /// The signed-in flow is gone: nothing in flight may mark read or write again, so it never reaches the next session.
+    func end() {
+        hasEnded = true
     }
 
     func hide() {
@@ -77,6 +95,10 @@ final class NotificationsViewModel {
 }
 
 private extension NotificationsViewModel {
+    func isCurrent(_ sequence: Int) -> Bool {
+        !hasEnded && sequence == readSequence
+    }
+
     func show(_ error: AuthError) {
         switch error {
         // The repository ended the session: the session state swaps the root, nothing to show here.

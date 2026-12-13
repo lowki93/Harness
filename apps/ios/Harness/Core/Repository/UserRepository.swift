@@ -68,6 +68,11 @@ protocol UserRepository: Sendable {
     func discardLink() async
     /// Tells the code screen listening that a link was not used, so it shows the notice (D31).
     func reportUnusedLink() async
+
+    /// Ends a session a call rejected, unless it changed since `startedAt` (a generation read before the call): the single owner of
+    /// the rule. `.sessionExpired` records the reason Log in reads once (D58), `.signedOut` stays silent, any other error does nothing.
+    /// A pending email change goes with the session.
+    func endRejectedSession(startedAt: Int, error: AuthError) async
 }
 
 actor DefaultUserRepository: UserRepository {
@@ -281,6 +286,20 @@ actor DefaultUserRepository: UserRepository {
         defer { signOutReason = nil }
         return signOutReason
     }
+
+    func endRejectedSession(startedAt generation: Int, error: AuthError) async {
+        switch error {
+        case .sessionExpired:
+            pendingEmail = nil
+            await endSession(ifGenerationIs: generation, reason: .sessionExpired)
+        case .signedOut:
+            // A silent sign-out records nothing.
+            pendingEmail = nil
+            await endSession(ifGenerationIs: generation, reason: nil)
+        default:
+            break
+        }
+    }
 }
 
 private extension DefaultUserRepository {
@@ -298,17 +317,7 @@ private extension DefaultUserRepository {
         do {
             return try await operation()
         } catch {
-            switch error {
-            case .sessionExpired:
-                pendingEmail = nil
-                await endSession(ifGenerationIs: generation, reason: .sessionExpired)
-            case .signedOut:
-                // A silent sign-out records nothing.
-                pendingEmail = nil
-                await endSession(ifGenerationIs: generation, reason: nil)
-            default:
-                break
-            }
+            await endRejectedSession(startedAt: generation, error: error)
             throw error
         }
     }
