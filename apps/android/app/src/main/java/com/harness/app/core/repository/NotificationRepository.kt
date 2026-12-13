@@ -32,42 +32,45 @@ internal interface NotificationRepository {
 internal class DefaultNotificationRepository(
     private val networkService: NotificationNetworkService,
     private val storage: SessionStorage,
+    private val users: UserRepository,
 ) : NotificationRepository {
 
     private val count = MutableStateFlow(0)
     override val unreadCount: StateFlow<Int> = count.asStateFlow()
 
-    override suspend fun notifications(): NotificationFeed = guarded {
-        networkService.notifications().also { count.value = it.unreadCount }
+    override suspend fun notifications(): NotificationFeed = guarded { generation ->
+        networkService.notifications().also { publish(it.unreadCount, generation) }
     }
 
-    override suspend fun markAllRead() = guarded {
+    override suspend fun markAllRead() = guarded { generation ->
         networkService.markAllRead()
-        count.value = 0
+        publish(0, generation)
     }
 
-    override suspend fun settings(): NotificationSettings = guarded { networkService.settings() }
+    override suspend fun settings(): NotificationSettings = guarded { _ -> networkService.settings() }
 
     override suspend fun updateSettings(settings: NotificationSettings): NotificationSettings =
-        guarded { networkService.updateSettings(settings) }
+        guarded { _ -> networkService.updateSettings(settings) }
 
     override fun reset() {
         count.value = 0
     }
 
+    /** Writes the shared count only while [generation] is still the current session, so a late answer never shows on another user's badge. */
+    private suspend fun publish(value: Int, generation: Int) {
+        if (storage.generation() == generation) count.value = value
+    }
+
     /**
-     * Runs [request] with the generation read before it: a rejected session is cleared only if it is still the current one,
-     * so a late answer never signs out a newer session. Any other failure keeps the session.
+     * Runs [request] with the generation read before it: a rejected session is ended by the user repository, the one owner
+     * (so Log in explains an expired one), only if it is still the current one. Any other failure keeps the session.
      */
-    private suspend fun <T> guarded(request: suspend () -> T): T {
+    private suspend fun <T> guarded(request: suspend (generation: Int) -> T): T {
         val generation = storage.generation()
         try {
-            return request()
+            return request(generation)
         } catch (error: AuthError) {
-            if (error == AuthError.SessionExpired || error == AuthError.SignedOut) {
-                count.value = 0
-                storage.clear(ifGenerationIs = generation)
-            }
+            if (users.endRejectedSession(generation, error)) count.value = 0
             throw error
         }
     }

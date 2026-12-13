@@ -3,7 +3,6 @@ package com.harness.app.design.components.control
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
@@ -64,9 +63,8 @@ internal fun SwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .fillMaxWidth()
             .defaultMinSize(minHeight = Size.Xxxl)
-            .alpha(if (enabled) 1f else Opacity.Lg)
+            .alpha(if (enabled) 1f else Opacity.Md)
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(horizontal = Spacing.Md)
             .semantics { contentDescription = description },

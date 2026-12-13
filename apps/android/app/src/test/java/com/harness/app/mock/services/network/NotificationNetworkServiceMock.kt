@@ -7,10 +7,10 @@ import kotlinx.coroutines.CompletableDeferred
 
 /**
  * Replays fixed results and records every call in [calls]; [gate] holds a call in flight until completed.
- * [feedResult] answers the list, [markReadResult] the mark-all-read, [settingsResult] the read and [updateResult] the save.
+ * [feedResult] answers the list (read when the call starts), [markReadResult] the mark-all-read, [settingsResult] the read and [updateResult] the save.
  */
 internal class NotificationNetworkServiceMock(
-    private val feedResult: Result<NotificationFeed> = Result.success(NotificationFeed(emptyList(), 0)),
+    var feedResult: Result<NotificationFeed> = Result.success(NotificationFeed(emptyList(), 0)),
     private val markReadResult: Result<Unit> = Result.success(Unit),
     private val settingsResult: Result<NotificationSettings> = Result.success(NotificationSettings.AllOn),
     private val updateResult: Result<NotificationSettings>? = null,
@@ -28,8 +28,10 @@ internal class NotificationNetworkServiceMock(
 
     override suspend fun notifications(): NotificationFeed {
         recordedCalls += Call.Notifications
+        // Read before the hold, so a result swapped while the call is in flight does not change this answer.
+        val result = feedResult
         gate?.await()
-        return feedResult.getOrThrow()
+        return result.getOrThrow()
     }
 
     override suspend fun markAllRead() {

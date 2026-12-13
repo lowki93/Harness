@@ -125,6 +125,7 @@ private fun NotificationList(items: List<NotificationItem>) {
                 isUnread = !item.isRead,
                 description = if (item.isRead) stringResource(R.string.notification_row_description, title, body, time)
                 else stringResource(R.string.notification_row_unread_description, title, body, time),
+                modifier = Modifier.fillMaxWidth(),
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }

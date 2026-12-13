@@ -100,7 +100,7 @@ internal class AppDependencies(context: Context) {
     private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), sessionStorage, makeAvatarUploadService()) }
 
     /** One notification repository: the badge and the list share its unread count. */
-    private val notificationRepository by lazy { DefaultNotificationRepository(makeNotificationNetworkService(), sessionStorage) }
+    private val notificationRepository by lazy { DefaultNotificationRepository(makeNotificationNetworkService(), sessionStorage, userRepository) }
 
     // ViewModels
 

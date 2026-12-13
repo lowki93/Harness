@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -47,7 +46,6 @@ internal fun NotificationRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
         verticalAlignment = Alignment.Top,
         modifier = modifier
-            .fillMaxWidth()
             .background(if (isUnread) palette.unreadBackground else Color.Transparent)
             .padding(horizontal = Spacing.Md, vertical = Spacing.Sm)
             .clearAndSetSemantics { contentDescription = description },

@@ -112,5 +112,6 @@ private fun ChannelRow(
         checked = settings[type][channel],
         onCheckedChange = { onChange(type, channel, it) },
         enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
     )
 }

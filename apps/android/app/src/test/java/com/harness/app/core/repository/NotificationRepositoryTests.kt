@@ -8,8 +8,11 @@ import com.harness.app.core.model.NotificationItem
 import com.harness.app.core.model.NotificationSettings
 import com.harness.app.core.model.NotificationType
 import com.harness.app.core.model.Session
+import com.harness.app.core.model.SignOutReason
+import com.harness.app.mock.services.network.AvatarUploadServiceMock
 import com.harness.app.mock.services.network.NotificationNetworkServiceMock
 import com.harness.app.mock.services.network.NotificationNetworkServiceMock.Call
+import com.harness.app.mock.services.network.UserNetworkServiceMock
 import com.harness.app.mock.services.storage.SessionStorageMock
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -26,6 +29,12 @@ import org.junit.runner.RunWith
 private val storedSession = Session("tok_abc123", "ada@example.com")
 private val item = NotificationItem("n1", NotificationType.NewSignIn, "Chrome on macOS", null, Instant.parse("2026-12-06T14:02:00Z"), isRead = false)
 private val feed = NotificationFeed(listOf(item), unreadCount = 4)
+private fun notificationRepository(
+    service: NotificationNetworkServiceMock,
+    storage: SessionStorageMock,
+    users: UserRepository = DefaultUserRepository(UserNetworkServiceMock(), storage, AvatarUploadServiceMock()),
+) = DefaultNotificationRepository(service, storage, users)
+
 private val matrix = NotificationSettings(ChannelSwitches(email = true, push = false), ChannelSwitches(email = false, push = true))
 
 @RunWith(Enclosed::class)
@@ -36,7 +45,7 @@ class NotificationRepositoryTests {
 
         @Test
         fun givenNothingRead_thenTheUnreadCountIsZero() {
-            val repository = DefaultNotificationRepository(NotificationNetworkServiceMock(), storage)
+            val repository = notificationRepository(NotificationNetworkServiceMock(), storage)
 
             assertEquals(0, repository.unreadCount.value)
         }
@@ -44,7 +53,7 @@ class NotificationRepositoryTests {
         @Test
         fun givenAFeed_whenReadingTheList_thenReturnsItAndPublishesTheUnreadCount() = runTest {
             val service = NotificationNetworkServiceMock(feedResult = Result.success(feed))
-            val repository = DefaultNotificationRepository(service, storage)
+            val repository = notificationRepository(service, storage)
 
             val read = repository.notifications()
 
@@ -56,18 +65,30 @@ class NotificationRepositoryTests {
         @Test
         fun givenATransportError_whenReadingTheList_thenThrowsItKeepsTheCountAndTheSession() = runTest {
             val service = NotificationNetworkServiceMock(feedResult = Result.success(feed))
-            val repository = DefaultNotificationRepository(service, storage)
+            val repository = notificationRepository(service, storage)
             repository.notifications()
-            val failing = DefaultNotificationRepository(
-                NotificationNetworkServiceMock(feedResult = Result.failure(AuthError.Transport)),
-                storage,
-            )
+            service.feedResult = Result.failure(AuthError.Transport)
 
-            val error = runCatching { failing.notifications() }.exceptionOrNull()
+            val error = runCatching { repository.notifications() }.exceptionOrNull()
 
             assertEquals(AuthError.Transport, error)
             assertEquals(4, repository.unreadCount.value)
             assertNotNull(storage.session)
+        }
+
+        @Test
+        fun givenAnAnswerHeldWhileAnotherSessionSignedIn_whenItArrives_thenTheCountStaysZero() = runTest {
+            val service = NotificationNetworkServiceMock(feedResult = Result.success(feed))
+            val repository = notificationRepository(service, storage)
+            service.gate = CompletableDeferred()
+            val pending = async { repository.notifications() }
+            yield()
+
+            storage.save(Session("tok_new", "grace@example.com"))
+            service.gate!!.complete(Unit)
+            pending.await()
+
+            assertEquals(0, repository.unreadCount.value)
         }
     }
 
@@ -77,7 +98,7 @@ class NotificationRepositoryTests {
         @Test
         fun givenUnread_whenMarkingAllRead_thenCallsTheServiceAndZeroesTheCount() = runTest {
             val service = NotificationNetworkServiceMock(feedResult = Result.success(feed))
-            val repository = DefaultNotificationRepository(service, storage)
+            val repository = notificationRepository(service, storage)
             repository.notifications()
 
             repository.markAllRead()
@@ -89,7 +110,7 @@ class NotificationRepositoryTests {
         @Test
         fun givenAFailure_whenMarkingAllRead_thenThrowsItAndKeepsTheCount() = runTest {
             val service = NotificationNetworkServiceMock(feedResult = Result.success(feed), markReadResult = Result.failure(AuthError.Transport))
-            val repository = DefaultNotificationRepository(service, storage)
+            val repository = notificationRepository(service, storage)
             repository.notifications()
 
             val error = runCatching { repository.markAllRead() }.exceptionOrNull()
@@ -104,7 +125,7 @@ class NotificationRepositoryTests {
 
         @Test
         fun givenAMatrix_whenReadingSettings_thenReturnsIt() = runTest {
-            val repository = DefaultNotificationRepository(NotificationNetworkServiceMock(settingsResult = Result.success(matrix)), storage)
+            val repository = notificationRepository(NotificationNetworkServiceMock(settingsResult = Result.success(matrix)), storage)
 
             assertEquals(matrix, repository.settings())
         }
@@ -113,7 +134,7 @@ class NotificationRepositoryTests {
         fun givenAMatrix_whenUpdatingSettings_thenSendsItAndReturnsTheSavedOne() = runTest {
             val saved = matrix.with(NotificationType.NewSignIn, NotificationChannel.Push, true)
             val service = NotificationNetworkServiceMock(updateResult = Result.success(saved))
-            val repository = DefaultNotificationRepository(service, storage)
+            val repository = notificationRepository(service, storage)
 
             val result = repository.updateSettings(matrix)
 
@@ -128,7 +149,7 @@ class NotificationRepositoryTests {
         @Test
         fun givenAnExpiredSession_whenReadingTheList_thenThrowsItAndClearsTheSession() = runTest {
             val service = NotificationNetworkServiceMock(feedResult = Result.failure(AuthError.SessionExpired))
-            val repository = DefaultNotificationRepository(service, storage)
+            val repository = notificationRepository(service, storage)
 
             val error = runCatching { repository.notifications() }.exceptionOrNull()
 
@@ -137,9 +158,20 @@ class NotificationRepositoryTests {
         }
 
         @Test
+        fun givenAnExpiredSession_whenReadingTheList_thenTheSignOutReasonIsSessionExpired() = runTest {
+            val service = NotificationNetworkServiceMock(feedResult = Result.failure(AuthError.SessionExpired))
+            val users = DefaultUserRepository(UserNetworkServiceMock(), storage, AvatarUploadServiceMock())
+            val repository = notificationRepository(service, storage, users)
+
+            runCatching { repository.notifications() }
+
+            assertEquals(SignOutReason.SessionExpired, users.consumeSignOutReason())
+        }
+
+        @Test
         fun givenARejectedToken_whenSavingSettings_thenThrowsItAndClearsTheSession() = runTest {
             val service = NotificationNetworkServiceMock(updateResult = Result.failure(AuthError.SignedOut))
-            val repository = DefaultNotificationRepository(service, storage)
+            val repository = notificationRepository(service, storage)
 
             val error = runCatching { repository.updateSettings(matrix) }.exceptionOrNull()
 
@@ -150,7 +182,7 @@ class NotificationRepositoryTests {
         @Test
         fun givenAnotherSessionSignedInMeanwhile_whenTheOldOneIsRejected_thenTheNewSessionIsKept() = runTest {
             val service = NotificationNetworkServiceMock(feedResult = Result.failure(AuthError.SignedOut))
-            val repository = DefaultNotificationRepository(service, storage)
+            val repository = notificationRepository(service, storage)
             service.gate = CompletableDeferred()
             val pending = async { runCatching { repository.notifications() } }
             yield()
@@ -163,11 +195,34 @@ class NotificationRepositoryTests {
         }
     }
 
+    class LateRejection {
+        private val storage = SessionStorageMock(storedSession)
+
+        @Test
+        fun givenARejectionHeldWhileAnotherSessionSignedIn_whenItArrives_thenTheNewSessionsCountIsKept() = runTest {
+            val service = NotificationNetworkServiceMock(feedResult = Result.failure(AuthError.SignedOut))
+            val repository = notificationRepository(service, storage)
+            service.gate = CompletableDeferred()
+            val pending = async { runCatching { repository.notifications() } }
+            yield()
+            val held = service.gate!!
+            storage.save(Session("tok_new", "grace@example.com"))
+            service.gate = null
+            service.feedResult = Result.success(feed)
+            repository.notifications()
+
+            held.complete(Unit)
+            pending.await()
+
+            assertEquals(4, repository.unreadCount.value)
+        }
+    }
+
     class Reset {
         @Test
         fun givenAnUnreadCount_whenReset_thenItIsZero() = runTest {
             val service = NotificationNetworkServiceMock(feedResult = Result.success(feed))
-            val repository = DefaultNotificationRepository(service, SessionStorageMock(storedSession))
+            val repository = notificationRepository(service, SessionStorageMock(storedSession))
             repository.notifications()
 
             repository.reset()
