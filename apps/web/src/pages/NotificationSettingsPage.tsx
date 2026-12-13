@@ -54,7 +54,10 @@ export const NotificationSettingsPage = () => {
       }
       dropIfUnauthenticated(error)
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: notificationSettingsKey }),
+    // Not returned: the save is over when the PUT is, it must not wait for the refetch.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: notificationSettingsKey })
+    },
   })
 
   useEffect(() => {

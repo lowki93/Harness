@@ -158,7 +158,7 @@ describe("NotificationsPage", () => {
 
   test("does not show read notifications as new again when the page is visited again", async () => {
     let read = false
-    stubApi({
+    const fetch = stubApi({
       [listPath]: () => Response.json({ items: [{ ...signIn, read }], unreadCount: read ? 0 : 1 }),
       [readPath]: () => {
         read = true
@@ -174,7 +174,7 @@ describe("NotificationsPage", () => {
     fireEvent.click(screen.getByRole("link", { name: "Notifications" }))
 
     await screen.findByText("Pixel 8 signed in to your account.")
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await waitFor(() => expect(callsTo(fetch, listPath).length).toBeGreaterThanOrEqual(2))
     expect(screen.queryByText("New")).not.toBeInTheDocument()
   })
 

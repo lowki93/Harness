@@ -38,6 +38,9 @@ const renderAt = (path: string) => {
 const putsTo = (fetch: ReturnType<typeof stubApi>) =>
   fetch.mock.calls.map(([request]) => request).filter((request) => request.method === "PUT" && new URL(request.url).pathname === settingsPath)
 
+const getsTo = (fetch: ReturnType<typeof stubApi>) =>
+  fetch.mock.calls.map(([request]) => request).filter((request) => request.method === "GET" && new URL(request.url).pathname === settingsPath)
+
 const names = [
   "New sign-in by email",
   "New sign-in by push",
@@ -130,6 +133,49 @@ describe("NotificationSettingsPage", () => {
     expect(screen.getByRole("switch", { name: "New sign-in by push" })).toHaveAttribute("aria-checked", "true")
   })
 
+  test("shows the error and puts the switch back when the save fails and the follow-up read never answers", async () => {
+    let puts = 0
+    stubApi({
+      [settingsPath]: (request) => {
+        if (request.method === "PUT") {
+          puts += 1
+          return Response.json({ code: "internal_error" }, { status: 500 })
+        }
+        return puts === 0 ? Response.json(allOn) : new Promise<Response>(() => {})
+      },
+    })
+    renderAt("/settings/notifications")
+
+    fireEvent.click(await screen.findByRole("switch", { name: "Device logged out by push" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
+    expect(screen.getByRole("switch", { name: "Device logged out by push" })).toHaveAttribute("aria-checked", "true")
+    expect(screen.getByRole("switch", { name: "Device logged out by push" })).toHaveAttribute("aria-disabled", "false")
+  })
+
+  test("lets the switches be used again when the save succeeds and the follow-up read never answers", async () => {
+    let puts = 0
+    let hungReads = 0
+    stubApi({
+      [settingsPath]: async (request) => {
+        if (request.method === "PUT") {
+          puts += 1
+          return Response.json({ ...allOn, newSignIn: { email: false, push: true } })
+        }
+        if (puts === 0) return Response.json(allOn)
+        hungReads += 1
+        return new Promise<Response>(() => {})
+      },
+    })
+    renderAt("/settings/notifications")
+
+    fireEvent.click(await screen.findByRole("switch", { name: "New sign-in by email" }))
+
+    await waitFor(() => expect(hungReads).toBe(1))
+    await waitFor(() => expect(screen.getByRole("switch", { name: "New sign-in by push" })).toHaveAttribute("aria-disabled", "false"))
+    expect(screen.getByRole("switch", { name: "New sign-in by email" })).toHaveAttribute("aria-checked", "false")
+  })
+
   test("clears the error when the next save succeeds", async () => {
     let failing = true
     stubApi({
@@ -196,8 +242,8 @@ describe("NotificationSettingsPage", () => {
       releasePut()
     })
 
-    await waitFor(() => expect(screen.getByRole("switch", { name: "New sign-in by email" })).toHaveAttribute("aria-checked", "false"))
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await waitFor(() => expect(screen.getByRole("switch", { name: "New sign-in by email" })).toHaveAttribute("aria-disabled", "false"))
+    await waitFor(() => expect(getsTo(fetch).length).toBeGreaterThanOrEqual(3))
     expect(screen.getByRole("switch", { name: "New sign-in by email" })).toHaveAttribute("aria-checked", "false")
     fireEvent.click(screen.getByRole("switch", { name: "Device logged out by push" }))
     await waitFor(() => expect(putsTo(fetch)).toHaveLength(2))
@@ -277,7 +323,7 @@ describe("NotificationSettingsPage", () => {
 
   test("puts the switch back when the save fails and the settings cannot be read again either", async () => {
     let apiDown = false
-    stubApi({
+    const fetch = stubApi({
       [settingsPath]: (request) => {
         if (apiDown) return Promise.reject(new TypeError("network down"))
         if (request.method === "PUT") {
@@ -292,7 +338,7 @@ describe("NotificationSettingsPage", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "New sign-in by push" }))
 
     expect(await screen.findByRole("alert")).toBeInTheDocument()
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await waitFor(() => expect(getsTo(fetch)).toHaveLength(2))
     expect(screen.getByRole("switch", { name: "New sign-in by push" })).toHaveAttribute("aria-checked", "true")
   })
 
@@ -300,6 +346,7 @@ describe("NotificationSettingsPage", () => {
     let releasePut: () => void = () => {}
     let releaseGraceGet: () => void = () => {}
     let loggedInAsGrace = false
+    let putAnswered = false
     stubApi({
       "/api/v1/auth/log-in": () => {
         loggedInAsGrace = true
@@ -310,6 +357,7 @@ describe("NotificationSettingsPage", () => {
           await new Promise<void>((resolve) => {
             releasePut = resolve
           })
+          putAnswered = true
           return Response.json({ ...allOn, newSignIn: { email: false, push: true } })
         }
         if (!loggedInAsGrace) return Response.json(allOn)
@@ -335,7 +383,7 @@ describe("NotificationSettingsPage", () => {
     await act(async () => {
       releasePut()
     })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await waitFor(() => expect(putAnswered).toBe(true))
 
     expect(screen.queryByRole("switch")).not.toBeInTheDocument()
     await act(async () => {
@@ -348,6 +396,7 @@ describe("NotificationSettingsPage", () => {
     let releasePut: () => void = () => {}
     let releaseGraceGet: () => void = () => {}
     let loggedInAsGrace = false
+    let putAnswered = false
     stubApi({
       "/api/v1/auth/log-in": () => {
         loggedInAsGrace = true
@@ -358,6 +407,7 @@ describe("NotificationSettingsPage", () => {
           await new Promise<void>((resolve) => {
             releasePut = resolve
           })
+          putAnswered = true
           return Response.json({ code: "internal_error" }, { status: 500 })
         }
         if (!loggedInAsGrace) return Response.json(allOn)
@@ -383,7 +433,7 @@ describe("NotificationSettingsPage", () => {
     await act(async () => {
       releasePut()
     })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await waitFor(() => expect(putAnswered).toBe(true))
 
     expect(screen.queryByRole("switch")).not.toBeInTheDocument()
     await act(async () => {
