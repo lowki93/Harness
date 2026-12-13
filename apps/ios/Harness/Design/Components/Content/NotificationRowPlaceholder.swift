@@ -7,7 +7,7 @@ struct NotificationRowPlaceholder: View {
         HStack(alignment: .top, spacing: .sm) {
             Placeholder(shape: .tile)
                 .frame(width: .md, height: .md)
-            VStack(alignment: .leading, spacing: .xs) {
+            VStack(alignment: .leading, spacing: .xxs) {
                 HStack(spacing: .xs) {
                     Placeholder(shape: .bar)
                         .frame(width: .xxxxl, height: .xxs)

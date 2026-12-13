@@ -9,7 +9,7 @@
 
 ## Decision
 
-- A screen that loads remote content shows a **static placeholder shaped like its content** (field-colour bars, circles, tiles and pills) instead of a spinner. No shimmer, no animation.
+- A screen that loads remote content shows a **static placeholder shaped like its content** (border-colour bars, circles, tiles and pills) instead of a spinner. No shimmer, no animation.
 - The placeholder block carries **one accessible label** ("Loading notifications", "Loading settings", "Loading profile"); the individual shapes are hidden from assistive tech.
   - Web: wrapper with `aria-busy`, shapes `aria-hidden`, the label as visually-hidden `role="status"` text (it counts as the state's text, so `findByText` still works).
   - iOS and Android: one accessibility element carrying the label.

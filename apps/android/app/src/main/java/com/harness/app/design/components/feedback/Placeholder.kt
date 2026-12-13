@@ -14,7 +14,7 @@ import com.harness.app.design.tokens.Radius
 internal enum class PlaceholderShape { Bar, Circle, Pill, Tile }
 
 /**
- * A static, `surfaceVariant` block standing in for content that is still loading (a bar for text, a circle for an avatar, a pill for a switch, a
+ * A static, `outlineVariant` (the `border` token) block standing in for content that is still loading (a bar for text, a circle for an avatar, a pill for a switch, a
  * tile for an icon). It never sizes itself: the caller passes the size through [modifier] and owns the loading semantics.
  */
 @Composable
@@ -24,5 +24,5 @@ internal fun Placeholder(modifier: Modifier = Modifier, shape: PlaceholderShape 
         PlaceholderShape.Tile -> RoundedCornerShape(Radius.Md)
         PlaceholderShape.Bar -> RoundedCornerShape(Radius.Sm)
     }
-    Box(modifier.clip(clipShape).background(MaterialTheme.colorScheme.surfaceVariant))
+    Box(modifier.clip(clipShape).background(MaterialTheme.colorScheme.outlineVariant))
 }

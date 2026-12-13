@@ -100,7 +100,7 @@ Monogram (`H_`, mono 600, accent):
 | ProfileCard | surface card (md radius) for the Signed-in screen: Avatar 56 on the left, then full name (Headline, only when set), @username (Label, text-secondary, only when set) and email (Mono); falls back to the email alone, so a user with no profile sees the avatar initials and the email | all |
 | InfoCard | surface card, e.g. "Signed in as" + email | all |
 | Spinner | indeterminate, accent; for in-place actions only (button loading, uploads), not for loading a screen | all |
-| Placeholder | static block in `field` colour, shape `bar` (radius sm), `circle`, `tile` (the notification icon tile radius of each client) or `pill` (fully rounded, for switch tracks), no animation, hidden from assistive tech; the caller sizes it from tokens and the enclosing block carries one label; the ProfileCard loading variant (circle and two bars, "Loading profile") is built from it | all |
+| Placeholder | static block in `border` colour, shape `bar` (radius sm), `circle`, `tile` (the notification icon tile radius of each client) or `pill` (fully rounded, for switch tracks), no animation, hidden from assistive tech; the caller sizes it from tokens and the enclosing block carries one label; the ProfileCard loading variant (circle and two bars, "Loading profile") is built from it | all |
 | NotificationRowPlaceholder | loading stand-in for NotificationRow built from Placeholder (icon tile, title bar, body bar, short time bar); the Notifications list shows 3, one label "Loading notifications" | all |
 | Startup | Monogram + Spinner on the background | native |
 | ApiStatus | footer status text | web only |
