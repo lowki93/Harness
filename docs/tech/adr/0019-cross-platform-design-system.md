@@ -49,3 +49,4 @@ A design system keeps the three apps consistent and makes future screens cheap. 
 | 2026-12-01 | Created |
 | 2026-12-01 | Token sync (D23) and test seams (D24) settled during planning |
 | 2026-12-05 | Accessibility amended: CodeField focus cue is its active box, no group ring, none when full, on web and iOS; Android keeps the last box active when full (D2 of 20261204-web-code-field-outline) |
+| 2026-12-13 | Loading states amended: static Placeholder by default, Spinner for in-place actions only ([ADR-0036](0036-static-loading-placeholders-by-default.md)) |

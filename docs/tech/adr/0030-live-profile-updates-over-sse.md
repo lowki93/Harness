@@ -46,3 +46,4 @@ The need is one-way, so SSE fits: it reuses the session middleware, `app.request
 | Date | Change |
 |---|---|
 | 2026-12-08 | Created |
+| 2026-12-13 | D24 generalised by [ADR-0036](0036-static-loading-placeholders-by-default.md): the Profile screen spinner migrates when the screen is next touched |

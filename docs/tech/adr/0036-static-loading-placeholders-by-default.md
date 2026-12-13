@@ -9,11 +9,11 @@
 
 ## Decision
 
-- A screen that loads remote content shows a **static placeholder shaped like its content** (field-colour bars, circles and tiles) instead of a spinner. No shimmer, no animation.
+- A screen that loads remote content shows a **static placeholder shaped like its content** (field-colour bars, circles, tiles and pills) instead of a spinner. No shimmer, no animation.
 - The placeholder block carries **one accessible label** ("Loading notifications", "Loading settings", "Loading profile"); the individual shapes are hidden from assistive tech.
   - Web: wrapper with `aria-busy`, shapes `aria-hidden`, the label as visually-hidden `role="status"` text (it counts as the state's text, so `findByText` still works).
   - iOS and Android: one accessibility element carrying the label.
-- Each client has a design-system `Placeholder` in `feedback` (shapes `bar`, `circle`, `tile`; the caller sizes it from tokens): web `apps/web/src/components/feedback/Placeholder.tsx`, iOS `Design/Components/Feedback/Placeholder.swift`, Android `design/components/feedback/Placeholder.kt`. Content-shaped blocks such as `NotificationRowPlaceholder` compose it.
+- Each client has a design-system `Placeholder` in `feedback` (shapes `bar`, `circle`, `tile`, `pill`; the caller sizes it from tokens): web `apps/web/src/components/feedback/Placeholder.tsx`, iOS `Design/Components/Feedback/Placeholder.swift`, Android `design/components/feedback/Placeholder.kt`. Content-shaped blocks such as `NotificationRowPlaceholder` compose it.
 - **Spinners stay only for in-place actions**: button loading and uploads.
 - **Migration (D3).** The rule applies to every new or touched screen. Existing spinners (Devices, Profile screen) migrate when those screens are next touched.
 
