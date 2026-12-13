@@ -383,3 +383,145 @@ describe("SessionService live stream closing", () => {
     expect(await sessionService.authenticate(session.token)).toEqual({ ok: false, code: "unauthenticated" })
   })
 })
+
+describe("SessionService notifications", () => {
+  const twoSessions = async (labels: { first?: string | null; second?: string | null } = {}) => {
+    const context = setup()
+    const first = await context.sessionService.verify(
+      await (async () => {
+        const signedUp = await context.userService.signUp({ ...credentials, source })
+        if (!signedUp.ok) throw new Error("unexpected")
+        return { verificationToken: signedUp.verificationToken, code: codeFrom(context.sentTo(signedUp.email).at(-1)) }
+      })(),
+      labels.first ?? null,
+    )
+    if (!first.ok) throw new Error("unexpected")
+    const second = await context.sessionService.logIn(credentials, labels.second ?? null)
+    if (!second.ok || second.status !== "signed_in") throw new Error("unexpected")
+    const session = await context.sessionService.authenticate(first.token)
+    const other = await context.sessionService.authenticate(second.token)
+    if (!session.ok || !other.ok) throw new Error("unexpected")
+    return { ...context, session: session.session, other: other.session }
+  }
+
+  test("log in notifies one new sign-in for the new session with its Device label and time", async () => {
+    const context = setup()
+    await context.signUpAndVerify()
+    context.signedInNotices.length = 0
+    context.advance(DAY)
+
+    const result = await context.sessionService.logIn(credentials, "Chrome on macOS")
+
+    if (!result.ok || result.status !== "signed_in") throw new Error("unexpected")
+    const opened = await context.sessionService.authenticate(result.token)
+    if (!opened.ok) throw new Error("unexpected")
+    expect(context.signedInNotices).toEqual([
+      {
+        userId: opened.session.userId,
+        email: "ada@example.com",
+        sessionId: opened.session.sessionId,
+        deviceLabel: "Chrome on macOS",
+        at: context.now(),
+      },
+    ])
+  })
+
+  test("sign-up verification opens a session without any notification", async () => {
+    const context = setup()
+
+    await context.signUpAndVerify()
+
+    expect(context.signedInNotices).toHaveLength(0)
+    expect(context.loggedOutNotices).toHaveLength(0)
+  })
+
+  test("a wrong password notifies nothing", async () => {
+    const context = setup()
+    await context.signUpAndVerify()
+
+    await context.sessionService.logIn({ ...credentials, password: "wrong" })
+
+    expect(context.signedInNotices).toHaveLength(0)
+  })
+
+  test("authenticate carries the Device label of the session", async () => {
+    const { session, other } = await twoSessions({ first: "Chrome on macOS", second: "Firefox on Linux" })
+
+    expect(session.deviceLabel).toBe("Chrome on macOS")
+    expect(other.deviceLabel).toBe("Firefox on Linux")
+  })
+
+  test("revoking another Device notifies once, naming the logged-out Device and the acting Device", async () => {
+    const context = await twoSessions({ first: "Chrome on macOS", second: "Firefox on Linux" })
+    context.advance(1000)
+
+    await context.sessionService.revoke(context.session, context.other.sessionId)
+
+    expect(context.loggedOutNotices).toEqual([
+      {
+        userId: context.session.userId,
+        email: "ada@example.com",
+        actorSessionId: context.session.sessionId,
+        actorDeviceLabel: "Chrome on macOS",
+        devices: [{ sessionId: context.other.sessionId, deviceLabel: "Firefox on Linux" }],
+        at: context.now(),
+      },
+    ])
+  })
+
+  test("revoking one's own Device through revoke notifies nothing", async () => {
+    const context = await twoSessions()
+
+    await context.sessionService.revoke(context.session, context.session.sessionId)
+
+    expect(context.loggedOutNotices).toHaveLength(0)
+  })
+
+  test("revoking an unknown session notifies nothing", async () => {
+    const context = await twoSessions()
+
+    await context.sessionService.revoke(context.session, "unknown")
+
+    expect(context.loggedOutNotices).toHaveLength(0)
+  })
+
+  test("revoking all other Devices notifies once with every logged-out Device", async () => {
+    const context = await twoSessions({ first: "Chrome on macOS", second: "Firefox on Linux" })
+    const third = await context.sessionService.logIn(credentials, null)
+    if (!third.ok || third.status !== "signed_in") throw new Error("unexpected")
+    const thirdSession = await context.sessionService.authenticate(third.token)
+    if (!thirdSession.ok) throw new Error("unexpected")
+
+    await context.sessionService.revokeOthers(context.session)
+
+    expect(context.loggedOutNotices).toHaveLength(1)
+    const [notice] = context.loggedOutNotices
+    expect(notice?.actorSessionId).toBe(context.session.sessionId)
+    expect(notice?.actorDeviceLabel).toBe("Chrome on macOS")
+    expect([...(notice?.devices ?? [])].sort((a, b) => a.sessionId.localeCompare(b.sessionId))).toEqual(
+      [
+        { sessionId: context.other.sessionId, deviceLabel: "Firefox on Linux" },
+        { sessionId: thirdSession.session.sessionId, deviceLabel: null },
+      ].sort((a, b) => a.sessionId.localeCompare(b.sessionId)),
+    )
+  })
+
+  test("revoking all other Devices with none left notifies nothing", async () => {
+    const context = setup()
+    const first = await context.signUpAndVerify()
+    const session = await context.sessionService.authenticate(first.token)
+    if (!session.ok) throw new Error("unexpected")
+
+    await context.sessionService.revokeOthers(session.session)
+
+    expect(context.loggedOutNotices).toHaveLength(0)
+  })
+
+  test("logging out one's own Device notifies nothing", async () => {
+    const context = await twoSessions()
+
+    await context.sessionService.logOut(context.session)
+
+    expect(context.loggedOutNotices).toHaveLength(0)
+  })
+})

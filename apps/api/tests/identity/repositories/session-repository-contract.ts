@@ -79,10 +79,11 @@ export const describeSessionRepositoryContract = (name: string, createRepositori
       if (user === "email_taken") throw new Error("unexpected email_taken")
       const tokenHash = uniqueTokenHash()
 
-      const created = await sessionRepository.create({ userId: user.id, tokenHash, now, expectedPasswordHash: "hash", deviceLabel: null })
+      const created = await sessionRepository.create({ userId: user.id, tokenHash, now, expectedPasswordHash: "hash", deviceLabel: "Chrome on macOS" })
 
-      expect(created).toBe(true)
-      expect(await sessionRepository.findByTokenHash(tokenHash)).toBeDefined()
+      const stored = await sessionRepository.findByTokenHash(tokenHash)
+      expect(created).toBe(stored?.sessionId)
+      expect(stored).toMatchObject({ deviceLabel: "Chrome on macOS" })
     })
 
     test("create inserts nothing when the password hash changed since it was checked", async () => {
@@ -95,8 +96,22 @@ export const describeSessionRepositoryContract = (name: string, createRepositori
 
       const created = await sessionRepository.create({ userId: user.id, tokenHash, now, expectedPasswordHash: "hash", deviceLabel: null })
 
-      expect(created).toBe(false)
+      expect(created).toBeUndefined()
       expect(await sessionRepository.findByTokenHash(tokenHash)).toBeUndefined()
+    })
+
+    test("deleteOthers answers the id and label of every session it removed", async () => {
+      const repositories = createRepositories()
+      const now = new Date("2026-01-01T10:00:00.000Z")
+      const { user, tokenHash: keptHash } = await createUserWithSession(repositories, now)
+      const labelledHash = uniqueTokenHash()
+      await repositories.sessionRepository.create({ userId: user.id, tokenHash: labelledHash, now, expectedPasswordHash: "hash", deviceLabel: "Firefox on Linux" })
+      const kept = await repositories.sessionRepository.findByTokenHash(keptHash)
+      const labelled = await repositories.sessionRepository.findByTokenHash(labelledHash)
+
+      const removed = await repositories.sessionRepository.deleteOthers(user.id, kept?.sessionId ?? "")
+
+      expect(removed).toEqual([{ sessionId: labelled?.sessionId ?? "", deviceLabel: "Firefox on Linux" }])
     })
 
     test("deleteOthers removes every session of the user except the kept one and leaves other users alone", async () => {
@@ -122,14 +137,14 @@ export const describeSessionRepositoryContract = (name: string, createRepositori
 
       const removed = await repositories.sessionRepository.deleteOthers(user.id, kept?.sessionId ?? "")
 
-      expect(removed).toBe(2)
+      expect(removed).toHaveLength(2)
       expect(await repositories.sessionRepository.findByTokenHash(keptHash)).toBeDefined()
       expect(await repositories.sessionRepository.findByTokenHash(otherHash)).toBeUndefined()
       expect(await repositories.sessionRepository.findByTokenHash(anotherHash)).toBeUndefined()
       expect(await repositories.sessionRepository.findByTokenHash(strangerHash)).toBeDefined()
     })
 
-    test("deleteForUser removes the user's own session and answers the deleted count", async () => {
+    test("deleteForUser removes the user's own session and answers its id and label", async () => {
       const repositories = createRepositories()
       const { user, tokenHash } = await createUserWithSession(repositories, new Date("2026-01-01T10:00:00.000Z"))
       const session = await repositories.sessionRepository.findByTokenHash(tokenHash)
@@ -137,12 +152,12 @@ export const describeSessionRepositoryContract = (name: string, createRepositori
       const first = await repositories.sessionRepository.deleteForUser(user.id, session?.sessionId ?? "")
       const second = await repositories.sessionRepository.deleteForUser(user.id, session?.sessionId ?? "")
 
-      expect(first).toBe(1)
-      expect(second).toBe(0)
+      expect(first).toEqual({ sessionId: session?.sessionId ?? "", deviceLabel: null })
+      expect(second).toBeUndefined()
       expect(await repositories.sessionRepository.findByTokenHash(tokenHash)).toBeUndefined()
     })
 
-    test("deleteForUser leaves another user's session untouched and answers 0", async () => {
+    test("deleteForUser leaves another user's session untouched and answers nothing", async () => {
       const repositories = createRepositories()
       const now = new Date("2026-01-01T10:00:00.000Z")
       const { user } = await createUserWithSession(repositories, now)
@@ -151,7 +166,7 @@ export const describeSessionRepositoryContract = (name: string, createRepositori
 
       const removed = await repositories.sessionRepository.deleteForUser(user.id, stranger?.sessionId ?? "")
 
-      expect(removed).toBe(0)
+      expect(removed).toBeUndefined()
       expect(await repositories.sessionRepository.findByTokenHash(strangerHash)).toBeDefined()
     })
 

@@ -50,12 +50,40 @@ interface PasswordResetsTable {
   attempts: Generated<number>
 }
 
+interface NotificationsTable {
+  id: Generated<string>
+  user_id: string
+  type: string
+  device_label: string | null
+  actor_device_label: string | null
+  created_at: Date
+  // Null until the User has seen the notification.
+  read_at: Generated<Date | null>
+}
+
+// A row means the User switched that type and channel off; no row means on.
+interface NotificationOptOutsTable {
+  user_id: string
+  type: string
+  channel: string
+}
+
+interface PushRegistrationsTable {
+  session_id: string
+  user_id: string
+  token: string
+  created_at: Date
+}
+
 export interface Database {
   users: UsersTable
   user_sessions: UserSessionsTable
   email_verifications: EmailVerificationsTable
   email_changes: EmailChangesTable
   password_resets: PasswordResetsTable
+  notifications: NotificationsTable
+  notification_opt_outs: NotificationOptOutsTable
+  push_registrations: PushRegistrationsTable
 }
 
 // Only the connect timeout is set here: migrations and feature queries are not capped.

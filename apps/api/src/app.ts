@@ -11,6 +11,8 @@ import type { EmailVerificationRepository } from "./identity/repositories/email-
 import type { PasswordResetRepository } from "./identity/repositories/password-reset-repository"
 import type { SessionRepository } from "./identity/repositories/session-repository"
 import type { UserRepository } from "./identity/repositories/user-repository"
+import { createNotifications } from "./notifications"
+import type { NotificationRepository } from "./notifications/repositories/notification-repository"
 import type { AvatarStorage } from "./shared/avatar-storage"
 import type { ClientAddress } from "./shared/client-address"
 import { logError } from "./shared/log"
@@ -36,6 +38,7 @@ export interface AppDependencies {
   readonly emailVerificationRepository: EmailVerificationRepository
   readonly emailChangeRepository: EmailChangeRepository
   readonly passwordResetRepository: PasswordResetRepository
+  readonly notificationRepository: NotificationRepository
   readonly mailer: Mailer
   readonly now: () => Date
   // Public web origin the code emails link to (D29).
@@ -65,6 +68,7 @@ export const createApp = ({
   emailVerificationRepository,
   emailChangeRepository,
   passwordResetRepository,
+  notificationRepository,
   mailer,
   now,
   appBaseUrl,
@@ -106,6 +110,8 @@ export const createApp = ({
 
   registerWellKnown(app)
 
+  const notifications = createNotifications({ notificationRepository, now })
+
   registerIdentity(app, {
     userRepository,
     sessionRepository,
@@ -118,9 +124,12 @@ export const createApp = ({
     cookieSecure,
     clientAddress,
     profileEvents,
+    notifier: notifications.notifier,
     ...(avatarStorage === undefined ? {} : { avatarStorage }),
     ...(background === undefined ? {} : { background }),
   })
+  // After identity: its session middleware must already guard /v1/users/me/*.
+  notifications.register(app)
 
   if (docsAccess.mode !== "off") {
     if (docsAccess.mode === "password") {

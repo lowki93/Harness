@@ -2,6 +2,7 @@ import { SessionResponse, VerificationRequiredResponse } from "../../../src/iden
 import type { MailMessage } from "../../../src/shared/mailer"
 import { createInMemoryAvatarStorage } from "../../shared/fakes/in-memory-avatar-storage"
 import { createRecordingMailer } from "../../shared/fakes/recording-mailer"
+import { createRecordingNotifier } from "../../shared/fakes/recording-notifier"
 import { createRecordingProfileEvents } from "../../shared/fakes/recording-profile-events"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { createAccountService } from "../../../src/identity/services/account-service"
@@ -10,7 +11,7 @@ import { createUserService } from "../../../src/identity/services/user-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
 import { createVerificationService } from "../../../src/identity/services/verification-service"
 
-export { createRecordingMailer, createRecordingProfileEvents }
+export { createRecordingMailer, createRecordingNotifier, createRecordingProfileEvents }
 
 export const appBaseUrl = "https://harness.example.com"
 export const DAY = 24 * 60 * 60 * 1000
@@ -22,6 +23,7 @@ export const setup = () => {
   const repositories = createInMemoryRepositories()
   const recording = createRecordingMailer()
   const profileEvents = createRecordingProfileEvents()
+  const recordingNotifier = createRecordingNotifier()
   const now = () => current
   const sendThrottle = createVerificationSendThrottle(now)
   const verification = createVerificationService({
@@ -38,6 +40,7 @@ export const setup = () => {
     verification,
     now,
     profileEvents: profileEvents.events,
+    notifier: recordingNotifier.notifier,
   })
   const userService = createUserService({ users: repositories.userRepository, verification, now })
   const avatars = createInMemoryAvatarStorage({ now })
@@ -60,6 +63,9 @@ export const setup = () => {
     now,
     avatars,
     profileEvents,
+    notifier: recordingNotifier.notifier,
+    signedInNotices: recordingNotifier.signedIn,
+    loggedOutNotices: recordingNotifier.loggedOut,
     backgroundTasks,
     settleBackground: async () => void (await Promise.all(backgroundTasks)),
     mailer: recording.mailer,

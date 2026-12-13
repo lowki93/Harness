@@ -1,5 +1,6 @@
 import { logInfo } from "../../shared/log"
 import type { Mailer } from "../../shared/mailer"
+import { noNotifier, type Notifier } from "../../shared/notifier"
 import { closeProfileStreams, type ProfileEvents, noProfileEvents } from "../../shared/profile-events"
 import { hashPassword } from "../../shared/password"
 import { passwordChangedEmail } from "../domain/account"
@@ -26,6 +27,7 @@ export interface PasswordResetServiceDependencies {
   readonly now: () => Date
   readonly appBaseUrl: string
   readonly profileEvents?: ProfileEvents
+  readonly notifier?: Notifier
 }
 
 const userIdOf = (
@@ -43,6 +45,7 @@ export const createPasswordResetService = ({
   now,
   appBaseUrl,
   profileEvents = noProfileEvents,
+  notifier = noNotifier,
 }: PasswordResetServiceDependencies) => {
   // D23: per connection IP, and per User for wrong codes across tokens. Reset-only, so they never mix with log-in.
   const requestThrottle = createResetRequestThrottle(now)
@@ -120,13 +123,14 @@ export const createPasswordResetService = ({
       if (user === undefined) return { ok: false, code: "incorrect_code" } as const
       // The reset ended every earlier session (D20); the session opened below has no stream yet.
       await closeProfileStreams(profileEvents, user.userId, { kind: "all" })
-      const token = await sessionService.open(user.userId, newPasswordHash, deviceLabel)
+      const opened = await sessionService.open(user.userId, newPasswordHash, deviceLabel)
       // The password was replaced again between the reset and the session: nothing is opened.
-      if (token === undefined) return { ok: false, code: "incorrect_code" } as const
+      if (opened === undefined) return { ok: false, code: "incorrect_code" } as const
       sessionService.forget(user.email)
       void mailer.send(passwordChangedEmail({ to: user.email, changedAt: now() }))
       logInfo("auth_password_reset_succeeded", { user_id: user.userId })
-      return { ok: true, token, email: user.email } as const
+      await notifier.newSignIn({ userId: user.userId, email: user.email, sessionId: opened.sessionId, deviceLabel, at: now() })
+      return { ok: true, token: opened.token, email: user.email } as const
     },
   }
 }

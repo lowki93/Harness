@@ -9,24 +9,26 @@ export const createSessionDatabase = (database: Kysely<Database>): SessionReposi
   create: async ({ userId, tokenHash, now, expectedPasswordHash, deviceLabel }) => {
     // One statement: the session exists only if the user still holds the checked password hash. `for share` locks the
     // user row, so the insert waits for an in-flight password change and re-checks the hash once it commits.
-    const result = await sql`
+    const sessionId = randomUUID()
+    const result = await sql<{ id: string }>`
       insert into user_sessions (id, user_id, token_hash, created_at, last_used_at, device_label)
-      select ${randomUUID()}, ${userId}, ${tokenHash}, ${now}, ${now}, ${deviceLabel}
+      select ${sessionId}, ${userId}, ${tokenHash}, ${now}, ${now}, ${deviceLabel}
       where exists (select 1 from users where id = ${userId} and password_hash = ${expectedPasswordHash} for share)
+      returning id
     `.execute(database)
-    return Number(result.numAffectedRows ?? 0) > 0
+    return result.rows[0]?.id
   },
 
   findByTokenHash: async (tokenHash) => {
     const row = await database
       .selectFrom("user_sessions")
       .innerJoin("users", "users.id", "user_sessions.user_id")
-      .select(["user_sessions.id", "user_sessions.user_id", "users.email", "user_sessions.last_used_at"])
+      .select(["user_sessions.id", "user_sessions.user_id", "users.email", "user_sessions.device_label", "user_sessions.last_used_at"])
       .where("user_sessions.token_hash", "=", tokenHash)
       .executeTakeFirst()
     return row === undefined
       ? undefined
-      : { sessionId: row.id, userId: row.user_id, email: row.email, lastUsedAt: row.last_used_at }
+      : { sessionId: row.id, userId: row.user_id, email: row.email, deviceLabel: row.device_label, lastUsedAt: row.last_used_at }
   },
 
   listActive: async (userId, since) => {
@@ -54,20 +56,22 @@ export const createSessionDatabase = (database: Kysely<Database>): SessionReposi
 
   // Revokes every session of the user except the one the caller keeps (D9).
   deleteOthers: async (userId, keepSessionId) => {
-    const result = await database
+    const rows = await database
       .deleteFrom("user_sessions")
       .where("user_id", "=", userId)
       .where("id", "!=", keepSessionId)
-      .executeTakeFirst()
-    return Number(result.numDeletedRows)
+      .returning(["id", "device_label"])
+      .execute()
+    return rows.map((row) => ({ sessionId: row.id, deviceLabel: row.device_label }))
   },
 
   deleteForUser: async (userId, sessionId) => {
-    const result = await database
+    const row = await database
       .deleteFrom("user_sessions")
       .where("user_id", "=", userId)
       .where("id", "=", sessionId)
+      .returning(["id", "device_label"])
       .executeTakeFirst()
-    return Number(result.numDeletedRows)
+    return row === undefined ? undefined : { sessionId: row.id, deviceLabel: row.device_label }
   },
 })
