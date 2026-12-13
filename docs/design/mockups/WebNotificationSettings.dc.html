@@ -33,7 +33,7 @@ body{margin:0}
 </th>
 <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="2">
 <td style="padding: 0 8px; border-top: 1px solid {{t.border}}; text-align: center">
-<button type="button" role="switch" aria-checked="{{c.on}}" aria-label="{{c.label}}" onClick="{{c.toggle}}" style="width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 24px; box-sizing: border-box; padding: 2px; border-radius: 12px; background: {{c.track}}; display: flex; justify-content: {{c.align}}"><span style="width: 20px; height: 20px; border-radius: 50%; background: {{c.thumb}}"></span></span></button>
+<button type="button" role="switch" aria-checked="{{c.on}}" aria-label="{{c.label}}" onClick="{{c.toggle}}" style="width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><span style="width: 40px; height: 20px; box-sizing: border-box; padding: 2px; border-radius: 10px; background: {{c.track}}; display: flex; justify-content: {{c.align}}"><span style="width: 16px; height: 16px; border-radius: 50%; background: {{c.thumb}}"></span></span></button>
 </td>
 </sc-for>
 </tr>

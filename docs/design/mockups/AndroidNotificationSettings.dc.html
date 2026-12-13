@@ -35,7 +35,7 @@ body{margin:0}
 <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2">
 <div style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border-top: {{r.sep}}">
 <span id="{{r.id}}" style="flex: 1; font-size: 16px">{{r.label}}</span>
-<button type="button" role="switch" aria-checked="{{r.on}}" aria-labelledby="{{r.id}}" onClick="{{r.toggle}}" style="width: 52px; height: 32px; flex: none; box-sizing: border-box; padding: 0 4px; border-radius: 16px; border: 2px solid {{r.outline}}; background: {{r.track}}; display: flex; align-items: center; justify-content: {{r.align}}; cursor: pointer"><span style="width: {{r.thumb}}; height: {{r.thumb}}; border-radius: 50%; background: {{r.thumbColor}}"></span></button>
+<button type="button" role="switch" aria-checked="{{r.on}}" aria-label="{{r.name}}" onClick="{{r.toggle}}" style="width: 52px; height: 32px; flex: none; box-sizing: border-box; padding: 0 4px; border-radius: 16px; border: 2px solid {{r.outline}}; background: {{r.track}}; display: flex; align-items: center; justify-content: {{r.align}}; cursor: pointer"><span style="width: {{r.thumb}}; height: {{r.thumb}}; border-radius: 50%; background: {{r.thumbColor}}"></span></button>
 </div>
 </sc-for>
 </div>
@@ -49,7 +49,7 @@ body{margin:0}
 <span style="font-size: 12px; font-weight: 600">Notifications</span>
 </a>
 <a href="AndroidSettings.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; text-decoration: none; color: {{t.text}}">
-<span style="width: 64px; height: 32px; border-radius: 16px; background: {{t.indicator}}; display: flex; align-items: center; justify-content: center; color: {{t.accent}}"><span aria-hidden="true" style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2px solid {{t.accent}}; background: linear-gradient(135deg, {{t.accent}} 0%, {{t.surface}} 100%)"></span></span>
+<span style="width: 64px; height: 32px; border-radius: 16px; background: {{t.indicator}}; display: flex; align-items: center; justify-content: center; color: {{t.accent}}"><span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid {{t.accent}}; background: linear-gradient(135deg, {{t.accent}} 0%, {{t.surface}} 100%)"></span></span>
 <span style="font-size: 12px; font-weight: 600">Settings</span>
 </a>
 </nav>
@@ -71,7 +71,7 @@ const def = [
 const groups = def.map((g) => ({ title: g.title, footer: g.footer, rows: ['Email', 'Push'].map((ch, i) => {
 const k = g.key + ch;
 const on = s[k] ?? true;
-return { id: 'a-' + k, label: ch, on: on ? 'true' : 'false', track: on ? t.accent : t.bg, outline: on ? t.accent : t.fieldBorder, thumb: on ? '24px' : '16px', thumbColor: on ? t.onAccent : t.fieldBorder, align: on ? 'flex-end' : 'flex-start', sep: i === 0 ? '0' : '1px solid ' + t.border, toggle: () => this.setState({ [k]: !on }) };
+return { id: 'a-' + k, name: g.title + ', ' + ch, label: ch, on: on ? 'true' : 'false', track: on ? t.accent : t.bg, outline: on ? t.accent : t.fieldBorder, thumb: on ? '24px' : '16px', thumbColor: on ? t.onAccent : t.fieldBorder, align: on ? 'flex-end' : 'flex-start', sep: i === 0 ? '0' : '1px solid ' + t.border, toggle: () => this.setState({ [k]: !on }) };
 }) }));
 return { t, groups, blocked: (this.props.permission ?? 'allowed') === 'blocked' };
 }
