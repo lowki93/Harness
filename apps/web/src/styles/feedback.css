@@ -57,3 +57,22 @@
   font-size: var(--text-caption);
   font-weight: 600;
 }
+
+/* A static loading block, shaped like the content it stands for. No animation (ADR 0030 D24). */
+.placeholder {
+  display: block;
+  background: var(--color-border);
+}
+
+.placeholder[data-shape="bar"],
+.placeholder[data-shape="tile"] {
+  border-radius: var(--radius-sm);
+}
+
+.placeholder[data-shape="pill"] {
+  border-radius: var(--radius-lg);
+}
+
+.placeholder[data-shape="circle"] {
+  border-radius: 50%;
+}

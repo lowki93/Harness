@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect } from "react"
 import { PageBar } from "../components/content/PageBar"
 import { Switch } from "../components/control/Switch"
+import { Placeholder } from "../components/feedback/Placeholder"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { apiErrorMessage } from "../services/messages"
 import {
@@ -77,7 +78,30 @@ export const NotificationSettingsPage = () => {
       <PageBar title="Notifications" href="/settings" onBack={followLink("/settings")} />
       <p className="page-hint">Choose how you hear about activity on your account. Every notification always shows on your Notifications page.</p>
       {error ? <ErrorBanner>{apiErrorMessage(error, "notifications")}</ErrorBanner> : null}
-      {settings.isPending ? <p className="page-hint" role="status">Loading settings</p> : null}
+      {settings.isPending ? (
+        <div aria-busy="true">
+          <p className="sr-only" role="status">
+            Loading settings
+          </p>
+          <table className="switch-matrix" aria-hidden="true">
+            <tbody>
+              {rows.map(({ type }) => (
+                <tr key={type}>
+                  <th scope="row">
+                    <Placeholder shape="bar" className="switch-matrix-placeholder-title" />
+                    <Placeholder shape="bar" className="switch-matrix-placeholder-hint" />
+                  </th>
+                  {channels.map(({ channel }) => (
+                    <td key={channel}>
+                      <Placeholder shape="pill" className="switch-matrix-placeholder-switch" />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
       {current ? (
         <table className="switch-matrix">
           <thead>

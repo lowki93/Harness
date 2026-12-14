@@ -7,6 +7,8 @@ final class NotificationSettingsViewModel {
     private(set) var settings = NotificationSettings(newSignIn: .allOn, deviceLoggedOut: .allOn)
     /// The saved matrix was read: before that the switches are disabled, so a flip never overwrites a matrix that was not seen.
     private(set) var isLoaded = false
+    /// The first read has not ended yet (success or error): the screen shows a placeholder instead of the switches.
+    private(set) var isLoading = true
     /// A save is running: the switches are locked, so saves never overlap and the screen never shows a value the server does not hold (AC16, AC17).
     private(set) var isSaving = false
     /// The last failure, shown above the switches.
@@ -25,6 +27,7 @@ final class NotificationSettingsViewModel {
     }
 
     func load() async {
+        defer { isLoading = false }
         do {
             saved = try await repository.settings()
             settings = saved

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
+import { NotificationRowPlaceholder } from "../components/content/NotificationRowPlaceholder"
 import { NotificationRow } from "../components/content/NotificationRow"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { apiErrorMessage } from "../services/messages"
@@ -55,7 +56,18 @@ export const NotificationsPage = () => {
         <p className="page-hint">Sign-ins and logged-out devices on your account.</p>
       </div>
       {list.error ? <ErrorBanner>{apiErrorMessage(list.error, "notifications")}</ErrorBanner> : null}
-      {list.isPending ? <p className="page-hint" role="status">Loading notifications</p> : null}
+      {list.isPending ? (
+        <div aria-busy="true">
+          <p className="sr-only" role="status">
+            Loading notifications
+          </p>
+          <ul className="notification-list" aria-hidden="true">
+            {[0, 1, 2].map((index) => (
+              <NotificationRowPlaceholder key={index} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {data && data.items.length > 0 ? (
         <>
           <ul className="notification-list" role="list">

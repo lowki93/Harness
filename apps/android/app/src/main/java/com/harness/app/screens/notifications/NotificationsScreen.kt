@@ -5,7 +5,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +34,7 @@ import com.harness.app.R
 import com.harness.app.core.model.NotificationItem
 import com.harness.app.core.model.NotificationType
 import com.harness.app.design.components.content.NotificationRow
+import com.harness.app.design.components.content.NotificationRowPlaceholder
 import com.harness.app.design.components.content.ScreenTitle
 import com.harness.app.design.components.feedback.ErrorBanner
 import com.harness.app.design.components.feedback.PermissionCard
@@ -96,8 +95,11 @@ internal fun NotificationsScreen(viewModel: NotificationsViewModel) {
 @Composable
 private fun LoadingState() {
     val label = stringResource(R.string.notifications_loading)
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = label }) {
-        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Size.Sm))
+    Column(modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = label }) {
+        repeat(3) {
+            NotificationRowPlaceholder(Modifier.fillMaxWidth())
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
     }
 }
 

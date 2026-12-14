@@ -46,7 +46,7 @@ Code conventions for the React web app in `apps/web`. They describe what the cur
 ## 5) Rendering states
 
 - Render the three query states explicitly: pending, error, data.
-- Every state has visible text (example: "API: checking", "API unreachable", "API: ok").
+- Every state has visible text (example: "API: checking", "API unreachable", "API: ok"). Pending may render a placeholder (ADR-0036) whose text is a visually-hidden `role="status"` label ("Loading settings"); it still counts as the state's text.
 
 ## 6) Accessibility
 

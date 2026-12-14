@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
 
@@ -55,6 +55,24 @@ describe("NotificationSettingsPage", () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  test("shows a busy block of placeholder rows and no switches while loading", async () => {
+    stubApi({ [settingsPath]: () => new Promise<Response>(() => {}) })
+
+    renderAt("/settings/notifications")
+
+    const status = await screen.findByText("Loading settings")
+    expect(status).toHaveAttribute("role", "status")
+    const region = status.closest("[aria-busy='true']") as HTMLElement
+    expect(region).not.toBeNull()
+    expect(region).not.toHaveAttribute("role")
+    expect(region).not.toHaveAttribute("aria-label")
+    expect(screen.queryByRole("region")).not.toBeInTheDocument()
+    expect(region.querySelectorAll("[data-shape='pill']")).toHaveLength(4)
+    expect(region.querySelectorAll("[data-shape][aria-hidden='true']").length).toBeGreaterThan(0)
+    expect(within(region).getByRole("status")).toHaveTextContent("Loading settings")
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument()
   })
 
   test("shows the four switches, all on for a user who never changed them", async () => {

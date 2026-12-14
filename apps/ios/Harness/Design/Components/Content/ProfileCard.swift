@@ -20,12 +20,13 @@ struct ProfileCard: View {
 private extension ProfileCard {
     var loadingCard: some View {
         HStack(spacing: .md) {
-            Circle()
-                .fill(.field)
+            Placeholder(shape: .circle)
                 .frame(width: .xxxl, height: .xxxl)
             VStack(alignment: .leading, spacing: .xxs) {
-                bar(height: .xxs)
-                bar(height: .xxxs)
+                Placeholder(shape: .bar)
+                    .frame(height: Size.xxs.value)
+                Placeholder(shape: .bar)
+                    .frame(height: Size.xxxs.value)
                     .frame(maxWidth: Size.xxxxl.value, alignment: .leading)
                 Text(profile.email)
                     .font(.mono)
@@ -34,12 +35,6 @@ private extension ProfileCard {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading profile")
-    }
-
-    func bar(height: Size) -> some View {
-        RoundedRectangle(cornerRadius: .sm)
-            .fill(.field)
-            .frame(height: height.value)
     }
 
     var card: some View {
