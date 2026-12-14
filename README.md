@@ -235,10 +235,12 @@ Notifications reach the other Android Devices of a User through Firebase Cloud M
 
 One-time setup, done by the owner:
 
-1. **Firebase project.** In the Firebase console, create a project and add the Android app (`google-services.json` is added to the Android app by its own task, never committed).
+1. **Firebase project.** In the Firebase console, create a project and add the Android app with the package name `com.harness.app`, then download `google-services.json` (never committed, see the Android app below).
 2. **Service account.** Project settings, Service accounts, Generate new private key. Copy `project_id`, `client_email` and `private_key` from the downloaded JSON, then delete the file.
 3. **GitHub `staging` environment** (Settings, Environments, staging): add the secrets `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL` and `FCM_PRIVATE_KEY`. A deploy step uploads them to the Worker as secrets (`wrangler secret bulk`) only when all three are set; with any of them unset the deploy still succeeds and push stays off. They are never in `wrangler.jsonc`.
 4. **Local development.** Add the three variables to `apps/api/.env.local` for `bun run dev`, and to `apps/api/.dev.vars` for `wrangler dev` (both untracked). Leave them out to run without push.
+
+**Android app.** Put the downloaded `google-services.json` in `apps/android/app/` (gitignored). The Gradle build applies the Google services plugin only when that file exists, so without it `./gradlew testDebugUnitTest assembleDebug` still passes (CI never has it) and the app runs with push unavailable: no token is sent, the permission card and the blocked banner stay hidden. With it, the app sends its FCM token for the signed-in session (on sign-in, at each launch with a session and on token refresh), shows a localized notification per data message, and a tap opens the Notifications tab. Android 13+ asks for the notification permission once, from a card on the first visit to the Notifications tab; after a refusal, notification settings show a banner with a link to system settings. Log out removes the registration best effort.
 
 A token FCM reports as `UNREGISTERED` is deleted from the API (on Workers the request's database pool stays open until the background sends finish); a session idle for more than 30 days is no push target; any other failure is logged as `push_failed` (reason, HTTP status and count only, never a token) and never fails the action that caused the notification.
 

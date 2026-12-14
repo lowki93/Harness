@@ -20,6 +20,7 @@ internal class NotificationRepositoryMock(
     var markReadError: AuthError? = null,
     var settingsError: AuthError? = null,
     var updateError: AuthError? = null,
+    var pushError: AuthError? = null,
 ) : NotificationRepository {
     private val count = MutableStateFlow(0)
     override val unreadCount: StateFlow<Int> = count
@@ -32,6 +33,10 @@ internal class NotificationRepositoryMock(
         data object MarkAllRead : Call
         data object Settings : Call
         data object Reset : Call
+        data object RegisterPush : Call
+        data class RegisterPushToken(val token: String) : Call
+        data object UnregisterPush : Call
+        data object RefreshUnreadCount : Call
         data class UpdateSettings(val settings: NotificationSettings) : Call
     }
 
@@ -70,8 +75,34 @@ internal class NotificationRepositoryMock(
         return settings
     }
 
+    var signedIn = true
+
+    override suspend fun hasSession(): Boolean = signedIn
+
+    override suspend fun refreshUnreadCount() {
+        recordedCalls += Call.RefreshUnreadCount
+    }
+
     override fun reset() {
         recordedCalls += Call.Reset
         count.value = 0
+    }
+
+    override suspend fun registerPush() {
+        recordedCalls += Call.RegisterPush
+        gate?.await()
+        pushError?.let { throw it }
+    }
+
+    override suspend fun registerPush(token: String) {
+        recordedCalls += Call.RegisterPushToken(token)
+        gate?.await()
+        pushError?.let { throw it }
+    }
+
+    override suspend fun unregisterPush() {
+        recordedCalls += Call.UnregisterPush
+        gate?.await()
+        pushError?.let { throw it }
     }
 }

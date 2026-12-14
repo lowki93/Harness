@@ -49,7 +49,7 @@ class AppTabsViewModelTests {
 
             val viewModel = AppTabsViewModel(user, UserRepositoryMock(), notifications)
 
-            assertEquals(listOf(Call.Reset, Call.Notifications), notifications.calls)
+            assertEquals(listOf(Call.Reset, Call.Notifications, Call.RegisterPush), notifications.calls)
             assertEquals(3, viewModel.state.value.unreadCount)
         }
 
@@ -91,7 +91,7 @@ class AppTabsViewModelTests {
 
             viewModel.onForeground()
 
-            assertEquals(listOf(Call.Reset, Call.Notifications), notifications.calls)
+            assertEquals(listOf(Call.Reset, Call.Notifications, Call.RegisterPush), notifications.calls)
         }
     }
 
@@ -136,6 +136,29 @@ class AppTabsViewModelTests {
 
             assertNull(viewModel.state.value.avatar.avatarUrl)
             assertEquals("A", viewModel.state.value.avatar.initials)
+        }
+    }
+
+    class PushRegistration {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+
+        @Test
+        fun givenASignedInFlowStarts_thenRegistersThePushTokenOnce() = runTest {
+            val notifications = NotificationRepositoryMock()
+
+            AppTabsViewModel(user, UserRepositoryMock(), notifications)
+
+            assertEquals(1, notifications.calls.count { it == Call.RegisterPush })
+        }
+
+        @Test
+        fun givenTheRegistrationFails_thenTheBadgeStillWorks() = runTest {
+            val notifications = NotificationRepositoryMock(feed = NotificationFeed(emptyList(), 2), pushError = AuthError.Transport)
+
+            val viewModel = AppTabsViewModel(user, UserRepositoryMock(), notifications)
+
+            assertEquals(2, viewModel.state.value.unreadCount)
         }
     }
 }

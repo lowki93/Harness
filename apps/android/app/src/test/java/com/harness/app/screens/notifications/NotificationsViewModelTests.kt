@@ -7,6 +7,8 @@ import com.harness.app.core.model.NotificationType
 import com.harness.app.mock.coroutines.MainDispatcherRule
 import com.harness.app.mock.repository.NotificationRepositoryMock
 import com.harness.app.mock.repository.NotificationRepositoryMock.Call
+import com.harness.app.mock.services.push.NotificationPermissionMock
+import com.harness.app.mock.services.push.PushAvailabilityMock
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
@@ -31,7 +33,7 @@ class NotificationsViewModelTests {
 
         @Test
         fun givenNothingShownYet_thenIsLoadingWithNoItems() {
-            val viewModel = NotificationsViewModel(NotificationRepositoryMock())
+            val viewModel = NotificationsViewModel(NotificationRepositoryMock(), PushAvailabilityMock(), NotificationPermissionMock())
 
             assertTrue(viewModel.state.value.isLoading)
             assertTrue(viewModel.state.value.items.isEmpty())
@@ -41,7 +43,7 @@ class NotificationsViewModelTests {
         @Test
         fun givenTheCallInFlight_whenShown_thenIsStillLoading() = runTest {
             val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(unread), 1)).apply { gate = CompletableDeferred() }
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
 
             viewModel.onShown()
 
@@ -52,7 +54,7 @@ class NotificationsViewModelTests {
         @Test
         fun givenNotifications_whenShown_thenListsThemInOrderKeepingTheNewOnesMarked() = runTest {
             val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(unread, read), 1))
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
 
             viewModel.onShown()
 
@@ -63,7 +65,7 @@ class NotificationsViewModelTests {
 
         @Test
         fun givenNoNotifications_whenShown_thenShowsTheEmptyState() = runTest {
-            val viewModel = NotificationsViewModel(NotificationRepositoryMock())
+            val viewModel = NotificationsViewModel(NotificationRepositoryMock(), PushAvailabilityMock(), NotificationPermissionMock())
 
             viewModel.onShown()
 
@@ -80,7 +82,7 @@ class NotificationsViewModelTests {
         fun givenUnread_whenShown_thenMarksAllReadAfterReadingTheList() = runTest {
             val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(unread, read), 1))
 
-            NotificationsViewModel(repository).onShown()
+            NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock()).onShown()
 
             assertEquals(listOf(Call.Notifications, Call.MarkAllRead), repository.calls)
             assertEquals(0, repository.unreadCount.value)
@@ -90,7 +92,7 @@ class NotificationsViewModelTests {
         fun givenNothingUnread_whenShown_thenDoesNotMarkAnything() = runTest {
             val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(read), 0))
 
-            NotificationsViewModel(repository).onShown()
+            NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock()).onShown()
 
             assertEquals(listOf<Call>(Call.Notifications), repository.calls)
         }
@@ -98,7 +100,7 @@ class NotificationsViewModelTests {
         @Test
         fun givenTheMarkFails_whenShown_thenStillShowsTheListWithoutAnError() = runTest {
             val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(unread), 1), markReadError = AuthError.Transport)
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
 
             viewModel.onShown()
 
@@ -109,7 +111,7 @@ class NotificationsViewModelTests {
         @Test
         fun givenShownAgainAfterMarking_whenRefreshed_thenTheItemsAreReadNow() = runTest {
             val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(unread), 1))
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
             viewModel.onShown()
             repository.feed = NotificationFeed(listOf(unread.copy(isRead = true)), 0)
 
@@ -125,7 +127,7 @@ class NotificationsViewModelTests {
 
         @Test
         fun givenAFailure_whenShown_thenShowsTheErrorAndStopsLoading() = runTest {
-            val viewModel = NotificationsViewModel(NotificationRepositoryMock(feedError = AuthError.Transport))
+            val viewModel = NotificationsViewModel(NotificationRepositoryMock(feedError = AuthError.Transport), PushAvailabilityMock(), NotificationPermissionMock())
 
             viewModel.onShown()
 
@@ -137,7 +139,7 @@ class NotificationsViewModelTests {
         @Test
         fun givenAFailureAfterAList_whenShownAgain_thenKeepsTheListAndShowsTheError() = runTest {
             val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(read), 0))
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
             viewModel.onShown()
             repository.feedError = AuthError.Transport
 
@@ -150,7 +152,7 @@ class NotificationsViewModelTests {
         @Test
         fun givenARecoveryAfterAFailure_whenShownAgain_thenClearsTheError() = runTest {
             val repository = NotificationRepositoryMock(feedError = AuthError.Transport)
-            val viewModel = NotificationsViewModel(repository)
+            val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
             viewModel.onShown()
             repository.feedError = null
 
@@ -161,11 +163,93 @@ class NotificationsViewModelTests {
 
         @Test
         fun givenTheSessionEnded_whenShown_thenShowsNoBanner() = runTest {
-            val viewModel = NotificationsViewModel(NotificationRepositoryMock(feedError = AuthError.SessionExpired))
+            val viewModel = NotificationsViewModel(NotificationRepositoryMock(feedError = AuthError.SessionExpired), PushAvailabilityMock(), NotificationPermissionMock())
 
             viewModel.onShown()
 
             assertNull(viewModel.state.value.error)
+        }
+    }
+
+    class PermissionCard {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+
+        private fun viewModel(
+            push: PushAvailabilityMock = PushAvailabilityMock(),
+            permission: NotificationPermissionMock = NotificationPermissionMock(),
+        ) = NotificationsViewModel(NotificationRepositoryMock(), push, permission)
+
+        @Test
+        fun givenTheFirstVisitWithPushAndNoPermission_whenShown_thenShowsTheCard() = runTest {
+            val viewModel = viewModel()
+
+            viewModel.onShown()
+
+            assertTrue(viewModel.state.value.showsPermissionCard)
+        }
+
+        @Test
+        fun givenTheCardWasAnswered_whenShownAgain_thenDoesNotShowIt() = runTest {
+            val permission = NotificationPermissionMock(hasAsked = true)
+            val viewModel = viewModel(permission = permission)
+
+            viewModel.onShown()
+
+            assertFalse(viewModel.state.value.showsPermissionCard)
+        }
+
+        @Test
+        fun givenThePermissionIsGranted_whenShown_thenDoesNotShowTheCard() = runTest {
+            val viewModel = viewModel(permission = NotificationPermissionMock(granted = true))
+
+            viewModel.onShown()
+
+            assertFalse(viewModel.state.value.showsPermissionCard)
+        }
+
+        @Test
+        fun givenPushIsUnavailable_whenShown_thenDoesNotShowTheCard() = runTest {
+            val viewModel = viewModel(push = PushAvailabilityMock(isAvailable = false))
+
+            viewModel.onShown()
+
+            assertFalse(viewModel.state.value.showsPermissionCard)
+        }
+
+        @Test
+        fun givenTheCardShown_whenAnswered_thenHidesItAndRemembersItWasAsked() = runTest {
+            val permission = NotificationPermissionMock()
+            val viewModel = viewModel(permission = permission)
+            viewModel.onShown()
+
+            viewModel.onPermissionCardAnswered()
+
+            assertFalse(viewModel.state.value.showsPermissionCard)
+            assertEquals(1, permission.asks)
+        }
+
+        @Test
+        fun givenTheCardWasAnswered_whenTheTabShowsAgain_thenItStaysHidden() = runTest {
+            val viewModel = viewModel()
+            viewModel.onShown()
+            viewModel.onPermissionCardAnswered()
+
+            viewModel.onShown()
+
+            assertFalse(viewModel.state.value.showsPermissionCard)
+        }
+
+        @Test
+        fun givenTheCardShown_whenTheUserAllowsNotificationsInSystemSettings_thenItGoesAwayOnNextShow() = runTest {
+            val permission = NotificationPermissionMock()
+            val viewModel = viewModel(permission = permission)
+            viewModel.onShown()
+
+            permission.granted = true
+            viewModel.onShown()
+
+            assertFalse(viewModel.state.value.showsPermissionCard)
         }
     }
 }

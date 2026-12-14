@@ -15,6 +15,7 @@ import com.harness.app.core.services.storage.SessionStorage
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The auth actions: sign up and log in save the session, or answer that a code is needed first, log out ends it (D57).
@@ -63,6 +64,10 @@ internal interface AuthRepository {
 internal class DefaultAuthRepository(
     private val networkService: AuthNetworkService,
     private val storage: SessionStorage,
+    /** Removes this device's push registration while the token is still stored; any failure is ignored (AC25). */
+    private val unregisterPush: suspend () -> Unit = {},
+    /** Deletes the FCM token on this device, so a logged-out device stops getting pushes even when the server log out fails (AC25). */
+    private val deletePushToken: suspend () -> Unit = {},
 ) : AuthRepository {
 
     @Volatile
@@ -120,6 +125,19 @@ internal class DefaultAuthRepository(
         // Whatever the outcome, even an unreadable store or a cancelled call, the local session is cleared.
         try {
             if (storage.loadOrNull() != null) {
+                try {
+                    unregisterPush()
+                } catch (error: AuthError) {
+                    // Best effort: ending the session on the server removes the registration anyway.
+                }
+                try {
+                    // Offline, Google Play services can take long to answer: the local session must not wait for it.
+                    withTimeoutOrNull(PUSH_CLEANUP_TIMEOUT_MS) { deletePushToken() }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    // Best effort: a dead token is purged by the server once FCM answers UNREGISTERED.
+                }
                 try {
                     networkService.logOut()
                 } catch (error: AuthError) {
@@ -183,3 +201,5 @@ private suspend fun SessionStorage.loadOrNull(): Session? = try {
 } catch (error: Exception) {
     null
 }
+
+private const val PUSH_CLEANUP_TIMEOUT_MS = 5_000L

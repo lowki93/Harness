@@ -19,6 +19,7 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -412,6 +413,77 @@ class AuthRepositoryTests {
 
             assertEquals(listOf<Call>(Call.LogOut), network.calls)
             assertNull(storage.session)
+        }
+
+        @Test
+        fun givenStoredSession_whenLoggingOut_thenRemovesThePushRegistrationBeforeTheApiCallAndClears() = runTest {
+            val order = mutableListOf<String>()
+            val network = AuthNetworkServiceMock().apply { onLogOut = { order += "logOut" } }
+
+            DefaultAuthRepository(network, storage, unregisterPush = { order += "unregister" }).logOut()
+
+            assertEquals(listOf("unregister", "logOut"), order)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenThePushRemovalFails_whenLoggingOut_thenStillLogsOutAndClears() = runTest {
+            val network = AuthNetworkServiceMock()
+
+            DefaultAuthRepository(network, storage, unregisterPush = { throw AuthError.Transport }).logOut()
+
+            assertEquals(listOf<Call>(Call.LogOut), network.calls)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenStoredSession_whenLoggingOut_thenDeletesTheFcmToken() = runTest {
+            var deletions = 0
+
+            DefaultAuthRepository(AuthNetworkServiceMock(), storage, deletePushToken = { deletions++ }).logOut()
+
+            assertEquals(1, deletions)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenTheApiIsUnreachable_whenLoggingOut_thenStillDeletesTheFcmToken() = runTest {
+            var deletions = 0
+            val network = AuthNetworkServiceMock(logOutResult = Result.failure(AuthError.Transport))
+
+            DefaultAuthRepository(network, storage, unregisterPush = { throw AuthError.Transport }, deletePushToken = { deletions++ }).logOut()
+
+            assertEquals(1, deletions)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenTheTokenDeletionNeverCompletes_whenLoggingOut_thenStillLogsOutAndClears() = runTest {
+            val network = AuthNetworkServiceMock()
+
+            DefaultAuthRepository(network, storage, deletePushToken = { awaitCancellation() }).logOut()
+
+            assertEquals(listOf<Call>(Call.LogOut), network.calls)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenTheTokenDeletionFails_whenLoggingOut_thenStillLogsOutAndClears() = runTest {
+            val network = AuthNetworkServiceMock()
+
+            DefaultAuthRepository(network, storage, deletePushToken = { throw IllegalStateException("fcm") }).logOut()
+
+            assertEquals(listOf<Call>(Call.LogOut), network.calls)
+            assertNull(storage.session)
+        }
+
+        @Test
+        fun givenNoSession_whenLoggingOut_thenNoPushRemoval() = runTest {
+            var removals = 0
+
+            DefaultAuthRepository(AuthNetworkServiceMock(), SessionStorageMock(), unregisterPush = { removals++ }).logOut()
+
+            assertEquals(0, removals)
         }
 
         @Test

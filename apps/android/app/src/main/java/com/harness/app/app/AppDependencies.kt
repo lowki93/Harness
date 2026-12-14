@@ -28,6 +28,11 @@ import com.harness.app.core.services.network.avatar.DefaultAvatarUploadService
 import com.harness.app.core.services.network.auth.DefaultAuthNetworkService
 import com.harness.app.core.services.network.notification.DefaultNotificationNetworkService
 import com.harness.app.core.services.network.notification.NotificationNetworkService
+import com.harness.app.core.services.push.AndroidNotificationPermission
+import com.harness.app.core.services.push.FirebasePushAvailability
+import com.harness.app.core.services.push.NotificationPermission
+import com.harness.app.core.services.push.PushAvailability
+import com.harness.app.core.services.push.PushNotificationPresenter
 import com.harness.app.core.services.network.user.DefaultUserNetworkService
 import com.harness.app.core.services.network.user.UserNetworkService
 import com.harness.app.core.services.storage.AesGcmTokenCipher
@@ -96,11 +101,18 @@ internal class AppDependencies(context: Context) {
     private val httpSession: HttpSession by lazy { UrlConnectionHttpSession(ioDispatcher) }
 
     /** One of each repository: the user repository holds the in-memory sign-out reason (D58). */
-    private val authRepository by lazy { DefaultAuthRepository(makeAuthNetworkService(), sessionStorage) }
+    private val authRepository by lazy {
+        DefaultAuthRepository(
+            makeAuthNetworkService(),
+            sessionStorage,
+            unregisterPush = { notificationRepository.unregisterPush() },
+            deletePushToken = { makePushAvailability().deleteToken() },
+        )
+    }
     private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), sessionStorage, makeAvatarUploadService()) }
 
     /** One notification repository: the badge and the list share its unread count. */
-    private val notificationRepository by lazy { DefaultNotificationRepository(makeNotificationNetworkService(), sessionStorage, userRepository) }
+    private val notificationRepository by lazy { DefaultNotificationRepository(makeNotificationNetworkService(), sessionStorage, userRepository, makePushAvailability()) }
 
     // ViewModels
 
@@ -124,10 +136,10 @@ internal class AppDependencies(context: Context) {
 
     fun makeAppTabsViewModel(user: User): AppTabsViewModel = AppTabsViewModel(user, makeUserRepository(), makeNotificationRepository())
 
-    fun makeNotificationsViewModel(): NotificationsViewModel = NotificationsViewModel(makeNotificationRepository())
+    fun makeNotificationsViewModel(): NotificationsViewModel = NotificationsViewModel(makeNotificationRepository(), makePushAvailability(), makeNotificationPermission())
 
     fun makeNotificationSettingsViewModel(navigator: Navigator<AppRoute>): NotificationSettingsViewModel =
-        NotificationSettingsViewModel(makeNotificationRepository(), navigator)
+        NotificationSettingsViewModel(makeNotificationRepository(), navigator, makePushAvailability(), makeNotificationPermission())
 
     fun makeSignedInViewModel(user: User, navigator: Navigator<AppRoute>, tabs: TabSelector): SignedInViewModel =
         SignedInViewModel(user, makeAuthRepository(), makeUserRepository(), navigator, tabs)
@@ -168,6 +180,23 @@ internal class AppDependencies(context: Context) {
 
     fun makeNotificationNetworkService(): NotificationNetworkService = DefaultNotificationNetworkService(makeApiClient(), makeJson())
 
+    /** Push exists only when the build had `google-services.json` (D39); the same instance answers everywhere. */
+    private val pushAvailability: PushAvailability by lazy { FirebasePushAvailability(applicationContext) }
+
+    private val notificationPermission: NotificationPermission by lazy {
+        AndroidNotificationPermission(
+            context = applicationContext,
+            store = SharedPreferencesKeyValueStore(applicationContext.getSharedPreferences(PUSH_PREFERENCES, Context.MODE_PRIVATE)),
+            dispatcher = ioDispatcher,
+        )
+    }
+
+    fun makePushAvailability(): PushAvailability = pushAvailability
+
+    fun makeNotificationPermission(): NotificationPermission = notificationPermission
+
+    fun makePushNotificationPresenter(): PushNotificationPresenter = PushNotificationPresenter(applicationContext, notificationPermission)
+
     fun makeAvatarUploadService(): AvatarUploadService = DefaultAvatarUploadService(httpSession)
 
     fun makeAvatarImageProcessor(): AvatarImageProcessor = AndroidAvatarImageProcessor(applicationContext, ioDispatcher)
@@ -191,4 +220,5 @@ internal val LocalAppDependencies = staticCompositionLocalOf<AppDependencies> {
 
 private const val SESSION_PREFERENCES = "session"
 private const val ENVIRONMENT_PREFERENCES = "environment"
+private const val PUSH_PREFERENCES = "push"
 private const val SESSION_KEY_ALIAS = "com.harness.session"

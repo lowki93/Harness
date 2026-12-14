@@ -51,6 +51,7 @@ internal class AppTabsViewModel(
         }
         viewModelScope.launch { notificationRepository.unreadCount.collect { count -> mutableState.update { it.copy(unreadCount = count) } } }
         refreshUnread()
+        registerPush()
     }
 
     override fun select(tab: AppTab) = mutableState.update { it.copy(selected = tab) }
@@ -61,6 +62,17 @@ internal class AppTabsViewModel(
      */
     fun onForeground() {
         if (mutableState.value.selected != AppTab.Notifications) refreshUnread()
+    }
+
+    /** This session's FCM token goes to the API each time a signed-in flow starts: after a sign-in and after a restored launch (AC23). */
+    private fun registerPush() {
+        viewModelScope.launch {
+            try {
+                notificationRepository.registerPush()
+            } catch (error: AuthError) {
+                // Push stays as it was; the next launch or a token refresh tries again.
+            }
+        }
     }
 
     private fun refreshUnread() {

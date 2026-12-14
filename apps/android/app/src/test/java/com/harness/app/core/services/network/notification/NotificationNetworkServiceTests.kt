@@ -130,4 +130,38 @@ class NotificationNetworkServiceTests {
             assertEquals(AuthError.Transport, runCatching { service.markAllRead() }.exceptionOrNull())
         }
     }
+
+    class PushRegistration {
+        @Test
+        fun givenAToken_whenRegistering_thenPutsItToTheRegistrationEndpoint() = runTest {
+            val apiClient = ApiClientMock()
+
+            DefaultNotificationNetworkService(apiClient, json).registerPush("fcm_tok_123")
+
+            assertEquals("fcm_tok_123", (apiClient.endpoints.single() as NotificationEndpoint.RegisterPush).token)
+        }
+
+        @Test
+        fun givenUnregister_thenDeletesTheRegistration() = runTest {
+            val apiClient = ApiClientMock()
+
+            DefaultNotificationNetworkService(apiClient, json).unregisterPush()
+
+            assertEquals(NotificationEndpoint.UnregisterPush, apiClient.endpoints.single())
+        }
+
+        @Test
+        fun givenARejectedToken_whenRegistering_thenThrowsSignedOut() = runTest {
+            val service = DefaultNotificationNetworkService(ApiClientMock(Result.failure(ApiError.HttpStatus(401, "unauthenticated"))), json)
+
+            assertEquals(AuthError.SignedOut, runCatching { service.registerPush("t") }.exceptionOrNull())
+        }
+
+        @Test
+        fun givenNoNetwork_whenUnregistering_thenThrowsTransport() = runTest {
+            val service = DefaultNotificationNetworkService(ApiClientMock(Result.failure(ApiError.Transport(IOException("offline")))), json)
+
+            assertEquals(AuthError.Transport, runCatching { service.unregisterPush() }.exceptionOrNull())
+        }
+    }
 }

@@ -19,7 +19,7 @@ internal data class NotificationApiModel(
     val read: Boolean,
 )
 
-private fun String.toNotificationType(): NotificationType? = when (this) {
+internal fun String.toNotificationType(): NotificationType? = when (this) {
     "new_sign_in" -> NotificationType.NewSignIn
     "device_logged_out" -> NotificationType.DeviceLoggedOut
     else -> null
@@ -60,3 +60,7 @@ internal data class NotificationSettingsApiModel(val newSignIn: ChannelSwitchesA
 }
 
 private fun ChannelSwitchesApiModel.toModel(): ChannelSwitches = ChannelSwitches(email, push)
+
+/** The body of `PUT /push-registration`. */
+@Serializable
+internal data class PushRegistrationApiModel(val token: String)

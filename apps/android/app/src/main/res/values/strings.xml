@@ -147,4 +147,13 @@
     <string name="notification_settings_push">Push</string>
     <string name="notification_settings_switch_description">%1$s, %2$s</string>
     <string name="notification_settings_security_emails">Security emails (password changed, email changed, account deleted) are always sent.</string>
+    <string name="push_permission_title">Get alerts on this phone</string>
+    <string name="push_permission_body">Allow notifications to hear about new sign-ins and logged-out devices right away.</string>
+    <string name="push_permission_allow">Allow</string>
+    <string name="push_permission_not_now">Not now</string>
+    <string name="push_blocked_title">Notifications are blocked on this phone</string>
+    <string name="push_blocked_body">Your push settings are saved, but this phone won\'t show them until you allow notifications for Harness.</string>
+    <string name="push_blocked_action">Open system settings</string>
+    <string name="push_channel_name">Account activity</string>
+    <string name="push_channel_description">New sign-ins and devices logged out of your account.</string>
 </resources>

@@ -30,8 +30,16 @@ android {
     }
 }
 
+// Push is optional (D39): the Firebase plugin only runs when the owner's google-services.json is present (gitignored),
+// so CI and forks build without it and push is simply unavailable (AC29).
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.google.services.get().pluginId)
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.compose.ui)
