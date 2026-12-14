@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 30
     env:
       XCODE_VERSION: "27.2"
+      SIM_DYLD: /Library/Developer/CoreSimulator/Caches/dyld
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,10 +27,28 @@ jobs:
         run: |
           udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')))")
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
-      # A fresh simulator takes minutes to boot. Boot it now, in the background, so it boots while
-      # the packages resolve and the app compiles, instead of after the build.
+      # The first boot of a simulator on a fresh runner takes minutes, most likely to build the
+      # simulator's dyld shared cache. That cache is kept per runner image and simulator runtime,
+      # and the boot runs on its own: booting during the build starved the build of CPU.
+      - name: Simulator cache key
+        id: sim
+        run: |
+          runtime=$(xcrun simctl list devices -j | python3 -c "import json,sys,os; print(next(r for r, ds in json.load(sys.stdin)['devices'].items() for d in ds if d['udid'] == os.environ['SIMULATOR_UDID']))")
+          echo "key=sim-dyld-${ImageOS:-macos}-${ImageVersion:-unknown}-$(sw_vers -buildVersion)-${runtime##*.}" >> "$GITHUB_OUTPUT"
+          # Root owns the folder: hand it to the runner user so the cache can restore into it.
+          sudo mkdir -p "$SIM_DYLD"
+          sudo chown -R "$(id -un)" "$SIM_DYLD"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: sim-restore
+        with:
+          path: ${{ env.SIM_DYLD }}
+          key: ${{ steps.sim.outputs.key }}
       - name: Boot the simulator
-        run: nohup xcrun simctl boot "$SIMULATOR_UDID" > "$RUNNER_TEMP/simulator-boot.log" 2>&1 &
+        run: |
+          start=$(date +%s)
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          echo "Booted in $(( $(date +%s) - start )) s"
+          sudo du -sh /Library/Developer/CoreSimulator/Caches/* ~/Library/Developer/CoreSimulator/Caches/* 2>/dev/null || true
       # The resolved Swift packages, reused while Package.resolved and Xcode stay the same.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -48,6 +67,15 @@ jobs:
           CODE_SIGNING_REQUIRED=NO
           -skipMacroValidation
           test
-      - name: Simulator boot log
-        if: always()
-        run: cat "$RUNNER_TEMP/simulator-boot.log" || true
+      # Saved only when the boot built a cache this run did not restore.
+      - name: Prepare the simulator cache
+        id: sim-save
+        if: ${{ !cancelled() && steps.sim-restore.outputs.cache-hit != 'true' }}
+        run: |
+          sudo chown -R "$(id -un)" "$SIM_DYLD"
+          if [ -n "$(ls -A "$SIM_DYLD")" ]; then echo "save=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && steps.sim-save.outputs.save == 'true' }}
+        with:
+          path: ${{ env.SIM_DYLD }}
+          key: ${{ steps.sim.outputs.key }}
