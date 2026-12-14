@@ -20,12 +20,15 @@ struct AppFlowScreen: View {
 
     var body: some View {
         RoutingTabView(tab: $selectedTab, destination: AppRoute.self) { destination in
+            // RoutingView(tab:) does not tag itself, so the TabView needs these tags to match `selectedTab`.
+            // Remove them once the library tags itself: https://github.com/lowki93/swift-routing/issues/182
             RoutingView(tab: AppTab.notifications, destination: destination, root: .notifications)
                 .tabItem {
                     Label("Notifications", systemImage: "bell")
                         .accessibilityLabel(formatter.tabLabel(unread: notifications.unreadCount))
                 }
                 .badge(notifications.badgeLabel.map { Text(verbatim: $0) })
+                .tag(AppTab.notifications)
 
             RoutingView(tab: AppTab.settings, destination: destination, root: .home)
                 .tabItem {
@@ -39,6 +42,7 @@ struct AppFlowScreen: View {
                         )
                     }
                 }
+                .tag(AppTab.settings)
         }
         .tint(.accent)
         .environment(\.signedInUser, user)
