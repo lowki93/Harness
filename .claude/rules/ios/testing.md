@@ -100,7 +100,7 @@ Build:
 xcodebuild -project apps/ios/Harness.xcodeproj -scheme Harness -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-Test (`HarnessTests`, Swift Testing). CI runs on an iPhone 17 with the runtime of the selected Xcode's SDK; locally any available iPhone works (list them with `xcrun simctl list devices available`):
+Test (`HarnessTests`, Swift Testing). CI runs on an iPhone 17 with the newest installed runtime Xcode supports (`OS=latest`); locally any available iPhone works (list them with `xcrun simctl list devices available`):
 
 ```bash
 xcodebuild test -project apps/ios/Harness.xcodeproj -scheme Harness -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -skipMacroValidation

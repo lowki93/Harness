@@ -20,8 +20,8 @@ jobs:
         run: |
           sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
-      # iPhone 17 on the runtime of the selected Xcode's SDK (OS=latest). Taking the first iPhone listed
-      # picked an iPhone 18 Pro on iOS 27.0, an older runtime than the 27.2 SDK.
+      # iPhone 17 on the newest installed runtime this Xcode supports (OS=latest). Taking the first
+      # iPhone listed picked an iPhone 18 Pro on iOS 27.0, an older runtime than the 27.2 SDK.
       # -skipMacroValidation: a fresh runner has not trusted the swift-case-paths macro that swift-url-routing pulls in.
       - name: Test
         run: >
