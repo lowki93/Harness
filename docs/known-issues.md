@@ -37,3 +37,16 @@ Notifications ([ADR-0032](tech/adr/0032-notifications-types-channels-and-setting
 
 The Android push code ships but sends nothing until the owner creates the Firebase project and provides `google-services.json` and the server service account in the GitHub `staging` environment. Everything else works without it.
 
+
+
+## Strava accepts only its owner for now
+
+A new Strava API application accepts only its owner as athlete until Strava raises its capacity, and its API quotas are low ([ADR-0037](tech/adr/0037-strava-integration.md) D8). Other Users cannot connect Strava until then. Revisit when other testers need to connect.
+
+## Strava stays inert until configured
+
+The Strava feature does nothing until the owner registers a Strava API application and sets its client ID and secret per environment (D9). Until then the Activities tab shows "Strava is not available."
+
+## No Strava on iOS and Android
+
+Strava ships on API and web first (D1, D6). iOS and Android have no Strava tab yet; it is a new work item once web is merged and checked on staging.

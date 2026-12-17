@@ -52,3 +52,6 @@
 | Notification type | The kind of event a Notification reports; v1 has new sign-in and device logged out. |
 | Notification settings | A User's switches, one per Notification type per channel (email, push), all on by default and the same on every app; the in-app list is never switched off. |
 | Push registration | An Android Device's FCM token tied to its User session; removed when that session ends, so a logged-out Device receives no push. |
+| Strava connection | A User's private link to their Strava athlete, made once on Strava's consent page with read and write permissions, shared by all their sessions, removed by Disconnect or User deletion ([ADR-0037](../tech/adr/0037-strava-integration.md)). "Account" stays retired: code and API say Strava connection. |
+| Activity | A sport session of the User on Strava, shown on the Activities tab (name, sport, date, distance, duration) or created there by manual entry; it stays on Strava when the connection ends. |
+| Athlete | Strava's term for the person who owns a Strava profile; the Harness User connects their own Athlete, and Harness does not model it beyond the connection. |
