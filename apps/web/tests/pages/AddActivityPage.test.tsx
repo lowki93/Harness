@@ -82,7 +82,8 @@ describe("AddActivityPage", () => {
     expect(screen.getByLabelText("Distance (km, optional)")).toBeInTheDocument()
     expect(screen.getByLabelText("Description (optional)")).toBeInTheDocument()
     const sports = screen.getAllByRole("option").map((option) => option.textContent)
-    expect(sports).toEqual(["Choose a sport", "Run", "Ride", "Swim", "Walk", "Hike", "Workout", "WeightTraining", "Yoga"])
+    expect(sports).toEqual(["Choose a sport", "Run", "Ride", "Swim", "Walk", "Hike", "Workout", "Weight Training", "Yoga"])
+    expect(screen.getByRole("option", { name: "Weight Training" })).toHaveValue("WeightTraining")
   })
 
   test("shows no error on untouched fields", async () => {
@@ -214,16 +215,54 @@ describe("AddActivityPage", () => {
     expect(posts(fetch)).toHaveLength(2)
   })
 
-  test("shows the ended message and keeps the fields when the connection ended", async () => {
-    stubApi({ [`POST ${activitiesPath}`]: () => Response.json({ code: "strava_connection_ended" }, { status: 409 }) })
+  test.each(["strava_connection_ended", "strava_not_connected"])("goes back to Activities, not connected, with the ended message on %s", async (code) => {
+    let gone = false
+    const fetch = stubApi({
+      [`GET ${stravaPath}`]: () => Response.json(gone ? { status: "disconnected", authorizeUrl: "https://www.strava.com/oauth/authorize?client_id=1" } : { status: "connected" }),
+      [`POST ${activitiesPath}`]: () => {
+        gone = true
+        return Response.json({ code }, { status: 409 })
+      },
+    })
     renderForm()
     await screen.findByLabelText("Name")
     fillValid()
 
     save()
 
-    expect(await screen.findByText("Your Strava connection has ended. Connect again.")).toBeInTheDocument()
-    expect(screen.getByLabelText("Name")).toHaveValue("  Morning run ")
+    expect(await screen.findByRole("button", { name: "Connect with Strava" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/activities")
+    expect(screen.getByText("Your Strava connection has ended. Connect again.")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Email")).not.toBeInTheDocument()
+    expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === "/api/v1/auth/log-out")).toHaveLength(0)
+  })
+
+  test.each([
+    ["disconnected", { status: "disconnected", authorizeUrl: "https://www.strava.com/oauth/authorize?client_id=1" }],
+    ["unavailable", { status: "unavailable" }],
+  ])("leaves /activities/new for Activities when Strava is %s", async (_name, status) => {
+    stubApi({ [`GET ${stravaPath}`]: () => Response.json(status) })
+
+    renderForm()
+
+    await waitFor(() => expect(window.location.pathname).toBe("/activities"))
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument()
+  })
+
+  test("shows the length errors for a 256-character name and a 2001-character description", async () => {
+    const fetch = stubApi()
+    renderForm()
+    await screen.findByLabelText("Name")
+    fillValid()
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "a".repeat(256) } })
+    fireEvent.change(screen.getByLabelText("Description (optional)"), { target: { value: "a".repeat(2001) } })
+    fireEvent.blur(screen.getByLabelText("Description (optional)"))
+
+    expect(screen.getByText("Description can be up to 2000 characters.")).toBeInTheDocument()
+    save()
+
+    expect(await screen.findByText("Name can be up to 255 characters.")).toBeInTheDocument()
+    expect(posts(fetch)).toHaveLength(0)
   })
 
   test("signs out on a 401", async () => {
@@ -262,5 +301,61 @@ describe("AddActivityPage", () => {
     const items = await screen.findAllByRole("listitem")
     expect(items[0]).toHaveTextContent("Morning run")
     expect(items[1]).toHaveTextContent("Older ride")
+  })
+
+  describe("a create still in flight when the User signs out", () => {
+    const adas = { ...created, id: "a1", name: "Ada's private run", private: true }
+    const bobs = { ...older, id: "b1", name: "Bob ride" }
+
+    // Ada saves (the POST is held), leaves for Settings, logs out; Bob logs in and opens Activities.
+    const adaSavesThenBobOpensActivities = async (answer: () => Response) => {
+      let current = "ada"
+      let release: (response: Response) => void = () => {}
+      const held = new Promise<Response>((resolve) => {
+        release = resolve
+      })
+      const fetch = stubApi({
+        [`GET ${activitiesPath}`]: () => Response.json({ activities: current === "ada" ? [older] : [bobs] }),
+        [`POST ${activitiesPath}`]: () => held,
+        "POST /api/v1/auth/log-out": () => new Response(null, { status: 204 }),
+        "POST /api/v1/auth/log-in": () => {
+          current = "bob"
+          return Response.json({ token: "t", email: "bob@example.com" })
+        },
+      })
+      renderForm()
+      await screen.findByLabelText("Name")
+      fillValid()
+      save()
+      await waitFor(() => expect(posts(fetch)).toHaveLength(1))
+
+      fireEvent.click(screen.getByRole("link", { name: /Settings/ }))
+      fireEvent.click(await screen.findByRole("button", { name: "Log out" }))
+      fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "bob@example.com" } })
+      fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
+      fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+      await waitFor(() => expect(screen.queryByLabelText("Email")).not.toBeInTheDocument())
+      fireEvent.click(await screen.findByRole("link", { name: "Activities" }))
+      await screen.findByText("Bob ride")
+
+      release(answer())
+      // Let the held answer settle through the mutation before looking.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+
+    test("never puts the first User's new activity in the next User's list", async () => {
+      await adaSavesThenBobOpensActivities(() => Response.json(adas, { status: 201 }))
+
+      expect(screen.queryByText("Ada's private run")).not.toBeInTheDocument()
+      expect(screen.getByText("Bob ride")).toBeInTheDocument()
+      expect(window.location.pathname).toBe("/activities")
+    })
+
+    test("a late 401 from the first User's create does not sign the next User out", async () => {
+      await adaSavesThenBobOpensActivities(() => Response.json({ code: "session_expired" }, { status: 401 }))
+
+      expect(screen.queryByLabelText("Email")).not.toBeInTheDocument()
+      expect(screen.getByText("Bob ride")).toBeInTheDocument()
+    })
   })
 })

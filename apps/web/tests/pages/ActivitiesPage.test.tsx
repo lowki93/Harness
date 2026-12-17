@@ -428,8 +428,8 @@ describe("ActivitiesPage", () => {
   })
 
   describe("activity list", () => {
-    const run = { id: "1", name: "Morning run", sportType: "Run", startDate: "2026-12-17T12:00:00Z", distance: 8420, elapsedTime: 2650, private: false }
-    const ride = { id: "2", name: "Evening ride", sportType: "WeightTraining", startDate: "2026-12-16T12:00:00Z", distance: 0, elapsedTime: 3723, private: true }
+    const run = { id: "1", name: "Morning run", sportType: "Run", startDate: new Date(2026, 11, 17, 7, 30).toISOString(), distance: 8420, elapsedTime: 2650, private: false }
+    const ride = { id: "2", name: "Evening ride", sportType: "WeightTraining", startDate: new Date(2026, 11, 16, 12, 0).toISOString(), distance: 0, elapsedTime: 3723, private: true }
 
     test("shows a labelled placeholder while the list loads", async () => {
       stubApi({ [stravaPath]: () => Response.json(connected), [activitiesPath]: () => new Promise<Response>(() => {}) })
@@ -449,7 +449,7 @@ describe("ActivitiesPage", () => {
       expect(items).toHaveLength(2)
       expect(items[0]).toHaveTextContent("Morning run")
       expect(items[0]).toHaveTextContent("Run")
-      expect(items[0]).toHaveTextContent("Dec 17, 2026")
+      expect(items[0]).toHaveTextContent("Dec 17, 2026, 07:30")
       expect(items[0]).toHaveTextContent("8.42 km")
       expect(items[0]).toHaveTextContent("0:44:10")
       expect(items[1]).toHaveTextContent("Evening ride")
@@ -541,8 +541,70 @@ describe("ActivitiesPage", () => {
       expect(await screen.findByText("Your Strava connection has ended. Connect again.")).toBeInTheDocument()
       expect(await screen.findByRole("button", { name: "Connect with Strava" })).toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "Add activity" })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText("Email")).not.toBeInTheDocument()
       expect(requestsTo(fetch, "POST", "/api/v1/auth/log-out")).toHaveLength(0)
       expect(screen.getByRole("heading", { level: 1, name: "Activities" })).toBeInTheDocument()
+    })
+
+    test("reads strava_not_connected on the list like an ended connection", async () => {
+      let gone = false
+      stubApi({
+        [stravaPath]: () => Response.json(gone ? disconnected : connected),
+        [activitiesPath]: () => {
+          gone = true
+          return Response.json({ code: "strava_not_connected" }, { status: 409 })
+        },
+      })
+      renderAt("/activities")
+
+      expect(await screen.findByRole("button", { name: "Connect with Strava" })).toBeInTheDocument()
+      expect(screen.getByText("Your Strava connection has ended. Connect again.")).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument()
+    })
+
+    test("offers a Retry, not an endless placeholder, when the status re-read after an ended connection fails", async () => {
+      let reads = 0
+      stubApi({
+        [stravaPath]: () => {
+          reads += 1
+          if (reads === 1) return Response.json(connected)
+          return reads === 2 ? Response.json({ code: "strava_unavailable" }, { status: 503 }) : Response.json(disconnected)
+        },
+        [activitiesPath]: () => Response.json({ code: "strava_connection_ended" }, { status: 409 }),
+      })
+      renderAt("/activities")
+
+      const retry = await screen.findByRole("button", { name: "Retry" })
+      expect(screen.queryByText("Loading Strava")).not.toBeInTheDocument()
+      fireEvent.click(retry)
+
+      expect(await screen.findByRole("button", { name: "Connect with Strava" })).toBeInTheDocument()
+    })
+
+    test("shows four placeholder rows while the list loads", async () => {
+      stubApi({ [stravaPath]: () => Response.json(connected), [activitiesPath]: () => new Promise<Response>(() => {}) })
+
+      renderAt("/activities")
+      await screen.findByText("Loading activities")
+
+      expect(document.body.querySelectorAll(".activity-list li")).toHaveLength(4)
+    })
+
+    test("keeps Retry inside the banner, and a click shows the list loading again", async () => {
+      let calls = 0
+      stubApi({
+        [stravaPath]: () => Response.json(connected),
+        [activitiesPath]: () => {
+          calls += 1
+          return calls === 1 ? Response.json({ code: "strava_unavailable" }, { status: 503 }) : new Promise<Response>(() => {})
+        },
+      })
+      renderAt("/activities")
+      const banner = await screen.findByRole("alert")
+
+      fireEvent.click(within(banner).getByRole("button", { name: "Retry" }))
+
+      expect(await screen.findByText("Loading activities")).toBeInTheDocument()
     })
 
     test("signs out on a 401 from the list", async () => {

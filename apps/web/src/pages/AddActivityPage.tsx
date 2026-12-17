@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { type FormEvent, useState } from "react"
+import { type FormEvent, useEffect, useState } from "react"
 import { PageBar } from "../components/content/PageBar"
 import { Button } from "../components/control/Button"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
@@ -10,33 +10,21 @@ import {
   type ActivityError,
   type ActivityFields,
   defaultStart,
-  normalizeActivity,
+  fieldRules,
+  type FieldErrors,
+  parseActivity,
+  sportLabel,
   sports,
-  validateActivity,
-  validateDistance,
-  validateDuration,
-  validateName,
-  validateSport,
-  validateStart,
 } from "../services/activity-input"
 import { activityInputMessage, apiErrorMessage } from "../services/messages"
 import { HttpError } from "../services/requests/errors"
-import { createStravaActivity, stravaActivitiesKey, stravaActivitiesQuery, stravaKey } from "../services/requests/strava"
+import { createStravaActivity, stravaActivitiesKey, stravaActivitiesQuery, stravaQuery } from "../services/requests/strava"
 import { followLink, navigate } from "../services/router"
 import { useSession } from "../services/session"
 
 type Field = keyof ActivityFields
-type FieldErrors = Partial<Record<Field, ActivityError>>
 
-const sportOptions = sports.map((sport) => ({ value: sport, label: sport }))
-
-const validators: Record<Exclude<Field, "description">, (fields: ActivityFields) => ActivityError | undefined> = {
-  name: ({ name }) => validateName(name),
-  sport: ({ sport }) => validateSport(sport),
-  start: ({ start }) => validateStart(start, new Date()),
-  duration: ({ duration }) => validateDuration(duration),
-  distance: ({ distance }) => validateDistance(distance),
-}
+const sportOptions = sports.map((sport) => ({ value: sport, label: sportLabel(sport) }))
 
 export const AddActivityPage = () => {
   const { dropIfUnauthenticated } = useSession()
@@ -54,35 +42,35 @@ export const AddActivityPage = () => {
   // Holds the list's cache entry through the hop back to it, so the new activity is there when the list mounts.
   useQuery({ ...stravaActivitiesQuery, enabled: false })
 
-  const mutation = useMutation({
-    mutationFn: createStravaActivity,
-    onSuccess: (activity) => {
-      // The list the User came from shows the new activity at once; without one, the list loads fresh.
-      queryClient.setQueryData(stravaActivitiesKey, (current: { activities: (typeof activity)[] } | undefined) =>
-        current ? { activities: [activity, ...current.activities] } : undefined,
-      )
-      navigate("/activities")
-    },
-    onError: (error) => {
-      if (dropIfUnauthenticated(error)) return
-      if (error instanceof HttpError && error.code === "strava_connection_ended") void queryClient.invalidateQueries({ queryKey: stravaKey })
-    },
-  })
+  // Add activity belongs to the connected state (D14): any other status goes back to Activities.
+  const strava = useQuery(stravaQuery)
+  const notConnected = strava.data !== undefined && strava.data.status !== "connected"
+  useEffect(() => {
+    if (notConnected) navigate("/activities", { replace: true })
+  }, [notConnected])
+  useEffect(() => {
+    if (strava.error) dropIfUnauthenticated(strava.error)
+  }, [strava.error, dropIfUnauthenticated])
 
-  const found = validateActivity(values, new Date())
-  const incomplete = Object.keys(found).length > 0
+  // The callbacks are given per call, not to useMutation: TanStack drops them once this page is gone, so a create
+  // that resolves after a sign-out never touches the next User's list or session (AC23).
+  const mutation = useMutation({ mutationFn: createStravaActivity })
+
+  const parsed = parseActivity(values, new Date())
+  const incomplete = "errors" in parsed
 
   const change = (field: Field, value: string) => {
     const updated = { ...values, [field]: value }
     setValues(updated)
     setEdited((previous) => new Set(previous).add(field))
-    if (field !== "description" && !validators[field](updated)) setShown((previous) => ({ ...previous, [field]: undefined }))
-    mutation.reset()
+    if (!fieldRules[field](updated, new Date())) setShown((previous) => ({ ...previous, [field]: undefined }))
+    // Editing while a save is in flight must not drop it: its callbacks belong to this mutation.
+    if (!mutation.isPending) mutation.reset()
   }
 
   const blur = (field: Field) => {
-    if (!edited.has(field) || field === "description") return
-    setShown((previous) => ({ ...previous, [field]: validators[field](values) }))
+    if (!edited.has(field)) return
+    setShown((previous) => ({ ...previous, [field]: fieldRules[field](values, new Date()) }))
   }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -90,12 +78,27 @@ export const AddActivityPage = () => {
     if (mutation.isPending) return
     mutation.reset()
     // One invalid field saves nothing (AC13): every invalid field shows its own error.
-    if (incomplete) {
-      setEdited(new Set<Field>(["name", "sport", "start", "duration", "distance"]))
-      setShown(found)
+    if ("errors" in parsed) {
+      setEdited(new Set<Field>(["name", "sport", "start", "duration", "distance", "description"]))
+      setShown(parsed.errors)
       return
     }
-    mutation.mutate(normalizeActivity(values))
+    mutation.mutate(parsed.request, {
+      onSuccess: (activity) => {
+        // The list the User came from shows the new activity at once; without one, the list loads fresh.
+        queryClient.setQueryData(stravaActivitiesKey, (current: { activities: (typeof activity)[] } | undefined) =>
+          current ? { activities: [activity, ...current.activities] } : undefined,
+        )
+        navigate("/activities")
+      },
+      onError: (error) => {
+        if (dropIfUnauthenticated(error)) return
+        // The connection is gone: Activities shows the not-connected state with the ended message (AC17).
+        if (error instanceof HttpError && (error.code === "strava_connection_ended" || error.code === "strava_not_connected")) {
+          navigate("/activities", { state: { ended: true } })
+        }
+      },
+    })
   }
 
   const errorOf = (field: Field) => {
@@ -166,6 +169,8 @@ export const AddActivityPage = () => {
           label="Description (optional)"
           value={values.description}
           onChange={(value) => change("description", value)}
+          onBlur={() => blur("description")}
+          error={errorOf("description")}
         />
         <Button type="submit" loading={mutation.isPending} incomplete={incomplete}>
           Save

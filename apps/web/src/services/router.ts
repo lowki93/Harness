@@ -60,9 +60,9 @@ const subscribe = (onChange: () => void) => {
 
 export const usePathname = () => useSyncExternalStore(subscribe, () => window.location.pathname)
 
-export const navigate = (path: Route, options: { readonly replace?: boolean } = {}) => {
-  if (options.replace) window.history.replaceState(null, "", path)
-  else window.history.pushState(null, "", path)
+export const navigate = (path: Route, options: { readonly replace?: boolean; readonly state?: unknown } = {}) => {
+  if (options.replace) window.history.replaceState(options.state ?? null, "", path)
+  else window.history.pushState(options.state ?? null, "", path)
   window.dispatchEvent(new Event(navigationEvent))
 }
 

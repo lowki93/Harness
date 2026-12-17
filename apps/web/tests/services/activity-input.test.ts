@@ -3,11 +3,14 @@ import {
   defaultStart,
   formatDistance,
   formatDuration,
+  fieldRules,
   kmToMeters,
-  normalizeActivity,
+  parseActivity,
   parseDuration,
+  sportLabel,
   sports,
   toOffsetIso,
+  validateDescription,
   validateDistance,
   validateDuration,
   validateName,
@@ -29,6 +32,22 @@ describe("validateName", () => {
 
   test("accepts a name", () => {
     expect(validateName("Morning run")).toBeUndefined()
+  })
+
+  test("accepts 255 characters after trimming and rejects 256", () => {
+    expect(validateName(` ${"a".repeat(255)} `)).toBeUndefined()
+    expect(validateName("a".repeat(256))).toBe("nameLength")
+  })
+})
+
+describe("validateDescription", () => {
+  test("blank and up to 2000 characters after trimming are valid", () => {
+    expect(validateDescription("")).toBeUndefined()
+    expect(validateDescription(` ${"a".repeat(2000)} `)).toBeUndefined()
+  })
+
+  test("rejects 2001 characters", () => {
+    expect(validateDescription("a".repeat(2001))).toBe("descriptionLength")
   })
 })
 
@@ -52,6 +71,12 @@ describe("validateStart", () => {
   test("rejects a start in the future", () => {
     expect(validateStart("2026-12-17T09:31", now)).toBe("startFuture")
     expect(validateStart("2027-01-05T09:30", now)).toBe("startFuture")
+  })
+
+  test("rejects a date the calendar does not have, instead of rolling it over", () => {
+    expect(validateStart("2026-02-31T10:00", now)).toBe("start")
+    expect(validateStart("2026-13-01T10:00", now)).toBe("start")
+    expect(validateStart("2026-12-17T25:00", now)).toBe("start")
   })
 
   test("accepts now and the past", () => {
@@ -129,51 +154,90 @@ describe("start date", () => {
   test("carries the User's own UTC offset, east of Greenwich", () => {
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-60)
 
-    expect(toOffsetIso("2026-12-17T07:30")).toBe("2026-12-17T07:30:00+01:00")
+    expect(toOffsetIso(new Date(2026, 11, 17, 7, 30))).toBe("2026-12-17T07:30:00+01:00")
   })
 
   test("carries the User's own UTC offset, west of Greenwich with a half hour", () => {
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(210)
 
-    expect(toOffsetIso("2026-12-17T07:30")).toBe("2026-12-17T07:30:00-03:30")
+    expect(toOffsetIso(new Date(2026, 11, 17, 7, 30))).toBe("2026-12-17T07:30:00-03:30")
   })
 
   test("writes +00:00 at UTC and keeps given seconds", () => {
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(0)
 
-    expect(toOffsetIso("2026-12-17T07:30:15")).toBe("2026-12-17T07:30:15+00:00")
+    expect(toOffsetIso(new Date(2026, 11, 17, 7, 30, 15))).toBe("2026-12-17T07:30:15+00:00")
   })
 })
 
-describe("normalizeActivity", () => {
-  test("builds the request: trimmed text, seconds, meters, offset start", () => {
+describe("sportLabel", () => {
+  test("spaces a camel-case sport and keeps a simple or unknown one", () => {
+    expect(sportLabel("WeightTraining")).toBe("Weight Training")
+    expect(sportLabel("Run")).toBe("Run")
+    expect(sportLabel("EBikeRide")).toBe("E Bike Ride")
+  })
+})
+
+describe("fieldRules", () => {
+  test("one rule per field, each reading the fields and the clock", () => {
+    const fields = { name: "", sport: "", start: "", duration: "", distance: "-1", description: "a".repeat(2001) }
+
+    expect(Object.keys(fieldRules)).toEqual(["name", "sport", "start", "duration", "distance", "description"])
+    expect(fieldRules.name(fields, now)).toBe("name")
+    expect(fieldRules.sport(fields, now)).toBe("sport")
+    expect(fieldRules.start(fields, now)).toBe("start")
+    expect(fieldRules.duration(fields, now)).toBe("duration")
+    expect(fieldRules.distance(fields, now)).toBe("distanceNegative")
+    expect(fieldRules.description(fields, now)).toBe("descriptionLength")
+  })
+})
+
+describe("parseActivity", () => {
+  const valid = {
+    name: "  Morning run ",
+    sport: "Run",
+    start: "2026-12-17T07:30",
+    duration: "0:44:10",
+    distance: "8.42",
+    description: " Easy pace. ",
+  }
+
+  test("returns the request: trimmed text, seconds, meters, offset start", () => {
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-60)
 
-    expect(
-      normalizeActivity({
-        name: "  Morning run ",
-        sport: "Run",
-        start: "2026-12-17T07:30",
-        duration: "0:44:10",
-        distance: "8.42",
-        description: " Easy pace. ",
-      }),
-    ).toEqual({
-      name: "Morning run",
-      sportType: "Run",
-      startDate: "2026-12-17T07:30:00+01:00",
-      elapsedTime: 2650,
-      distance: 8420,
-      description: "Easy pace.",
+    expect(parseActivity(valid, now)).toEqual({
+      request: {
+        name: "Morning run",
+        sportType: "Run",
+        startDate: "2026-12-17T07:30:00+01:00",
+        elapsedTime: 2650,
+        distance: 8420,
+        description: "Easy pace.",
+      },
     })
   })
 
   test("leaves out a blank distance and a blank description", () => {
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(0)
 
-    const request = normalizeActivity({ name: "Yoga", sport: "Yoga", start: "2026-12-17T07:30", duration: "1:00:00", distance: "", description: " " })
+    const result = parseActivity({ ...valid, distance: "", description: " " }, now)
 
-    expect(request).not.toHaveProperty("distance")
-    expect(request).not.toHaveProperty("description")
+    expect("request" in result).toBe(true)
+    if ("request" in result) {
+      expect(result.request).not.toHaveProperty("distance")
+      expect(result.request).not.toHaveProperty("description")
+    }
+  })
+
+  test("returns the error of every invalid field and no request", () => {
+    const result = parseActivity({ name: "", sport: "Curling", start: "2027-01-05T09:30", duration: "0:00:00", distance: "far", description: "" }, now)
+
+    expect(result).toEqual({ errors: { name: "name", sport: "sport", start: "startFuture", duration: "duration", distance: "distance" } })
+  })
+
+  test("returns the length errors for a too long name and description", () => {
+    const result = parseActivity({ ...valid, name: "a".repeat(256), description: "a".repeat(2001) }, now)
+
+    expect(result).toEqual({ errors: { name: "nameLength", description: "descriptionLength" } })
   })
 })

@@ -7,7 +7,7 @@ import { MoreMenu } from "../components/content/MoreMenu"
 import { Button } from "../components/control/Button"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { Placeholder } from "../components/feedback/Placeholder"
-import { apiErrorMessage, stravaCancelledMessage } from "../services/messages"
+import { apiErrorMessage, stravaCancelledMessage, stravaEndedMessage } from "../services/messages"
 import { HttpError } from "../services/requests/errors"
 import { connectStrava, disconnectStrava, stravaActivitiesQuery, stravaKey, stravaQuery } from "../services/requests/strava"
 import { navigate } from "../services/router"
@@ -20,11 +20,16 @@ export const ActivitiesPage = () => {
   const [settling, setSettling] = useState(() => hasReturn(window.location.search))
   const status = useQuery({ ...stravaQuery, enabled: !settling })
   const [cancelled, setCancelled] = useState(false)
-  // The API forgot the connection (AC17): back to not connected, still signed in.
-  const [ended, setEnded] = useState(false)
+  // The API forgot the connection (AC17): back to not connected, still signed in. The form hands it over in the history state.
+  const [ended, setEnded] = useState(() => (window.history.state as { ended?: boolean } | null)?.ended === true)
   const [confirming, setConfirming] = useState(false)
   const handledReturn = useRef(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
+
+  // One-shot: a reload does not show the ended message again.
+  useEffect(() => {
+    if (window.history.state !== null) window.history.replaceState(null, "", window.location.pathname)
+  }, [])
 
   const refreshStatus = () => queryClient.invalidateQueries({ queryKey: stravaKey })
 
@@ -69,7 +74,7 @@ export const ActivitiesPage = () => {
 
   const data = status.data
   const list = useQuery({ ...stravaActivitiesQuery, enabled: data?.status === "connected" && !ended && !connect.isPending })
-  const listEnded = list.error instanceof HttpError && list.error.code === "strava_connection_ended"
+  const listEnded = list.error instanceof HttpError && (list.error.code === "strava_connection_ended" || list.error.code === "strava_not_connected")
   useEffect(() => {
     if (list.error) dropIfUnauthenticated(list.error)
   }, [list.error, dropIfUnauthenticated])
@@ -85,8 +90,8 @@ export const ActivitiesPage = () => {
   }, [justDisconnected])
   const failure = status.error ?? connect.error ?? disconnect.error
   // After the connection ended the status is read again; until it says so the page waits.
-  const loading = status.isPending || connect.isPending || (ended && data?.status === "connected")
-  const connected = data?.status === "connected" && !loading
+  const loading = status.isPending || connect.isPending || (ended && data?.status === "connected" && status.isFetching)
+  const connected = data?.status === "connected" && !loading && !ended
   const listFailure = list.error && !listEnded && !(list.error instanceof HttpError && list.error.status === 401) ? list.error : undefined
   return (
     <section className="page">
@@ -102,8 +107,20 @@ export const ActivitiesPage = () => {
         ) : null}
       </div>
       {cancelled ? <ErrorBanner>{stravaCancelledMessage}</ErrorBanner> : null}
-      {ended && data?.status === "disconnected" ? <ErrorBanner>{apiErrorMessage(list.error, "strava")}</ErrorBanner> : null}
-      {failure ? <ErrorBanner>{apiErrorMessage(failure, "strava")}</ErrorBanner> : null}
+      {ended && data?.status === "disconnected" ? <ErrorBanner>{stravaEndedMessage}</ErrorBanner> : null}
+      {failure ? (
+        <ErrorBanner
+          action={
+            status.error ? (
+              <Button variant="secondary" className="error-banner-action" loading={status.isFetching} onClick={() => void status.refetch()}>
+                Retry
+              </Button>
+            ) : undefined
+          }
+        >
+          {apiErrorMessage(failure, "strava")}
+        </ErrorBanner>
+      ) : null}
       {loading ? (
         <div aria-busy="true">
           <p className="sr-only" role="status">
@@ -126,12 +143,15 @@ export const ActivitiesPage = () => {
         <>
           <p className="page-footnote strava-connected">Connected to Strava</p>
           {listFailure ? (
-            <>
-              <ErrorBanner>{apiErrorMessage(listFailure, "strava")}</ErrorBanner>
-              <Button variant="secondary" onClick={() => void list.refetch()}>
-                Retry
-              </Button>
-            </>
+            <ErrorBanner
+              action={
+                <Button variant="secondary" className="error-banner-action" loading={list.isFetching} onClick={() => void list.refetch()}>
+                  Retry
+                </Button>
+              }
+            >
+              {apiErrorMessage(listFailure, "strava")}
+            </ErrorBanner>
           ) : null}
           {list.isPending && list.fetchStatus !== "idle" ? (
             <div aria-busy="true">
@@ -139,7 +159,7 @@ export const ActivitiesPage = () => {
                 Loading activities
               </p>
               <ul className="activity-list" aria-hidden="true">
-                {[0, 1, 2].map((index) => (
+                {[0, 1, 2, 3].map((index) => (
                   <ActivityRowPlaceholder key={index} />
                 ))}
               </ul>

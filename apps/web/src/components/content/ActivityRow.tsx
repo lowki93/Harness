@@ -1,14 +1,11 @@
 import type { StravaActivity } from "../../services/requests/strava"
-import { formatDistance, formatDuration } from "../../services/activity-input"
+import { formatDistance, formatDuration, sportLabel } from "../../services/activity-input"
 
 interface ActivityRowProps {
   readonly activity: StravaActivity
 }
 
-const startFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" })
-
-// "WeightTraining" reads "Weight Training"; a sport the form does not offer shows as Strava names it.
-const sportLabel = (sportType: string) => sportType.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+const startFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" })
 
 const ActivityIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

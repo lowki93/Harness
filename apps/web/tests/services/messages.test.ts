@@ -54,7 +54,7 @@ describe("apiErrorMessage", () => {
     ["username_taken", "That username's taken"],
     ["avatar_not_uploaded", "Something went wrong, try again later"],
     ["storage_unavailable", "Something went wrong, try again later"],
-    ["strava_not_connected", "Something went wrong, try again later"],
+    ["strava_not_connected", "Your Strava connection has ended. Connect again."],
     ["strava_unavailable", "Strava is unavailable right now. Try again."],
     ["strava_connection_ended", "Your Strava connection has ended. Connect again."],
     ["strava_scope_missing", "Harness needs permission to read and create your activities."],
@@ -161,6 +161,8 @@ describe("activityInputMessage", () => {
     ["duration", "Enter a duration greater than zero, like 0:45:00."],
     ["distance", "Enter the distance in km, like 8.4."],
     ["distanceNegative", "Distance can't be negative."],
+    ["nameLength", "Name can be up to 255 characters."],
+    ["descriptionLength", "Description can be up to 2000 characters."],
   ] as const)("maps %s to its copy", (error, message) => {
     expect(activityInputMessage(error)).toBe(message)
   })
