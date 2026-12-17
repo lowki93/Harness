@@ -162,6 +162,17 @@ export const describeStravaConnectionRepositoryContract = (name: string, createR
       expect(await repositories.stravaConnectionRepository.deleteByRefreshToken({ userId, refreshToken: "v1.sealed-refresh" })).toBe(false)
     })
 
+    test("deleteByRefreshToken never removes another user's row", async () => {
+      const repositories = createRepositories()
+      const userId = await createUser(repositories)
+      const strangerId = await createUser(repositories)
+      await repositories.stravaConnectionRepository.upsert(connection(userId))
+
+      expect(await repositories.stravaConnectionRepository.deleteByRefreshToken({ userId: strangerId, refreshToken: "v1.sealed-refresh" })).toBe(false)
+
+      expect(await repositories.stravaConnectionRepository.findByUserId(userId)).toBeDefined()
+    })
+
     test("deleting the user deletes their connection and leaves other users' alone", async () => {
       const repositories = createRepositories()
       const userId = await createUser(repositories)

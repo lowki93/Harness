@@ -1966,7 +1966,9 @@ export interface components {
             code: string;
             scope: string;
         };
-        StravaActivityList: components["schemas"]["StravaActivity"][];
+        StravaActivityList: {
+            activities: components["schemas"]["StravaActivity"][];
+        };
         StravaActivity: {
             /** @description Strava's id, as text */
             id: string;

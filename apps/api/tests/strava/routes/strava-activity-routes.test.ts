@@ -83,7 +83,7 @@ describe("GET /v1/strava/activities", () => {
     const response = await list(context, context.token)
 
     expect(response.status).toBe(200)
-    expect(StravaActivityList.parse(await response.json())).toEqual(activities)
+    expect(StravaActivityList.parse(await response.json())).toEqual({ activities })
     expect(context.strava.listed).toEqual(["access-ada"])
   })
 
@@ -93,7 +93,7 @@ describe("GET /v1/strava/activities", () => {
     const response = await list(context, context.token)
 
     expect(response.status).toBe(200)
-    expect(await response.json()).toEqual([])
+    expect(await response.json()).toEqual({ activities: [] })
   })
 
   test("answers 409 strava_not_connected without a row (D31)", async () => {
@@ -157,6 +157,26 @@ describe("GET /v1/strava/activities", () => {
     await list(context, a.token)
 
     expect(context.strava.listed).toEqual(["access-bob", "access-ada"])
+  })
+
+  test("a Strava 401 ends only the caller's own connection (AC17, AC23)", async () => {
+    const context = setup(configured, {
+      listActivities: (token) => (token === "access-ada" ? { kind: "unauthorized" } : { kind: "ok", data: [okActivity] }),
+    })
+    const a = await signUpVerified(context.app, context.recording, "ada@example.com")
+    const b = await signUpVerified(context.app, context.recording, "bob@example.com")
+    await connect(context, a.token, "ada")
+    await connect(context, b.token, "bob")
+
+    const ended = await list(context, a.token)
+
+    expect(ended.status).toBe(409)
+    expect(ErrorResponse.parse(await ended.json()).code).toBe("strava_connection_ended")
+    const bob = await context.repositories.userRepository.findByEmail("bob@example.com")
+    expect(await context.repositories.stravaConnectionRepository.findByUserId(bob?.id ?? "missing")).toBeDefined()
+    const kept = await list(context, b.token)
+    expect(kept.status).toBe(200)
+    expect(context.strava.listed.at(-1)).toBe("access-bob")
   })
 
   test("a User without a connection never borrows another's (AC23)", async () => {

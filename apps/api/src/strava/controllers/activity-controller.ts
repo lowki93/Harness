@@ -9,7 +9,7 @@ export const createActivityController = (activityService: ActivityService) => {
     const result = await activityService.list(context.get("session").userId)
     switch (result.kind) {
       case "ok":
-        return context.json([...result.activities], 200)
+        return context.json({ activities: [...result.activities] }, 200)
       case "not_connected":
         return context.json({ code: "strava_not_connected" as const }, 409)
       case "ended":

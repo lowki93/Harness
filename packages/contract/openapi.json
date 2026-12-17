@@ -684,10 +684,19 @@
         ]
       },
       "StravaActivityList": {
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/StravaActivity"
-        }
+        "type": "object",
+        "properties": {
+          "activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StravaActivity"
+            },
+            "maxItems": 30
+          }
+        },
+        "required": [
+          "activities"
+        ]
       },
       "StravaActivity": {
         "type": "object",
@@ -713,7 +722,7 @@
             "description": "Meters"
           },
           "elapsedTime": {
-            "type": "number",
+            "type": "integer",
             "description": "Seconds"
           },
           "private": {

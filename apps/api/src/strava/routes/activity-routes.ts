@@ -12,12 +12,12 @@ export const StravaActivity = z
     sportType: z.string().openapi({ description: "Strava's sport_type; can be a sport the form does not offer" }),
     startDate: z.iso.datetime().openapi({ description: "UTC instant, ISO 8601" }),
     distance: z.number().openapi({ description: "Meters" }),
-    elapsedTime: z.number().openapi({ description: "Seconds" }),
+    elapsedTime: z.number().int().openapi({ description: "Seconds" }),
     private: z.boolean(),
   })
   .openapi("StravaActivity")
 
-export const StravaActivityList = z.array(StravaActivity).openapi("StravaActivityList")
+export const StravaActivityList = z.object({ activities: z.array(StravaActivity).max(30) }).openapi("StravaActivityList")
 
 export const listStravaActivitiesRoute = createRoute({
   method: "get",
