@@ -351,9 +351,11 @@ describe("accessToken", () => {
   })
 
   test("uses the newer row when a concurrent refresh stored a pair during ours", async () => {
+    // Sealed up front: sealing inside the refresh let the concurrent write land before or after ours depending on timing.
+    const newer = await newerRow()
     const context = setup(configured, {
       refresh: () => {
-        void newerRow().then((row) => context.connections.upsert(row))
+        void context.connections.upsert(newer)
         return { kind: "ok", data: { accessToken: "access-2", refreshToken: "refresh-2", expiresAt: new Date("2026-01-01T06:00:00Z") } }
       },
     })

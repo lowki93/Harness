@@ -1556,7 +1556,10 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description mobile asks for Strava's mobile authorization URL, returning to harness://{host}/strava */
+                    client?: "mobile";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1570,6 +1573,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["StravaStatus"];
+                    };
+                };
+                /** @description The client value is unknown (invalid_input) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
                     };
                 };
                 /** @description There is no valid session */

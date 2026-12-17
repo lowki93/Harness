@@ -7,4 +7,4 @@
 | [user-profile.md](user-profile.md) | User profile: optional username, full name and profile photo, the Profile screen, the Signed-in profile card, photo rules, live updates, errors, limits, out of scope |
 | [staging-environment.md](staging-environment.md) | The shared staging environment: URL, auto-deploy from main, `/api` vs web routing, real emails, mobile environment picker, known limits |
 | [notifications.md](notifications.md) | Notifications: new sign-in and device logged out, the Notifications page, unread count, tab bar on mobile and top tabs on web, settings per type and channel, email, Android push, limits |
-| [strava.md](strava.md) | Strava: connect a Strava account, the Activities tab, the 30 most recent activities, manual activity entry created on Strava, disconnect, errors, limits, out of scope and possible future features |
+| [strava.md](strava.md) | Strava: connect a Strava account, the Activities tab, the 30 most recent activities, manual activity entry created on Strava, disconnect, iOS and Android behaviour, errors, limits, out of scope and possible future features |

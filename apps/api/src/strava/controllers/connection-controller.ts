@@ -6,7 +6,7 @@ import type { ConnectionService } from "../services/connection-service"
 
 export const createConnectionController = (connectionService: ConnectionService) => {
   const status: RouteHandler<typeof getStravaStatusRoute, SessionEnv> = async (context) =>
-    context.json(await connectionService.status(context.get("session").userId), 200)
+    context.json(await connectionService.status(context.get("session").userId, context.req.valid("query").client), 200)
 
   const connect: RouteHandler<typeof connectStravaRoute, SessionEnv> = async (context) => {
     const result = await connectionService.connect(context.get("session").userId, context.req.valid("json"))

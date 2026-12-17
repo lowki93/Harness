@@ -17,12 +17,18 @@ export const getStravaStatusRoute = createRoute({
   tags: [StravaTag],
   path: "/v1/strava",
   security: sessionSecurity,
+  request: {
+    query: z.object({
+      client: z.enum(["mobile"]).optional().openapi({ description: "mobile asks for Strava's mobile authorization URL, returning to harness://{host}/strava" }),
+    }),
+  },
   responses: {
     200: {
       description:
         "Whether the caller can use Strava: unavailable when the server has no Strava app, disconnected with the authorize URL (no state), or connected",
       content: { "application/json": { schema: StravaStatusResponse } },
     },
+    400: errorContent("The client value is unknown (invalid_input)"),
     401: errorContent("There is no valid session"),
   },
 })
