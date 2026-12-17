@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Web add activity</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; position: relative; overflow: hidden; box-sizing: border-box; padding: 0 0 24px; display: flex; flex-direction: column; align-items: center; gap: 40px; background: {{t.bg}}; color: {{t.text}}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"><header style="align-self: stretch; height: 64px; box-sizing: border-box; padding: 0 32px; display: flex; align-items: center; gap: 24px; border-bottom: 1px solid {{t.border}}; background: {{t.surface}}"><div style="display: flex; gap: 10px; align-items: center; flex: 1"><div style="width: 32px; height: 32px; box-sizing: border-box; border-radius: 8px; border: 1.5px solid {{t.accent}}; display: flex; align-items: center; justify-content: center"><span style="font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace; font-size: 14px; font-weight: 600; color: {{t.accent}}">H_</span></div><span style="font-size: 17px; font-weight: 600">Harness</span></div><nav aria-label="Main" style="display: flex; gap: 8px; align-self: stretch; align-items: flex-end"><a href="WebActivities.dc.html" aria-current="page" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 2px solid {{t.accent}}; color: {{t.text}}; font-size: 15px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Activities</a><a href="WebNotifications.dc.html" aria-label="Notifications, 2 unread" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 2px solid transparent; color: {{t.text2}}; font-size: 15px; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>Notifications<span aria-hidden="true" style="min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 6px; border-radius: 10px; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">2</span></a><a href="WebSettings.dc.html" style="min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 2px solid transparent; color: {{t.text2}}; font-size: 15px; font-weight: 600; text-decoration: none"><span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid {{t.text2}}; background: linear-gradient(135deg, {{t.accent}} 0%, {{t.surface}} 100%)"></span>Settings</a></nav></header>
+<main style="width: 520px; max-width: 100%; display: flex; flex-direction: column; gap: 16px; margin-top: -16px">
+<div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px"><a href="WebActivities.dc.html" style="justify-self: start; min-height: 44px; display: flex; align-items: center; color: {{t.accent}}; font-size: 16px; text-decoration: none">‹ Back</a><h1 style="grid-column: 2; margin: 0; font-size: 17px; font-weight: 600">Add activity</h1></div>
+<sc-if value="{{showBanner}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="padding: 12px 16px; border-radius: 8px; background: {{t.dangerBg}}; border: 1px solid {{t.dangerBorder}}; color: {{t.danger}}; font-size: 13px; line-height: 1.4; display: flex; align-items: center; gap: 12px"><span style="flex: 1">Strava is unavailable right now. Try again.</span></div>
+</sc-if>
+<form style="display: flex; flex-direction: column; gap: 12px; margin: 0">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="name" style="font-size: 13px; color: {{t.text2}}">Name</label>
+<div style="min-height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: 1px solid {{f.nameBorder}}; background: {{t.field}}; display: flex; align-items: center"><input id="name" type="text" value="{{f.name}}" placeholder="" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit; outline: none" /></div>
+<span style="font-size: 13px; color: {{t.text2}}"></span>
+<sc-if value="{{f.e_name}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 13px; color: {{t.danger}}">{{f.e_name}}</span></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="sport" style="font-size: 13px; color: {{t.text2}}">Sport</label>
+<div style="min-height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: 1px solid {{f.sportBorder}}; background: {{t.field}}; display: flex; align-items: center"><select id="sport" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit; outline: none; appearance: none"><option value="">Choose a sport</option><sc-for list="{{sportList}}" as="o" hint-placeholder-count="8"><option value="{{o.name}}" selected="{{o.selected}}">{{o.name}}</option></sc-for></select><span aria-hidden="true" style="color: {{t.text2}}">▾</span></div>
+<span style="font-size: 13px; color: {{t.text2}}"></span>
+<sc-if value="{{f.e_sport}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 13px; color: {{t.danger}}">{{f.e_sport}}</span></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="start" style="font-size: 13px; color: {{t.text2}}">Start date and time</label>
+<div style="min-height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: 1px solid {{f.startBorder}}; background: {{t.field}}; display: flex; align-items: center"><input id="start" type="datetime-local" value="{{f.start}}" placeholder="" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit; outline: none" /></div>
+<span style="font-size: 13px; color: {{t.text2}}"></span>
+<sc-if value="{{f.e_start}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 13px; color: {{t.danger}}">{{f.e_start}}</span></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="duration" style="font-size: 13px; color: {{t.text2}}">Duration</label>
+<div style="min-height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: 1px solid {{f.durationBorder}}; background: {{t.field}}; display: flex; align-items: center"><input id="duration" type="text" value="{{f.duration}}" placeholder="h:mm:ss" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit; outline: none" /></div>
+<span style="font-size: 13px; color: {{t.text2}}">Hours:minutes:seconds, for example 0:45:00</span>
+<sc-if value="{{f.e_duration}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 13px; color: {{t.danger}}">{{f.e_duration}}</span></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="distance" style="font-size: 13px; color: {{t.text2}}">Distance (km, optional)</label>
+<div style="min-height: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 8px; border: 1px solid {{f.distanceBorder}}; background: {{t.field}}; display: flex; align-items: center"><input id="distance" type="text" value="{{f.distance}}" placeholder="0.0" style="flex-grow: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit; outline: none" /></div>
+<span style="font-size: 13px; color: {{t.text2}}"></span>
+<sc-if value="{{f.e_distance}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 13px; color: {{t.danger}}">{{f.e_distance}}</span></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="description" style="font-size: 13px; color: {{t.text2}}">Description (optional)</label>
+<textarea id="description" rows="3" style="box-sizing: border-box; padding: 12px 14px; border-radius: 8px; border: 1px solid {{t.fieldBorder}}; background: {{t.field}}; color: {{t.text}}; font-size: 16px; font-family: inherit; resize: none; outline: none">{{f.description}}</textarea>
+</div>
+<div style="display: flex; gap: 12px; margin-top: 4px">
+<button type="button" style="flex: 1; height: 52px; border-radius: 8px; border: 0; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 16px; font-weight: 600; font-family: inherit">Save</button>
+</div>
+</form>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"state":{"editor":"enum","options":["default", "errors", "failed"],"default":"default"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const T = {
+dark: { bg: '#0E1211', surface: '#161C1A', field: '#1B2220', border: '#26302D', fieldBorder: '#5E716B', text: '#E6F2EE', text2: '#9DB3AC', muted: '#7E948E', accent: '#5DCAA5', onAccent: '#04342C', danger: '#F28B82', dangerBg: '#2A1716', dangerBorder: '#5C2B28', scrim: 'rgba(0,0,0,0.6)' },
+light: { bg: '#F5F8F7', surface: '#FFFFFF', field: '#FFFFFF', border: '#D5DEDB', fieldBorder: '#7A8C87', text: '#0F1A17', text2: '#4A5E58', muted: '#5F716C', accent: '#0F6E56', onAccent: '#FFFFFF', danger: '#B3261E', dangerBg: '#FCEBEA', dangerBorder: '#F2B8B5', scrim: 'rgba(15,26,23,0.4)' }
+};
+const t = T[this.props.mode ?? 'dark'] ?? T.dark;
+const s = this.props.state ?? 'default';
+const E = { name: 'Enter a name.', sport: 'Choose a sport.', start: "Start can't be in the future.", duration: 'Enter a duration greater than zero.', distance: "Distance can't be negative." };
+const bd = (k) => (s === 'errors' && E[k]) ? t.danger : t.fieldBorder;
+const V = s === 'default'
+  ? { name: '', sport: '', start: '2026-12-17T09:30', duration: '', distance: '', description: '' }
+  : s === 'errors'
+  ? { name: '', sport: '', start: '2027-01-05T09:30', duration: '0:00:00', distance: '-2', description: '' }
+  : { name: 'Morning run', sport: 'Run', start: '2026-12-17T07:30', duration: '0:44:10', distance: '8.42', description: 'Easy pace along the river.' };
+const sports = ["Run", "Ride", "Swim", "Walk", "Hike", "Workout", "WeightTraining", "Yoga"];
+const sportList = sports.map((x) => ({ name: x, selected: V.sport === x }));
+const opt = '';
+const f = { ...V, sportOptions: opt, description: V.description };
+for (const k of Object.keys(E)) { f[k + 'Border'] = bd(k); f[k] = V[k]; f['e_' + k] = s === 'errors' ? E[k] : ''; }
+return { t, f, sportList, showBanner: s === 'failed' };
+}
+}
+</script>
+</body>
+</html>
