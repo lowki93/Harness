@@ -21,7 +21,7 @@ A record of activity on their account, shown on a Notifications page in every ap
 
 ## Navigation
 
-- **iOS and Android**: a native tab bar with Notifications then Settings. The app opens on Settings, so launching does not clear the unread badge on the Notifications tab. Settings is the former signed-in screen plus a Notifications row (between Sign-in & security and Log out) that opens notification settings. The Settings tab icon is the User's profile photo (initials without one) and follows photo changes at once, including from another Device.
+- **iOS and Android**: a native tab bar with Notifications then Settings; the Strava mobile phase adds Activities as the first tab ([ADR-0037](../tech/adr/0037-strava-integration.md) D36, D37), and the app still opens on Settings. The app opens on Settings, so launching does not clear the unread badge on the Notifications tab. Settings is the former signed-in screen plus a Notifications row (between Sign-in & security and Log out) that opens notification settings. The Settings tab icon is the User's profile photo (initials without one) and follows photo changes at once, including from another Device.
 - **Web**: a top navigation with Activities, Notifications and Settings tabs, visible at every width, with the unread count on Notifications. After sign-in the User lands on Notifications. Settings is the former signed-in screen plus the same Notifications row.
 
 ## Notification settings

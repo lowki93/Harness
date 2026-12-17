@@ -65,7 +65,7 @@ A "Powered by Strava" mark is visible wherever activity data shows.
 
 ## Accessibility and design
 
-WCAG AA, fully keyboard operable, labelled fields with announced errors, 44 px targets. Web mockups (light and dark) for the Activities states, the Add activity form and the disconnect confirmation live in `docs/design/mockups` and are made before the UI is built. Strava brand rules: official "Connect with Strava" button and "Powered by Strava" mark.
+WCAG AA, fully keyboard operable, labelled fields with announced errors, 44 px targets. Web, iOS and Android mockups (light and dark) for the Activities states, the Add activity form and the disconnect confirmation live in `docs/design/mockups` and are made before the UI is built (D15, D37); the mobile build follows the web merge (D6). Strava brand rules: official "Connect with Strava" button and "Powered by Strava" mark.
 
 ## Limits
 
