@@ -27,6 +27,17 @@ afterEach(() => {
 })
 
 const loggedMessages = () => info.mock.calls.map((call) => JSON.parse(String(call[0])) as Record<string, unknown>)
+const errorMessages = () => error.mock.calls.map((call) => JSON.parse(String(call[0])) as Record<string, unknown>)
+
+const newerRow = async () => ({
+  userId,
+  athleteId: "9001",
+  accessToken: await cipher.seal("access-newer", userId),
+  refreshToken: await cipher.seal("refresh-newer", userId),
+  expiresAt: new Date("2026-01-01T06:00:00Z"),
+  scope: both,
+  now: start,
+})
 
 const setup = (
   config: StravaConfig = configured,
@@ -122,6 +133,28 @@ describe("connect", () => {
     expect(await connections.findByUserId(userId)).toBeUndefined()
   })
 
+  test("logs an unavailable exchange at error level with the user id, once", async () => {
+    const { service } = setup(configured, { exchangeCode: () => ({ kind: "unavailable", reason: "timeout", status: "none" }) })
+
+    await service.connect(userId, { code: "secret-code", scope: both })
+
+    const failures = errorMessages().filter((entry) => entry["message"] === "strava_call_failed")
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toMatchObject({ level: "error", user_id: userId, call: "exchange_code", reason: "timeout", status: "none" })
+    expect(JSON.stringify(failures[0])).not.toContain("secret-code")
+  })
+
+  test.each([["unauthorized"], ["rejected"]] as const)("logs a %s exchange as strava_call_refused at error level", async (kind) => {
+    const { service } = setup(configured, { exchangeCode: () => ({ kind }) })
+
+    await service.connect(userId, { code: "secret-code", scope: both })
+
+    const refusals = errorMessages().filter((entry) => entry["message"] === "strava_call_refused")
+    expect(refusals).toHaveLength(1)
+    expect(refusals[0]).toMatchObject({ level: "error", user_id: userId, call: "exchange_code", result: kind })
+    expect(JSON.stringify(refusals[0])).not.toContain("secret-code")
+  })
+
   test("answers unavailable and calls nothing when Strava is not configured (AC2)", async () => {
     const { service, exchanged } = setup(disabled)
 
@@ -132,7 +165,7 @@ describe("connect", () => {
 })
 
 describe("disconnect", () => {
-  test("deletes the row first, then revokes the access token in the background (AC18)", async () => {
+  test("deletes the row first, then revokes the refresh token in the background (AC18)", async () => {
     let rowAtRevoke: unknown = "revoke not called"
     const context = setup(configured, {
       revoke: () => {
@@ -146,7 +179,7 @@ describe("disconnect", () => {
     await context.settle()
 
     expect(rowAtRevoke).toBeUndefined()
-    expect(context.revoked).toEqual(["access-1"])
+    expect(context.revoked).toEqual(["refresh-1"])
     const events = loggedMessages().filter((entry) => entry["message"] === "strava_disconnected")
     expect(events).toHaveLength(1)
     expect(events[0]?.["user_id"]).toBe(userId)
@@ -162,12 +195,28 @@ describe("disconnect", () => {
     await settle()
 
     expect(await connections.findByUserId(userId)).toBeUndefined()
-    const failures = [...info.mock.calls, ...error.mock.calls]
-      .map((call) => JSON.parse(String(call[0])) as Record<string, unknown>)
-      .filter((entry) => entry["message"] === "strava_revoke_failed")
+    const failures = errorMessages().filter((entry) => entry["message"] === "strava_revoke_failed")
+    expect(failures).toHaveLength(1)
+    expect(failures[0]?.["level"]).toBe("error")
+    expect(failures[0]?.["user_id"]).toBe(userId)
+    expect(JSON.stringify(failures[0])).not.toContain("refresh-1")
+    expect(loggedMessages().filter((entry) => entry["message"] === "strava_revoke_failed")).toEqual([])
+  })
+
+  test("logs one strava_revoke_failed error with the user id when the revoke throws (AC18)", async () => {
+    const { service, store, settle } = setup(configured, {
+      revoke: () => {
+        throw new Error("boom")
+      },
+    })
+    await store()
+
+    expect(await service.disconnect(userId)).toBe("disconnected")
+    await settle()
+
+    const failures = errorMessages().filter((entry) => entry["message"] === "strava_revoke_failed")
     expect(failures).toHaveLength(1)
     expect(failures[0]?.["user_id"]).toBe(userId)
-    expect(JSON.stringify(failures[0])).not.toContain("access-1")
   })
 
   test("is idempotent: no row answers disconnected without a revoke", async () => {
@@ -247,6 +296,99 @@ describe("accessToken", () => {
     expect(refreshed).toEqual(["refresh-1"])
     expect(reads).toBe(2)
     expect(await connections.findByUserId(userId)).toBeDefined()
+  })
+
+  test("does not re-create the connection when a disconnect lands during the refresh (AC18, D27)", async () => {
+    const context = setup(configured, {
+      refresh: () => {
+        void context.connections.deleteByUserId(userId)
+        return { kind: "ok", data: { accessToken: "access-2", refreshToken: "refresh-2", expiresAt: new Date("2026-01-01T06:00:00Z") } }
+      },
+    })
+    await context.store({ expiresAt: new Date(start.getTime() + 60_000) })
+
+    expect(await context.service.accessToken(userId)).toEqual({ kind: "not_connected" })
+
+    expect(await context.connections.findByUserId(userId)).toBeUndefined()
+  })
+
+  test("uses the newer row when a concurrent refresh stored a pair during ours", async () => {
+    const context = setup(configured, {
+      refresh: () => {
+        void newerRow().then((row) => context.connections.upsert(row))
+        return { kind: "ok", data: { accessToken: "access-2", refreshToken: "refresh-2", expiresAt: new Date("2026-01-01T06:00:00Z") } }
+      },
+    })
+    await context.store({ expiresAt: new Date(start.getTime() + 60_000) })
+
+    expect(await context.service.accessToken(userId)).toEqual({ kind: "ok", accessToken: "access-newer" })
+
+    const row = await context.connections.findByUserId(userId)
+    expect(await cipher.open(row?.refreshToken ?? "", userId)).toBe("refresh-newer")
+  })
+
+  test("a refresh after the user was deleted answers not_connected instead of failing", async () => {
+    let removed: (userId: string) => void = () => {}
+    const connections = createInMemoryStravaConnectionRepository((listener) => (removed = listener))
+    const fake = createFakeStravaClient({
+      refresh: () => {
+        removed(userId)
+        return { kind: "ok", data: { accessToken: "a2", refreshToken: "r2", expiresAt: new Date("2026-01-01T06:00:00Z") } }
+      },
+    })
+    const service = createConnectionService({ config: configured, connections, appBaseUrl: "https://h.example.com", strava: fake.client, now: () => start })
+    await connections.upsert({
+      userId,
+      athleteId: "9001",
+      accessToken: await cipher.seal("access-1", userId),
+      refreshToken: await cipher.seal("refresh-1", userId),
+      expiresAt: new Date(start.getTime() + 60_000),
+      scope: both,
+      now: start,
+    })
+
+    expect(await service.accessToken(userId)).toEqual({ kind: "not_connected" })
+    expect(await connections.findByUserId(userId)).toBeUndefined()
+  })
+
+  test("ending the connection never removes a newer row stored in the meantime", async () => {
+    const context = setup(configured, { refresh: () => ({ kind: "rejected" }) }, (repository) => ({
+      ...repository,
+      deleteByRefreshToken: async (target) => {
+        await repository.upsert(await newerRow())
+        return repository.deleteByRefreshToken(target)
+      },
+    }))
+    await context.store({ expiresAt: new Date(start.getTime() + 60_000) })
+
+    await context.service.accessToken(userId)
+
+    const row = await context.connections.findByUserId(userId)
+    expect(await cipher.open(row?.refreshToken ?? "", userId)).toBe("refresh-newer")
+    expect(loggedMessages().filter((entry) => entry["message"] === "strava_connection_ended")).toEqual([])
+  })
+
+  test("logs an unavailable refresh at error level with the user id, once", async () => {
+    const { service, store } = setup(configured, { refresh: () => ({ kind: "unavailable", reason: "server_error", status: "503" }) })
+    await store({ expiresAt: new Date(start.getTime() + 60_000) })
+
+    await service.accessToken(userId)
+
+    const failures = errorMessages().filter((entry) => entry["message"] === "strava_call_failed")
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toMatchObject({ level: "error", user_id: userId, call: "refresh", reason: "server_error", status: "503" })
+    expect(JSON.stringify(failures[0])).not.toContain("refresh-1")
+  })
+
+  test("logs a refused refresh as strava_call_refused at error level with the user id", async () => {
+    const { service, store } = setup(configured, { refresh: () => ({ kind: "unauthorized" }) })
+    await store({ expiresAt: new Date(start.getTime() + 60_000) })
+
+    await service.accessToken(userId)
+
+    const refusals = errorMessages().filter((entry) => entry["message"] === "strava_call_refused")
+    expect(refusals).toHaveLength(1)
+    expect(refusals[0]).toMatchObject({ level: "error", user_id: userId, call: "refresh", result: "unauthorized" })
   })
 
   test("deletes the connection and logs strava_connection_ended when the refresh stays rejected (AC17)", async () => {

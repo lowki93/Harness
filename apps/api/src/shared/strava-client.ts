@@ -22,7 +22,8 @@ export type StravaOutcome<Data> =
 export interface StravaClient {
   readonly exchangeCode: (code: string) => Promise<StravaOutcome<StravaExchange>>
   readonly refresh: (refreshToken: string) => Promise<StravaOutcome<StravaTokens>>
-  readonly revoke: (token: string) => Promise<StravaOutcome<null>>
+  // Revokes the grant: the refresh token never expires, so it always names it (D18).
+  readonly revoke: (refreshToken: string) => Promise<StravaOutcome<null>>
 }
 
 const unavailable: StravaOutcome<never> = { kind: "unavailable", reason: "unreachable", status: "none" }

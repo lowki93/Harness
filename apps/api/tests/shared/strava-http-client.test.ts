@@ -114,12 +114,12 @@ describe("createStravaHttpClient revoke", () => {
   test("posts the token with Basic client credentials", async () => {
     const { client, calls } = setup(() => ({ kind: "ok" }))
 
-    expect(await client.revoke("access-token-old")).toEqual({ kind: "ok", data: null })
+    expect(await client.revoke("refresh-token-old")).toEqual({ kind: "ok", data: null })
 
     expect(calls[0]?.url).toBe("https://www.strava.com/oauth/revoke")
     expect(calls[0]?.method).toBe("POST")
     expect(calls[0]?.headers.get("authorization")).toBe(`Basic ${Buffer.from("12345:client-secret-xyz").toString("base64")}`)
-    expect(Object.fromEntries(new URLSearchParams(calls[0]?.body))).toEqual({ token: "access-token-old" })
+    expect(Object.fromEntries(new URLSearchParams(calls[0]?.body))).toEqual({ token: "refresh-token-old", token_type_hint: "refresh_token" })
   })
 
   test.each([
@@ -134,25 +134,13 @@ describe("createStravaHttpClient revoke", () => {
 })
 
 describe("createStravaHttpClient logging", () => {
-  test("logs a failed call by reason and status, never a token, code or secret", async () => {
-    const { client } = setup(() => ({ kind: "http", status: 503, body: { message: "access-token-old refresh-token-old the-code" } }))
+  test("logs nothing itself: the service knows the user and logs the outcome", async () => {
+    const { client } = setup(() => ({ kind: "http", status: 503 }))
 
     await client.exchangeCode("the-code")
     await client.refresh("refresh-token-old")
-    await client.revoke("access-token-old")
+    await client.revoke("refresh-token-old")
 
-    const output = logged()
-    expect(output).toContain("strava_call_failed")
-    expect(output).toContain("server_error")
-    for (const secret of ["the-code", "refresh-token-old", "access-token-old", "client-secret-xyz"]) expect(output).not.toContain(secret)
-  })
-
-  test("logs a network failure without the error text", async () => {
-    const { client } = setup(() => ({ kind: "network" }))
-
-    await client.revoke("access-token-old")
-
-    expect(logged()).toContain("unreachable")
-    expect(logged()).not.toContain("access-token-old")
+    expect(logged()).toBe("")
   })
 })

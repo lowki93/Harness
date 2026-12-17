@@ -1,7 +1,7 @@
 import type { StravaConfig } from "../../shared/config"
-import { logInfo } from "../../shared/log"
+import { logError, logInfo } from "../../shared/log"
 import type { Background } from "../../shared/request-pool"
-import type { StravaClient } from "../../shared/strava-client"
+import type { StravaClient, StravaOutcome } from "../../shared/strava-client"
 import { createTokenCipher } from "../../shared/token-cipher"
 import { STRAVA_SCOPES, stravaAuthorizeUrl } from "../domain/authorize-url"
 import type { StravaConnectionRepository } from "../repositories/strava-connection-repository"
@@ -36,10 +36,19 @@ const RefreshMarginMs = 5 * 60_000
 export const createConnectionService = ({ config, connections, appBaseUrl, strava, now, background = () => {} }: ConnectionServiceDependencies) => {
   const cipher = config.mode === "strava" ? createTokenCipher(config.tokenKey) : undefined
 
-  // The connection is gone for good: Strava no longer honours it (D17, D27).
-  const end = async (userId: string): Promise<AccessTokenResult> => {
-    await connections.deleteByUserId(userId)
-    logInfo("strava_connection_ended", { user_id: userId })
+  // One error event per Strava failure, with the User (D29). Only the call, reason and status are logged, never a token or code.
+  const logOutcome = (userId: string, call: string, outcome: StravaOutcome<unknown>) => {
+    if (outcome.kind === "unavailable") {
+      logError("strava_call_failed", outcome.reason, { user_id: userId, call, reason: outcome.reason, status: outcome.status })
+    } else if (outcome.kind !== "ok") {
+      logError("strava_call_refused", outcome.kind, { user_id: userId, call, result: outcome.kind })
+    }
+  }
+
+  // The connection is gone for good: Strava no longer honours it (D17, D27). Only the row that was read goes: a newer pair
+  // stored in the meantime stays.
+  const end = async (userId: string, refreshToken: string): Promise<AccessTokenResult> => {
+    if (await connections.deleteByRefreshToken({ userId, refreshToken })) logInfo("strava_connection_ended", { user_id: userId })
     return { kind: "ended" }
   }
 
@@ -58,6 +67,7 @@ export const createConnectionService = ({ config, connections, appBaseUrl, strav
       const granted = scope.split(",").map((entry) => entry.trim())
       if (!STRAVA_SCOPES.every((required) => granted.includes(required))) return "scope_missing"
       const outcome = await strava.exchangeCode(code)
+      logOutcome(userId, "exchange_code", outcome)
       if (outcome.kind === "unavailable") return "unavailable"
       if (outcome.kind !== "ok") return "invalid_code"
       const { accessToken, refreshToken, expiresAt, athleteId } = outcome.data
@@ -83,47 +93,50 @@ export const createConnectionService = ({ config, connections, appBaseUrl, strav
       logInfo("strava_disconnected", { user_id: userId })
       background(
         (async () => {
-          const token = await cipher.open(connection.accessToken, userId)
+          // The refresh token never expires, so it always names the grant; the access token has usually lapsed (D18).
+          const token = await cipher.open(connection.refreshToken, userId)
           if (token === undefined) return
           const outcome = await strava.revoke(token)
           if (outcome.kind === "ok") return
-          logInfo("strava_revoke_failed", { user_id: userId, result: outcome.kind })
-        })().catch(() => logInfo("strava_revoke_failed", { user_id: userId, result: "error" })),
+          logError("strava_revoke_failed", outcome.kind, { user_id: userId, result: outcome.kind })
+        })().catch((error: unknown) => logError("strava_revoke_failed", error, { user_id: userId, result: "error" })),
       )
       return "disconnected"
     },
 
     // A valid access token for the User, refreshed when it ends within 5 minutes and the rotated pair stored (D27).
-    // A refresh Strava refuses may only mean a concurrent request rotated it first: the row is read once more, and only a
-    // refusal against an unchanged row ends the connection.
+    // The pair is stored only while the row still holds the refresh token that was read: a disconnect or a User deletion
+    // during the call leaves no row behind. A refresh Strava refuses may only mean a concurrent request rotated it first:
+    // the row is read once more, and only a refusal against an unchanged row ends the connection.
     accessToken: async (userId: string): Promise<AccessTokenResult> => {
       if (cipher === undefined) return { kind: "unavailable" }
       const connection = await connections.findByUserId(userId)
       if (connection === undefined) return { kind: "not_connected" }
       if (connection.expiresAt.getTime() - now().getTime() >= RefreshMarginMs) {
         const accessToken = await cipher.open(connection.accessToken, userId)
-        return accessToken === undefined ? end(userId) : { kind: "ok", accessToken }
+        return accessToken === undefined ? end(userId, connection.refreshToken) : { kind: "ok", accessToken }
       }
       const refreshToken = await cipher.open(connection.refreshToken, userId)
-      if (refreshToken === undefined) return end(userId)
+      if (refreshToken === undefined) return end(userId, connection.refreshToken)
       const outcome = await strava.refresh(refreshToken)
+      logOutcome(userId, "refresh", outcome)
       if (outcome.kind === "unavailable") return { kind: "unavailable" }
       if (outcome.kind === "ok") {
-        await connections.upsert({
+        const stored = await connections.replaceTokens({
           userId,
-          athleteId: connection.athleteId,
+          previousRefreshToken: connection.refreshToken,
           accessToken: await cipher.seal(outcome.data.accessToken, userId),
           refreshToken: await cipher.seal(outcome.data.refreshToken, userId),
           expiresAt: outcome.data.expiresAt,
-          scope: connection.scope,
           now: now(),
         })
-        return { kind: "ok", accessToken: outcome.data.accessToken }
+        if (stored) return { kind: "ok", accessToken: outcome.data.accessToken }
       }
       const latest = await connections.findByUserId(userId)
-      if (latest === undefined || latest.refreshToken === connection.refreshToken) return end(userId)
+      if (latest === undefined) return outcome.kind === "ok" ? { kind: "not_connected" } : end(userId, connection.refreshToken)
+      if (latest.refreshToken === connection.refreshToken) return end(userId, connection.refreshToken)
       const accessToken = await cipher.open(latest.accessToken, userId)
-      return accessToken === undefined ? end(userId) : { kind: "ok", accessToken }
+      return accessToken === undefined ? end(userId, latest.refreshToken) : { kind: "ok", accessToken }
     },
   }
 }

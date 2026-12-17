@@ -102,6 +102,63 @@ export const describeStravaConnectionRepositoryContract = (name: string, createR
       expect(await repositories.stravaConnectionRepository.findByUserId(strangerId)).toBeDefined()
     })
 
+    test("replaceTokens swaps the pair only while the row still holds the refresh token that was read", async () => {
+      const repositories = createRepositories()
+      const userId = await createUser(repositories)
+      await repositories.stravaConnectionRepository.upsert(connection(userId))
+      const later = new Date("2026-01-01T07:00:00.000Z")
+      const replacement = {
+        userId,
+        accessToken: "v1.new-access",
+        refreshToken: "v1.new-refresh",
+        expiresAt: new Date("2026-01-01T12:00:00.000Z"),
+        now: later,
+      }
+
+      expect(await repositories.stravaConnectionRepository.replaceTokens({ ...replacement, previousRefreshToken: "v1.other" })).toBe(false)
+      expect((await repositories.stravaConnectionRepository.findByUserId(userId))?.refreshToken).toBe("v1.sealed-refresh")
+
+      expect(await repositories.stravaConnectionRepository.replaceTokens({ ...replacement, previousRefreshToken: "v1.sealed-refresh" })).toBe(true)
+
+      const stored = await repositories.stravaConnectionRepository.findByUserId(userId)
+      expect(stored?.accessToken).toBe("v1.new-access")
+      expect(stored?.refreshToken).toBe("v1.new-refresh")
+      expect(stored?.expiresAt).toEqual(replacement.expiresAt)
+      expect(stored?.athleteId).toBe("9001")
+      expect(stored?.createdAt).toEqual(at)
+      expect(stored?.updatedAt).toEqual(later)
+    })
+
+    test("replaceTokens never creates a row: none after a delete, none for a removed user", async () => {
+      const repositories = createRepositories()
+      const userId = await createUser(repositories)
+      const removedId = await createUser(repositories)
+      await repositories.stravaConnectionRepository.upsert(connection(userId))
+      await repositories.stravaConnectionRepository.upsert(connection(removedId))
+      await repositories.stravaConnectionRepository.deleteByUserId(userId)
+      await repositories.userRepository.deleteById(removedId)
+      const replacement = { accessToken: "v1.new-access", refreshToken: "v1.new-refresh", expiresAt: at, now: at, previousRefreshToken: "v1.sealed-refresh" }
+
+      expect(await repositories.stravaConnectionRepository.replaceTokens({ userId, ...replacement })).toBe(false)
+      expect(await repositories.stravaConnectionRepository.replaceTokens({ userId: removedId, ...replacement })).toBe(false)
+
+      expect(await repositories.stravaConnectionRepository.findByUserId(userId)).toBeUndefined()
+      expect(await repositories.stravaConnectionRepository.findByUserId(removedId)).toBeUndefined()
+    })
+
+    test("deleteByRefreshToken removes the row only while it holds that refresh token", async () => {
+      const repositories = createRepositories()
+      const userId = await createUser(repositories)
+      await repositories.stravaConnectionRepository.upsert(connection(userId))
+
+      expect(await repositories.stravaConnectionRepository.deleteByRefreshToken({ userId, refreshToken: "v1.older" })).toBe(false)
+      expect(await repositories.stravaConnectionRepository.findByUserId(userId)).toBeDefined()
+
+      expect(await repositories.stravaConnectionRepository.deleteByRefreshToken({ userId, refreshToken: "v1.sealed-refresh" })).toBe(true)
+      expect(await repositories.stravaConnectionRepository.findByUserId(userId)).toBeUndefined()
+      expect(await repositories.stravaConnectionRepository.deleteByRefreshToken({ userId, refreshToken: "v1.sealed-refresh" })).toBe(false)
+    })
+
     test("deleting the user deletes their connection and leaves other users' alone", async () => {
       const repositories = createRepositories()
       const userId = await createUser(repositories)

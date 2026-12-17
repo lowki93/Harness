@@ -171,7 +171,7 @@ describe("DELETE /v1/strava/connection", () => {
 
     expect(response.status).toBe(204)
     expect(await statusOf(context, token)).toBe("disconnected")
-    expect(context.strava.revoked).toEqual(["access-from-exchange"])
+    expect(context.strava.revoked).toEqual(["refresh-from-exchange"])
     expect(info.mock.calls.map((call) => String(call[0])).join("\n")).toContain("strava_disconnected")
   })
 

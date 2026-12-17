@@ -19,6 +19,8 @@ export const createConnectionController = (connectionService: ConnectionService)
         return context.json({ code: "invalid_input" as const }, 400)
       case "unavailable":
         return context.json({ code: "strava_unavailable" as const }, 503)
+      default:
+        return result satisfies never
     }
   }
 

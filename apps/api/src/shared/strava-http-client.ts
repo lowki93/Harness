@@ -1,4 +1,3 @@
-import { logInfo } from "./log"
 import type { StravaClient, StravaFailureReason, StravaOutcome } from "./strava-client"
 
 export interface StravaHttpClientOptions {
@@ -37,14 +36,10 @@ export const createStravaHttpClient = (
   const timeoutMs = options.timeoutMs ?? DefaultTimeoutMs
   const doFetch = (url: string, init: RequestInit) => (options.fetch ?? globalThis.fetch)(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })
 
-  // Only the call, reason and status are logged: a fresh message keeps tokens, codes and the secret out of the log.
-  const unavailable = (call: string, reason: StravaFailureReason, status: string): StravaOutcome<never> => {
-    logInfo("strava_call_failed", { call, reason, status })
-    return { kind: "unavailable", reason, status }
-  }
+  // Nothing is logged here: the service knows the User and logs the outcome, so tokens, codes and the secret stay out of the log.
+  const unavailable = (reason: StravaFailureReason, status: string): StravaOutcome<never> => ({ kind: "unavailable", reason, status })
 
   const send = async <Data>(
-    call: string,
     url: string,
     init: RequestInit,
     read: (body: unknown) => Data | undefined,
@@ -52,13 +47,13 @@ export const createStravaHttpClient = (
     try {
       const response = await doFetch(url, { method: "POST", ...init })
       if (response.status === 401) return { kind: "unauthorized" }
-      if (response.status === 429) return unavailable(call, "rate_limited", "429")
-      if (response.status >= 500) return unavailable(call, "server_error", String(response.status))
+      if (response.status === 429) return unavailable("rate_limited", "429")
+      if (response.status >= 500) return unavailable("server_error", String(response.status))
       if (!response.ok) return { kind: "rejected" }
       const data = read(parseJson(await response.text().catch(() => "")))
-      return data === undefined ? unavailable(call, "malformed", String(response.status)) : { kind: "ok", data }
+      return data === undefined ? unavailable("malformed", String(response.status)) : { kind: "ok", data }
     } catch (error) {
-      return unavailable(call, reasonFromError(error), "none")
+      return unavailable(reasonFromError(error), "none")
     }
   }
 
@@ -77,7 +72,7 @@ export const createStravaHttpClient = (
 
   return {
     exchangeCode: (code) =>
-      send("exchange_code", TokenUrl, form({ ...credentials, code, grant_type: "authorization_code" }), (body) => {
+      send(TokenUrl, form({ ...credentials, code, grant_type: "authorization_code" }), (body) => {
         const tokens = readTokens(body)
         const athlete = isRecord(body) ? body["athlete"] : undefined
         const id = isRecord(athlete) ? athlete["id"] : undefined
@@ -85,12 +80,10 @@ export const createStravaHttpClient = (
         return { ...tokens, athleteId: String(id) }
       }),
     refresh: (refreshToken) =>
-      send("refresh", TokenUrl, form({ ...credentials, refresh_token: refreshToken, grant_type: "refresh_token" }), readTokens),
-    revoke: (token) => {
-      const { headers, body } = form({ token })
-      return send(
-        "revoke",
-        RevokeUrl,
+      send(TokenUrl, form({ ...credentials, refresh_token: refreshToken, grant_type: "refresh_token" }), readTokens),
+    revoke: (refreshToken) => {
+      const { headers, body } = form({ token: refreshToken, token_type_hint: "refresh_token" })
+      return send(RevokeUrl,
         { headers: { ...headers, Authorization: `Basic ${btoa(`${config.clientId}:${config.clientSecret}`)}` }, body },
         () => null,
       )
