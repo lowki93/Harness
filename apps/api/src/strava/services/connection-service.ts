@@ -3,6 +3,7 @@ import { logError, logInfo } from "../../shared/log"
 import type { Background } from "../../shared/request-pool"
 import type { StravaClient, StravaOutcome } from "../../shared/strava-client"
 import { createTokenCipher } from "../../shared/token-cipher"
+import { noCleanup } from "../../shared/user-deletion-hook"
 import { STRAVA_SCOPES, stravaAuthorizeUrl } from "../domain/authorize-url"
 import type { StravaConnection } from "../domain/strava-connection"
 import type { StravaConnectionRepository } from "../repositories/strava-connection-repository"
@@ -126,9 +127,9 @@ export const createConnectionService = ({ config, connections, appBaseUrl, strav
     // in the background once the delete succeeded. The row cascades with the User. No connection, or Strava not configured,
     // answers a cleanup that calls nothing.
     prepareUserDeletion: async (userId: string): Promise<() => Promise<void>> => {
-      if (cipher === undefined) return async () => {}
+      if (cipher === undefined) return noCleanup
       const connection = await connections.findByUserId(userId)
-      if (connection === undefined) return async () => {}
+      if (connection === undefined) return noCleanup
       return () => revoke(userId, () => cipher.open(connection.refreshToken, userId))
     },
 

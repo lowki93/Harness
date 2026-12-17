@@ -4,7 +4,7 @@ import type { Mailer } from "../../shared/mailer"
 import { closeProfileStreams, type ProfileEvents, noProfileEvents, publishProfile } from "../../shared/profile-events"
 import { hashPassword, verifyPassword } from "../../shared/password"
 import type { Background } from "../../shared/request-pool"
-import { noUserDeletionHook, type UserDeletionHook } from "../../shared/user-deletion-hook"
+import { noCleanup, noUserDeletionHook, type UserDeletionHook } from "../../shared/user-deletion-hook"
 import { emailChangeCodeEmail, emailChangedEmail, passwordChangedEmail, userDeletedEmail } from "../domain/account"
 import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
@@ -85,7 +85,7 @@ export const createAccountService = ({
       return await userDeletionHook.prepare(userId)
     } catch (error) {
       logError("user_deletion_prepare_failed", error, { user_id: userId })
-      return async () => {}
+      return noCleanup
     }
   }
 

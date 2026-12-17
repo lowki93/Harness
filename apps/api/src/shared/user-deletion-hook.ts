@@ -5,4 +5,7 @@ export interface UserDeletionHook {
   readonly prepare: (userId: string) => Promise<() => Promise<void>>
 }
 
-export const noUserDeletionHook: UserDeletionHook = { prepare: async () => async () => {} }
+// The cleanup that does nothing: the default hook, a failed `prepare` and a User with nothing to clean all answer it.
+export const noCleanup = async () => {}
+
+export const noUserDeletionHook: UserDeletionHook = { prepare: async () => noCleanup }
