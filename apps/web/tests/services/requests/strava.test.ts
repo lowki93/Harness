@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest"
 import { DecodingError, HttpError, TransportError } from "../../../src/services/requests/errors"
-import { connectStrava, disconnectStrava, fetchStravaStatus } from "../../../src/services/requests/strava"
+import { connectStrava, createStravaActivity, disconnectStrava, fetchStravaActivities, fetchStravaStatus } from "../../../src/services/requests/strava"
 
 const stubFetch = (respond: () => Response | Promise<Response>) => {
   const fetchStub = vi.fn(async (_request: Request) => respond())
@@ -104,5 +104,70 @@ describe("disconnectStrava", () => {
     stubFetch(brokenJson)
 
     await expect(disconnectStrava()).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
+const activity = { id: "1", name: "Run", sportType: "Run", startDate: "2026-12-17T07:30:00Z", distance: 8420, elapsedTime: 2650, private: false }
+
+describe("fetchStravaActivities", () => {
+  test("resolves to the list and asks GET /api/v1/strava/activities", async () => {
+    const fetchStub = stubFetch(() => Response.json({ activities: [activity] }))
+
+    await expect(fetchStravaActivities()).resolves.toEqual({ activities: [activity] })
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(request?.method).toBe("GET")
+    expect(pathOf(request)).toBe("/api/v1/strava/activities")
+  })
+
+  test("throws a TransportError when the fetch rejects", async () => {
+    rejectFetch()
+
+    await expect(fetchStravaActivities()).rejects.toBeInstanceOf(TransportError)
+  })
+
+  test("throws an HttpError carrying the status and code", async () => {
+    stubFetch(() => Response.json({ code: "strava_unavailable" }, { status: 503 }))
+
+    await expect(fetchStravaActivities()).rejects.toMatchObject({ status: 503, code: "strava_unavailable" })
+  })
+
+  test("throws a DecodingError when the body is not JSON", async () => {
+    stubFetch(brokenJson)
+
+    await expect(fetchStravaActivities()).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
+describe("createStravaActivity", () => {
+  const body = { name: "Run", sportType: "Run", startDate: "2026-12-17T07:30:00+01:00", elapsedTime: 2650 } as const
+
+  test("posts the body to /api/v1/strava/activities and resolves to the created activity", async () => {
+    const fetchStub = stubFetch(() => Response.json(activity, { status: 201 }))
+
+    await expect(createStravaActivity(body)).resolves.toEqual(activity)
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(request?.method).toBe("POST")
+    expect(pathOf(request)).toBe("/api/v1/strava/activities")
+    expect(await request?.json()).toEqual(body)
+  })
+
+  test("throws a TransportError when the fetch rejects", async () => {
+    rejectFetch()
+
+    await expect(createStravaActivity(body)).rejects.toBeInstanceOf(TransportError)
+  })
+
+  test("throws an HttpError carrying the status and code", async () => {
+    stubFetch(() => Response.json({ code: "strava_connection_ended" }, { status: 409 }))
+
+    await expect(createStravaActivity(body)).rejects.toMatchObject({ status: 409, code: "strava_connection_ended" })
+  })
+
+  test("throws a DecodingError when the body is not JSON", async () => {
+    stubFetch(() => new Response("not json", { status: 201, headers: { "content-type": "application/json" } }))
+
+    await expect(createStravaActivity(body)).rejects.toBeInstanceOf(DecodingError)
   })
 })

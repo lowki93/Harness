@@ -25,11 +25,11 @@ describe("resolveRoute", () => {
     expect(resolveRoute("/nope", true, false, false)).toBe("/notifications")
   })
 
-  test.each(["/activities", "/notifications", "/settings", "/settings/notifications"] as const)("keeps a signed-in user on %s", (path) => {
+  test.each(["/activities", "/activities/new", "/notifications", "/settings", "/settings/notifications"] as const)("keeps a signed-in user on %s", (path) => {
     expect(resolveRoute(path, true, false, false)).toBe(path)
   })
 
-  test.each(["/activities", "/notifications", "/settings", "/settings/notifications"])("sends a signed-out visitor of %s to /login", (path) => {
+  test.each(["/activities", "/activities/new", "/notifications", "/settings", "/settings/notifications"])("sends a signed-out visitor of %s to /login", (path) => {
     expect(resolveRoute(path, false, false, false)).toBe("/login")
   })
 })

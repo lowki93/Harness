@@ -76,3 +76,20 @@
 .placeholder[data-shape="circle"] {
   border-radius: 50%;
 }
+
+.error-banner > span {
+  flex: 1;
+}
+
+.error-banner:has(.error-banner-action) {
+  align-items: center;
+}
+
+/* Retry inside the banner: outlined in the danger border, as in the approved mockup. */
+.error-banner .error-banner-action {
+  flex-shrink: 0;
+  width: auto;
+  border-color: var(--color-danger-border);
+  background: transparent;
+  color: var(--color-danger);
+}

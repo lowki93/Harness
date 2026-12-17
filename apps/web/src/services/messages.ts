@@ -1,4 +1,5 @@
 import type { CredentialsError } from "./credentials-error"
+import type { ActivityError } from "./activity-input"
 import type { PhotoError } from "./photo-file"
 import type { ProfileError } from "./profile-input"
 import { HttpError } from "./requests/errors"
@@ -15,6 +16,7 @@ export const codeSentToOtherTabMessage = "Code sent to your other Harness tab. S
 export const codeLinkFallbackMessage = "Open this link on the device where you asked for the code, or type the code there."
 
 export const stravaCancelledMessage = "Strava connection cancelled."
+export const stravaEndedMessage = "Your Strava connection has ended. Connect again."
 
 const genericMessage = "Something went wrong, try again later"
 
@@ -67,13 +69,13 @@ export const apiErrorMessage = (error: unknown, context: AuthContext) => {
     case "strava_unavailable":
       return "Strava is unavailable right now. Try again."
     case "strava_connection_ended":
-      return "Your Strava connection has ended. Connect again."
+    case "strava_not_connected":
+      return stravaEndedMessage
     case "strava_scope_missing":
       return "Harness needs permission to read and create your activities."
     case "session_expired":
     case "avatar_not_uploaded":
     case "storage_unavailable":
-    case "strava_not_connected":
     case "internal_error":
     case undefined:
       return genericMessage
@@ -131,3 +133,29 @@ export const avatarMessage = (error: unknown) =>
   error instanceof HttpError && error.code === "too_many_attempts"
     ? "Too many attempts, try again later"
     : "Couldn't update your photo, try again"
+
+// Maps a local Add activity rule failure to its English copy (D13).
+export const activityInputMessage = (error: ActivityError) => {
+  switch (error) {
+    case "name":
+      return "Enter a name."
+    case "sport":
+      return "Choose a sport."
+    case "start":
+      return "Enter a start date and time."
+    case "startFuture":
+      return "Start can't be in the future."
+    case "duration":
+      return "Enter a duration greater than zero, like 0:45:00."
+    case "distance":
+      return "Enter the distance in km, like 8.4."
+    case "distanceNegative":
+      return "Distance can't be negative."
+    case "nameLength":
+      return "Name can be up to 255 characters."
+    case "descriptionLength":
+      return "Description can be up to 2000 characters."
+    default:
+      return error satisfies never
+  }
+}
