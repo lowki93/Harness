@@ -5,6 +5,7 @@ import { sessionExpiredMessage } from "./messages"
 import { openProfileEvents } from "./profile-events"
 import { HttpError } from "./requests/errors"
 import { notificationSettingsKey, notificationsKey } from "./requests/notifications"
+import { stravaKey } from "./requests/strava"
 import { fetchCurrentUser, profileKey } from "./requests/users"
 import { navigate, type Route } from "./router"
 import { clearStoredEmail, readStoredEmail, saveStoredEmail } from "./session-storage"
@@ -97,7 +98,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
 
   // Nothing of the previous user stays in the cache, not even a request still in flight.
   const clearUserQueries = useCallback(() => {
-    for (const queryKey of [profileKey, notificationsKey, notificationSettingsKey]) {
+    for (const queryKey of [profileKey, notificationsKey, notificationSettingsKey, stravaKey]) {
       void queryClient.cancelQueries({ queryKey })
       queryClient.removeQueries({ queryKey })
     }

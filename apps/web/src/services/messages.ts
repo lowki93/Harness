@@ -3,7 +3,7 @@ import type { PhotoError } from "./photo-file"
 import type { ProfileError } from "./profile-input"
 import { HttpError } from "./requests/errors"
 
-export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "devices" | "updateProfile" | "notifications"
+export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "devices" | "updateProfile" | "notifications" | "strava"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
 
@@ -13,6 +13,8 @@ export const userDeletedMessage = "Your account was deleted."
 export const codeSentToOtherTabMessage = "Code sent to your other Harness tab. Switch back to it."
 
 export const codeLinkFallbackMessage = "Open this link on the device where you asked for the code, or type the code there."
+
+export const stravaCancelledMessage = "Strava connection cancelled."
 
 const genericMessage = "Something went wrong, try again later"
 
@@ -32,6 +34,7 @@ const invalidInputMessage = (context: AuthContext) => {
     case "devices":
     case "updateProfile":
     case "notifications":
+    case "strava":
       return genericMessage
     default:
       return context satisfies never

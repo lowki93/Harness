@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { describe, expect, test } from "vitest"
 import { TopNavigation } from "../../../src/components/content/TopNavigation"
 
@@ -6,10 +6,12 @@ const renderNav = (props: Partial<Parameters<typeof TopNavigation>[0]> = {}) =>
   render(<TopNavigation current="settings" unreadCount={0} avatarUrl={null} initials="AL" {...props} />)
 
 describe("TopNavigation", () => {
-  test("shows Notifications and Settings as links in a navigation named Main", () => {
+  test("shows Activities, Notifications and Settings as links in that order in a navigation named Main", () => {
     renderNav()
 
     const nav = screen.getByRole("navigation", { name: "Main" })
+    expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/activities", "/notifications", "/settings"])
+    expect(nav).toContainElement(screen.getByRole("link", { name: "Activities" }))
     expect(nav).toContainElement(screen.getByRole("link", { name: "Notifications" }))
     expect(nav).toContainElement(screen.getByRole("link", { name: "Settings" }))
   })
@@ -19,6 +21,23 @@ describe("TopNavigation", () => {
 
     expect(screen.getByRole("link", { name: "Notifications" })).toHaveAttribute("aria-current", "page")
     expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current")
+  })
+
+  test("marks Activities with aria-current when on it", () => {
+    renderNav({ current: "activities" })
+
+    expect(screen.getByRole("link", { name: "Activities" })).toHaveAttribute("aria-current", "page")
+    expect(screen.getByRole("link", { name: "Notifications" })).not.toHaveAttribute("aria-current")
+    expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current")
+  })
+
+  test("goes to /activities when the Activities tab is clicked", () => {
+    window.history.replaceState(null, "", "/settings")
+    renderNav()
+
+    fireEvent.click(screen.getByRole("link", { name: "Activities" }))
+
+    expect(window.location.pathname).toBe("/activities")
   })
 
   test("names the Notifications tab with the unread count when not on it", () => {

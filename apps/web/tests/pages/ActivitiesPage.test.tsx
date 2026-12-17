@@ -1,0 +1,353 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
+import { App } from "../../src/App"
+
+type Handler = (request: Request) => Response | Promise<Response>
+
+const stravaPath = "/api/v1/strava"
+const connectionPath = "/api/v1/strava/connection"
+const authorizeUrl = "https://www.strava.com/oauth/authorize?client_id=1&scope=read"
+const disconnected = { status: "disconnected", authorizeUrl }
+const connected = { status: "connected" }
+const stateKey = "harness.strava-state"
+
+const stubApi = (handlers: Record<string, Handler> = {}) => {
+  const fetch = vi.fn(async (request: Request) => {
+    const pathname = new URL(request.url).pathname
+    const handler = handlers[pathname]
+    if (handler) return handler(request)
+    if (pathname === "/api/v1/users/me") return Response.json({ email: "ada@example.com" })
+    if (pathname === "/api/v1/users/me/notifications") return Response.json({ items: [], unreadCount: 0 })
+    if (pathname === "/api/health") return Response.json({ status: "ok" })
+    return new Response("not stubbed", { status: 500 })
+  })
+  vi.stubGlobal("fetch", fetch)
+  return fetch
+}
+
+const renderAt = (path: string) => {
+  window.history.replaceState(null, "", path)
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <App />
+    </QueryClientProvider>,
+  )
+}
+
+const requestsTo = (fetch: ReturnType<typeof stubApi>, method: string, path: string) =>
+  fetch.mock.calls.map(([request]) => request).filter((request) => request.method === method && new URL(request.url).pathname === path)
+
+// The page leaves for Strava through location.assign: observed here, never followed.
+const stubAssign = () => {
+  const real = window.location
+  const assign = vi.fn()
+  vi.stubGlobal("location", {
+    get pathname() {
+      return real.pathname
+    },
+    get search() {
+      return real.search
+    },
+    assign,
+  })
+  return assign
+}
+
+const openMenu = async () => {
+  const button = await screen.findByRole("button", { name: "More actions" })
+  fireEvent.click(button)
+  return button
+}
+
+describe("ActivitiesPage", () => {
+  beforeEach(() => {
+    localStorage.setItem("harness.email", "ada@example.com")
+    sessionStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  test("shows the Activities title and a Main navigation with Activities current", async () => {
+    stubApi({ [stravaPath]: () => Response.json(connected) })
+
+    renderAt("/activities")
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Activities" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Activities" })).toHaveAttribute("aria-current", "page")
+  })
+
+  test("shows a loading status while the connection state is read", async () => {
+    stubApi({ [stravaPath]: () => new Promise<Response>(() => {}) })
+
+    renderAt("/activities")
+
+    expect(await screen.findByText("Loading Strava")).toHaveAttribute("role", "status")
+    expect(screen.queryByRole("button", { name: "Connect with Strava" })).not.toBeInTheDocument()
+  })
+
+  test("says Strava is not available and offers no button when the server has no Strava app", async () => {
+    stubApi({ [stravaPath]: () => Response.json({ status: "unavailable" }) })
+
+    renderAt("/activities")
+
+    expect(await screen.findByText("Strava is not available.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Connect with Strava" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  test("explains Strava and shows the Connect with Strava image button when not connected", async () => {
+    stubApi({ [stravaPath]: () => Response.json(disconnected) })
+
+    renderAt("/activities")
+
+    expect(await screen.findByText("Connect your Strava account")).toBeInTheDocument()
+    const button = screen.getByRole("button", { name: "Connect with Strava" })
+    const image = within(button).getByRole("img", { name: "Connect with Strava" })
+    expect(image).toHaveAttribute("src", "/strava/connect-with-strava.svg")
+    expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument()
+  })
+
+  test("saves a random state and goes to the authorize URL carrying it when Connect is clicked", async () => {
+    stubApi({ [stravaPath]: () => Response.json(disconnected) })
+    renderAt("/activities")
+    const button = await screen.findByRole("button", { name: "Connect with Strava" })
+    const assign = stubAssign()
+
+    fireEvent.click(button)
+
+    const state = sessionStorage.getItem(stateKey)
+    expect(state).toBeTruthy()
+    expect(assign).toHaveBeenCalledWith(`${authorizeUrl}&state=${encodeURIComponent(state ?? "")}`)
+  })
+
+  test("posts the code and scope on a return with the matching state, strips the query and shows connected", async () => {
+    sessionStorage.setItem(stateKey, "s1")
+    let isConnected = false
+    const fetch = stubApi({
+      [stravaPath]: () => Response.json(isConnected ? connected : disconnected),
+      [connectionPath]: () => {
+        isConnected = true
+        return new Response(null, { status: 204 })
+      },
+    })
+
+    renderAt("/activities?state=s1&code=abc&scope=read,activity:read_all,activity:write")
+
+    expect(await screen.findByText("Connected to Strava")).toBeInTheDocument()
+    const posts = requestsTo(fetch, "POST", connectionPath)
+    expect(posts).toHaveLength(1)
+    await expect(posts[0]?.json()).resolves.toEqual({ code: "abc", scope: "read,activity:read_all,activity:write" })
+    expect(window.location.search).toBe("")
+    expect(window.location.pathname).toBe("/activities")
+    expect(sessionStorage.getItem(stateKey)).toBeNull()
+  })
+
+  test("shows Strava connection cancelled and posts nothing on error=access_denied", async () => {
+    sessionStorage.setItem(stateKey, "s1")
+    const fetch = stubApi({ [stravaPath]: () => Response.json(disconnected) })
+
+    renderAt("/activities?state=s1&error=access_denied")
+
+    expect(await screen.findByText("Strava connection cancelled.")).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "Connect with Strava" })).toBeInTheDocument()
+    expect(requestsTo(fetch, "POST", connectionPath)).toHaveLength(0)
+    expect(window.location.search).toBe("")
+  })
+
+  test.each([
+    ["a mismatched state", "?state=other&code=abc&scope=read"],
+    ["no state", "?code=abc&scope=read"],
+  ])("posts nothing and shows the cancelled message on %s", async (_name, query) => {
+    sessionStorage.setItem(stateKey, "s1")
+    const fetch = stubApi({ [stravaPath]: () => Response.json(disconnected) })
+
+    renderAt(`/activities${query}`)
+
+    expect(await screen.findByText("Strava connection cancelled.")).toBeInTheDocument()
+    expect(requestsTo(fetch, "POST", connectionPath)).toHaveLength(0)
+    expect(window.location.search).toBe("")
+  })
+
+  test("shows the permission message and the connect button on strava_scope_missing", async () => {
+    sessionStorage.setItem(stateKey, "s1")
+    stubApi({
+      [stravaPath]: () => Response.json(disconnected),
+      [connectionPath]: () => Response.json({ code: "strava_scope_missing" }, { status: 400 }),
+    })
+
+    renderAt("/activities?state=s1&code=abc&scope=read")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Harness needs permission to read and create your activities.")
+    expect(await screen.findByRole("button", { name: "Connect with Strava" })).toBeInTheDocument()
+    expect(window.location.search).toBe("")
+  })
+
+  test("shows the generic message when the connection cannot be saved", async () => {
+    sessionStorage.setItem(stateKey, "s1")
+    stubApi({
+      [stravaPath]: () => Response.json(disconnected),
+      [connectionPath]: () => Promise.reject(new TypeError("network down")),
+    })
+
+    renderAt("/activities?state=s1&code=abc&scope=read,activity:read_all,activity:write")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
+  })
+
+  test("shows Connected to Strava and a More actions button when connected", async () => {
+    stubApi({ [stravaPath]: () => Response.json(connected) })
+
+    renderAt("/activities")
+
+    expect(await screen.findByText("Connected to Strava")).toBeInTheDocument()
+    const button = screen.getByRole("button", { name: "More actions" })
+    expect(button).toHaveAttribute("aria-haspopup", "menu")
+    expect(button).toHaveAttribute("aria-expanded", "false")
+    expect(screen.queryByRole("button", { name: "Connect with Strava" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Add activity" })).not.toBeInTheDocument()
+  })
+
+  test("opens a menu holding Disconnect and moves focus into it", async () => {
+    stubApi({ [stravaPath]: () => Response.json(connected) })
+    renderAt("/activities")
+
+    const button = await openMenu()
+
+    expect(button).toHaveAttribute("aria-expanded", "true")
+    const item = within(screen.getByRole("menu", { name: "More actions" })).getByRole("menuitem", { name: "Disconnect" })
+    expect(document.activeElement).toBe(item)
+  })
+
+  test("opens the menu from the keyboard and closes it with Escape, giving focus back to the button", async () => {
+    stubApi({ [stravaPath]: () => Response.json(connected) })
+    renderAt("/activities")
+    const button = await screen.findByRole("button", { name: "More actions" })
+    button.focus()
+
+    fireEvent.keyDown(button, { key: "ArrowDown" })
+    const menu = screen.getByRole("menu", { name: "More actions" })
+    fireEvent.keyDown(menu, { key: "Escape" })
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument()
+    expect(button).toHaveAttribute("aria-expanded", "false")
+    expect(document.activeElement).toBe(button)
+  })
+
+  test("closes the menu when a click lands outside it", async () => {
+    stubApi({ [stravaPath]: () => Response.json(connected) })
+    renderAt("/activities")
+    await openMenu()
+
+    fireEvent.mouseDown(document.body)
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument()
+  })
+
+  test("asks for confirmation on Disconnect, then deletes the connection and shows not connected", async () => {
+    let isConnected = true
+    const fetch = stubApi({
+      [stravaPath]: () => Response.json(isConnected ? connected : disconnected),
+      [connectionPath]: () => {
+        isConnected = false
+        return new Response(null, { status: 204 })
+      },
+    })
+    renderAt("/activities")
+    await openMenu()
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }))
+
+    const dialog = screen.getByRole("dialog", { name: "Disconnect Strava?" })
+    expect(requestsTo(fetch, "DELETE", connectionPath)).toHaveLength(0)
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect" }))
+
+    expect(await screen.findByRole("button", { name: "Connect with Strava" })).toBeInTheDocument()
+    expect(requestsTo(fetch, "DELETE", connectionPath)).toHaveLength(1)
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.queryByText("Connected to Strava")).not.toBeInTheDocument()
+  })
+
+  test("changes nothing and sends nothing when the confirmation is cancelled", async () => {
+    const fetch = stubApi({ [stravaPath]: () => Response.json(connected) })
+    renderAt("/activities")
+    const button = await openMenu()
+    fireEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }))
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }))
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.getByText("Connected to Strava")).toBeInTheDocument()
+    expect(requestsTo(fetch, "DELETE", connectionPath)).toHaveLength(0)
+    expect(document.activeElement).toBe(button)
+  })
+
+  test("keeps the dialog off and shows the error when the disconnect fails", async () => {
+    stubApi({
+      [stravaPath]: () => Response.json(connected),
+      [connectionPath]: () => Response.json({ code: "internal_error" }, { status: 500 }),
+    })
+    renderAt("/activities")
+    await openMenu()
+    fireEvent.click(screen.getByRole("menuitem", { name: "Disconnect" }))
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Disconnect" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.getByText("Connected to Strava")).toBeInTheDocument()
+  })
+
+  test("reads the connection from the API on each open, so another session's connection shows", async () => {
+    stubApi({ [stravaPath]: () => Response.json(connected) })
+
+    renderAt("/activities")
+
+    expect(await screen.findByText("Connected to Strava")).toBeInTheDocument()
+  })
+
+  test("shows an error banner when the status cannot be read", async () => {
+    stubApi({ [stravaPath]: () => Promise.reject(new TypeError("network down")) })
+
+    renderAt("/activities")
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
+  })
+
+  test("signs out on a 401 from the status", async () => {
+    stubApi({ [stravaPath]: () => Response.json({ code: "session_expired" }, { status: 401 }) })
+
+    renderAt("/activities")
+
+    expect(await screen.findByText("Your session has expired, please log in again")).toBeInTheDocument()
+  })
+
+  test("never shows the previous user's Strava state after signing out and in as someone else", async () => {
+    let current = "ada"
+    stubApi({
+      [stravaPath]: () => Response.json(current === "ada" ? connected : disconnected),
+      "/api/v1/auth/log-out": () => new Response(null, { status: 204 }),
+      "/api/v1/auth/log-in": () => {
+        current = "bob"
+        return Response.json({ token: "t", email: "bob@example.com" })
+      },
+    })
+    renderAt("/activities")
+    expect(await screen.findByText("Connected to Strava")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("link", { name: /Settings/ }))
+    fireEvent.click(await screen.findByRole("button", { name: "Log out" }))
+    fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "bob@example.com" } })
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
+    fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+    await waitFor(() => expect(screen.queryByLabelText("Email")).not.toBeInTheDocument())
+    window.history.replaceState(null, "", "/activities")
+    fireEvent.click(await screen.findByRole("link", { name: "Activities" }))
+
+    expect(await screen.findByRole("button", { name: "Connect with Strava" })).toBeInTheDocument()
+    expect(screen.queryByText("Connected to Strava")).not.toBeInTheDocument()
+  })
+})

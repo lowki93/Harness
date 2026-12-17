@@ -4,11 +4,17 @@ import { Badge } from "../feedback/Badge"
 import { Avatar } from "./Avatar"
 
 interface TopNavigationProps {
-  readonly current: "notifications" | "settings"
+  readonly current: "activities" | "notifications" | "settings"
   readonly unreadCount: number
   readonly avatarUrl: string | null
   readonly initials: string
 }
+
+const ActivityIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+  </svg>
+)
 
 const BellIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -17,7 +23,7 @@ const BellIcon = () => (
   </svg>
 )
 
-// The signed-in header: the brand, then the two page tabs, always visible at every width (D29, D30).
+// The signed-in header: the brand, then the three page tabs, always visible at every width (D29, D30).
 export const TopNavigation = ({ current, unreadCount, avatarUrl, initials }: TopNavigationProps) => {
   const onNotifications = current === "notifications"
   // The count shows only while away from the Notifications page; the tab is then named with it.
@@ -26,6 +32,15 @@ export const TopNavigation = ({ current, unreadCount, avatarUrl, initials }: Top
     <header className="top-navigation">
       <BrandHeader />
       <nav aria-label="Main">
+        <a
+          className="top-tab"
+          href="/activities"
+          onClick={followLink("/activities")}
+          aria-current={current === "activities" ? "page" : undefined}
+        >
+          <ActivityIcon />
+          Activities
+        </a>
         <a
           className="top-tab"
           href="/notifications"

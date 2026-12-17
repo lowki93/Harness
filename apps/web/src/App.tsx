@@ -3,6 +3,7 @@ import { useEffect } from "react"
 import { ApiStatus } from "./components/feedback/ApiStatus"
 import { BrandHeader } from "./components/brand/BrandHeader"
 import { TopNavigation } from "./components/content/TopNavigation"
+import { ActivitiesPage } from "./pages/ActivitiesPage"
 import { ChangeEmailPage } from "./pages/ChangeEmailPage"
 import { ConfirmEmailChangePage } from "./pages/ConfirmEmailChangePage"
 import { ChangePasswordPage } from "./pages/ChangePasswordPage"
@@ -53,7 +54,7 @@ const SignedInNavigation = ({ route }: { readonly route: Route }) => {
   }, [notifications.error, dropIfUnauthenticated])
   return (
     <TopNavigation
-      current={route === "/notifications" ? "notifications" : "settings"}
+      current={route === "/activities" ? "activities" : route === "/notifications" ? "notifications" : "settings"}
       unreadCount={notifications.data?.unreadCount ?? 0}
       avatarUrl={profile?.avatarUrl ?? null}
       initials={initials({ fullName: profile?.fullName, username: profile?.username, email: profile?.email ?? email ?? "" })}
@@ -96,6 +97,8 @@ const Page = ({ route }: { route: Route }) => {
       return <ForgotPasswordPage />
     case "/password-reset/confirm":
       return <ResetPasswordPage />
+    case "/activities":
+      return <ActivitiesPage />
     case "/notifications":
       return <NotificationsPage />
     case "/settings":
