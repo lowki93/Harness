@@ -5,9 +5,12 @@ import type { SessionEnv } from "../identity/controllers/session-middleware"
 import type { StravaConfig } from "../shared/config"
 import type { Background } from "../shared/request-pool"
 import type { StravaClient } from "../shared/strava-client"
+import { createActivityController } from "./controllers/activity-controller"
 import { createConnectionController } from "./controllers/connection-controller"
 import type { StravaConnectionRepository } from "./repositories/strava-connection-repository"
+import { createStravaActivityRoute, listStravaActivitiesRoute } from "./routes/activity-routes"
 import { connectStravaRoute, disconnectStravaRoute, getStravaStatusRoute } from "./routes/connection-routes"
+import { createActivityService } from "./services/activity-service"
 import { createConnectionService } from "./services/connection-service"
 
 export interface StravaDependencies {
@@ -21,16 +24,16 @@ export interface StravaDependencies {
 
 // Wires the Strava context (D30). Its routes register after identity, whose session middleware they receive.
 export const createStrava = ({ config, connectionRepository, appBaseUrl, strava, now, background }: StravaDependencies) => {
-  const connectionController = createConnectionController(
-    createConnectionService({
-      config,
-      connections: connectionRepository,
-      appBaseUrl,
-      strava,
-      now,
-      ...(background === undefined ? {} : { background }),
-    }),
-  )
+  const connectionService = createConnectionService({
+    config,
+    connections: connectionRepository,
+    appBaseUrl,
+    strava,
+    now,
+    ...(background === undefined ? {} : { background }),
+  })
+  const connectionController = createConnectionController(connectionService)
+  const activityController = createActivityController(createActivityService({ connection: connectionService, strava, now }))
 
   return {
     register: (app: OpenAPIHono<SessionEnv>, requireSession: MiddlewareHandler<SessionEnv>) => {
@@ -39,6 +42,8 @@ export const createStrava = ({ config, connectionRepository, appBaseUrl, strava,
       app.openapi(getStravaStatusRoute, connectionController.status)
       app.openapi(connectStravaRoute, connectionController.connect)
       app.openapi(disconnectStravaRoute, connectionController.disconnect)
+      app.openapi(listStravaActivitiesRoute, activityController.list)
+      app.openapi(createStravaActivityRoute, activityController.create)
     },
   }
 }

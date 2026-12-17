@@ -95,9 +95,12 @@ export const describeStravaConnectionRepositoryContract = (name: string, createR
       await repositories.stravaConnectionRepository.upsert(connection(userId))
       await repositories.stravaConnectionRepository.upsert(connection(strangerId))
 
-      await repositories.stravaConnectionRepository.deleteByUserId(userId)
-      await repositories.stravaConnectionRepository.deleteByUserId(userId)
+      const removed = await repositories.stravaConnectionRepository.deleteByUserId(userId)
+      const again = await repositories.stravaConnectionRepository.deleteByUserId(userId)
 
+      expect(removed?.userId).toBe(userId)
+      expect(removed?.refreshToken).toBe("v1.sealed-refresh")
+      expect(again).toBeUndefined()
       expect(await repositories.stravaConnectionRepository.findByUserId(userId)).toBeUndefined()
       expect(await repositories.stravaConnectionRepository.findByUserId(strangerId)).toBeDefined()
     })

@@ -20,7 +20,11 @@ export const createInMemoryStravaConnectionRepository = (
       return true
     },
     findByUserId: async (userId) => byUser.get(userId),
-    deleteByUserId: async (userId) => void byUser.delete(userId),
+    deleteByUserId: async (userId) => {
+      const existing = byUser.get(userId)
+      byUser.delete(userId)
+      return existing
+    },
     deleteByRefreshToken: async ({ userId, refreshToken }) => {
       if (byUser.get(userId)?.refreshToken !== refreshToken) return false
       return byUser.delete(userId)

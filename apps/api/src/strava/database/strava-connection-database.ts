@@ -1,7 +1,19 @@
-import type { Kysely } from "kysely"
+import type { Kysely, Selectable } from "kysely"
 
 import type { Database } from "../../shared/database"
+import type { StravaConnection } from "../domain/strava-connection"
 import type { StravaConnectionRepository } from "../repositories/strava-connection-repository"
+
+const toConnection = (row: Selectable<Database["strava_connections"]>): StravaConnection => ({
+  userId: row.user_id,
+  athleteId: row.athlete_id,
+  accessToken: row.access_token,
+  refreshToken: row.refresh_token,
+  expiresAt: row.expires_at,
+  scope: row.scope,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+})
 
 export const createStravaConnectionDatabase = (database: Kysely<Database>): StravaConnectionRepository => ({
   upsert: async ({ userId, athleteId, accessToken, refreshToken, expiresAt, scope, now }) => {
@@ -37,21 +49,12 @@ export const createStravaConnectionDatabase = (database: Kysely<Database>): Stra
 
   findByUserId: async (userId) => {
     const row = await database.selectFrom("strava_connections").selectAll().where("user_id", "=", userId).executeTakeFirst()
-    if (row === undefined) return undefined
-    return {
-      userId: row.user_id,
-      athleteId: row.athlete_id,
-      accessToken: row.access_token,
-      refreshToken: row.refresh_token,
-      expiresAt: row.expires_at,
-      scope: row.scope,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    }
+    return row === undefined ? undefined : toConnection(row)
   },
 
   deleteByUserId: async (userId) => {
-    await database.deleteFrom("strava_connections").where("user_id", "=", userId).execute()
+    const row = await database.deleteFrom("strava_connections").where("user_id", "=", userId).returningAll().executeTakeFirst()
+    return row === undefined ? undefined : toConnection(row)
   },
   deleteByRefreshToken: async ({ userId, refreshToken }) => {
     const result = await database

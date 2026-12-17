@@ -1690,6 +1690,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/strava/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The caller's 30 latest Strava activities, newest first, private ones included. Read from Strava on every call, never stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StravaActivityList"];
+                    };
+                };
+                /** @description There is no valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The caller has no Strava connection (strava_not_connected) or Strava ended it and it was removed (strava_connection_ended) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Strava is not configured, did not answer, answered an error or is over quota (strava_unavailable) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateStravaActivityRequest"];
+                };
+            };
+            responses: {
+                /** @description The manual activity was created on Strava */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StravaActivity"];
+                    };
+                };
+                /** @description The body is invalid (invalid_input) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description There is no valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The caller has no Strava connection (strava_not_connected) or Strava ended it and it was removed (strava_connection_ended) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Strava is not configured, did not answer, refused the activity or is over quota (strava_unavailable) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1844,6 +1965,39 @@ export interface components {
         StravaConnectionRequest: {
             code: string;
             scope: string;
+        };
+        StravaActivityList: components["schemas"]["StravaActivity"][];
+        StravaActivity: {
+            /** @description Strava's id, as text */
+            id: string;
+            name: string;
+            /** @description Strava's sport_type; can be a sport the form does not offer */
+            sportType: string;
+            /**
+             * Format: date-time
+             * @description UTC instant, ISO 8601
+             */
+            startDate: string;
+            /** @description Meters */
+            distance: number;
+            /** @description Seconds */
+            elapsedTime: number;
+            private: boolean;
+        };
+        CreateStravaActivityRequest: {
+            name: string;
+            /** @enum {string} */
+            sportType: "Run" | "Ride" | "Swim" | "Walk" | "Hike" | "Workout" | "WeightTraining" | "Yoga";
+            /**
+             * Format: date-time
+             * @description ISO 8601 with an offset (Z or +hh:mm); at most 5 minutes in the future
+             */
+            startDate: string;
+            /** @description Seconds */
+            elapsedTime: number;
+            /** @description Meters */
+            distance?: number;
+            description?: string;
         };
     };
     responses: never;

@@ -15,8 +15,8 @@ export interface StravaConnectionRepository {
     readonly now: Date
   }) => Promise<boolean>
   readonly findByUserId: (userId: string) => Promise<StravaConnection | undefined>
-  // Idempotent: nothing to delete is not an error.
-  readonly deleteByUserId: (userId: string) => Promise<void>
+  // Idempotent: nothing to delete is not an error. Returns the row that was removed, so the caller acts on what really went.
+  readonly deleteByUserId: (userId: string) => Promise<StravaConnection | undefined>
   // Deletes the row only while it still holds that refresh token, so a newer pair is never removed. Returns whether a row went.
   readonly deleteByRefreshToken: (target: { readonly userId: string; readonly refreshToken: string }) => Promise<boolean>
 }
