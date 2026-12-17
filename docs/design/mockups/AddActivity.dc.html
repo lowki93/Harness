@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add activity</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; box-sizing: border-box; padding-bottom: 96px; display: flex; flex-direction: column; background: {{t.bg}}; color: {{t.text}}; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<div style="padding: 54px 8px 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px">
+<a href="Activities.dc.html" style="justify-self: start; min-height: 44px; padding: 0 8px; display: flex; align-items: center; gap: 2px; color: {{t.accent}}; font-size: 17px; text-decoration: none"><svg aria-hidden="true" width="14" height="22" viewBox="0 0 14 22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3L3 11l8 8"></path></svg>Activities</a>
+<h1 style="grid-column: 2; margin: 0; font-size: 17px; font-weight: 600">Add activity</h1>
+</div>
+<div style="flex: 1; min-height: 0; overflow: hidden; padding: 16px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{showBanner}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="padding: 12px 16px; border-radius: 8px; background: {{t.dangerBg}}; border: 1px solid {{t.dangerBorder}}; color: {{t.danger}}; font-size: 13px; line-height: 1.4"><span>Strava is unavailable right now. Try again.</span></div>
+</sc-if>
+<form style="margin: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="border-radius: 12px; background: {{t.surface}}; border: 1px solid {{t.border}}; overflow: hidden">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<div style="border-top: {{r.sep}}; padding: 0 16px">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 48px">
+<label for="{{r.id}}" style="width: 104px; flex: none; font-size: 16px; color: {{r.labelColor}}">{{r.label}}</label>
+<sc-if value="{{r.isText}}" hint-placeholder-val="{{ true }}"><input id="{{r.id}}" type="text" value="{{r.value}}" placeholder="{{r.placeholder}}" style="flex: 1; min-width: 0; height: 44px; border: 0; padding: 0; background: transparent; color: {{t.text}}; font-size: 16px; font-family: inherit; text-align: right; outline: none" /></sc-if>
+<sc-if value="{{r.isSport}}" hint-placeholder-val="{{ false }}"><div id="{{r.id}}" role="button" aria-haspopup="listbox" style="flex: 1; display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 16px; color: {{r.valueColor}}"><span>{{r.value}}</span><span style="color: {{t.muted}}; display: flex"><svg aria-hidden="true" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l6 6-6 6"></path></svg></span></div></sc-if>
+<sc-if value="{{r.isStart}}" hint-placeholder-val="{{ false }}"><div id="{{r.id}}" style="flex: 1; display: flex; justify-content: flex-end; gap: 8px"><span style="padding: 6px 12px; border-radius: 8px; background: {{t.field}}; border: 1px solid {{t.border}}; font-size: 16px">{{r.date}}</span><span style="padding: 6px 12px; border-radius: 8px; background: {{t.field}}; border: 1px solid {{t.border}}; font-size: 16px">{{r.time}}</span></div></sc-if>
+<sc-if value="{{r.isDuration}}" hint-placeholder-val="{{ false }}"><div id="{{r.id}}" style="flex: 1; display: flex; justify-content: flex-end"><span style="padding: 6px 12px; border-radius: 8px; background: {{t.field}}; border: 1px solid {{t.border}}; font-size: 16px; font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', monospace; color: {{r.valueColor}}">{{r.value}}</span></div></sc-if>
+</div>
+<sc-if value="{{r.hint}}" hint-placeholder-val="{{ false }}"><div style="padding: 0 0 8px; font-size: 13px; color: {{t.text2}}">{{r.hint}}</div></sc-if>
+<sc-if value="{{r.error}}" hint-placeholder-val="{{ false }}"><div role="alert" style="padding: 0 0 8px; font-size: 13px; color: {{t.danger}}">{{r.error}}</div></sc-if>
+</div>
+</sc-for>
+</div>
+<button type="button" style="height: 52px; border-radius: 8px; border: 0; background: {{t.accent}}; color: {{t.onAccent}}; font-size: 16px; font-weight: 600; font-family: inherit">Save</button>
+</form>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 0 24px 21px; display: flex; justify-content: center; pointer-events: none"><nav aria-label="Tabs" style="pointer-events: auto; width: 100%; box-sizing: border-box; padding: 4px; display: flex; gap: 4px; border-radius: 31px; background: {{t.glass}}; border: 1px solid {{t.glassEdge}}; box-shadow: 0 8px 24px rgba(0,0,0,0.25); backdrop-filter: blur(20px)"><a href="Activities.dc.html" aria-current="page" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; border-radius: 27px; background: {{t.pill}}; text-decoration: none; color: {{t.accent}}"><span style="position: relative; display: flex"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg></span><span style="font-size: 10px; font-weight: 600">Activities</span></a><a href="Notifications.dc.html" aria-label="Notifications, 2 unread" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; border-radius: 27px; text-decoration: none; color: {{t.text}}"><span style="position: relative; display: flex"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span aria-hidden="true" style="position: absolute; top: -6px; left: 14px; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 9px; background: {{t.badge}}; color: {{t.onBadge}}; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center">2</span></span><span style="font-size: 10px; font-weight: 600">Notifications</span></a><a href="SignedIn.dc.html" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; border-radius: 27px; text-decoration: none; color: {{t.text}}"><span style="position: relative; display: flex"><span aria-hidden="true" style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid {{t.tabRing}}; background: linear-gradient(135deg, {{t.accent}} 0%, {{t.surface}} 100%)"></span></span><span style="font-size: 10px; font-weight: 600">Settings</span></a></nav></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"state":{"editor":"enum","options":["default", "errors", "failed"],"default":"default"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const T = {
+dark: { bg: '#0E1211', tabRing: '#7E948E', glass: 'rgba(30,38,35,0.82)', glassEdge: 'rgba(255,255,255,0.08)', pill: 'rgba(93,202,165,0.16)', badge: '#F2B8B5', onBadge: '#601410', surface: '#161C1A', field: '#1B2220', border: '#26302D', fieldBorder: '#5E716B', text: '#E6F2EE', text2: '#9DB3AC', muted: '#7E948E', accent: '#5DCAA5', onAccent: '#04342C', danger: '#F28B82', dangerBg: '#2A1716', dangerBorder: '#5C2B28' },
+light: { bg: '#F5F8F7', tabRing: '#5F716C', glass: 'rgba(255,255,255,0.82)', glassEdge: 'rgba(15,26,23,0.08)', pill: 'rgba(15,110,86,0.12)', badge: '#B3261E', onBadge: '#FFFFFF', surface: '#FFFFFF', field: '#F5F8F7', border: '#D5DEDB', fieldBorder: '#7A8C87', text: '#0F1A17', text2: '#4A5E58', muted: '#5F716C', accent: '#0F6E56', onAccent: '#FFFFFF', danger: '#B3261E', dangerBg: '#FCEBEA', dangerBorder: '#F2B8B5' }
+};
+const t = T[this.props.mode ?? 'dark'] ?? T.dark;
+const s = this.props.state ?? 'default';
+const E = { name: 'Enter a name.', sport: 'Choose a sport.', start: "Start can't be in the future.", duration: 'Enter a duration greater than zero.', distance: "Distance can't be negative." };
+const V = s === 'default'
+  ? { name: '', sport: '', date: 'Dec 17, 2026', time: '09:30', duration: '', distance: '', description: '' }
+  : s === 'errors'
+  ? { name: '', sport: '', date: 'Jan 5, 2027', time: '09:30', duration: '0:00:00', distance: '-2', description: '' }
+  : { name: 'Morning run', sport: 'Run', date: 'Dec 17, 2026', time: '07:30', duration: '0:44:10', distance: '8.42', description: 'Easy pace along the river.' };
+const mk = (k, label, extra) => {
+  const err = s === 'errors' ? (E[k] ?? '') : '';
+  return { id: 'f-' + k, label, labelColor: err ? t.danger : t.text, error: err, hint: '', isText: false, isSport: false, isStart: false, isDuration: false, value: '', placeholder: '', valueColor: t.text, ...extra };
+};
+const rows = [
+  mk('name', 'Name', { isText: true, value: V.name }),
+  mk('sport', 'Sport', { isSport: true, value: V.sport || 'Choose a sport', valueColor: V.sport ? t.text : t.muted }),
+  mk('start', 'Start', { isStart: true, date: V.date, time: V.time }),
+  mk('duration', 'Duration', { isDuration: true, value: V.duration || 'h:mm:ss', valueColor: V.duration ? t.text : t.muted, hint: 'Hours:minutes:seconds, for example 0:45:00' }),
+  mk('distance', 'Distance (km, optional)', { isText: true, value: V.distance, placeholder: '0.0' }),
+  mk('description', 'Description (optional)', { isText: true, value: V.description })
+].map((r, i) => ({ ...r, sep: i === 0 ? '0' : '1px solid ' + t.border }));
+return { t, rows, showBanner: s === 'failed' };
+}
+}
+</script>
+</body>
+</html>
