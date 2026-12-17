@@ -16,7 +16,7 @@ A User who trains with Strava has to leave Harness to see what they did or to lo
 | D3 | Adding an activity is manual entry only (name, sport, start, duration, distance, description), created on Strava; no GPS file upload. |
 | D4 | Out of scope: editing or deleting activities, webhooks and real-time sync, segments, routes, kudos, clubs, athlete summary, stats, activity detail, GPS file upload, other providers, Strava-related notifications. Each is listed in the product doc as a possible future feature. |
 | D5 | One Strava connection per User, private, disconnectable, deleted with the User ([ADR-0025](0025-user-deletion.md)). |
-| D6 | Mobile has no Strava for now; revisit as a new work item once API and web are merged and checked on staging. |
+| D6 | Mobile has no Strava for now; revisit as a new work item once API and web are merged and checked on staging. Revisited: see [ADR-0038](0038-strava-on-ios-and-android.md). |
 | D8 | Known limit: only the Strava app owner can connect until Strava raises the app's athlete capacity; API quotas are low. |
 | D9 | The feature ships inert: without a Strava client ID and secret the page says "Strava is not available.", with no error (same pattern as optional FCM, [ADR-0034](0034-notifications-backend-context-data-api-and-fcm-delivery.md)). |
 | D10 (superseded by D36) | A new top tab "Activities" at `/activities` on web, next to Notifications and Settings ([ADR-0033](0033-navigation-tab-bar-on-mobile-top-tabs-on-web.md)). |
@@ -65,3 +65,4 @@ A small first slice on the platform where the OAuth return is easiest, with only
 | 2026-12-17 | D38 (Add activity and a Disconnect menu in the title row or navigation bar, no two large buttons) recorded |
 | 2026-12-17 | D27 and D30 completed with two T4 answers: a 401 for an already-replaced access token and any other Strava 4xx on list or create both answer 503 `strava_unavailable`; list response wrapped as `{ activities }` |
 | 2026-12-17 | D29 completed with T5: the two identity deletion log events, the non-blocking hook rule, and the accepted refresh-between-prepare-and-delete limit |
+| 2026-12-17 | D6 revisited: mobile product and functional decisions recorded in [ADR-0038](0038-strava-on-ios-and-android.md) |
