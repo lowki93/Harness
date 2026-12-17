@@ -11,10 +11,12 @@ enum AuthLink: Sendable, Equatable {
 var authLinkRouter: some Parser<URLRequestData, AuthLink> {
     OneOf {
         Route(AuthLink.verifyEmail) {
+            Scheme("https")
             Path { "code-link"; "verify" }
             codeFragment
         }
         Route(AuthLink.resetPassword) {
+            Scheme("https")
             Path { "code-link"; "reset" }
             codeFragment
         }

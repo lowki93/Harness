@@ -74,9 +74,10 @@ struct LinkTests {
         #expect(throws: (any Error).self) { try linkRouter.match(url: url) }
     }
 
-    @Test func givenCodeLinkOnHarnessScheme_whenMatched_thenIsNotAStravaReturn() throws {
-        let url = try #require(URL(string: "\(Self.host)/code-link/verify#482971"))
+    @Test(arguments: ["verify", "reset", "email-change"])
+    func givenCodeLinkOnHarnessScheme_whenMatched_thenIsRejected(flow: String) throws {
+        let url = try #require(URL(string: "harness://harness-staging.kevinbudain.fr/code-link/\(flow)#482971"))
 
-        #expect(try linkRouter.match(url: url) == .auth(.verifyEmail(VerificationCode("482971")!)))
+        #expect(throws: (any Error).self) { try linkRouter.match(url: url) }
     }
 }

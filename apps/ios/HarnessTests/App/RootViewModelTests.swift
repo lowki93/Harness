@@ -294,6 +294,18 @@ extension RootViewModelTests {
         #expect(await auth.calls == [.open(.verifyEmail(Self.code))])
     }
 
+    @Test(arguments: ["harness://host.example.com/code-link/verify#482971", "harness://host.example.com/code-link/verify#4829", "harness://host.example.com/code-link/unknown#482971"])
+    func givenCodeLinkOnHarnessScheme_whenOpen_thenIsIgnored(address: String) async {
+        let users = UserRepositoryMock()
+        let auth = AuthRepositoryMock()
+        let sut = RootViewModel(repository: users, authRepository: auth, stravaAuthorization: StravaAuthorizationRepositoryMock())
+
+        await sut.open(url: URL(string: address)!)
+
+        #expect(await users.calls.isEmpty)
+        #expect(await auth.calls.isEmpty)
+    }
+
     @Test(arguments: ["/code-link/verify#4829", "/code-link/unknown#482971", "/code-link/reset"])
     func givenMalformedCodeLinkUrl_whenOpen_thenHandsItAsMalformed(path: String) async {
         let users = UserRepositoryMock()

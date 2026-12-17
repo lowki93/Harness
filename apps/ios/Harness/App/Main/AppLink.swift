@@ -9,6 +9,7 @@ enum AppLink: Sendable, Equatable {
 var appLinkRouter: some Parser<URLRequestData, AppLink> {
     OneOf {
         Route(AppLink.confirmEmail) {
+            Scheme("https")
             Path { "code-link"; "email-change" }
             codeFragment
         }
