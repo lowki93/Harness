@@ -1,25 +1,36 @@
 import { beforeEach, describe, expect, test } from "vitest"
-import { beginAuthorization, checkReturn, hasReturn } from "../../src/services/strava-authorization"
+import { beginAuthorization, checkReturn, forgetState, hasReturn } from "../../src/services/strava-authorization"
 
 const authorizeUrl = "https://www.strava.com/oauth/authorize?client_id=1&scope=read"
 
-const storedState = () => sessionStorage.getItem("harness.strava-state")
+const ada = "ada@example.com"
+const saveState = (state: string, email = ada) => sessionStorage.setItem("harness.strava-state", JSON.stringify({ state, email }))
+const storedState = () => {
+  const raw = sessionStorage.getItem("harness.strava-state")
+  return raw === null ? null : (JSON.parse(raw) as { state: string }).state
+}
 
 describe("beginAuthorization", () => {
   beforeEach(() => sessionStorage.clear())
 
   test("keeps a random state in sessionStorage and returns the authorize URL carrying it", () => {
-    const url = beginAuthorization(authorizeUrl)
+    const url = beginAuthorization(authorizeUrl, ada)
 
     const state = storedState()
     expect(state).toBeTruthy()
     expect(url).toBe(`${authorizeUrl}&state=${encodeURIComponent(state ?? "")}`)
   })
 
+  test("adds the state to an authorize URL that has no query yet", () => {
+    const url = beginAuthorization("https://www.strava.com/oauth/authorize", ada)
+
+    expect(url).toBe(`https://www.strava.com/oauth/authorize?state=${encodeURIComponent(storedState() ?? "")}`)
+  })
+
   test("uses a different state each time", () => {
-    beginAuthorization(authorizeUrl)
+    beginAuthorization(authorizeUrl, ada)
     const first = storedState()
-    beginAuthorization(authorizeUrl)
+    beginAuthorization(authorizeUrl, ada)
 
     expect(storedState()).not.toBe(first)
   })
@@ -29,50 +40,65 @@ describe("checkReturn", () => {
   beforeEach(() => sessionStorage.clear())
 
   test("is none when the query carries no Strava parameter", () => {
-    expect(checkReturn("")).toEqual({ kind: "none" })
-    expect(checkReturn("?foo=bar")).toEqual({ kind: "none" })
+    expect(checkReturn("", ada)).toEqual({ kind: "none" })
+    expect(checkReturn("?foo=bar", ada)).toEqual({ kind: "none" })
   })
 
   test("is granted with the code and scope when the state matches", () => {
-    sessionStorage.setItem("harness.strava-state", "s1")
+    saveState("s1")
 
-    expect(checkReturn("?state=s1&code=abc&scope=read,activity:write")).toEqual({ kind: "granted", code: "abc", scope: "read,activity:write" })
+    expect(checkReturn("?state=s1&code=abc&scope=read,activity:write", ada)).toEqual({ kind: "granted", code: "abc", scope: "read,activity:write" })
   })
 
   test("forgets the state once checked, so a replay is cancelled", () => {
-    sessionStorage.setItem("harness.strava-state", "s1")
-    checkReturn("?state=s1&code=abc&scope=read")
+    saveState("s1")
+    checkReturn("?state=s1&code=abc&scope=read", ada)
 
-    expect(checkReturn("?state=s1&code=abc&scope=read")).toEqual({ kind: "cancelled" })
+    expect(checkReturn("?state=s1&code=abc&scope=read", ada)).toEqual({ kind: "cancelled" })
     expect(storedState()).toBeNull()
   })
 
   test("is cancelled when the state does not match", () => {
-    sessionStorage.setItem("harness.strava-state", "s1")
+    saveState("s1")
 
-    expect(checkReturn("?state=other&code=abc&scope=read")).toEqual({ kind: "cancelled" })
+    expect(checkReturn("?state=other&code=abc&scope=read", ada)).toEqual({ kind: "cancelled" })
+  })
+
+  test("is cancelled when the state was saved for another user", () => {
+    saveState("s1", "ada@example.com")
+
+    expect(checkReturn("?state=s1&code=abc&scope=read", "bob@example.com")).toEqual({ kind: "cancelled" })
   })
 
   test("is cancelled when the return has no state", () => {
-    sessionStorage.setItem("harness.strava-state", "s1")
+    saveState("s1")
 
-    expect(checkReturn("?code=abc&scope=read")).toEqual({ kind: "cancelled" })
+    expect(checkReturn("?code=abc&scope=read", ada)).toEqual({ kind: "cancelled" })
   })
 
   test("is cancelled when nothing was stored", () => {
-    expect(checkReturn("?state=s1&code=abc&scope=read")).toEqual({ kind: "cancelled" })
+    expect(checkReturn("?state=s1&code=abc&scope=read", ada)).toEqual({ kind: "cancelled" })
   })
 
   test("is cancelled on error=access_denied", () => {
-    sessionStorage.setItem("harness.strava-state", "s1")
+    saveState("s1")
 
-    expect(checkReturn("?state=s1&error=access_denied")).toEqual({ kind: "cancelled" })
+    expect(checkReturn("?state=s1&error=access_denied", ada)).toEqual({ kind: "cancelled" })
   })
 
   test("is cancelled when the code or scope is missing", () => {
-    sessionStorage.setItem("harness.strava-state", "s1")
+    saveState("s1")
 
-    expect(checkReturn("?state=s1&code=abc")).toEqual({ kind: "cancelled" })
+    expect(checkReturn("?state=s1&code=abc", ada)).toEqual({ kind: "cancelled" })
+  })
+})
+
+describe("forgetState", () => {
+  test("drops the pending state", () => {
+    saveState("s1")
+    forgetState()
+
+    expect(storedState()).toBeNull()
   })
 })
 

@@ -11,7 +11,7 @@ interface MoreMenuProps {
 }
 
 // A compact "⋯" button opening a menu of rare or destructive actions. Keyboard: Enter, Space or Arrow Down opens it and
-// focuses the first item, Arrow keys, Home and End move, Escape and Tab close it, and focus goes back to the button.
+// focuses the first item, Arrow keys, Home and End move, Escape closes it and focus goes back to the button; Tab closes it and moves on.
 export const MoreMenu = ({ items }: MoreMenuProps) => {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)

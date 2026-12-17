@@ -268,6 +268,12 @@ a:hover {
   background: var(--color-surface);
 }
 
+.strava-card-centered {
+  align-items: center;
+  padding: var(--space-xl) var(--space-lg);
+  text-align: center;
+}
+
 .strava-card-title,
 .strava-card-text {
   margin: 0;
@@ -285,6 +291,7 @@ a:hover {
 }
 
 .strava-connected {
+  color: var(--color-text-secondary);
   text-align: start;
 }
 

@@ -125,7 +125,6 @@ button[data-variant][aria-busy="true"] {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  min-width: var(--size-xxxxxl);
   padding: var(--space-xxs);
   border-radius: var(--radius-md);
   border: var(--stroke-xs) solid var(--color-border);
@@ -142,6 +141,7 @@ button[data-variant][aria-busy="true"] {
   font: inherit;
   font-weight: 600;
   text-align: start;
+  white-space: nowrap;
   cursor: pointer;
 }
 

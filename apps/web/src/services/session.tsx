@@ -9,6 +9,7 @@ import { stravaKey } from "./requests/strava"
 import { fetchCurrentUser, profileKey } from "./requests/users"
 import { navigate, type Route } from "./router"
 import { clearStoredEmail, readStoredEmail, saveStoredEmail } from "./session-storage"
+import { forgetState } from "./strava-authorization"
 
 // A sign-up or an unverified log in waiting for its code. In memory only: a refresh drops it (D26).
 export interface PendingVerification {
@@ -108,6 +109,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     (signedInEmail: string) => {
       dropLaunchCheck()
       clearUserQueries()
+      forgetState()
       saveStoredEmail(signedInEmail)
       setNotice(undefined)
       setPending(undefined)
@@ -124,6 +126,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     (message?: string) => {
       dropLaunchCheck()
       clearUserQueries()
+      forgetState()
       clearStoredEmail()
       setNotice(message)
       setPendingEmailChange(undefined)

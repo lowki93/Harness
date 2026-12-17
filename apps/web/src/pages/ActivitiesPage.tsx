@@ -11,13 +11,14 @@ import { useSession } from "../services/session"
 import { beginAuthorization, checkReturn, hasReturn } from "../services/strava-authorization"
 
 export const ActivitiesPage = () => {
-  const { dropIfUnauthenticated } = useSession()
+  const { email, dropIfUnauthenticated } = useSession()
   const queryClient = useQueryClient()
   const [settling, setSettling] = useState(() => hasReturn(window.location.search))
   const status = useQuery({ ...stravaQuery, enabled: !settling })
   const [cancelled, setCancelled] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const handledReturn = useRef(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
   const refreshStatus = () => queryClient.invalidateQueries({ queryKey: stravaKey })
 
@@ -40,14 +41,14 @@ export const ActivitiesPage = () => {
   useEffect(() => {
     if (handledReturn.current) return
     handledReturn.current = true
-    const result = checkReturn(window.location.search)
+    const result = checkReturn(window.location.search, email ?? "")
     if (result.kind === "none") return
     navigate("/activities", { replace: true })
     if (result.kind === "cancelled") {
       setCancelled(true)
       setSettling(false)
     } else postConnection({ code: result.code, scope: result.scope })
-  }, [postConnection])
+  }, [postConnection, email])
 
   useEffect(() => {
     if (status.error) dropIfUnauthenticated(status.error)
@@ -56,16 +57,21 @@ export const ActivitiesPage = () => {
   const startConnect = (authorizeUrl: string) => {
     setCancelled(false)
     connect.reset()
-    window.location.assign(beginAuthorization(authorizeUrl))
+    window.location.assign(beginAuthorization(authorizeUrl, email ?? ""))
   }
 
   const data = status.data
+  // The More actions button is gone once disconnected, so focus moves to the page heading.
+  const justDisconnected = disconnect.isSuccess && data?.status === "disconnected"
+  useEffect(() => {
+    if (justDisconnected) headingRef.current?.focus()
+  }, [justDisconnected])
   const failure = status.error ?? connect.error ?? disconnect.error
   const loading = status.isPending || connect.isPending
   return (
     <section className="page">
       <div className="page-title-row">
-        <h1 className="page-title">Activities</h1>
+        <h1 className="page-title" tabIndex={-1} ref={headingRef}>Activities</h1>
         {data?.status === "connected" && !loading ? (
           <MoreMenu items={[{ label: "Disconnect", destructive: true, onSelect: () => setConfirming(true) }]} />
         ) : null}
@@ -80,7 +86,7 @@ export const ActivitiesPage = () => {
           <Placeholder shape="tile" className="strava-placeholder" />
         </div>
       ) : null}
-      {!loading && data?.status === "unavailable" ? <p className="strava-card">Strava is not available.</p> : null}
+      {!loading && data?.status === "unavailable" ? <p className="strava-card strava-card-centered">Strava is not available.</p> : null}
       {!loading && data?.status === "disconnected" ? (
         <div className="strava-card">
           <h2 className="strava-card-title">Connect your Strava account</h2>
