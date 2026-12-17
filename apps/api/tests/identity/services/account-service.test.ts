@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto"
 
-import { describe, expect, spyOn, test } from "bun:test"
+import { describe, expect, spyOn, test, type Mock } from "bun:test"
 
 import { createAccountService } from "../../../src/identity/services/account-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
 import { verifyPassword } from "../../../src/shared/password"
+import type { UserDeletionHook } from "../../../src/shared/user-deletion-hook"
+import { createRecordingUserDeletionHook } from "../../shared/fakes/recording-user-deletion-hook"
 import { appBaseUrl, codeFrom, credentials, setup } from "./support"
 
 const MINUTE = 60 * 1000
@@ -208,6 +210,119 @@ describe("accountService.deleteUser", () => {
   })
 })
 
+describe("accountService.deleteUser: user deletion hook", () => {
+  const withHook = (
+    context: ReturnType<typeof setup>,
+    events: string[],
+    deleteById = context.userRepository.deleteById,
+    userDeletionHook: UserDeletionHook = createRecordingUserDeletionHook(events).hook,
+  ) => {
+    const tasks: Promise<unknown>[] = []
+    const service = createAccountService({
+      users: {
+        ...context.userRepository,
+        deleteById: async (id) => {
+          events.push("deleteById")
+          return deleteById(id)
+        },
+      },
+      sessions: context.sessionRepository,
+      emailChanges: context.emailChangeRepository,
+      mailer: context.mailer,
+      now: context.now,
+      appBaseUrl,
+      sendThrottle: createVerificationSendThrottle(context.now),
+      userDeletionHook,
+      background: (task) => void tasks.push(task),
+    })
+    return { service, settle: () => Promise.all(tasks) }
+  }
+
+  test("prepares before the delete and runs the cleanup in the background after it (AC19)", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const events: string[] = []
+    const { service, settle } = withHook(context, events)
+
+    const result = await service.deleteUser({ session, currentPassword: credentials.password })
+
+    expect(result).toEqual({ ok: true })
+    await settle()
+    expect(events).toEqual([`prepare:${session.userId}`, "deleteById", `cleanup:${session.userId}`])
+  })
+
+  test("calls nothing on a wrong password", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const events: string[] = []
+    const { service, settle } = withHook(context, events)
+
+    const result = await service.deleteUser({ session, currentPassword: "wrong password" })
+    await settle()
+
+    expect(result).toEqual({ ok: false, code: "incorrect_password" })
+    expect(events).toEqual([])
+  })
+
+  test("runs no cleanup when the delete removed nothing", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const events: string[] = []
+    const { service, settle } = withHook(context, events, async () => false)
+
+    await service.deleteUser({ session, currentPassword: credentials.password })
+    await settle()
+
+    expect(events).toEqual([`prepare:${session.userId}`, "deleteById"])
+  })
+
+  const loggedLines = (errors: Mock<typeof console.error>) => errors.mock.calls.map((call) => JSON.parse(String(call[0])) as Record<string, unknown>)
+
+  test("a prepare that rejects still deletes the User and logs user_deletion_prepare_failed with the user id only (AC19)", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const events: string[] = []
+    const failing: UserDeletionHook = { prepare: async () => Promise.reject(new Error("db down")) }
+    const { service, settle } = withHook(context, events, undefined, failing)
+    const errors = spyOn(console, "error").mockImplementation(() => {})
+
+    try {
+      const result = await service.deleteUser({ session, currentPassword: credentials.password })
+      await settle()
+
+      expect(result).toEqual({ ok: true })
+      expect(events).toEqual(["deleteById"])
+      expect(await context.userRepository.findById(session.userId)).toBeUndefined()
+      const line = loggedLines(errors).find((entry) => entry["message"] === "user_deletion_prepare_failed")
+      expect(line?.["user_id"]).toBe(session.userId)
+      expect(Object.keys(line ?? {})).not.toContain("email")
+    } finally {
+      errors.mockRestore()
+    }
+  })
+
+  test("a cleanup that rejects is logged as user_deletion_cleanup_failed and the deletion still answers ok", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const events: string[] = []
+    const failing: UserDeletionHook = { prepare: async () => async () => Promise.reject(new Error("strava down")) }
+    const { service, settle } = withHook(context, events, undefined, failing)
+    const errors = spyOn(console, "error").mockImplementation(() => {})
+
+    try {
+      const result = await service.deleteUser({ session, currentPassword: credentials.password })
+      await settle()
+
+      expect(result).toEqual({ ok: true })
+      expect(await context.userRepository.findById(session.userId)).toBeUndefined()
+      const line = loggedLines(errors).find((entry) => entry["message"] === "user_deletion_cleanup_failed")
+      expect(line?.["user_id"]).toBe(session.userId)
+    } finally {
+      errors.mockRestore()
+    }
+  })
+})
+
 describe("accountService.deleteUser: avatar purge", () => {
   const photo = (userId: string, name: string) => `avatars/${userId}/${name}`
 
@@ -225,14 +340,14 @@ describe("accountService.deleteUser: avatar purge", () => {
     expect([...context.avatars.objects.keys()]).toEqual([photo("someone-else", "theirs.jpg")])
   })
 
-  test("hands the purge to the background runner, one task per deletion", async () => {
+  test("purges the photo through the background runner", async () => {
     const context = setup()
     const session = await signedIn(context)
     context.avatars.put(photo(session.userId, "current.jpg"))
 
     await context.accountService.deleteUser({ session, currentPassword: credentials.password })
-
-    expect(context.backgroundTasks).toHaveLength(1)
+    await context.settleBackground()
+    expect(context.avatars.objects.has(photo(session.userId, "current.jpg"))).toBe(false)
   })
 
   test("a storage failure still answers ok and logs avatar_cleanup_failed with the user id only", async () => {

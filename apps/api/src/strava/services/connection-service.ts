@@ -3,6 +3,7 @@ import { logError, logInfo } from "../../shared/log"
 import type { Background } from "../../shared/request-pool"
 import type { StravaClient, StravaOutcome } from "../../shared/strava-client"
 import { createTokenCipher } from "../../shared/token-cipher"
+import { noCleanup } from "../../shared/user-deletion-hook"
 import { STRAVA_SCOPES, stravaAuthorizeUrl } from "../domain/authorize-url"
 import type { StravaConnection } from "../domain/strava-connection"
 import type { StravaConnectionRepository } from "../repositories/strava-connection-repository"
@@ -63,21 +64,21 @@ export const createConnectionService = ({ config, connections, appBaseUrl, strav
     return accessToken === undefined ? end(userId, connection.refreshToken) : { kind: "ok", accessToken }
   }
 
-  // Asks Strava to revoke the grant after the response, best-effort (D18). The refresh token never expires, so it always
-  // names the grant. A token that cannot be opened (a changed key, a corrupt row) leaves the grant live, so it is logged.
-  const revokeLater = (userId: string, token: () => Promise<string | undefined>) =>
-    background(
-      (async () => {
-        const refreshToken = await token()
-        if (refreshToken === undefined) {
-          logError("strava_revoke_failed", "unreadable", { user_id: userId, result: "unreadable" })
-          return
-        }
-        const outcome = await strava.revoke(refreshToken)
-        if (outcome.kind === "ok") return
-        logError("strava_revoke_failed", outcome.kind, { user_id: userId, result: outcome.kind })
-      })().catch((error: unknown) => logError("strava_revoke_failed", error, { user_id: userId, result: "error" })),
-    )
+  // Asks Strava to revoke the grant, best-effort (D18). The refresh token never expires, so it always names the grant.
+  // A token that cannot be opened (a changed key, a corrupt row) leaves the grant live, so it is logged. Never throws.
+  const revoke = (userId: string, token: () => Promise<string | undefined>): Promise<void> =>
+    (async () => {
+      const refreshToken = await token()
+      if (refreshToken === undefined) {
+        logError("strava_revoke_failed", "unreadable", { user_id: userId, result: "unreadable" })
+        return
+      }
+      const outcome = await strava.revoke(refreshToken)
+      if (outcome.kind === "ok") return
+      logError("strava_revoke_failed", outcome.kind, { user_id: userId, result: outcome.kind })
+    })().catch((error: unknown) => logError("strava_revoke_failed", error, { user_id: userId, result: "error" }))
+
+  const revokeLater = (userId: string, token: () => Promise<string | undefined>) => background(revoke(userId, token))
 
   return {
     // Unavailable when the server has no Strava app (AC2), connected when the User has a row (AC20), else the way to connect (AC3, AC4).
@@ -120,6 +121,16 @@ export const createConnectionService = ({ config, connections, appBaseUrl, strav
       logInfo("strava_disconnected", { user_id: userId })
       revokeLater(userId, () => cipher.open(removed.refreshToken, userId))
       return "disconnected"
+    },
+
+    // The UserDeletionHook of identity (D29): reads the connection before the User is deleted, and answers the revoke to run
+    // in the background once the delete succeeded. The row cascades with the User. No connection, or Strava not configured,
+    // answers a cleanup that calls nothing.
+    prepareUserDeletion: async (userId: string): Promise<() => Promise<void>> => {
+      if (cipher === undefined) return noCleanup
+      const connection = await connections.findByUserId(userId)
+      if (connection === undefined) return noCleanup
+      return () => revoke(userId, () => cipher.open(connection.refreshToken, userId))
     },
 
     // Strava rejected this access token on a call (D17): the connection is over, unless a newer pair replaced it meanwhile.

@@ -12,6 +12,7 @@ import type { Mailer } from "../shared/mailer"
 import type { Notifier } from "../shared/notifier"
 import type { ProfileEvents } from "../shared/profile-events"
 import type { Background } from "../shared/request-pool"
+import type { UserDeletionHook } from "../shared/user-deletion-hook"
 import type { EmailChangeRepository } from "./repositories/email-change-repository"
 import type { EmailVerificationRepository } from "./repositories/email-verification-repository"
 import type { PasswordResetRepository } from "./repositories/password-reset-repository"
@@ -60,6 +61,7 @@ export interface IdentityDependencies {
   readonly background?: Background
   readonly profileEvents: ProfileEvents
   readonly notifier: Notifier
+  readonly userDeletionHook?: UserDeletionHook
 }
 
 // Wires repositories -> services -> controllers -> routes for the identity context.
@@ -80,6 +82,7 @@ export const registerIdentity = (
     background,
     profileEvents,
     notifier,
+    userDeletionHook,
   }: IdentityDependencies,
 ) => {
   // One send cap per address, shared by sign-up verification and the email change (D23).
@@ -137,6 +140,7 @@ export const registerIdentity = (
     appBaseUrl,
     sendThrottle,
     profileEvents,
+    ...(userDeletionHook === undefined ? {} : { userDeletionHook }),
     ...(avatarStorage === undefined ? {} : { avatarStorage }),
     ...(background === undefined ? {} : { background }),
   })

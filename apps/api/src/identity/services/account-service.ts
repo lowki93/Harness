@@ -4,6 +4,7 @@ import type { Mailer } from "../../shared/mailer"
 import { closeProfileStreams, type ProfileEvents, noProfileEvents, publishProfile } from "../../shared/profile-events"
 import { hashPassword, verifyPassword } from "../../shared/password"
 import type { Background } from "../../shared/request-pool"
+import { noCleanup, noUserDeletionHook, type UserDeletionHook } from "../../shared/user-deletion-hook"
 import { emailChangeCodeEmail, emailChangedEmail, passwordChangedEmail, userDeletedEmail } from "../domain/account"
 import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
@@ -32,6 +33,8 @@ export interface AccountServiceDependencies {
   // Runs the photo purge after the response (waitUntil on the Worker). Without one the purge simply runs unawaited.
   readonly background?: Background
   readonly profileEvents?: ProfileEvents
+  // Other contexts clean what hangs off the User (D29). Absent does nothing.
+  readonly userDeletionHook?: UserDeletionHook
 }
 
 export const createAccountService = ({
@@ -45,6 +48,7 @@ export const createAccountService = ({
   avatarStorage,
   background = () => {},
   profileEvents = noProfileEvents,
+  userDeletionHook = noUserDeletionHook,
 }: AccountServiceDependencies) => {
   const passwordCheckThrottle = createPasswordCheckThrottle(now)
 
@@ -73,6 +77,16 @@ export const createAccountService = ({
         logError("avatar_cleanup_failed", error, { user_id: userId })
       }),
     )
+  }
+
+  // What other contexts must read before the cascade removes it (D29). A hook that fails must not block the deletion.
+  const prepareCleanup = async (userId: string) => {
+    try {
+      return await userDeletionHook.prepare(userId)
+    } catch (error) {
+      logError("user_deletion_prepare_failed", error, { user_id: userId })
+      return noCleanup
+    }
   }
 
   // The throttled current-password check of both flows (D8, D23). The ticket reserves a slot before the first await,
@@ -140,8 +154,10 @@ export const createAccountService = ({
     }) => {
       return withPasswordCheck(session.userId, currentPassword, async (user, attempt) => {
         attempt.succeed()
+        const cleanup = await prepareCleanup(user.id)
         const removed = await users.deleteById(user.id)
         if (removed) {
+          background(cleanup().catch((error: unknown) => logError("user_deletion_cleanup_failed", error, { user_id: user.id })))
           void mailer.send(userDeletedEmail({ to: user.email, deletedAt: now() }))
           logInfo("user_deleted", { user_id: user.id })
           await closeProfileStreams(profileEvents, user.id, { kind: "all" })

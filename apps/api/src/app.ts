@@ -145,6 +145,16 @@ export const createApp = ({
     ...(background === undefined ? {} : { background }),
   })
 
+  // Built before identity, like the notifications: identity receives only its deletion hook (D29).
+  const strava = createStrava({
+    config: stravaConfig,
+    connectionRepository: stravaConnectionRepository,
+    appBaseUrl,
+    strava: stravaClient,
+    now,
+    ...(background === undefined ? {} : { background }),
+  })
+
   const { requireSession } = registerIdentity(app, {
     userRepository,
     sessionRepository,
@@ -158,19 +168,13 @@ export const createApp = ({
     clientAddress,
     profileEvents,
     notifier: notifications.notifier,
+    userDeletionHook: strava.userDeletionHook,
     ...(avatarStorage === undefined ? {} : { avatarStorage }),
     ...(background === undefined ? {} : { background }),
   })
   // After identity: its session middleware must already guard /v1/users/me/*.
   notifications.register(app)
-  createStrava({
-    config: stravaConfig,
-    connectionRepository: stravaConnectionRepository,
-    appBaseUrl,
-    strava: stravaClient,
-    now,
-    ...(background === undefined ? {} : { background }),
-  }).register(app, requireSession)
+  strava.register(app, requireSession)
 
   if (docsAccess.mode !== "off") {
     if (docsAccess.mode === "password") {
