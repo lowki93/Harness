@@ -5,6 +5,7 @@ import { describe, expect, spyOn, test } from "bun:test"
 import { createAccountService } from "../../../src/identity/services/account-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
 import { verifyPassword } from "../../../src/shared/password"
+import { createRecordingUserDeletionHook } from "../../shared/fakes/recording-user-deletion-hook"
 import { appBaseUrl, codeFrom, credentials, setup } from "./support"
 
 const MINUTE = 60 * 1000
@@ -208,6 +209,68 @@ describe("accountService.deleteUser", () => {
   })
 })
 
+describe("accountService.deleteUser: user deletion hook", () => {
+  const withHook = (context: ReturnType<typeof setup>, events: string[], deleteById = context.userRepository.deleteById) => {
+    const tasks: Promise<unknown>[] = []
+    const service = createAccountService({
+      users: {
+        ...context.userRepository,
+        deleteById: async (id) => {
+          events.push("deleteById")
+          return deleteById(id)
+        },
+      },
+      sessions: context.sessionRepository,
+      emailChanges: context.emailChangeRepository,
+      mailer: context.mailer,
+      now: context.now,
+      appBaseUrl,
+      sendThrottle: createVerificationSendThrottle(context.now),
+      userDeletionHook: createRecordingUserDeletionHook(events).hook,
+      background: (task) => void tasks.push(task),
+    })
+    return { service, settle: () => Promise.all(tasks) }
+  }
+
+  test("prepares before the delete and runs the cleanup in the background after it (AC19)", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const events: string[] = []
+    const { service, settle } = withHook(context, events)
+
+    const result = await service.deleteUser({ session, currentPassword: credentials.password })
+
+    expect(result).toEqual({ ok: true })
+    await settle()
+    expect(events).toEqual([`prepare:${session.userId}`, "deleteById", `cleanup:${session.userId}`])
+  })
+
+  test("calls nothing on a wrong password", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const events: string[] = []
+    const { service, settle } = withHook(context, events)
+
+    const result = await service.deleteUser({ session, currentPassword: "wrong password" })
+    await settle()
+
+    expect(result).toEqual({ ok: false, code: "incorrect_password" })
+    expect(events).toEqual([])
+  })
+
+  test("runs no cleanup when the delete removed nothing", async () => {
+    const context = setup()
+    const session = await signedIn(context)
+    const events: string[] = []
+    const { service, settle } = withHook(context, events, async () => false)
+
+    await service.deleteUser({ session, currentPassword: credentials.password })
+    await settle()
+
+    expect(events).toEqual([`prepare:${session.userId}`, "deleteById"])
+  })
+})
+
 describe("accountService.deleteUser: avatar purge", () => {
   const photo = (userId: string, name: string) => `avatars/${userId}/${name}`
 
@@ -232,7 +295,8 @@ describe("accountService.deleteUser: avatar purge", () => {
 
     await context.accountService.deleteUser({ session, currentPassword: credentials.password })
 
-    expect(context.backgroundTasks).toHaveLength(1)
+    // The photo purge and the default hook's cleanup.
+    expect(context.backgroundTasks).toHaveLength(2)
   })
 
   test("a storage failure still answers ok and logs avatar_cleanup_failed with the user id only", async () => {
