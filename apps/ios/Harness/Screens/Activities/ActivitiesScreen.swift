@@ -24,12 +24,19 @@ struct ActivitiesScreen: View {
         .padding(.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color.background)
-        .toolbar(.hidden, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            if viewModel.phase == .connected {
+                ToolbarItemGroup(placement: .topBarTrailing) { actions }
+            }
+        }
         // Not a `.task`: leaving the tab mid-read must not cancel the read and show an error.
         .onAppear { Task { await viewModel.load() } }
         .onChange(of: viewModel.phase) { old, phase in
             if phase == .connected, old != .loading {
                 AccessibilityNotification.Announcement(String(localized: "Connected to Strava")).post()
+            } else if old == .connected, phase != .connected {
+                AccessibilityNotification.Announcement(String(localized: "Disconnected from Strava")).post()
             }
         }
         .alert("Disconnect Strava?", isPresented: $viewModel.isConfirmingDisconnect) {
@@ -46,13 +53,8 @@ struct ActivitiesScreen: View {
 private extension ActivitiesScreen {
     var header: some View {
         VStack(alignment: .leading, spacing: .xxs) {
-            HStack(spacing: 0) {
-                ScreenTitle("Activities")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if viewModel.phase == .connected {
-                    actions
-                }
-            }
+            ScreenTitle("Activities")
+                .frame(maxWidth: .infinity, alignment: .leading)
             if viewModel.phase == .connected {
                 Text("Connected to Strava")
                     .font(.label)
@@ -62,26 +64,22 @@ private extension ActivitiesScreen {
     }
 
     /// "+" and the "More actions" menu. Add activity comes with the activity list, so "+" is off until then.
+    @ViewBuilder
     var actions: some View {
-        HStack(spacing: 0) {
-            Button {} label: {
-                Image(systemName: "plus")
-                    .frame(width: .lg, height: .lg)
-            }
-            .disabled(true)
-            .accessibilityLabel("Add activity")
-
-            Menu {
-                Button(role: .destructive, action: viewModel.requestDisconnect) {
-                    Label("Disconnect", systemImage: "xmark.circle")
-                }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .frame(width: .lg, height: .lg)
-            }
-            .accessibilityLabel("More actions")
+        Button {} label: {
+            Image(systemName: "plus")
         }
-        .foregroundStyle(.accent)
+        .disabled(true)
+        .accessibilityLabel("Add activity")
+
+        Menu {
+            Button(role: .destructive, action: viewModel.requestDisconnect) {
+                Label("Disconnect", systemImage: "xmark.circle")
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .accessibilityLabel("More actions")
     }
 
     func errorBanner(_ error: AuthError) -> some View {

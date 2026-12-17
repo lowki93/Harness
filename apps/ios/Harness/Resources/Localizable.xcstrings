@@ -1736,6 +1736,16 @@
         }
       }
     },
+    "Disconnected from Strava": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déconnecté de Strava"
+          }
+        }
+      }
+    },
     "Disconnect Strava?": {
       "localizations": {
         "fr": {
