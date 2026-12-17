@@ -138,12 +138,17 @@ describe("GET /v1/strava", () => {
     expect(ErrorResponse.parse(await response.json()).code).toBe("invalid_input")
   })
 
-  test("client=mobile does not change unavailable or connected answers (D24)", async () => {
-    const off = setup(disabled)
-    const offUser = await signUpVerified(off.app, off.recording)
-    const unavailable = await off.app.request("/v1/strava?client=mobile", { headers: bearer(offUser.token) })
-    expect(StravaStatusResponse.parse(await unavailable.json())).toEqual({ status: "unavailable" })
+  test("client=mobile still answers unavailable when Strava is not configured (D24)", async () => {
+    const context = setup(disabled)
+    const { token } = await signUpVerified(context.app, context.recording)
 
+    const response = await context.app.request("/v1/strava?client=mobile", { headers: bearer(token) })
+
+    expect(response.status).toBe(200)
+    expect(StravaStatusResponse.parse(await response.json())).toEqual({ status: "unavailable" })
+  })
+
+  test("client=mobile still answers connected when the user has a connection (D24)", async () => {
     const context = setup(configured)
     const { token } = await signUpVerified(context.app, context.recording)
     const user = await context.repositories.userRepository.findByEmail("ada@example.com")
@@ -156,8 +161,11 @@ describe("GET /v1/strava", () => {
       scope: "activity:read_all,activity:write",
       now: new Date("2026-01-01T00:00:00Z"),
     })
-    const connected = await context.app.request("/v1/strava?client=mobile", { headers: bearer(token) })
-    expect(StravaStatusResponse.parse(await connected.json())).toEqual({ status: "connected" })
+
+    const response = await context.app.request("/v1/strava?client=mobile", { headers: bearer(token) })
+
+    expect(response.status).toBe(200)
+    expect(StravaStatusResponse.parse(await response.json())).toEqual({ status: "connected" })
   })
 
   test("answers connected, with no authorize URL, when the user already has a connection (AC20)", async () => {
