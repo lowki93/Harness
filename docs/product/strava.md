@@ -16,7 +16,7 @@ The page has three states:
 |---|---|
 | Not configured | "Strava is not available." No button, no error. |
 | Not connected | A short explanation and Strava's official "Connect with Strava" button. |
-| Connected | "Connected to Strava", "Disconnect", "Add activity" and the activity list. |
+| Connected | "Connected to Strava" under the page title, the activity list, and an "Add activity" button in the title row (web) or navigation bar (iOS, Android) next to a "⋯" / "⋮" "More actions" menu holding "Disconnect". |
 
 A "Powered by Strava" mark is visible wherever activity data shows.
 
@@ -59,7 +59,7 @@ A "Powered by Strava" mark is visible wherever activity data shows.
 
 ## Disconnect
 
-- "Disconnect" asks for confirmation; cancelling changes nothing.
+- "Disconnect" sits in the "More actions" menu (not a large button) and asks for confirmation; cancelling changes nothing.
 - Harness forgets the connection and asks Strava to revoke access, best effort: the Harness side counts even if Strava does not answer. The User's activities stay on Strava.
 - Deleting the Harness User does the same ([ADR-0025](../tech/adr/0025-user-deletion.md)).
 

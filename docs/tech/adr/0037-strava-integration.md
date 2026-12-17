@@ -22,6 +22,7 @@ A User who trains with Strava has to leave Harness to see what they did or to lo
 | D10 (superseded by D36) | A new top tab "Activities" at `/activities` on web, next to Notifications and Settings ([ADR-0033](0033-navigation-tab-bar-on-mobile-top-tabs-on-web.md)). |
 | D36 | Activities is the first tab on web, iOS and Android; the landing is unchanged (Notifications on web, Settings on mobile). Supersedes D10. |
 | D37 | iOS and Android Activities mockups are drawn now, like web; the mobile build stays after the web merge (D6). |
+| D38 | "Add activity" and "Disconnect" are not a row of two large buttons: web puts a compact "Add activity" button and a "⋯" "More actions" menu button (holding "Disconnect", in `danger`) in the page title row; iOS and Android put "+" and "⋯" / "⋮" in the navigation bar / top app bar. The confirmation dialog is unchanged. |
 | D11 | Read (private activities included) and write permissions are both required; missing either saves no connection and shows a message. |
 | D13 | Add activity form: name and sport required; start defaults to now and is not in the future; duration above zero; distance optional and not negative; description optional; fields kept on error. |
 | D15 | Web, iOS and Android mockups (light and dark; D37) for the Activities states, the Add activity form and the disconnect confirmation come before the UI is built; the mobile build follows the web merge (D6). |
@@ -61,3 +62,4 @@ A small first slice on the platform where the OAuth return is easiest, with only
 | 2026-12-17 | Created |
 | 2026-12-17 | Technical decisions D23-D30 recorded as Accepted |
 | 2026-12-17 | D36 (Activities first on every platform, supersedes D10) and D37 (iOS and Android mockups now, build after web) recorded |
+| 2026-12-17 | D38 (Add activity and a Disconnect menu in the title row or navigation bar, no two large buttons) recorded |
