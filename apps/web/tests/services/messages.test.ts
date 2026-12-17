@@ -54,6 +54,10 @@ describe("apiErrorMessage", () => {
     ["username_taken", "That username's taken"],
     ["avatar_not_uploaded", "Something went wrong, try again later"],
     ["storage_unavailable", "Something went wrong, try again later"],
+    ["strava_not_connected", "Something went wrong, try again later"],
+    ["strava_unavailable", "Strava is unavailable right now. Try again."],
+    ["strava_connection_ended", "Your Strava connection has ended. Connect again."],
+    ["strava_scope_missing", "Harness needs permission to read and create your activities."],
   ] as const)("%s reads %s in both contexts", (code, message) => {
     const error = new HttpError(400, code)
 

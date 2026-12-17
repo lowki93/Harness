@@ -25,6 +25,16 @@ export const createStravaConnectionDatabase = (database: Kysely<Database>): Stra
       .execute()
   },
 
+  replaceTokens: async ({ userId, previousRefreshToken, accessToken, refreshToken, expiresAt, now }) => {
+    const result = await database
+      .updateTable("strava_connections")
+      .set({ access_token: accessToken, refresh_token: refreshToken, expires_at: expiresAt, updated_at: now })
+      .where("user_id", "=", userId)
+      .where("refresh_token", "=", previousRefreshToken)
+      .executeTakeFirst()
+    return result.numUpdatedRows > 0n
+  },
+
   findByUserId: async (userId) => {
     const row = await database.selectFrom("strava_connections").selectAll().where("user_id", "=", userId).executeTakeFirst()
     if (row === undefined) return undefined
@@ -42,5 +52,13 @@ export const createStravaConnectionDatabase = (database: Kysely<Database>): Stra
 
   deleteByUserId: async (userId) => {
     await database.deleteFrom("strava_connections").where("user_id", "=", userId).execute()
+  },
+  deleteByRefreshToken: async ({ userId, refreshToken }) => {
+    const result = await database
+      .deleteFrom("strava_connections")
+      .where("user_id", "=", userId)
+      .where("refresh_token", "=", refreshToken)
+      .executeTakeFirst()
+    return result.numDeletedRows > 0n
   },
 })

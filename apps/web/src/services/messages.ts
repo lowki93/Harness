@@ -61,9 +61,16 @@ export const apiErrorMessage = (error: unknown, context: AuthContext) => {
       return "Too many attempts, try again later"
     case "invalid_input":
       return invalidInputMessage(context)
+    case "strava_unavailable":
+      return "Strava is unavailable right now. Try again."
+    case "strava_connection_ended":
+      return "Your Strava connection has ended. Connect again."
+    case "strava_scope_missing":
+      return "Harness needs permission to read and create your activities."
     case "session_expired":
     case "avatar_not_uploaded":
     case "storage_unavailable":
+    case "strava_not_connected":
     case "internal_error":
     case undefined:
       return genericMessage

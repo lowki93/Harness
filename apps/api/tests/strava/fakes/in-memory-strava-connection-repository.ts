@@ -13,7 +13,17 @@ export const createInMemoryStravaConnectionRepository = (
       const existing = byUser.get(connection.userId)
       byUser.set(connection.userId, { ...connection, createdAt: existing?.createdAt ?? now, updatedAt: now })
     },
+    replaceTokens: async ({ userId, previousRefreshToken, accessToken, refreshToken, expiresAt, now }) => {
+      const existing = byUser.get(userId)
+      if (existing === undefined || existing.refreshToken !== previousRefreshToken) return false
+      byUser.set(userId, { ...existing, accessToken, refreshToken, expiresAt, updatedAt: now })
+      return true
+    },
     findByUserId: async (userId) => byUser.get(userId),
     deleteByUserId: async (userId) => void byUser.delete(userId),
+    deleteByRefreshToken: async ({ userId, refreshToken }) => {
+      if (byUser.get(userId)?.refreshToken !== refreshToken) return false
+      return byUser.delete(userId)
+    },
   }
 }

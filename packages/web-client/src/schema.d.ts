@@ -1591,6 +1591,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/strava/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StravaConnectionRequest"];
+                };
+            };
+            responses: {
+                /** @description The code was exchanged and the connection stored; the User is connected */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The body is invalid or Strava refused the code (invalid_input), or a required permission was not granted (strava_scope_missing) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description There is no valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Strava is not configured, did not answer or is over quota (strava_unavailable) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The connection is forgotten (also when there was none); revoking on Strava is best-effort */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description There is no valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Strava is not configured (strava_unavailable) */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1613,7 +1712,7 @@ export interface components {
         };
         ErrorResponse: {
             /** @enum {string} */
-            code: "invalid_input" | "unauthenticated" | "session_expired" | "email_taken" | "too_many_attempts" | "incorrect_code" | "code_expired" | "incorrect_password" | "email_unchanged" | "username_taken" | "avatar_not_uploaded" | "storage_unavailable" | "internal_error";
+            code: "invalid_input" | "unauthenticated" | "session_expired" | "email_taken" | "too_many_attempts" | "incorrect_code" | "code_expired" | "incorrect_password" | "email_unchanged" | "username_taken" | "avatar_not_uploaded" | "storage_unavailable" | "strava_not_connected" | "strava_connection_ended" | "strava_scope_missing" | "strava_unavailable" | "internal_error";
         };
         SignUpRequest: {
             /** Format: email */
@@ -1741,6 +1840,10 @@ export interface components {
         } | {
             /** @enum {string} */
             status: "connected";
+        };
+        StravaConnectionRequest: {
+            code: string;
+            scope: string;
         };
     };
     responses: never;

@@ -13,6 +13,10 @@ export const ErrorCode = z.enum([
   "username_taken",
   "avatar_not_uploaded",
   "storage_unavailable",
+  "strava_not_connected",
+  "strava_connection_ended",
+  "strava_scope_missing",
+  "strava_unavailable",
   "internal_error",
 ])
 

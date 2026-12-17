@@ -16,6 +16,7 @@ import { createFcmPushSender } from "./shared/fcm-push-sender"
 import { configureLog, logInfo } from "./shared/log"
 import type { Mailer } from "./shared/mailer"
 import { createMailjetMailer } from "./shared/mailjet-mailer"
+import { createStravaHttpClient } from "./shared/strava-http-client"
 import { createStravaConnectionDatabase } from "./strava/database/strava-connection-database"
 import type { ProfileEvents } from "./shared/profile-events"
 import { disabledPushSender } from "./shared/push-sender"
@@ -72,6 +73,7 @@ export const createRuntime = (
     pushRegistrationRepository: createPushRegistrationDatabase(database),
     pushSender,
     stravaConfig,
+    ...(stravaConfig.mode === "strava" ? { stravaClient: createStravaHttpClient(stravaConfig) } : {}),
     stravaConnectionRepository: createStravaConnectionDatabase(database),
     mailer,
     now: () => new Date(),

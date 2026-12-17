@@ -16,6 +16,10 @@ const knownErrorCodes = {
   username_taken: true,
   avatar_not_uploaded: true,
   storage_unavailable: true,
+  strava_not_connected: true,
+  strava_connection_ended: true,
+  strava_scope_missing: true,
+  strava_unavailable: true,
   internal_error: true,
 } satisfies Record<ErrorCode, true>
 
