@@ -23,6 +23,9 @@ final class AppDependencies {
     /// One for the app: it holds the environment subscribers. The root view follows `activeEnvironment`, which it feeds.
     private lazy var environmentRepository = DefaultEnvironmentRepository(environmentStorage: environmentStorage, sessionStorage: sessionStorage)
     let activeEnvironment = ActiveEnvironment()
+    /// One for the app, whatever the environment: the pending Strava authorization lives in memory only and reads who is signed in
+    /// from the shared storage (D28).
+    private let stravaAuthorizationRepository: DefaultStravaAuthorizationRepository
     /// One of each repository for the app; both share the one storage, whose generation guard sees every save and clear (D16, D57).
     /// They are built for one environment and rebuilt when the environment changes, since their client holds the base URL.
     private var repositories: Repositories?
@@ -37,6 +40,7 @@ final class AppDependencies {
     ) {
         injectedSession = session
         sessionStorage = KeychainSessionStorage(keychain: keychain, suiteName: defaultsSuite)
+        stravaAuthorizationRepository = DefaultStravaAuthorizationRepository(storage: sessionStorage)
         environmentStorage = UserDefaultsEnvironmentStorage(suiteName: "\(defaultsSuite).environment")
     }
 
@@ -46,6 +50,7 @@ final class AppDependencies {
         RootViewModel(
             repository: makeUserRepository(),
             authRepository: makeAuthRepository(),
+            stravaAuthorization: makeStravaAuthorizationRepository(),
             takePendingURL: { [unowned self] in
                 defer { pendingURL = nil }
                 return pendingURL
@@ -78,7 +83,21 @@ final class AppDependencies {
     }
 
     func makeAppFlowViewModel(user: User) -> AppFlowViewModel {
-        AppFlowViewModel(user: user, userRepository: makeUserRepository(), imageLoader: URLSessionAvatarImageLoader())
+        AppFlowViewModel(
+            user: user,
+            userRepository: makeUserRepository(),
+            imageLoader: URLSessionAvatarImageLoader(),
+            stravaAuthorization: makeStravaAuthorizationRepository()
+        )
+    }
+
+    func makeActivitiesViewModel(user: User) -> ActivitiesViewModel {
+        ActivitiesViewModel(
+            user: user,
+            repository: makeStravaRepository(),
+            authorization: makeStravaAuthorizationRepository(),
+            launcher: makeStravaAuthorizationLauncher()
+        )
     }
 
     func makeNotificationsViewModel() -> NotificationsViewModel {
@@ -145,6 +164,14 @@ final class AppDependencies {
         currentRepositories.notification
     }
 
+    func makeStravaRepository() -> some StravaRepository {
+        currentRepositories.strava
+    }
+
+    func makeStravaAuthorizationRepository() -> some StravaAuthorizationRepository {
+        stravaAuthorizationRepository
+    }
+
     // MARK: - Services
 
     func makeAuthNetworkService() -> some AuthNetworkService {
@@ -157,6 +184,14 @@ final class AppDependencies {
 
     func makeNotificationNetworkService() -> some NotificationNetworkService {
         DefaultNotificationNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
+    }
+
+    func makeStravaNetworkService() -> some StravaNetworkService {
+        DefaultStravaNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
+    }
+
+    func makeStravaAuthorizationLauncher() -> some StravaAuthorizationLauncher {
+        DefaultStravaAuthorizationLauncher()
     }
 
     func makeAvatarImageProcessor() -> some AvatarImageProcessor {
@@ -237,6 +272,7 @@ private extension AppDependencies {
         let auth: DefaultAuthRepository
         let user: DefaultUserRepository
         let notification: DefaultNotificationRepository
+        let strava: DefaultStravaRepository
     }
 
     var currentRepositories: Repositories {
@@ -246,7 +282,8 @@ private extension AppDependencies {
             environment: activeEnvironment.current,
             auth: DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage),
             user: user,
-            notification: DefaultNotificationRepository(networkService: makeNotificationNetworkService(), storage: sessionStorage, userRepository: user)
+            notification: DefaultNotificationRepository(networkService: makeNotificationNetworkService(), storage: sessionStorage, userRepository: user),
+            strava: DefaultStravaRepository(networkService: makeStravaNetworkService(), storage: sessionStorage, userRepository: user)
         )
         repositories = built
         return built

@@ -1,13 +1,14 @@
 import SwiftRouting
 import SwiftUI
 
-/// The signed-in flow: a native tab bar, Notifications then Settings, each tab with its own navigation stack (D26, D38).
+/// The signed-in flow: a native tab bar, Activities, Notifications then Settings, each tab with its own navigation stack (D26, D38).
 /// The user of the signed-in state goes down the environment, since routes carry no data.
 struct AppFlowScreen: View {
     let user: User
-    /// The app opens on Settings (AC12).
-    @State private var selectedTab = AppTab.settings
+    /// Owns the selected tab: the app opens on Settings (AC12), and a Strava return brings Activities forward.
     @State private var viewModel: AppFlowViewModel
+    /// Owned here, not by its tab, so a Strava return is applied whichever tab is shown and before the tab was ever opened.
+    @State private var activities: ActivitiesViewModel
     /// Shared with the Notifications tab: the badge and the list read the same count.
     @State private var notifications = appDependencies.makeNotificationsViewModel()
     @Environment(\.scenePhase) private var scenePhase
@@ -16,12 +17,20 @@ struct AppFlowScreen: View {
     init(user: User) {
         self.user = user
         _viewModel = State(initialValue: appDependencies.makeAppFlowViewModel(user: user))
+        _activities = State(initialValue: appDependencies.makeActivitiesViewModel(user: user))
     }
 
     var body: some View {
-        RoutingTabView(tab: $selectedTab, destination: AppRoute.self) { destination in
+        @Bindable var viewModel = viewModel
+        RoutingTabView(tab: $viewModel.selectedTab, destination: AppRoute.self) { destination in
             // RoutingView(tab:) does not tag itself, so the TabView needs these tags to match `selectedTab`.
             // Remove them once the library tags itself: https://github.com/lowki93/swift-routing/issues/182
+            RoutingView(tab: AppTab.activities, destination: destination, root: .activities)
+                .tabItem {
+                    Label("Activities", systemImage: "waveform.path.ecg")
+                }
+                .tag(AppTab.activities)
+
             RoutingView(tab: AppTab.notifications, destination: destination, root: .notifications)
                 .tabItem {
                     Label("Notifications", systemImage: "bell")
@@ -38,7 +47,7 @@ struct AppFlowScreen: View {
                         TabAvatarImage(
                             initials: viewModel.profile.initials,
                             photo: viewModel.tabPhoto,
-                            isSelected: selectedTab == .settings
+                            isSelected: viewModel.selectedTab == .settings
                         )
                     }
                 }
@@ -47,7 +56,11 @@ struct AppFlowScreen: View {
         .tint(.accent)
         .environment(\.signedInUser, user)
         .environment(\.notificationsViewModel, notifications)
+        .environment(\.activitiesViewModel, activities)
         .task { await viewModel.observeProfile() }
+        // Strava's answer, from the Strava app or the sheet: Activities comes forward and applies it (D7).
+        .task { await viewModel.observeStravaReturns() }
+        .task { await activities.observeAuthorization() }
         // The tab item is only read to build the bar, so the photo is loaded here and follows the URL (AC13).
         .task(id: viewModel.profile.avatarURL) { await viewModel.loadPhoto() }
         // The badge is read on open, though the app opens on Settings, and again each time the app comes back (D36).
@@ -83,4 +96,6 @@ extension EnvironmentValues {
     @Entry var signedInUser: User?
     /// The Notifications tab's view model, owned by `AppFlowScreen`; `nil` outside the signed-in flow.
     @Entry var notificationsViewModel: NotificationsViewModel?
+    /// The Activities tab's view model, owned by `AppFlowScreen`; `nil` outside the signed-in flow.
+    @Entry var activitiesViewModel: ActivitiesViewModel?
 }

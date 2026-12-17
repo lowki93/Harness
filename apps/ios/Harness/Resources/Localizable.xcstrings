@@ -1577,6 +1577,214 @@
           }
         }
       }
+    },
+    "strava.error.cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strava connection cancelled."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connexion à Strava annulée."
+          }
+        }
+      }
+    },
+    "strava.error.scopeMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Harness needs permission to read and create your activities."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Harness a besoin de l'autorisation de lire et de créer vos activités."
+          }
+        }
+      }
+    },
+    "strava.error.ended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Strava connection has ended. Connect again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre connexion à Strava a pris fin. Reconnectez-vous."
+          }
+        }
+      }
+    },
+    "strava.error.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strava is unavailable right now. Try again."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strava est indisponible pour le moment. Réessayez."
+          }
+        }
+      }
+    },
+    "Activities": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activités"
+          }
+        }
+      }
+    },
+    "Strava is not available.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strava n'est pas disponible."
+          }
+        }
+      }
+    },
+    "Connect your Strava account": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connectez votre compte Strava"
+          }
+        }
+      }
+    },
+    "See your recent Strava activities here and add manual ones.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retrouvez ici vos activités Strava récentes et ajoutez-en manuellement."
+          }
+        }
+      }
+    },
+    "Connect with Strava": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se connecter avec Strava"
+          }
+        }
+      }
+    },
+    "Connected to Strava": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecté à Strava"
+          }
+        }
+      }
+    },
+    "Add activity": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter une activité"
+          }
+        }
+      }
+    },
+    "More actions": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plus d'actions"
+          }
+        }
+      }
+    },
+    "Disconnect": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déconnecter"
+          }
+        }
+      }
+    },
+    "Disconnect Strava?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déconnecter Strava ?"
+          }
+        }
+      }
+    },
+    "Harness will stop showing your Strava activities and ask Strava to revoke access. Your activities on Strava are not deleted.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Harness n'affichera plus vos activités Strava et demandera à Strava de révoquer l'accès. Vos activités sur Strava ne sont pas supprimées."
+          }
+        }
+      }
+    },
+    "Retry": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer"
+          }
+        }
+      }
+    },
+    "Loading Strava": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement de Strava"
+          }
+        }
+      }
+    },
+    "Connecting to Strava": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connexion à Strava"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

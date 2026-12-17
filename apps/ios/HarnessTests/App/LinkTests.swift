@@ -43,4 +43,40 @@ struct LinkTests {
 
         #expect(data.fragment == "482971")
     }
+
+    // MARK: - Strava return (D32)
+
+    @Test(arguments: ["staging.example.com", "harness-staging.kevinbudain.fr", "localhost", "a"])
+    func givenApprovedReturnOnAnyHost_whenMatched_thenIsAStravaReturn(host: String) throws {
+        let url = try #require(URL(string: "harness://\(host)/strava?state=s1&code=c1&scope=read,activity:read_all,activity:write"))
+
+        let expected = Link.strava(StravaReturn(state: "s1", code: "c1", scope: "read,activity:read_all,activity:write", error: nil))
+        #expect(try linkRouter.match(url: url) == expected)
+    }
+
+    @Test func givenCancelledReturn_whenMatched_thenCarriesTheError() throws {
+        let url = try #require(URL(string: "harness://host.example.com/strava?state=s1&error=access_denied"))
+
+        let expected = Link.strava(StravaReturn(state: "s1", code: nil, scope: nil, error: "access_denied"))
+        #expect(try linkRouter.match(url: url) == expected)
+    }
+
+    @Test func givenReturnWithoutQuery_whenMatched_thenEveryFieldIsMissing() throws {
+        let url = try #require(URL(string: "harness://host.example.com/strava"))
+
+        #expect(try linkRouter.match(url: url) == .strava(StravaReturn(state: nil, code: nil, scope: nil, error: nil)))
+    }
+
+    @Test(arguments: ["harness://host.example.com/other?code=c1", "harness://host.example.com/strava/extra?code=c1", "harness://host.example.com/?code=c1", "https://host.example.com/strava?code=c1"])
+    func givenOtherPathOrScheme_whenMatchedAsStrava_thenIsRejected(address: String) throws {
+        let url = try #require(URL(string: address))
+
+        #expect(throws: (any Error).self) { try linkRouter.match(url: url) }
+    }
+
+    @Test func givenCodeLinkOnHarnessScheme_whenMatched_thenIsNotAStravaReturn() throws {
+        let url = try #require(URL(string: "\(Self.host)/code-link/verify#482971"))
+
+        #expect(try linkRouter.match(url: url) == .auth(.verifyEmail(VerificationCode("482971")!)))
+    }
 }

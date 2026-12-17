@@ -27,6 +27,8 @@ struct AuthErrorFormatter {
         case photo
         /// The code step of an email change.
         case confirmEmail
+        /// The Activities tab: the Strava connection.
+        case strava
     }
 
     /// Errors that cannot happen on the screen (an expired session while signing up) read as unexpected.
@@ -64,6 +66,10 @@ struct AuthErrorFormatter {
         case (.confirmEmail, .codeExpired): localized("auth.error.codeExpired")
         case (.confirmEmail, .emailTaken): localized("auth.error.emailTaken")
         case (.confirmEmail, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.strava, .stravaCancelled): localized("strava.error.cancelled")
+        case (.strava, .stravaScopeMissing): localized("strava.error.scopeMissing")
+        case (.strava, .stravaConnectionEnded), (.strava, .stravaNotConnected): localized("strava.error.ended")
+        case (.strava, .stravaUnavailable): localized("strava.error.unavailable")
         default: localized("auth.error.unexpected")
         }
     }
