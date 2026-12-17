@@ -20,17 +20,15 @@ jobs:
         run: |
           sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
-      - name: Pick an iPhone simulator
-        run: |
-          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')))")
-          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+      # iPhone 17 on the newest installed runtime this Xcode supports (OS=latest). Taking the first
+      # iPhone listed picked an iPhone 18 Pro on iOS 27.0, an older runtime than the 27.2 SDK.
       # -skipMacroValidation: a fresh runner has not trusted the swift-case-paths macro that swift-url-routing pulls in.
       - name: Test
         run: >
           xcodebuild
           -project apps/ios/Harness.xcodeproj
           -scheme Harness
-          -destination "platform=iOS Simulator,id=$SIMULATOR_UDID"
+          -destination "platform=iOS Simulator,name=iPhone 17,OS=latest"
           -derivedDataPath "$RUNNER_TEMP/harness-ios-dd"
           CODE_SIGN_IDENTITY=-
           CODE_SIGNING_REQUIRED=NO

@@ -100,10 +100,10 @@ Build:
 xcodebuild -project apps/ios/Harness.xcodeproj -scheme Harness -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-Test (`HarnessTests`, Swift Testing). Pick an available iPhone simulator (list them with `xcrun simctl list devices available`); CI picks one at run time:
+Test (`HarnessTests`, Swift Testing). CI runs on an iPhone 17 with the newest installed runtime Xcode supports (`OS=latest`); locally any available iPhone works (list them with `xcrun simctl list devices available`):
 
 ```bash
-xcodebuild test -project apps/ios/Harness.xcodeproj -scheme Harness -destination 'platform=iOS Simulator,name=<an available iPhone>' CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -skipMacroValidation
+xcodebuild test -project apps/ios/Harness.xcodeproj -scheme Harness -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -skipMacroValidation
 ```
 
 Tests sign ad hoc (`CODE_SIGN_IDENTITY=-`, no team) because the Keychain tests need a keychain entitlement; with `CODE_SIGNING_ALLOWED=NO` they fail with -34018 instead of skipping, and a run must show 0 skipped.
