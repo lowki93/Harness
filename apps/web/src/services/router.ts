@@ -8,6 +8,7 @@ export type Route =
   | "/password-reset"
   | "/password-reset/confirm"
   | "/activities"
+  | "/activities/new"
   | "/notifications"
   | "/settings"
   | "/settings/notifications"
@@ -22,7 +23,7 @@ export type Route =
   | "/code-link/reset"
   | "/code-link/email-change"
 
-// Hand-rolled pathname routing (D19, D37). Signed in: "/activities", "/notifications" (the landing page and the fallback for any other path), "/settings", "/settings/notifications", "/account/password", "/account/email", "/account/delete", "/account/devices", "/account/profile" and "/account/security", plus
+// Hand-rolled pathname routing (D19, D37). Signed in: "/activities", "/activities/new", "/notifications" (the landing page and the fallback for any other path), "/settings", "/settings/notifications", "/account/password", "/account/email", "/account/delete", "/account/devices", "/account/profile" and "/account/security", plus
 // "/account/email/verify" while an email change is pending in memory (D18, D26); signed out: "/login" and
 // "/signup" and "/password-reset", plus "/verify" while a verification is pending and "/password-reset/confirm"
 // while a reset is pending in memory (D16, D20, D26, D30).
@@ -37,7 +38,7 @@ export const resolveRoute = (
   if (pathname === "/code-link/verify" || pathname === "/code-link/reset" || pathname === "/code-link/email-change") return pathname
   if (signedIn) {
     if (pathname === "/account/password" || pathname === "/account/email" || pathname === "/account/delete" || pathname === "/account/devices" || pathname === "/account/profile" || pathname === "/account/security") return pathname
-    if (pathname === "/activities" || pathname === "/notifications" || pathname === "/settings" || pathname === "/settings/notifications") return pathname
+    if (pathname === "/activities" || pathname === "/activities/new" || pathname === "/notifications" || pathname === "/settings" || pathname === "/settings/notifications") return pathname
     return pathname === "/account/email/verify" && changingEmail ? "/account/email/verify" : "/notifications"
   }
   if (pathname === "/verify" && verifying) return "/verify"

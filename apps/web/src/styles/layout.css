@@ -299,3 +299,13 @@ a:hover {
   display: block;
   height: var(--size-xxxxl);
 }
+
+.page-title-row > .add-activity {
+  flex: none;
+  height: var(--size-lg);
+}
+
+.powered-by-strava {
+  align-self: flex-start;
+  height: var(--size-xs);
+}

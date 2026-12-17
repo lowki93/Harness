@@ -1,4 +1,5 @@
 import type { CredentialsError } from "./credentials-error"
+import type { ActivityError } from "./activity-input"
 import type { PhotoError } from "./photo-file"
 import type { ProfileError } from "./profile-input"
 import { HttpError } from "./requests/errors"
@@ -131,3 +132,25 @@ export const avatarMessage = (error: unknown) =>
   error instanceof HttpError && error.code === "too_many_attempts"
     ? "Too many attempts, try again later"
     : "Couldn't update your photo, try again"
+
+// Maps a local Add activity rule failure to its English copy (D13).
+export const activityInputMessage = (error: ActivityError) => {
+  switch (error) {
+    case "name":
+      return "Enter a name."
+    case "sport":
+      return "Choose a sport."
+    case "start":
+      return "Enter a start date and time."
+    case "startFuture":
+      return "Start can't be in the future."
+    case "duration":
+      return "Enter a duration greater than zero, like 0:45:00."
+    case "distance":
+      return "Enter the distance in km, like 8.4."
+    case "distanceNegative":
+      return "Distance can't be negative."
+    default:
+      return error satisfies never
+  }
+}

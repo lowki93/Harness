@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, test, vi } from "vitest"
 import { FieldError } from "../../../src/components/field/FieldError"
 import { FieldHint } from "../../../src/components/field/FieldHint"
+import { SelectField } from "../../../src/components/field/SelectField"
+import { TextAreaField } from "../../../src/components/field/TextAreaField"
 import { TextField } from "../../../src/components/field/TextField"
 
 describe("FieldError", () => {
@@ -56,5 +58,49 @@ describe("TextField", () => {
     fireEvent.blur(screen.getByLabelText("Email"))
 
     expect(onBlur).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("TextField datetime-local and placeholder", () => {
+  test("renders a datetime-local input with a placeholder", () => {
+    render(<TextField id="start" label="Start" type="datetime-local" autoComplete="off" value="2026-12-17T09:30" onChange={() => {}} placeholder="h:mm:ss" />)
+
+    expect(screen.getByLabelText("Start")).toHaveAttribute("type", "datetime-local")
+    expect(screen.getByLabelText("Start")).toHaveAttribute("placeholder", "h:mm:ss")
+  })
+})
+
+describe("SelectField", () => {
+  const options = [
+    { value: "Run", label: "Run" },
+    { value: "Ride", label: "Ride" },
+  ]
+
+  test("labels the select, lists a prompt and the options, and reports the choice", () => {
+    const onChange = vi.fn()
+    render(<SelectField id="sport" label="Sport" prompt="Choose a sport" options={options} value="" onChange={onChange} />)
+
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Choose a sport", "Run", "Ride"])
+    fireEvent.change(screen.getByLabelText("Sport"), { target: { value: "Ride" } })
+
+    expect(onChange).toHaveBeenCalledWith("Ride")
+  })
+
+  test("links the error to the select and marks it invalid", () => {
+    render(<SelectField id="sport" label="Sport" prompt="Choose a sport" options={options} value="" onChange={() => {}} error="Choose a sport." />)
+
+    expect(screen.getByLabelText("Sport")).toHaveAttribute("aria-invalid", "true")
+    expect(screen.getByLabelText("Sport")).toHaveAccessibleDescription("Choose a sport.")
+  })
+})
+
+describe("TextAreaField", () => {
+  test("labels the textarea and reports the text", () => {
+    const onChange = vi.fn()
+    render(<TextAreaField id="notes" label="Description" value="" onChange={onChange} />)
+
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Easy pace." } })
+
+    expect(onChange).toHaveBeenCalledWith("Easy pace.")
   })
 })

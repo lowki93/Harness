@@ -25,11 +25,14 @@
   outline-offset: var(--stroke-md);
 }
 
-.field-control:has(input[aria-invalid="true"]) {
+.field-control:has([aria-invalid="true"]) {
   border-color: var(--color-danger);
 }
 
-.field-control input {
+.field-control input,
+.field-control select,
+.field-control textarea {
+  min-width: 0;
   height: 100%;
   padding: 0;
   border: 0;
@@ -37,6 +40,16 @@
   background: transparent;
   color: var(--color-text);
   font: inherit;
+}
+
+.field-control[data-multiline="true"] {
+  height: auto;
+  padding: var(--space-sm);
+}
+
+.field-control textarea {
+  height: auto;
+  resize: none;
 }
 
 .field-control input:disabled {

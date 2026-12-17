@@ -2,12 +2,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
-import { stravaKey } from "../../src/services/requests/strava"
+import { stravaActivitiesKey, stravaKey } from "../../src/services/requests/strava"
 
 type Handler = (request: Request) => Response | Promise<Response>
 
 const stravaPath = "/api/v1/strava"
 const connectionPath = "/api/v1/strava/connection"
+const activitiesPath = "/api/v1/strava/activities"
 const authorizeUrl = "https://www.strava.com/oauth/authorize?client_id=1&scope=read"
 const disconnected = { status: "disconnected", authorizeUrl }
 const connected = { status: "connected" }
@@ -23,6 +24,7 @@ const stubApi = (handlers: Record<string, Handler> = {}) => {
     const pathname = new URL(request.url).pathname
     const handler = handlers[pathname]
     if (handler) return handler(request)
+    if (pathname === activitiesPath) return Response.json({ activities: [] })
     if (pathname === "/api/v1/users/me") return Response.json({ email: "ada@example.com" })
     if (pathname === "/api/v1/users/me/notifications") return Response.json({ items: [], unreadCount: 0 })
     if (pathname === "/api/health") return Response.json({ status: "ok" })
@@ -205,7 +207,7 @@ describe("ActivitiesPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong, try again later")
   })
 
-  test("shows Connected to Strava and a More actions button when connected", async () => {
+  test("shows Connected to Strava, Add activity and a More actions button when connected", async () => {
     stubApi({ [stravaPath]: () => Response.json(connected) })
 
     renderAt("/activities")
@@ -215,7 +217,7 @@ describe("ActivitiesPage", () => {
     expect(button).toHaveAttribute("aria-haspopup", "menu")
     expect(button).toHaveAttribute("aria-expanded", "false")
     expect(screen.queryByRole("button", { name: "Connect with Strava" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Add activity" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Add activity" })).toBeInTheDocument()
   })
 
   test("opens a menu holding Disconnect and moves focus into it", async () => {
@@ -423,5 +425,166 @@ describe("ActivitiesPage", () => {
 
     expect(await screen.findByRole("button", { name: "Connect with Strava" })).toBeInTheDocument()
     expect(screen.queryByText("Connected to Strava")).not.toBeInTheDocument()
+  })
+
+  describe("activity list", () => {
+    const run = { id: "1", name: "Morning run", sportType: "Run", startDate: "2026-12-17T12:00:00Z", distance: 8420, elapsedTime: 2650, private: false }
+    const ride = { id: "2", name: "Evening ride", sportType: "WeightTraining", startDate: "2026-12-16T12:00:00Z", distance: 0, elapsedTime: 3723, private: true }
+
+    test("shows a labelled placeholder while the list loads", async () => {
+      stubApi({ [stravaPath]: () => Response.json(connected), [activitiesPath]: () => new Promise<Response>(() => {}) })
+
+      renderAt("/activities")
+
+      expect(await screen.findByText("Loading activities")).toHaveAttribute("role", "status")
+      expect(screen.queryByText("No activities yet")).not.toBeInTheDocument()
+    })
+
+    test("shows each activity with its name, sport, local date, km and h:mm:ss", async () => {
+      stubApi({ [stravaPath]: () => Response.json(connected), [activitiesPath]: () => Response.json({ activities: [run, ride] }) })
+
+      renderAt("/activities")
+
+      const items = await screen.findAllByRole("listitem")
+      expect(items).toHaveLength(2)
+      expect(items[0]).toHaveTextContent("Morning run")
+      expect(items[0]).toHaveTextContent("Run")
+      expect(items[0]).toHaveTextContent("Dec 17, 2026")
+      expect(items[0]).toHaveTextContent("8.42 km")
+      expect(items[0]).toHaveTextContent("0:44:10")
+      expect(items[1]).toHaveTextContent("Evening ride")
+      expect(items[1]).toHaveTextContent("Weight Training")
+      expect(items[1]).toHaveTextContent("0.00 km")
+      expect(items[1]).toHaveTextContent("1:02:03")
+    })
+
+    test("shows No activities yet when the list is empty", async () => {
+      stubApi({ [stravaPath]: () => Response.json(connected), [activitiesPath]: () => Response.json({ activities: [] }) })
+
+      renderAt("/activities")
+
+      expect(await screen.findByText("No activities yet")).toBeInTheDocument()
+    })
+
+    test("shows Powered by Strava next to the activity data", async () => {
+      stubApi({ [stravaPath]: () => Response.json(connected), [activitiesPath]: () => Response.json({ activities: [run] }) })
+
+      renderAt("/activities")
+
+      const mark = await screen.findByRole("img", { name: "Powered by Strava" })
+      expect(mark).toHaveAttribute("src", "/strava/powered-by-strava.svg")
+    })
+
+    test("asks the API for the list again on each open", async () => {
+      const fetch = stubApi({ [stravaPath]: () => Response.json(connected), [activitiesPath]: () => Response.json({ activities: [run] }) })
+      renderAt("/activities")
+      await screen.findByText("Morning run")
+
+      fireEvent.click(screen.getByRole("link", { name: /Settings/ }))
+      await screen.findByRole("button", { name: "Log out" })
+      fireEvent.click(screen.getByRole("link", { name: "Activities" }))
+
+      expect(await screen.findByText("Morning run")).toBeInTheDocument()
+      await waitFor(() => expect(requestsTo(fetch, "GET", activitiesPath)).toHaveLength(2))
+    })
+
+    test("shows activity names as plain text, never as HTML", async () => {
+      const hostile = { ...run, name: "<img src=x alt=injected><b>bold</b>" }
+      stubApi({ [stravaPath]: () => Response.json(connected), [activitiesPath]: () => Response.json({ activities: [hostile] }) })
+
+      renderAt("/activities")
+
+      expect(await screen.findByText("<img src=x alt=injected><b>bold</b>")).toBeInTheDocument()
+      expect(screen.queryByAltText("injected")).not.toBeInTheDocument()
+    })
+
+    test("has an Add activity button in the title row that opens the form", async () => {
+      stubApi({ [stravaPath]: () => Response.json(connected) })
+      renderAt("/activities")
+
+      fireEvent.click(await screen.findByRole("button", { name: "Add activity" }))
+
+      expect(window.location.pathname).toBe("/activities/new")
+      expect(await screen.findByRole("heading", { level: 1, name: "Add activity" })).toBeInTheDocument()
+    })
+
+    test("shows the unavailable banner with a Retry that reloads the list", async () => {
+      let calls = 0
+      const fetch = stubApi({
+        [stravaPath]: () => Response.json(connected),
+        [activitiesPath]: () => {
+          calls += 1
+          return calls === 1 ? Response.json({ code: "strava_unavailable" }, { status: 503 }) : Response.json({ activities: [run] })
+        },
+      })
+      renderAt("/activities")
+
+      expect(await screen.findByText("Strava is unavailable right now. Try again.")).toBeInTheDocument()
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+
+      expect(await screen.findByText("Morning run")).toBeInTheDocument()
+      expect(screen.queryByText("Strava is unavailable right now. Try again.")).not.toBeInTheDocument()
+      expect(requestsTo(fetch, "GET", activitiesPath)).toHaveLength(2)
+    })
+
+    test("goes back to not connected with the ended message, without signing out, on strava_connection_ended", async () => {
+      let ended = false
+      const fetch = stubApi({
+        [stravaPath]: () => Response.json(ended ? disconnected : connected),
+        [activitiesPath]: () => {
+          ended = true
+          return Response.json({ code: "strava_connection_ended" }, { status: 409 })
+        },
+      })
+      renderAt("/activities")
+
+      expect(await screen.findByText("Your Strava connection has ended. Connect again.")).toBeInTheDocument()
+      expect(await screen.findByRole("button", { name: "Connect with Strava" })).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Add activity" })).not.toBeInTheDocument()
+      expect(requestsTo(fetch, "POST", "/api/v1/auth/log-out")).toHaveLength(0)
+      expect(screen.getByRole("heading", { level: 1, name: "Activities" })).toBeInTheDocument()
+    })
+
+    test("signs out on a 401 from the list", async () => {
+      stubApi({
+        [stravaPath]: () => Response.json(connected),
+        [activitiesPath]: () => Response.json({ code: "session_expired" }, { status: 401 }),
+      })
+      renderAt("/activities")
+
+      expect(await screen.findByLabelText("Email")).toBeInTheDocument()
+    })
+
+    test("never renders the previous user's activities after signing out and in as someone else", async () => {
+      const ada = { ...run, id: "a", name: "Ada's secret run" }
+      let current = "ada"
+      stubApi({
+        [stravaPath]: () => Response.json(connected),
+        [activitiesPath]: () => (current === "ada" ? Response.json({ activities: [ada] }) : new Promise<Response>(() => {})),
+        "/api/v1/auth/log-out": () => new Response(null, { status: 204 }),
+        "/api/v1/auth/log-in": () => {
+          current = "bob"
+          return Response.json({ token: "t", email: "bob@example.com" })
+        },
+      })
+      const queryClient = renderAt("/activities")
+      expect(await screen.findByText("Ada's secret run")).toBeInTheDocument()
+      // Whatever the page unmounting would drop, an entry still cached must go with the sign-out.
+      queryClient.setQueryDefaults(stravaActivitiesKey, { gcTime: Number.POSITIVE_INFINITY })
+
+      fireEvent.click(screen.getByRole("link", { name: /Settings/ }))
+      const logOut = await screen.findByRole("button", { name: "Log out" })
+      queryClient.setQueryData(stravaActivitiesKey, { activities: [ada] })
+      fireEvent.click(logOut)
+      fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "bob@example.com" } })
+      fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse" } })
+      fireEvent.click(screen.getByRole("button", { name: "Log in" }))
+      await waitFor(() => expect(screen.queryByLabelText("Email")).not.toBeInTheDocument())
+      expect(queryClient.getQueryData(stravaActivitiesKey)).toBeUndefined()
+      fireEvent.click(await screen.findByRole("link", { name: "Activities" }))
+
+      expect(await screen.findByText("Loading activities")).toBeInTheDocument()
+      expect(screen.queryByText("Ada's secret run")).not.toBeInTheDocument()
+    })
   })
 })

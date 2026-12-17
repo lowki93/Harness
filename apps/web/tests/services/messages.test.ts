@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { apiErrorMessage, avatarMessage, credentialsMessage, photoMessage, profileMessage, userDeletedMessage } from "../../src/services/messages"
+import { apiErrorMessage, avatarMessage, credentialsMessage, photoMessage, profileMessage, userDeletedMessage, activityInputMessage } from "../../src/services/messages"
 import { HttpError, TransportError } from "../../src/services/requests/errors"
 
 describe("credentialsMessage", () => {
@@ -149,5 +149,19 @@ describe("avatarMessage", () => {
     new TransportError(new TypeError("offline")),
   ])("asks to try again for %s", (error) => {
     expect(avatarMessage(error)).toBe("Couldn't update your photo, try again")
+  })
+})
+
+describe("activityInputMessage", () => {
+  test.each([
+    ["name", "Enter a name."],
+    ["sport", "Choose a sport."],
+    ["start", "Enter a start date and time."],
+    ["startFuture", "Start can't be in the future."],
+    ["duration", "Enter a duration greater than zero, like 0:45:00."],
+    ["distance", "Enter the distance in km, like 8.4."],
+    ["distanceNegative", "Distance can't be negative."],
+  ] as const)("maps %s to its copy", (error, message) => {
+    expect(activityInputMessage(error)).toBe(message)
   })
 })
