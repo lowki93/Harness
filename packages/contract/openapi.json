@@ -114,6 +114,10 @@
               "username_taken",
               "avatar_not_uploaded",
               "storage_unavailable",
+              "strava_not_connected",
+              "strava_connection_ended",
+              "strava_scope_missing",
+              "strava_unavailable",
               "internal_error"
             ]
           }
@@ -659,6 +663,24 @@
               "status"
             ]
           }
+        ]
+      },
+      "StravaConnectionRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "scope": {
+            "type": "string",
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "code",
+          "scope"
         ]
       }
     },
@@ -2122,6 +2144,104 @@
           },
           "401": {
             "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/strava/connection": {
+      "post": {
+        "tags": [
+          "Strava"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StravaConnectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The code was exchanged and the connection stored; the User is connected"
+          },
+          "400": {
+            "description": "The body is invalid or Strava refused the code (invalid_input), or a required permission was not granted (strava_scope_missing)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Strava is not configured, did not answer or is over quota (strava_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Strava"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The connection is forgotten (also when there was none); revoking on Strava is best-effort"
+          },
+          "401": {
+            "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Strava is not configured (strava_unavailable)",
             "content": {
               "application/json": {
                 "schema": {

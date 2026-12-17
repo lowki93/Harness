@@ -26,6 +26,7 @@ import type { ProfileEvents } from "./shared/profile-events"
 import { disabledPushSender, type PushSender } from "./shared/push-sender"
 import { openApiTags } from "./shared/openapi-tags"
 import type { Background } from "./shared/request-pool"
+import { unavailableStravaClient, type StravaClient } from "./shared/strava-client"
 import { createStrava } from "./strava"
 import type { StravaConnectionRepository } from "./strava/repositories/strava-connection-repository"
 import { registerWellKnown } from "./well-known"
@@ -61,6 +62,8 @@ export interface AppDependencies {
   readonly avatarStorage?: AvatarStorage
   // Absent means Strava is off: GET /v1/strava answers unavailable (AC2).
   readonly stravaConfig?: StravaConfig
+  // The Strava HTTP port; absent answers every call unavailable, so nothing reaches the network by accident.
+  readonly stravaClient?: StravaClient
   // Absent means push is off: no registration is read and nothing is sent (AC29).
   readonly pushSender?: PushSender
   // Runs best-effort work after the response; the Worker binds it to waitUntil. Absent runs it unawaited.
@@ -92,6 +95,7 @@ export const createApp = ({
   cookieSecure,
   clientAddress,
   stravaConfig = { mode: "disabled", missing: [] },
+  stravaClient = unavailableStravaClient,
   docsAccess = { mode: "off" },
   avatarStorage,
   pushSender = disabledPushSender,
@@ -159,7 +163,14 @@ export const createApp = ({
   })
   // After identity: its session middleware must already guard /v1/users/me/*.
   notifications.register(app)
-  createStrava({ config: stravaConfig, connectionRepository: stravaConnectionRepository, appBaseUrl }).register(app, requireSession)
+  createStrava({
+    config: stravaConfig,
+    connectionRepository: stravaConnectionRepository,
+    appBaseUrl,
+    strava: stravaClient,
+    now,
+    ...(background === undefined ? {} : { background }),
+  }).register(app, requireSession)
 
   if (docsAccess.mode !== "off") {
     if (docsAccess.mode === "password") {
