@@ -7,7 +7,7 @@ The cross-platform design system of the web, iOS and Android apps: tokens, compo
 | What | Where |
 |---|---|
 | Reference mockup canvas | https://claude.ai/artifact/JCN2fvfmbcPzXh4cfnVVHs |
-| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (105 files) |
+| Canvas sources | [mockups/](mockups/): `canvas.json` (artboard index and layout) + one `.dc.html` per artboard (131 files) |
 | Icon master | [icon.svg](icon.svg): dark-tile `H_` monogram, 1024 viewBox, shapes only (no font) |
 
 To change the design, edit the files in `mockups/`, then republish them to the canvas as the canvas's `project/` files (Artifact tool, same URL). Commit the sources with the change.
@@ -117,7 +117,7 @@ Monogram (`H_`, mono 600, accent):
 
 Primary, secondary, danger, accent-link and danger-link are named variants of the native control, not separate components.
 
-Notifications screens: web signed in lands on Notifications and has a TopNavigation; iOS and Android show a TabBar (Activities, Notifications, Settings) opening on Settings, with the Settings screen unchanged apart from a "Notifications" row (secondary button, 52 high) opening Notification settings, a pushed screen with Back and the title like any other. Mockups: `Notifications*`, `NotificationSettings*`, `SignedIn*` (iOS), `Activities*` and `AddActivity*` (iOS, the Activities tab and its pushed Add activity screen), `Android*` (Android), `Web*Notification*` and `WebSettings*` (web), each in dark and light, with the empty list, the Android permission card and the blocked banner.
+Notifications screens: web signed in lands on Notifications and has a TopNavigation; iOS and Android show a TabBar (Activities, Notifications, Settings) opening on Settings, with the Settings screen unchanged apart from a "Notifications" row (secondary button, 52 high) opening Notification settings, a pushed screen with Back and the title like any other. Mockups: `Notifications*`, `NotificationSettings*`, `SignedIn*` (iOS), `Activities*` and `AddActivity*` (iOS, the Activities tab and its pushed Add activity screen), `Android*` (Android, including `AndroidActivities*` and `AndroidAddActivity*`), `Web*Notification*` and `WebSettings*` (web), each in dark and light, with the empty list, the Android permission card and the blocked banner.
 
 ## Conventions per platform
 
