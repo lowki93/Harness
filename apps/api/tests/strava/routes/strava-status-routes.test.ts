@@ -109,6 +109,57 @@ describe("GET /v1/strava", () => {
     expect(JSON.stringify(body)).not.toContain("client-secret")
   })
 
+  test("answers the mobile authorize URL with client=mobile when not linked (AC4, D24)", async () => {
+    const context = setup(configured)
+    const { token } = await signUpVerified(context.app, context.recording)
+
+    const response = await context.app.request("/v1/strava?client=mobile", { headers: bearer(token) })
+
+    expect(response.status).toBe(200)
+    const body = StravaStatusResponse.parse(await response.json())
+    if (body.status !== "disconnected") throw new Error(`expected disconnected, got ${body.status}`)
+    const url = new URL(body.authorizeUrl)
+    expect(url.origin + url.pathname).toBe("https://www.strava.com/oauth/mobile/authorize")
+    expect(url.searchParams.get("client_id")).toBe("12345")
+    expect(url.searchParams.get("redirect_uri")).toBe("harness://harness.example.com/strava")
+    expect(url.searchParams.get("response_type")).toBe("code")
+    expect(url.searchParams.get("approval_prompt")).toBe("auto")
+    expect(url.searchParams.get("scope")).toBe("activity:read_all,activity:write")
+    expect(url.searchParams.has("state")).toBe(false)
+  })
+
+  test("refuses an unknown client value with invalid_input (D24)", async () => {
+    const context = setup(configured)
+    const { token } = await signUpVerified(context.app, context.recording)
+
+    const response = await context.app.request("/v1/strava?client=desktop", { headers: bearer(token) })
+
+    expect(response.status).toBe(400)
+    expect(ErrorResponse.parse(await response.json()).code).toBe("invalid_input")
+  })
+
+  test("client=mobile does not change unavailable or connected answers (D24)", async () => {
+    const off = setup(disabled)
+    const offUser = await signUpVerified(off.app, off.recording)
+    const unavailable = await off.app.request("/v1/strava?client=mobile", { headers: bearer(offUser.token) })
+    expect(StravaStatusResponse.parse(await unavailable.json())).toEqual({ status: "unavailable" })
+
+    const context = setup(configured)
+    const { token } = await signUpVerified(context.app, context.recording)
+    const user = await context.repositories.userRepository.findByEmail("ada@example.com")
+    await context.repositories.stravaConnectionRepository.upsert({
+      userId: user?.id ?? "missing",
+      athleteId: "9001",
+      accessToken: "v1.a",
+      refreshToken: "v1.r",
+      expiresAt: new Date("2026-01-01T06:00:00Z"),
+      scope: "activity:read_all,activity:write",
+      now: new Date("2026-01-01T00:00:00Z"),
+    })
+    const connected = await context.app.request("/v1/strava?client=mobile", { headers: bearer(token) })
+    expect(StravaStatusResponse.parse(await connected.json())).toEqual({ status: "connected" })
+  })
+
   test("answers connected, with no authorize URL, when the user already has a connection (AC20)", async () => {
     const context = setup(configured)
     const { token } = await signUpVerified(context.app, context.recording)

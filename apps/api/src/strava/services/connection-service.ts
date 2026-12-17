@@ -4,7 +4,7 @@ import type { Background } from "../../shared/request-pool"
 import type { StravaClient, StravaOutcome } from "../../shared/strava-client"
 import { createTokenCipher } from "../../shared/token-cipher"
 import { noCleanup } from "../../shared/user-deletion-hook"
-import { STRAVA_SCOPES, stravaAuthorizeUrl } from "../domain/authorize-url"
+import { STRAVA_SCOPES, stravaAuthorizeUrl, type StravaClientKind } from "../domain/authorize-url"
 import type { StravaConnection } from "../domain/strava-connection"
 import type { StravaConnectionRepository } from "../repositories/strava-connection-repository"
 
@@ -82,10 +82,10 @@ export const createConnectionService = ({ config, connections, appBaseUrl, strav
 
   return {
     // Unavailable when the server has no Strava app (AC2), connected when the User has a row (AC20), else the way to connect (AC3, AC4).
-    status: async (userId: string): Promise<StravaStatus> => {
+    status: async (userId: string, client?: StravaClientKind): Promise<StravaStatus> => {
       if (config.mode === "disabled") return { status: "unavailable" }
       if ((await connections.findByUserId(userId)) !== undefined) return { status: "connected" }
-      return { status: "disconnected", authorizeUrl: stravaAuthorizeUrl({ clientId: config.clientId, appBaseUrl }) }
+      return { status: "disconnected", authorizeUrl: stravaAuthorizeUrl({ clientId: config.clientId, appBaseUrl, client }) }
     },
 
     // Exchanges the code Strava gave the web and stores the tokens sealed. Both scopes are required (D11, D28): a missing

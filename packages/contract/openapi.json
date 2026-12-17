@@ -2235,6 +2235,21 @@
             "cookieAuth": []
           }
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mobile"
+              ],
+              "description": "mobile asks for Strava's mobile authorization URL, returning to harness://{host}/strava"
+            },
+            "required": false,
+            "description": "mobile asks for Strava's mobile authorization URL, returning to harness://{host}/strava",
+            "name": "client",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Whether the caller can use Strava: unavailable when the server has no Strava app, disconnected with the authorize URL (no state), or connected",
@@ -2242,6 +2257,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StravaStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The client value is unknown (invalid_input)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
