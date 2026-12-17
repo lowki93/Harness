@@ -117,6 +117,8 @@
 "AndroidActivitiesLoading.dc.html":{"x":470,"y":21300,"w":390,"h":844,"title":"Android · Activities · loading · dark"},
 "AndroidActivitiesEmpty.dc.html":{"x":940,"y":21300,"w":390,"h":844,"title":"Android · Activities · empty · dark"},
 "AndroidActivitiesBanner.dc.html":{"x":1410,"y":21300,"w":390,"h":844,"title":"Android · Activities · Strava unavailable · dark"},
+"AndroidActivitiesDisconnect.dc.html":{"x":1880,"y":21300,"w":390,"h":844,"title":"Android · Activities · disconnect confirmation · dark"},
+"AndroidActivitiesMenu.dc.html":{"x":2350,"y":21300,"w":390,"h":844,"title":"Android · Activities · more actions menu · dark"},
 "AndroidActivitiesUnavailableLight.dc.html":{"x":0,"y":22200,"w":390,"h":844,"title":"Android · Activities · not available · light"},
 "AndroidActivitiesDisconnectedLight.dc.html":{"x":470,"y":22200,"w":390,"h":844,"title":"Android · Activities · not connected · light"},
 "AndroidActivitiesCancelledLight.dc.html":{"x":940,"y":22200,"w":390,"h":844,"title":"Android · Activities · cancelled · light"},
