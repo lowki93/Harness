@@ -133,6 +133,129 @@ describe("createStravaHttpClient revoke", () => {
   })
 })
 
+const stravaActivity = {
+  id: 12345678987,
+  name: "Morning run",
+  sport_type: "Run",
+  type: "Run",
+  start_date: "2026-01-01T08:00:00Z",
+  start_date_local: "2026-01-01T09:00:00Z",
+  distance: 5000.5,
+  elapsed_time: 1800,
+  moving_time: 1700,
+  private: true,
+  manual: false,
+}
+
+describe("createStravaHttpClient listActivities", () => {
+  test("gets the 30 latest with the bearer token and maps them in Strava's order", async () => {
+    const second = { ...stravaActivity, id: 2, name: "Older", private: false, start_date: "2025-12-31T08:00:00Z" }
+    const { client, calls } = setup(() => ({ kind: "ok", body: [stravaActivity, second] }))
+
+    const outcome = await client.listActivities("access-token-1")
+
+    expect(outcome).toEqual({
+      kind: "ok",
+      data: [
+        { id: "12345678987", name: "Morning run", sportType: "Run", startDate: "2026-01-01T08:00:00Z", distance: 5000.5, elapsedTime: 1800, private: true },
+        { id: "2", name: "Older", sportType: "Run", startDate: "2025-12-31T08:00:00Z", distance: 5000.5, elapsedTime: 1800, private: false },
+      ],
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.method).toBe("GET")
+    expect(calls[0]?.url).toBe("https://www.strava.com/api/v3/athlete/activities?per_page=30")
+    expect(calls[0]?.headers.get("authorization")).toBe("Bearer access-token-1")
+    expect(calls[0]?.body).toBe("")
+  })
+
+  test("answers an empty list", async () => {
+    const { client } = setup(() => ({ kind: "ok", body: [] }))
+
+    expect(await client.listActivities("a")).toEqual({ kind: "ok", data: [] })
+  })
+
+  test("falls back to the legacy type when sport_type is missing", async () => {
+    const { sport_type: _sport, ...legacy } = stravaActivity
+    const { client } = setup(() => ({ kind: "ok", body: [{ ...legacy, type: "Ride" }] }))
+
+    const outcome = await client.listActivities("a")
+
+    expect(outcome.kind === "ok" ? outcome.data[0]?.sportType : undefined).toBe("Ride")
+  })
+
+  test.each([[{ nope: true }], [[{ id: 1 }]], [[{ ...stravaActivity, elapsed_time: "long" }]]])("answers malformed for the body %j", async (body) => {
+    const { client } = setup(() => ({ kind: "ok", body }))
+
+    expect(await client.listActivities("a")).toEqual({ kind: "unavailable", reason: "malformed", status: "200" })
+  })
+
+  test.each([
+    [401, { kind: "unauthorized" }],
+    [403, { kind: "rejected" }],
+    [429, { kind: "unavailable", reason: "rate_limited", status: "429" }],
+    [500, { kind: "unavailable", reason: "server_error", status: "500" }],
+  ] as const)("maps HTTP %s", async (status, expected) => {
+    const { client } = setup(() => ({ kind: "http", status }))
+
+    expect(await client.listActivities("a")).toEqual(expected)
+  })
+
+  test("answers unavailable on a network error and on a timeout", async () => {
+    expect(await setup(() => ({ kind: "network" })).client.listActivities("a")).toEqual({ kind: "unavailable", reason: "unreachable", status: "none" })
+    expect(await setup(() => ({ kind: "slow" })).client.listActivities("a")).toEqual({ kind: "unavailable", reason: "timeout", status: "none" })
+  })
+})
+
+describe("createStravaHttpClient createActivity", () => {
+  const input = { name: "Evening ride", sportType: "Ride", startDateLocal: "2026-01-01T18:00:00", elapsedTime: 3600, distance: 20_000, description: "Easy" }
+
+  test("posts the manual activity as form fields with the bearer token and maps the 201", async () => {
+    const { client, calls } = setup(() => ({ kind: "http", status: 201, body: { ...stravaActivity, id: 77, name: "Evening ride", sport_type: "Ride" } }))
+
+    const outcome = await client.createActivity("access-token-1", input)
+
+    expect(outcome.kind).toBe("ok")
+    expect(outcome.kind === "ok" ? outcome.data.id : undefined).toBe("77")
+    expect(calls[0]?.method).toBe("POST")
+    expect(calls[0]?.url).toBe("https://www.strava.com/api/v3/activities")
+    expect(calls[0]?.headers.get("authorization")).toBe("Bearer access-token-1")
+    expect(calls[0]?.headers.get("content-type")).toBe("application/x-www-form-urlencoded")
+    expect(Object.fromEntries(new URLSearchParams(calls[0]?.body))).toEqual({
+      name: "Evening ride",
+      sport_type: "Ride",
+      start_date_local: "2026-01-01T18:00:00",
+      elapsed_time: "3600",
+      distance: "20000",
+      description: "Easy",
+    })
+  })
+
+  test("leaves out the optional fields that were not given", async () => {
+    const { client, calls } = setup(() => ({ kind: "http", status: 201, body: stravaActivity }))
+
+    await client.createActivity("a", { name: "Run", sportType: "Run", startDateLocal: "2026-01-01T18:00:00", elapsedTime: 60 })
+
+    expect([...new URLSearchParams(calls[0]?.body).keys()].sort()).toEqual(["elapsed_time", "name", "sport_type", "start_date_local"])
+  })
+
+  test.each([
+    [401, { kind: "unauthorized" }],
+    [400, { kind: "rejected" }],
+    [429, { kind: "unavailable", reason: "rate_limited", status: "429" }],
+    [503, { kind: "unavailable", reason: "server_error", status: "503" }],
+  ] as const)("maps HTTP %s", async (status, expected) => {
+    const { client } = setup(() => ({ kind: "http", status }))
+
+    expect(await client.createActivity("a", input)).toEqual(expected)
+  })
+
+  test("answers malformed when the 201 is not an activity", async () => {
+    const { client } = setup(() => ({ kind: "http", status: 201, body: { nope: true } }))
+
+    expect(await client.createActivity("a", input)).toEqual({ kind: "unavailable", reason: "malformed", status: "201" })
+  })
+})
+
 describe("createStravaHttpClient logging", () => {
   test("logs nothing itself: the service knows the user and logs the outcome", async () => {
     const { client } = setup(() => ({ kind: "http", status: 503 }))
@@ -140,6 +263,8 @@ describe("createStravaHttpClient logging", () => {
     await client.exchangeCode("the-code")
     await client.refresh("refresh-token-old")
     await client.revoke("refresh-token-old")
+    await client.listActivities("access-token-1")
+    await client.createActivity("access-token-1", { name: "Secret name", sportType: "Run", startDateLocal: "2026-01-01T18:00:00", elapsedTime: 60 })
 
     expect(logged()).toBe("")
   })

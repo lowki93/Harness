@@ -4,6 +4,7 @@ import type { Background } from "../../shared/request-pool"
 import type { StravaClient, StravaOutcome } from "../../shared/strava-client"
 import { createTokenCipher } from "../../shared/token-cipher"
 import { STRAVA_SCOPES, stravaAuthorizeUrl } from "../domain/authorize-url"
+import type { StravaConnection } from "../domain/strava-connection"
 import type { StravaConnectionRepository } from "../repositories/strava-connection-repository"
 
 export type StravaStatus =
@@ -33,24 +34,50 @@ export type AccessTokenResult =
 // A token this close to its end is refreshed before the call (D27).
 const RefreshMarginMs = 5 * 60_000
 
+// One error event per Strava failure, with the User (D29). Only the call, reason and status are logged, never a token or code.
+export const logStravaOutcome = (userId: string, call: string, outcome: StravaOutcome<unknown>) => {
+  if (outcome.kind === "unavailable") {
+    logError("strava_call_failed", outcome.reason, { user_id: userId, call, reason: outcome.reason, status: outcome.status })
+  } else if (outcome.kind !== "ok") {
+    logError("strava_call_refused", outcome.kind, { user_id: userId, call, result: outcome.kind })
+  }
+}
+
 export const createConnectionService = ({ config, connections, appBaseUrl, strava, now, background = () => {} }: ConnectionServiceDependencies) => {
   const cipher = config.mode === "strava" ? createTokenCipher(config.tokenKey) : undefined
 
-  // One error event per Strava failure, with the User (D29). Only the call, reason and status are logged, never a token or code.
-  const logOutcome = (userId: string, call: string, outcome: StravaOutcome<unknown>) => {
-    if (outcome.kind === "unavailable") {
-      logError("strava_call_failed", outcome.reason, { user_id: userId, call, reason: outcome.reason, status: outcome.status })
-    } else if (outcome.kind !== "ok") {
-      logError("strava_call_refused", outcome.kind, { user_id: userId, call, result: outcome.kind })
-    }
-  }
-
   // The connection is gone for good: Strava no longer honours it (D17, D27). Only the row that was read goes: a newer pair
   // stored in the meantime stays.
+  // When the delete removed nothing, the row changed meanwhile: it is gone (disconnected) or a newer pair replaced it.
   const end = async (userId: string, refreshToken: string): Promise<AccessTokenResult> => {
-    if (await connections.deleteByRefreshToken({ userId, refreshToken })) logInfo("strava_connection_ended", { user_id: userId })
-    return { kind: "ended" }
+    if (await connections.deleteByRefreshToken({ userId, refreshToken })) {
+      logInfo("strava_connection_ended", { user_id: userId })
+      return { kind: "ended" }
+    }
+    const latest = await connections.findByUserId(userId)
+    return latest === undefined ? { kind: "not_connected" } : usable(userId, latest)
   }
+
+  const usable = async (userId: string, connection: StravaConnection): Promise<AccessTokenResult> => {
+    const accessToken = await cipher?.open(connection.accessToken, userId)
+    return accessToken === undefined ? end(userId, connection.refreshToken) : { kind: "ok", accessToken }
+  }
+
+  // Asks Strava to revoke the grant after the response, best-effort (D18). The refresh token never expires, so it always
+  // names the grant. A token that cannot be opened (a changed key, a corrupt row) leaves the grant live, so it is logged.
+  const revokeLater = (userId: string, token: () => Promise<string | undefined>) =>
+    background(
+      (async () => {
+        const refreshToken = await token()
+        if (refreshToken === undefined) {
+          logError("strava_revoke_failed", "unreadable", { user_id: userId, result: "unreadable" })
+          return
+        }
+        const outcome = await strava.revoke(refreshToken)
+        if (outcome.kind === "ok") return
+        logError("strava_revoke_failed", outcome.kind, { user_id: userId, result: outcome.kind })
+      })().catch((error: unknown) => logError("strava_revoke_failed", error, { user_id: userId, result: "error" })),
+    )
 
   return {
     // Unavailable when the server has no Strava app (AC2), connected when the User has a row (AC20), else the way to connect (AC3, AC4).
@@ -67,7 +94,7 @@ export const createConnectionService = ({ config, connections, appBaseUrl, strav
       const granted = scope.split(",").map((entry) => entry.trim())
       if (!STRAVA_SCOPES.every((required) => granted.includes(required))) return "scope_missing"
       const outcome = await strava.exchangeCode(code)
-      logOutcome(userId, "exchange_code", outcome)
+      logStravaOutcome(userId, "exchange_code", outcome)
       if (outcome.kind === "unavailable") return "unavailable"
       if (outcome.kind !== "ok") return "invalid_code"
       const { accessToken, refreshToken, expiresAt, athleteId } = outcome.data
@@ -85,23 +112,24 @@ export const createConnectionService = ({ config, connections, appBaseUrl, strav
     },
 
     // The Harness side comes first: the row is deleted, then Strava is asked to revoke in the background, best-effort (D18).
+    // What is revoked is the row the delete removed: a refresh that rotated it first leaves no live grant behind.
     disconnect: async (userId: string): Promise<"disconnected" | "unavailable"> => {
       if (cipher === undefined) return "unavailable"
-      const connection = await connections.findByUserId(userId)
-      if (connection === undefined) return "disconnected"
-      await connections.deleteByUserId(userId)
+      const removed = await connections.deleteByUserId(userId)
+      if (removed === undefined) return "disconnected"
       logInfo("strava_disconnected", { user_id: userId })
-      background(
-        (async () => {
-          // The refresh token never expires, so it always names the grant; the access token has usually lapsed (D18).
-          const token = await cipher.open(connection.refreshToken, userId)
-          if (token === undefined) return
-          const outcome = await strava.revoke(token)
-          if (outcome.kind === "ok") return
-          logError("strava_revoke_failed", outcome.kind, { user_id: userId, result: outcome.kind })
-        })().catch((error: unknown) => logError("strava_revoke_failed", error, { user_id: userId, result: "error" })),
-      )
+      revokeLater(userId, () => cipher.open(removed.refreshToken, userId))
       return "disconnected"
+    },
+
+    // Strava rejected this access token on a call (D17): the connection is over, unless a newer pair replaced it meanwhile.
+    endConnection: async (userId: string, rejectedAccessToken: string): Promise<AccessTokenResult> => {
+      if (cipher === undefined) return { kind: "unavailable" }
+      const connection = await connections.findByUserId(userId)
+      if (connection === undefined) return { kind: "not_connected" }
+      const current = await cipher.open(connection.accessToken, userId)
+      if (current !== undefined && current !== rejectedAccessToken) return { kind: "unavailable" }
+      return end(userId, connection.refreshToken)
     },
 
     // A valid access token for the User, refreshed when it ends within 5 minutes and the rotated pair stored (D27).
@@ -119,7 +147,7 @@ export const createConnectionService = ({ config, connections, appBaseUrl, strav
       const refreshToken = await cipher.open(connection.refreshToken, userId)
       if (refreshToken === undefined) return end(userId, connection.refreshToken)
       const outcome = await strava.refresh(refreshToken)
-      logOutcome(userId, "refresh", outcome)
+      logStravaOutcome(userId, "refresh", outcome)
       if (outcome.kind === "unavailable") return { kind: "unavailable" }
       if (outcome.kind === "ok") {
         const stored = await connections.replaceTokens({
@@ -133,10 +161,13 @@ export const createConnectionService = ({ config, connections, appBaseUrl, strav
         if (stored) return { kind: "ok", accessToken: outcome.data.accessToken }
       }
       const latest = await connections.findByUserId(userId)
-      if (latest === undefined) return outcome.kind === "ok" ? { kind: "not_connected" } : end(userId, connection.refreshToken)
+      if (latest === undefined) {
+        // Disconnected during the refresh: the rotated grant was never stored, so it is revoked here (super-review-36).
+        if (outcome.kind === "ok") revokeLater(userId, async () => outcome.data.refreshToken)
+        return { kind: "not_connected" }
+      }
       if (latest.refreshToken === connection.refreshToken) return end(userId, connection.refreshToken)
-      const accessToken = await cipher.open(latest.accessToken, userId)
-      return accessToken === undefined ? end(userId, latest.refreshToken) : { kind: "ok", accessToken }
+      return usable(userId, latest)
     },
   }
 }

@@ -1,4 +1,4 @@
-import type { StravaClient, StravaFailureReason, StravaOutcome } from "./strava-client"
+import type { StravaActivity, StravaClient, StravaFailureReason, StravaOutcome } from "./strava-client"
 
 export interface StravaHttpClientOptions {
   // Injected by tests; defaults to the runtime's fetch (Bun and Workers).
@@ -8,6 +8,8 @@ export interface StravaHttpClientOptions {
 
 const TokenUrl = "https://www.strava.com/oauth/token"
 const RevokeUrl = "https://www.strava.com/oauth/revoke"
+const ApiUrl = "https://www.strava.com/api/v3"
+const ListSize = 30
 const DefaultTimeoutMs = 10_000
 const TimeoutCodes = new Set(["ECONNABORTED", "ETIMEDOUT"])
 
@@ -26,6 +28,16 @@ const reasonFromError = (error: unknown): StravaFailureReason => {
   const name = typeof record["name"] === "string" ? record["name"] : undefined
   const code = typeof record["code"] === "string" ? record["code"] : undefined
   return name === "TimeoutError" || name === "AbortError" || (code !== undefined && TimeoutCodes.has(code)) ? "timeout" : "unreachable"
+}
+
+const readActivity = (body: unknown): StravaActivity | undefined => {
+  if (!isRecord(body)) return undefined
+  const { id, name, start_date: startDate, distance, elapsed_time: elapsedTime, private: isPrivate } = body
+  const sportType = typeof body["sport_type"] === "string" ? body["sport_type"] : body["type"]
+  if (typeof id !== "number" && typeof id !== "string") return undefined
+  if (typeof name !== "string" || typeof sportType !== "string" || typeof startDate !== "string") return undefined
+  if (typeof distance !== "number" || typeof elapsedTime !== "number" || typeof isPrivate !== "boolean") return undefined
+  return { id: String(id), name, sportType, startDate, distance, elapsedTime, private: isPrivate }
 }
 
 // Strava over fetch (D25, D34), like the FCM sender: no SDK, every call resolves to an outcome and never throws.
@@ -81,6 +93,27 @@ export const createStravaHttpClient = (
       }),
     refresh: (refreshToken) =>
       send(TokenUrl, form({ ...credentials, refresh_token: refreshToken, grant_type: "refresh_token" }), readTokens),
+    listActivities: (accessToken) =>
+      send(
+        `${ApiUrl}/athlete/activities?per_page=${ListSize}`,
+        { method: "GET", headers: { Authorization: `Bearer ${accessToken}` } },
+        (body) => {
+          if (!Array.isArray(body)) return undefined
+          const activities = body.map(readActivity)
+          return activities.every((activity) => activity !== undefined) ? activities : undefined
+        },
+      ),
+    createActivity: (accessToken, activity) => {
+      const { headers, body } = form({
+        name: activity.name,
+        sport_type: activity.sportType,
+        start_date_local: activity.startDateLocal,
+        elapsed_time: String(activity.elapsedTime),
+        ...(activity.distance === undefined ? {} : { distance: String(activity.distance) }),
+        ...(activity.description === undefined ? {} : { description: activity.description }),
+      })
+      return send(`${ApiUrl}/activities`, { headers: { ...headers, Authorization: `Bearer ${accessToken}` }, body }, readActivity)
+    },
     revoke: (refreshToken) => {
       const { headers, body } = form({ token: refreshToken, token_type_hint: "refresh_token" })
       return send(RevokeUrl,

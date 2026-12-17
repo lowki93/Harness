@@ -219,6 +219,44 @@ describe("disconnect", () => {
     expect(failures[0]?.["user_id"]).toBe(userId)
   })
 
+  test("revokes the token of the row the delete removed when a refresh rotated it in between (code-review-44, super-review-36)", async () => {
+    const context = setup(configured, {}, (repository) => ({
+      ...repository,
+      deleteByUserId: async (id) => {
+        await repository.upsert(await newerRow())
+        return repository.deleteByUserId(id)
+      },
+    }))
+    await context.store()
+
+    expect(await context.service.disconnect(userId)).toBe("disconnected")
+    await context.settle()
+
+    expect(context.revoked).toEqual(["refresh-newer"])
+    expect(await context.connections.findByUserId(userId)).toBeUndefined()
+  })
+
+  test("logs strava_revoke_failed when the stored refresh token cannot be opened (code-review-45, super-review-35)", async () => {
+    const { service, connections, revoked, settle } = setup()
+    await connections.upsert({
+      userId,
+      athleteId: "9001",
+      accessToken: await cipher.seal("access-1", "someone-else"),
+      refreshToken: await cipher.seal("refresh-1", "someone-else"),
+      expiresAt: new Date("2026-01-01T06:00:00Z"),
+      scope: both,
+      now: start,
+    })
+
+    expect(await service.disconnect(userId)).toBe("disconnected")
+    await settle()
+
+    expect(revoked).toEqual([])
+    const failures = errorMessages().filter((entry) => entry["message"] === "strava_revoke_failed")
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toMatchObject({ level: "error", user_id: userId, result: "unreadable" })
+  })
+
   test("is idempotent: no row answers disconnected without a revoke", async () => {
     const { service, revoked, settle } = setup()
 
@@ -361,11 +399,40 @@ describe("accessToken", () => {
     }))
     await context.store({ expiresAt: new Date(start.getTime() + 60_000) })
 
-    await context.service.accessToken(userId)
+    expect(await context.service.accessToken(userId)).toEqual({ kind: "ok", accessToken: "access-newer" })
 
     const row = await context.connections.findByUserId(userId)
     expect(await cipher.open(row?.refreshToken ?? "", userId)).toBe("refresh-newer")
     expect(loggedMessages().filter((entry) => entry["message"] === "strava_connection_ended")).toEqual([])
+  })
+
+  test("answers not_connected, not ended, when a refused refresh finds the row already disconnected (code-review-43)", async () => {
+    const context = setup(configured, {
+      refresh: () => {
+        void context.connections.deleteByUserId(userId)
+        return { kind: "rejected" }
+      },
+    })
+    await context.store({ expiresAt: new Date(start.getTime() + 60_000) })
+
+    expect(await context.service.accessToken(userId)).toEqual({ kind: "not_connected" })
+
+    expect(loggedMessages().filter((entry) => entry["message"] === "strava_connection_ended")).toEqual([])
+  })
+
+  test("revokes the rotated refresh token when a disconnect landed during the refresh (super-review-36)", async () => {
+    const context = setup(configured, {
+      refresh: () => {
+        void context.connections.deleteByUserId(userId)
+        return { kind: "ok", data: { accessToken: "access-2", refreshToken: "refresh-2", expiresAt: new Date("2026-01-01T06:00:00Z") } }
+      },
+    })
+    await context.store({ expiresAt: new Date(start.getTime() + 60_000) })
+
+    expect(await context.service.accessToken(userId)).toEqual({ kind: "not_connected" })
+    await context.settle()
+
+    expect(context.revoked).toEqual(["refresh-2"])
   })
 
   test("logs an unavailable refresh at error level with the user id, once", async () => {
@@ -410,6 +477,31 @@ describe("accessToken", () => {
     await store({ expiresAt: new Date(start.getTime() + 60_000) })
 
     expect(await service.accessToken(userId)).toEqual({ kind: "unavailable" })
+
+    expect(await connections.findByUserId(userId)).toBeDefined()
+  })
+})
+
+describe("endConnection", () => {
+  test("deletes the row whose access token Strava rejected and logs strava_connection_ended (AC17)", async () => {
+    const { service, store, connections } = setup()
+    await store()
+
+    expect(await service.endConnection(userId, "access-1")).toEqual({ kind: "ended" })
+
+    expect(await connections.findByUserId(userId)).toBeUndefined()
+    expect(loggedMessages().filter((entry) => entry["message"] === "strava_connection_ended")).toHaveLength(1)
+  })
+
+  test("answers not_connected when the row is already gone", async () => {
+    expect(await setup().service.endConnection(userId, "access-1")).toEqual({ kind: "not_connected" })
+  })
+
+  test("keeps a row that already holds a newer access token", async () => {
+    const { service, store, connections } = setup()
+    await store({ accessToken: "access-newer" })
+
+    expect(await service.endConnection(userId, "access-old")).toEqual({ kind: "unavailable" })
 
     expect(await connections.findByUserId(userId)).toBeDefined()
   })

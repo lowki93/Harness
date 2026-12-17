@@ -682,6 +682,110 @@
           "code",
           "scope"
         ]
+      },
+      "StravaActivityList": {
+        "type": "object",
+        "properties": {
+          "activities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StravaActivity"
+            },
+            "maxItems": 30
+          }
+        },
+        "required": [
+          "activities"
+        ]
+      },
+      "StravaActivity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Strava's id, as text"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sportType": {
+            "type": "string",
+            "description": "Strava's sport_type; can be a sport the form does not offer"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC instant, ISO 8601"
+          },
+          "distance": {
+            "type": "number",
+            "description": "Meters"
+          },
+          "elapsedTime": {
+            "type": "integer",
+            "description": "Seconds"
+          },
+          "private": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sportType",
+          "startDate",
+          "distance",
+          "elapsedTime",
+          "private"
+        ]
+      },
+      "CreateStravaActivityRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "sportType": {
+            "type": "string",
+            "enum": [
+              "Run",
+              "Ride",
+              "Swim",
+              "Walk",
+              "Hike",
+              "Workout",
+              "WeightTraining",
+              "Yoga"
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601 with an offset (Z or +hh:mm); at most 5 minutes in the future"
+          },
+          "elapsedTime": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Seconds"
+          },
+          "distance": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Meters"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "name",
+          "sportType",
+          "startDate",
+          "elapsedTime"
+        ]
       }
     },
     "parameters": {}
@@ -2242,6 +2346,138 @@
           },
           "503": {
             "description": "Strava is not configured (strava_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/strava/activities": {
+      "get": {
+        "tags": [
+          "Strava"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's 30 latest Strava activities, newest first, private ones included. Read from Strava on every call, never stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StravaActivityList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller has no Strava connection (strava_not_connected) or Strava ended it and it was removed (strava_connection_ended)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Strava is not configured, did not answer, answered an error or is over quota (strava_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Strava"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStravaActivityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The manual activity was created on Strava",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StravaActivity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is invalid (invalid_input)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The caller has no Strava connection (strava_not_connected) or Strava ended it and it was removed (strava_connection_ended)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Strava is not configured, did not answer, refused the activity or is over quota (strava_unavailable)",
             "content": {
               "application/json": {
                 "schema": {
