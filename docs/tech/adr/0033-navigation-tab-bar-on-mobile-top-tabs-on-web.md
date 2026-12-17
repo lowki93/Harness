@@ -11,7 +11,7 @@ The signed-in screen was the only signed-in destination. Notifications ([ADR-003
 
 - **Mobile (D15, D17).** iOS and Android get a native tab bar (SwiftUI `TabView`, Material 3 `NavigationBar`) with two tabs in order: Notifications, then Settings. Settings is the former signed-in home, plus a Notifications row opening the notification settings. The app opens on Settings; the unread count is a badge on the Notifications tab; notifications are marked read when the Notifications tab is shown.
 - **Settings tab icon.** The User's profile photo (initials fallback) at tab-icon size, kept in sync with profile changes, including those from other Devices via [ADR-0030](0030-live-profile-updates-over-sse.md).
-- **Web (D29).** A top navigation with three visible tabs, Notifications, Activities and Settings (profile photo), at every width, no hamburger. After sign-in the web app lands on Notifications. Settings is the former signed-in home plus a Notifications row.
+- **Web (D29).** A top navigation with three visible tabs, Activities, Notifications and Settings (profile photo), at every width, no hamburger. After sign-in the web app lands on Notifications. Settings is the former signed-in home plus a Notifications row.
 - **Android push tap (D19).** Opens the app on the Notifications tab.
 
 ## Rationale
@@ -29,3 +29,4 @@ Opening mobile on Notifications would mark everything read at launch and make th
 |---|---|
 | 2026-12-13 | Created. Supersedes the work item's D18 (web links on the home) with D29. |
 | 2026-12-17 | Web top navigation gains an Activities tab between Notifications and Settings, see [0037](0037-strava-integration.md) (D10) |
+| 2026-12-17 | Web tab order changed to Activities, Notifications, Settings (D36); the landing tab stays Notifications |

@@ -8,7 +8,7 @@ A User who trains with Strava connects their Strava account to Harness once (a *
 
 ## Activities tab
 
-A third top tab on web, **Activities** at `/activities`, next to Notifications and Settings. Connect, disconnect, the list and "Add activity" all live on that page.
+A top tab on web, **Activities** at `/activities`, first of the three (Activities, Notifications, Settings). Connect, disconnect, the list and "Add activity" all live on that page.
 
 The page has three states:
 
