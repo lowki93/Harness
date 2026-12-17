@@ -178,4 +178,7 @@ export const registerIdentity = (
   app.openapi(changeEmailRoute, accountController.changeEmail)
   app.openapi(confirmEmailChangeRoute, accountController.confirmEmailChange)
   app.openapi(resendEmailChangeRoute, accountController.resendEmailChange)
+
+  // Other contexts guard their own paths with it.
+  return { requireSession }
 }

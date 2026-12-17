@@ -8,7 +8,7 @@ import { createNotificationDatabase } from "./notifications/database/notificatio
 import { createNotificationSettingsDatabase } from "./notifications/database/notification-settings-database"
 import { createPushRegistrationDatabase } from "./notifications/database/push-registration-database"
 import type { ClientAddress } from "./shared/client-address"
-import { parseAppBaseUrl, parseAvatarStorageConfig, parseConfig, parseDocsAccess, parseMailerConfig, parsePushConfig } from "./shared/config"
+import { parseAppBaseUrl, parseAvatarStorageConfig, parseConfig, parseDocsAccess, parseMailerConfig, parsePushConfig, parseStravaConfig } from "./shared/config"
 import { createConsoleMailer } from "./shared/console-mailer"
 import { createR2AvatarStorage } from "./shared/r2-avatar-storage"
 import { createCheckDatabase, createDatabase, createPool, type DelegatePool } from "./shared/database"
@@ -16,6 +16,7 @@ import { createFcmPushSender } from "./shared/fcm-push-sender"
 import { configureLog, logInfo } from "./shared/log"
 import type { Mailer } from "./shared/mailer"
 import { createMailjetMailer } from "./shared/mailjet-mailer"
+import { createStravaConnectionDatabase } from "./strava/database/strava-connection-database"
 import type { ProfileEvents } from "./shared/profile-events"
 import { disabledPushSender } from "./shared/push-sender"
 import type { Background } from "./shared/request-pool"
@@ -53,6 +54,9 @@ export const createRuntime = (
   const pushConfig = parsePushConfig(env)
   if (pushConfig.mode === "disabled") logInfo("push_disabled", { missing: pushConfig.missing.join(",") })
   const pushSender = pushConfig.mode === "fcm" ? createFcmPushSender(pushConfig.fcm) : disabledPushSender
+  // Strava (D9, D29): all three variables enable it, any missing or malformed one disables it; never a startup failure.
+  const stravaConfig = parseStravaConfig(env)
+  if (stravaConfig.mode === "disabled") logInfo("strava_disabled", { missing: stravaConfig.missing.join(",") })
   const pool = poolFor(config.databaseUrl)
   const database = createDatabase(pool)
 
@@ -67,6 +71,8 @@ export const createRuntime = (
     notificationSettingsRepository: createNotificationSettingsDatabase(database),
     pushRegistrationRepository: createPushRegistrationDatabase(database),
     pushSender,
+    stravaConfig,
+    stravaConnectionRepository: createStravaConnectionDatabase(database),
     mailer,
     now: () => new Date(),
     appBaseUrl,

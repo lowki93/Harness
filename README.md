@@ -170,6 +170,7 @@ Configure the GitHub environment `staging` (Settings, Environments) and restrict
 | `MAIL_FROM` | Sender, passed to the Worker as a plain var |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `AVATAR_PUBLIC_BASE_URL` | Avatar storage, see [Avatar storage](#avatar-storage-cloudflare-r2) |
 | `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` | Android push, see [Android push (FCM)](#android-push-fcm) |
+| `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, `STRAVA_TOKEN_KEY` | Strava, see [Strava](#strava) |
 | `DOCS_PASSWORD` | At least 16 characters: `/api/docs` and `/api/openapi.json` ask for the user `harness` and this password |
 
 The Cloudflare API token needs `Workers Scripts: Edit` on the account, and the permissions to attach a custom domain: `Workers Routes: Edit` and `DNS: Edit` on the zone `kevinbudain.fr`.
@@ -243,6 +244,23 @@ One-time setup, done by the owner:
 **Android app.** Put the downloaded `google-services.json` in `apps/android/app/` (gitignored). The Gradle build applies the Google services plugin only when that file exists, so without it `./gradlew testDebugUnitTest assembleDebug` still passes (CI never has it) and the app runs with push unavailable: no token is sent, the permission card and the blocked banner stay hidden. With it, the app sends its FCM token for the signed-in session (on sign-in, at each launch with a session and on token refresh), shows a localized notification per data message, and a tap opens the Notifications tab. Android 13+ asks for the notification permission once, from a card on the first visit to the Notifications tab; after a refusal, notification settings show a banner with a link to system settings. Log out removes the registration best effort.
 
 A token FCM reports as `UNREGISTERED` is deleted from the API (on Workers the request's database pool stays open until the background sends finish); a session idle for more than 30 days is no push target; any other failure is logged as `push_failed` (reason, HTTP status and count only, never a token) and never fails the action that caused the notification.
+
+## Strava
+
+The Activities tab links a User's Strava account (see [ADR 0037](docs/tech/adr/0037-strava-integration.md)). The API reads three variables. All three valid selects Strava; any one missing, blank or malformed switches it off in every environment: the API still starts, `GET /v1/strava` answers `unavailable` and the page says "Strava is not available." (the log says `strava_disabled` once per start, naming the variables, never a value).
+
+| Variable | Meaning |
+|---|---|
+| `STRAVA_CLIENT_ID` | Client ID of your Strava API application |
+| `STRAVA_CLIENT_SECRET` | Client secret of that application |
+| `STRAVA_TOKEN_KEY` | Base64 of 32 random bytes, the key that encrypts the stored tokens: `openssl rand -base64 32` |
+
+1. **Register the Strava app** at [strava.com/settings/api](https://www.strava.com/settings/api). Set the *Authorization Callback Domain* to the host of the web app only, no scheme or path: `localhost` for local development, the staging host for staging. The redirect URI the API sends is `APP_BASE_URL` + `/activities`.
+2. **Generate the key** with `openssl rand -base64 32`. Keep it: changing it makes every stored connection unreadable, and those Users have to connect again.
+3. **Local**: add the three variables to `apps/api/.env.local` for `make dev` / `bun run dev`, and to `apps/api/.dev.vars` for `wrangler dev` (see `.dev.vars.example`; both untracked). Leave them out to run without Strava.
+4. **GitHub `staging` environment**: add the secrets `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` and `STRAVA_TOKEN_KEY`. A deploy step uploads them to the Worker as secrets (`wrangler secret bulk`) only when all three are set; with any of them unset the deploy still succeeds and Strava stays off. They are never in `wrangler.jsonc`.
+
+Logs carry the `user_id` only, never a token, a secret or an activity name.
 
 ## Contributor setup
 

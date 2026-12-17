@@ -75,6 +75,18 @@ interface PushRegistrationsTable {
   created_at: Date
 }
 
+interface StravaConnectionsTable {
+  user_id: string
+  athlete_id: string
+  // Ciphertext (D23).
+  access_token: string
+  refresh_token: string
+  expires_at: Date
+  scope: string
+  created_at: Date
+  updated_at: Date
+}
+
 export interface Database {
   users: UsersTable
   user_sessions: UserSessionsTable
@@ -84,6 +96,7 @@ export interface Database {
   notifications: NotificationsTable
   notification_opt_outs: NotificationOptOutsTable
   push_registrations: PushRegistrationsTable
+  strava_connections: StravaConnectionsTable
 }
 
 // Only the connect timeout is set here: migrations and feature queries are not capped.

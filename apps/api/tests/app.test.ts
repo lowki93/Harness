@@ -100,11 +100,11 @@ describe("GET /openapi.json", () => {
     paths: z.record(z.string(), z.record(z.string(), z.object({ tags: z.array(z.string()).optional() }))),
   })
 
-  test("declares the Health, Auth, Account and Notifications tags in order, each described", async () => {
+  test("declares the Health, Auth, Account, Notifications and Strava tags in order, each described", async () => {
     const response = await healthyApp().request("/openapi.json")
 
     const document = TaggedDocument.parse(await response.json())
-    expect(document.tags.map((tag) => tag.name)).toEqual(["Health", "Auth", "Account", "Notifications"])
+    expect(document.tags.map((tag) => tag.name)).toEqual(["Health", "Auth", "Account", "Notifications", "Strava"])
     for (const tag of document.tags) expect(tag.description.length).toBeGreaterThan(0)
   })
 
@@ -117,16 +117,18 @@ describe("GET /openapi.json", () => {
         ? "Health"
         : path.startsWith("/v1/auth/")
           ? "Auth"
-          : path.startsWith("/v1/users/me/notification") || path === "/v1/users/me/push-registration"
-            ? "Notifications"
-            : "Account"
+          : path.startsWith("/v1/strava")
+            ? "Strava"
+            : path.startsWith("/v1/users/me/notification") || path === "/v1/users/me/push-registration"
+              ? "Notifications"
+              : "Account"
     const operations = Object.entries(document.paths).flatMap(([path, methods]) =>
       Object.values(methods).map((operation) => ({ path, tags: operation.tags })),
     )
-    expect(operations).toHaveLength(28)
+    expect(operations).toHaveLength(29)
     for (const { path, tags } of operations) expect(tags).toEqual([tagFor(path)])
     for (const path of Object.keys(document.paths)) {
-      expect(path === "/health" || path.startsWith("/v1/auth/") || path === "/v1/users/me" || path.startsWith("/v1/users/me/")).toBe(true)
+      expect(path === "/health" || path.startsWith("/v1/auth/") || path.startsWith("/v1/strava") || path === "/v1/users/me" || path.startsWith("/v1/users/me/")).toBe(true)
     }
   })
 })
