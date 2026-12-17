@@ -334,6 +334,15 @@ describe("parseStravaConfig", () => {
     expect(parseStravaConfig(complete)).toEqual({ mode: "strava", clientId: "12345", clientSecret: "client-secret", tokenKey: key })
   })
 
+  test("a padded client id or secret is trimmed", () => {
+    expect(parseStravaConfig({ ...complete, STRAVA_CLIENT_ID: " 12345\n", STRAVA_CLIENT_SECRET: "\tclient-secret " })).toEqual({
+      mode: "strava",
+      clientId: "12345",
+      clientSecret: "client-secret",
+      tokenKey: key,
+    })
+  })
+
   test("any missing, empty or blank variable disables Strava and names it, never a value", () => {
     for (const name of Object.keys(complete)) {
       for (const value of [undefined, "", "  \n\t "]) {

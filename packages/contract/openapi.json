@@ -611,22 +611,54 @@
         ]
       },
       "StravaStatus": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "unavailable",
-              "disconnected",
-              "connected"
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              }
+            },
+            "required": [
+              "status"
             ]
           },
-          "authorizeUrl": {
-            "type": "string"
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "disconnected"
+                ]
+              },
+              "authorizeUrl": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "status",
+              "authorizeUrl"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "connected"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
           }
-        },
-        "required": [
-          "status"
         ]
       }
     },

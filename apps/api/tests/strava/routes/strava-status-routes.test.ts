@@ -85,7 +85,8 @@ describe("GET /v1/strava", () => {
 
     const response = await app.request("/v1/strava", { headers: bearer(token) })
 
-    expect(await response.json()).toEqual({ status: "unavailable" })
+    expect(response.status).toBe(200)
+    expect(StravaStatusResponse.parse(await response.json())).toEqual({ status: "unavailable" })
   })
 
   test("answers disconnected with the authorize URL, without state, when configured and not linked (AC3, AC4)", async () => {
@@ -96,8 +97,8 @@ describe("GET /v1/strava", () => {
 
     expect(response.status).toBe(200)
     const body = StravaStatusResponse.parse(await response.json())
-    expect(body.status).toBe("disconnected")
-    const url = new URL(body.authorizeUrl ?? "")
+    if (body.status !== "disconnected") throw new Error(`expected disconnected, got ${body.status}`)
+    const url = new URL(body.authorizeUrl)
     expect(url.origin + url.pathname).toBe("https://www.strava.com/oauth/authorize")
     expect(url.searchParams.get("client_id")).toBe("12345")
     expect(url.searchParams.get("redirect_uri")).toBe("https://harness.example.com/activities")
@@ -124,14 +125,17 @@ describe("GET /v1/strava", () => {
 
     const response = await context.app.request("/v1/strava", { headers: bearer(token) })
 
-    expect(await response.json()).toEqual({ status: "connected" })
+    expect(response.status).toBe(200)
+    expect(StravaStatusResponse.parse(await response.json())).toEqual({ status: "connected" })
   })
 
-  test("another user's connection never makes this user connected (AC23)", async () => {
+  test("each signed-in user sees only their own connection (AC23)", async () => {
     const context = setup(configured)
-    const { token } = await signUpVerified(context.app, context.recording)
+    const a = await signUpVerified(context.app, context.recording, "ada@example.com")
+    const b = await signUpVerified(context.app, context.recording, "bob@example.com")
+    const userB = await context.repositories.userRepository.findByEmail("bob@example.com")
     await context.repositories.stravaConnectionRepository.upsert({
-      userId: "00000000-0000-4000-8000-000000000000",
+      userId: userB?.id ?? "missing",
       athleteId: "1",
       accessToken: "v1.a",
       refreshToken: "v1.r",
@@ -140,8 +144,12 @@ describe("GET /v1/strava", () => {
       now: new Date("2026-01-01T00:00:00Z"),
     })
 
-    const response = await context.app.request("/v1/strava", { headers: bearer(token) })
+    const forA = await context.app.request("/v1/strava", { headers: bearer(a.token) })
+    const forB = await context.app.request("/v1/strava", { headers: bearer(b.token) })
 
-    expect(((await response.json()) as { status: string }).status).toBe("disconnected")
+    expect(forA.status).toBe(200)
+    expect(StravaStatusResponse.parse(await forA.json()).status).toBe("disconnected")
+    expect(forB.status).toBe(200)
+    expect(StravaStatusResponse.parse(await forB.json())).toEqual({ status: "connected" })
   })
 })

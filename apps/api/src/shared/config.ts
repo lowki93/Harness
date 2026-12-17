@@ -197,7 +197,7 @@ export type StravaConfig =
 
 const StravaVariables = ["STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET", "STRAVA_TOKEN_KEY"] as const
 
-const StravaValue = z.string().refine((value) => value.trim() !== "")
+const StravaValue = z.string().trim().min(1)
 // 32 bytes encode to 43 base64 characters and one padding sign.
 const StravaTokenKey = z.string().regex(/^[A-Za-z0-9+/]{43}=$/)
 

@@ -5,10 +5,11 @@ import { errorContent } from "../../shared/errors"
 import { StravaTag } from "../../shared/openapi-tags"
 
 export const StravaStatusResponse = z
-  .object({
-    status: z.enum(["unavailable", "disconnected", "connected"]),
-    authorizeUrl: z.string().optional(),
-  })
+  .discriminatedUnion("status", [
+    z.object({ status: z.literal("unavailable") }),
+    z.object({ status: z.literal("disconnected"), authorizeUrl: z.url() }),
+    z.object({ status: z.literal("connected") }),
+  ])
   .openapi("StravaStatus")
 
 export const getStravaStatusRoute = createRoute({

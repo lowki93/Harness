@@ -1732,8 +1732,15 @@ export interface components {
         };
         StravaStatus: {
             /** @enum {string} */
-            status: "unavailable" | "disconnected" | "connected";
-            authorizeUrl?: string;
+            status: "unavailable";
+        } | {
+            /** @enum {string} */
+            status: "disconnected";
+            /** Format: uri */
+            authorizeUrl: string;
+        } | {
+            /** @enum {string} */
+            status: "connected";
         };
     };
     responses: never;

@@ -257,7 +257,7 @@ The Activities tab links a User's Strava account (see [ADR 0037](docs/tech/adr/0
 
 1. **Register the Strava app** at [strava.com/settings/api](https://www.strava.com/settings/api). Set the *Authorization Callback Domain* to the host of the web app only, no scheme or path: `localhost` for local development, the staging host for staging. The redirect URI the API sends is `APP_BASE_URL` + `/activities`.
 2. **Generate the key** with `openssl rand -base64 32`. Keep it: changing it makes every stored connection unreadable, and those Users have to connect again.
-3. **Local**: put the three values in `apps/api/.dev.vars` (see `.dev.vars.example`) or the shell environment of `make dev`.
+3. **Local**: add the three variables to `apps/api/.env.local` for `make dev` / `bun run dev`, and to `apps/api/.dev.vars` for `wrangler dev` (see `.dev.vars.example`; both untracked). Leave them out to run without Strava.
 4. **GitHub `staging` environment**: add the secrets `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` and `STRAVA_TOKEN_KEY`. A deploy step uploads them to the Worker as secrets (`wrangler secret bulk`) only when all three are set; with any of them unset the deploy still succeeds and Strava stays off. They are never in `wrangler.jsonc`.
 
 Logs carry the `user_id` only, never a token, a secret or an activity name.
