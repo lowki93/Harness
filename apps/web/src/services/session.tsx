@@ -5,9 +5,11 @@ import { sessionExpiredMessage } from "./messages"
 import { openProfileEvents } from "./profile-events"
 import { HttpError } from "./requests/errors"
 import { notificationSettingsKey, notificationsKey } from "./requests/notifications"
+import { stravaKey } from "./requests/strava"
 import { fetchCurrentUser, profileKey } from "./requests/users"
 import { navigate, type Route } from "./router"
 import { clearStoredEmail, readStoredEmail, saveStoredEmail } from "./session-storage"
+import { forgetState } from "./strava-authorization"
 
 // A sign-up or an unverified log in waiting for its code. In memory only: a refresh drops it (D26).
 export interface PendingVerification {
@@ -97,7 +99,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
 
   // Nothing of the previous user stays in the cache, not even a request still in flight.
   const clearUserQueries = useCallback(() => {
-    for (const queryKey of [profileKey, notificationsKey, notificationSettingsKey]) {
+    for (const queryKey of [profileKey, notificationsKey, notificationSettingsKey, stravaKey]) {
       void queryClient.cancelQueries({ queryKey })
       queryClient.removeQueries({ queryKey })
     }
@@ -107,6 +109,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     (signedInEmail: string) => {
       dropLaunchCheck()
       clearUserQueries()
+      forgetState()
       saveStoredEmail(signedInEmail)
       setNotice(undefined)
       setPending(undefined)
@@ -123,6 +126,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     (message?: string) => {
       dropLaunchCheck()
       clearUserQueries()
+      forgetState()
       clearStoredEmail()
       setNotice(message)
       setPendingEmailChange(undefined)

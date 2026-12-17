@@ -84,3 +84,67 @@ button[data-variant][aria-busy="true"] {
     animation-duration: 2.4s;
   }
 }
+
+/* The official "Connect with Strava" image is the whole button: 48 px high, unmodified, with no chrome of its own. */
+.strava-connect {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.strava-connect img {
+  display: block;
+  height: var(--size-xl);
+}
+
+.more-menu-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-lg);
+  height: var(--size-lg);
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: var(--stroke-xs) solid var(--color-border-field);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.more-menu-button > svg {
+  width: var(--size-xs);
+  height: var(--size-xs);
+}
+
+.more-menu-popup {
+  position: absolute;
+  top: calc(var(--size-lg) + var(--space-xxs));
+  right: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-xxs);
+  border-radius: var(--radius-md);
+  border: var(--stroke-xs) solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.more-menu-item {
+  min-height: var(--size-lg);
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.more-menu-item[data-destructive="true"] {
+  color: var(--color-danger);
+}
