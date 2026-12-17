@@ -36,7 +36,7 @@ Same behaviour as web (three states, 30 newest activities, Add activity, Disconn
 **Tabs.** Activities is the first tab of the tab bar (Activities, Notifications, Settings), but the app still opens on Settings.
 
 **Connecting.**
-- "Connect with Strava" opens Strava's authorization in the Strava app when it is installed, otherwise on Strava's page in an in-app sheet. Harness never sees the Strava password. Either way the User comes back to Activities.
+- "Connect with Strava" opens Strava's authorization in the Strava app when it is installed. Without it, iOS shows Strava's page in an in-app sheet; Android opens it in the system browser (not an in-app sheet). Harness never sees the Strava password. Either way the User comes back to Activities.
 - Approving both permissions: Activities shows static row placeholders while the connection is saved, then "Connected to Strava" and the list.
 - Closing the sheet, pressing Android back, or switching back from the Strava app without deciding shows nothing: Activities is unchanged and not connected.
 - Cancelling on Strava shows "Strava connection cancelled."; unchecking a permission shows "Harness needs permission to read and create your activities." with the connect button.

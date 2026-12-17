@@ -50,3 +50,7 @@ The Strava feature does nothing until the owner registers a Strava API applicati
 ## No Strava on iOS and Android
 
 Strava ships on API and web first (D1, D6). iOS and Android have no Strava tab yet; it is a new work item once web is merged and checked on staging.
+
+## Strava return uses a custom scheme
+
+On iOS and Android the Strava authorization returns to the app through `harness://` ([ADR-0038](tech/adr/0038-strava-on-ios-and-android.md) D24, D25). Another installed app can claim the same scheme and catch the Strava authorization code: on Android, or on iOS when the Strava app handles the approval. Strava has no PKCE, so the code alone is not protected. The `state` check still blocks forged returns. Revisit when App Links / universal links are verified (see "Code links do not open the apps yet").
