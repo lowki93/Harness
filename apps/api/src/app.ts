@@ -18,6 +18,7 @@ import type { NotificationSettingsRepository } from "./notifications/repositorie
 import type { PushRegistrationRepository } from "./notifications/repositories/push-registration-repository"
 import type { AvatarStorage } from "./shared/avatar-storage"
 import type { ClientAddress } from "./shared/client-address"
+import type { StravaConfig } from "./shared/config"
 import { logError } from "./shared/log"
 import { createInProcessProfileEvents } from "./shared/in-process-profile-events"
 import type { Mailer } from "./shared/mailer"
@@ -25,6 +26,8 @@ import type { ProfileEvents } from "./shared/profile-events"
 import { disabledPushSender, type PushSender } from "./shared/push-sender"
 import { openApiTags } from "./shared/openapi-tags"
 import type { Background } from "./shared/request-pool"
+import { createStrava } from "./strava"
+import type { StravaConnectionRepository } from "./strava/repositories/strava-connection-repository"
 import { registerWellKnown } from "./well-known"
 
 // Who may read /docs and /openapi.json: everyone in development, the password holder on deployments, nobody without a password.
@@ -45,6 +48,7 @@ export interface AppDependencies {
   readonly notificationRepository: NotificationRepository
   readonly notificationSettingsRepository: NotificationSettingsRepository
   readonly pushRegistrationRepository: PushRegistrationRepository
+  readonly stravaConnectionRepository: StravaConnectionRepository
   readonly mailer: Mailer
   readonly now: () => Date
   // Public web origin the code emails link to (D29).
@@ -55,6 +59,8 @@ export interface AppDependencies {
   readonly docsAccess?: DocsAccess
   // Absent means photo storage is unavailable (D30).
   readonly avatarStorage?: AvatarStorage
+  // Absent means Strava is off: GET /v1/strava answers unavailable (AC2).
+  readonly stravaConfig?: StravaConfig
   // Absent means push is off: no registration is read and nothing is sent (AC29).
   readonly pushSender?: PushSender
   // Runs best-effort work after the response; the Worker binds it to waitUntil. Absent runs it unawaited.
@@ -79,11 +85,13 @@ export const createApp = ({
   notificationRepository,
   notificationSettingsRepository,
   pushRegistrationRepository,
+  stravaConnectionRepository,
   mailer,
   now,
   appBaseUrl,
   cookieSecure,
   clientAddress,
+  stravaConfig = { mode: "disabled", missing: [] },
   docsAccess = { mode: "off" },
   avatarStorage,
   pushSender = disabledPushSender,
@@ -133,7 +141,7 @@ export const createApp = ({
     ...(background === undefined ? {} : { background }),
   })
 
-  registerIdentity(app, {
+  const { requireSession } = registerIdentity(app, {
     userRepository,
     sessionRepository,
     emailVerificationRepository,
@@ -151,6 +159,7 @@ export const createApp = ({
   })
   // After identity: its session middleware must already guard /v1/users/me/*.
   notifications.register(app)
+  createStrava({ config: stravaConfig, connectionRepository: stravaConnectionRepository, appBaseUrl }).register(app, requireSession)
 
   if (docsAccess.mode !== "off") {
     if (docsAccess.mode === "password") {

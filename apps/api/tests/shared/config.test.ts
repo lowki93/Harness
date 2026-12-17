@@ -9,6 +9,7 @@ import {
   parseMailjetConfig,
   parseMailjetCredentials,
   parsePushConfig,
+  parseStravaConfig,
 } from "../../src/shared/config"
 
 describe("parseConfig", () => {
@@ -322,5 +323,36 @@ describe("parsePushConfig", () => {
 
   test("with nothing set every variable is listed as missing", () => {
     expect(parsePushConfig({})).toEqual({ mode: "disabled", missing: ["FCM_PROJECT_ID", "FCM_CLIENT_EMAIL", "FCM_PRIVATE_KEY"] })
+  })
+})
+
+describe("parseStravaConfig", () => {
+  const key = Buffer.alloc(32, 7).toString("base64")
+  const complete = { STRAVA_CLIENT_ID: "12345", STRAVA_CLIENT_SECRET: "client-secret", STRAVA_TOKEN_KEY: key }
+
+  test("all three variables enable Strava", () => {
+    expect(parseStravaConfig(complete)).toEqual({ mode: "strava", clientId: "12345", clientSecret: "client-secret", tokenKey: key })
+  })
+
+  test("any missing, empty or blank variable disables Strava and names it, never a value", () => {
+    for (const name of Object.keys(complete)) {
+      for (const value of [undefined, "", "  \n\t "]) {
+        expect(parseStravaConfig({ ...complete, [name]: value })).toEqual({ mode: "disabled", missing: [name] })
+      }
+    }
+  })
+
+  test("with nothing set every variable is listed as missing", () => {
+    expect(parseStravaConfig({})).toEqual({
+      mode: "disabled",
+      missing: ["STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET", "STRAVA_TOKEN_KEY"],
+    })
+  })
+
+  test("a key that is not 32 bytes of base64 disables Strava and never throws", () => {
+    const wrong = [Buffer.alloc(16, 1).toString("base64"), Buffer.alloc(33, 1).toString("base64"), "not base64 !!", "short"]
+    for (const value of wrong) {
+      expect(parseStravaConfig({ ...complete, STRAVA_TOKEN_KEY: value })).toEqual({ mode: "disabled", missing: ["STRAVA_TOKEN_KEY"] })
+    }
   })
 })

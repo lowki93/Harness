@@ -182,3 +182,36 @@ export const parsePushConfig = (env: Record<string, string | undefined>): PushCo
   }
   return { mode: "disabled", missing: FcmVariables.filter((name) => !FcmValue.safeParse(env[name]).success) }
 }
+
+// Strava (D9, D29, D33): the three values enable the integration, any missing or malformed one disables it in every
+// environment. Never a startup failure; the result names the offending variables, never a value.
+export type StravaConfig =
+  | { readonly mode: "disabled"; readonly missing: readonly string[] }
+  | {
+      readonly mode: "strava"
+      readonly clientId: string
+      readonly clientSecret: string
+      // Base64 of the 32-byte AES-GCM key that seals the stored tokens.
+      readonly tokenKey: string
+    }
+
+const StravaVariables = ["STRAVA_CLIENT_ID", "STRAVA_CLIENT_SECRET", "STRAVA_TOKEN_KEY"] as const
+
+const StravaValue = z.string().refine((value) => value.trim() !== "")
+// 32 bytes encode to 43 base64 characters and one padding sign.
+const StravaTokenKey = z.string().regex(/^[A-Za-z0-9+/]{43}=$/)
+
+export const parseStravaConfig = (env: Record<string, string | undefined>): StravaConfig => {
+  const clientId = StravaValue.safeParse(env["STRAVA_CLIENT_ID"])
+  const clientSecret = StravaValue.safeParse(env["STRAVA_CLIENT_SECRET"])
+  const tokenKey = StravaTokenKey.safeParse(env["STRAVA_TOKEN_KEY"])
+  if (clientId.success && clientSecret.success && tokenKey.success) {
+    return { mode: "strava", clientId: clientId.data, clientSecret: clientSecret.data, tokenKey: tokenKey.data }
+  }
+  const valid: Record<(typeof StravaVariables)[number], boolean> = {
+    STRAVA_CLIENT_ID: clientId.success,
+    STRAVA_CLIENT_SECRET: clientSecret.success,
+    STRAVA_TOKEN_KEY: tokenKey.success,
+  }
+  return { mode: "disabled", missing: StravaVariables.filter((name) => !valid[name]) }
+}

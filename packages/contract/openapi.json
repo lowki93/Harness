@@ -20,6 +20,10 @@
     {
       "name": "Notifications",
       "description": "The signed-in user's notifications: list, mark read, settings and the Android push registration"
+    },
+    {
+      "name": "Strava",
+      "description": "The signed-in user's Strava connection and activities"
     }
   ],
   "components": {
@@ -604,6 +608,25 @@
         },
         "required": [
           "token"
+        ]
+      },
+      "StravaStatus": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "unavailable",
+              "disconnected",
+              "connected"
+            ]
+          },
+          "authorizeUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
         ]
       }
     },
@@ -2027,6 +2050,43 @@
         "responses": {
           "204": {
             "description": "The current session has no registration any more, whether or not it had one"
+          },
+          "401": {
+            "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/strava": {
+      "get": {
+        "tags": [
+          "Strava"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Whether the caller can use Strava: unavailable when the server has no Strava app, disconnected with the authorize URL (no state), or connected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StravaStatus"
+                }
+              }
+            }
           },
           "401": {
             "description": "There is no valid session",

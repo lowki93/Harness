@@ -26,6 +26,7 @@ const app = createApp({
   notificationRepository: { create: unused, listNewest: unused, countUnread: unused, markAllRead: unused },
   notificationSettingsRepository: { listOptOuts: unused, replaceOptOuts: unused },
   pushRegistrationRepository: { upsert: unused, remove: unused, removeByToken: unused, listOthers: unused },
+  stravaConnectionRepository: { upsert: unused, findByUserId: unused, deleteByUserId: unused },
   mailer: { send: unused },
   now: () => new Date(),
   appBaseUrl: "http://localhost:5173",

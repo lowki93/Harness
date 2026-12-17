@@ -17,6 +17,8 @@ import {
   createInMemoryNotificationSettingsRepository,
   createInMemoryPushRegistrationRepository,
 } from "../../notifications/fakes/in-memory-notification-repositories"
+import type { StravaConnectionRepository } from "../../../src/strava/repositories/strava-connection-repository"
+import { createInMemoryStravaConnectionRepository } from "../../strava/fakes/in-memory-strava-connection-repository"
 
 interface ProfileRecord {
   username: string | null
@@ -42,6 +44,7 @@ export interface InMemoryRepositories {
   readonly notificationRepository: NotificationRepository
   readonly notificationSettingsRepository: NotificationSettingsRepository
   readonly pushRegistrationRepository: PushRegistrationRepository
+  readonly stravaConnectionRepository: StravaConnectionRepository
 }
 
 // The two repositories share one state, like tables of one database: a session lookup joins its user.
@@ -72,6 +75,8 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
   const notificationSettingsRepository = createInMemoryNotificationSettingsRepository((listener) =>
     userRemovedListeners.push(listener),
   )
+
+  const stravaConnectionRepository = createInMemoryStravaConnectionRepository((listener) => userRemovedListeners.push(listener))
 
   const userRepository: UserRepository = {
     create: async ({ email, passwordHash }) => {
@@ -305,5 +310,6 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     notificationRepository,
     notificationSettingsRepository,
     pushRegistrationRepository,
+    stravaConnectionRepository,
   }
 }

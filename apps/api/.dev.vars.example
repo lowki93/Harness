@@ -16,3 +16,8 @@ COOKIE_SECURE=false
 # FCM_PROJECT_ID=
 # FCM_CLIENT_EMAIL=
 # FCM_PRIVATE_KEY=
+# Strava (see the README "Strava" runbook). Set all three or none: any missing or malformed one switches Strava off
+# without an error. STRAVA_TOKEN_KEY is base64 of 32 random bytes (`openssl rand -base64 32`).
+# STRAVA_CLIENT_ID=
+# STRAVA_CLIENT_SECRET=
+# STRAVA_TOKEN_KEY=
