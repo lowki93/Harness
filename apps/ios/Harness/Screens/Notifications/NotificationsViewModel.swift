@@ -15,6 +15,8 @@ final class NotificationsViewModel {
     /// Numbers each read; only the newest one still to answer may write, and a mark-read overtakes all that started before it.
     private var readSequence = 0
     private var hasEnded = false
+    /// Ids that were unread when read while the tab was shown: they keep their marker until the tab is hidden, even after the echo of our own mark-read lists them read.
+    private var freshIDs: Set<String> = []
 
     /// Nothing read yet: the screen shows placeholders instead of the empty state.
     var isLoading: Bool { !hasLoaded && error == nil }
@@ -48,6 +50,7 @@ final class NotificationsViewModel {
         do {
             let list = try await repository.notifications()
             guard isCurrent(sequence) else { return false }
+            if isShown { freshIDs.formUnion(list.items.filter { !$0.isRead }.map(\.id)) }
             items = list.items
             unreadCount = list.unreadCount
             hasLoaded = true
@@ -78,10 +81,17 @@ final class NotificationsViewModel {
     /// The signed-in flow is gone: nothing in flight may mark read or write again, so it never reaches the next session.
     func end() {
         hasEnded = true
+        freshIDs = []
+    }
+
+    /// Whether the row wears the "new" marker: unread, or unread when it arrived while the tab has stayed shown.
+    func isNew(_ item: NotificationItem) -> Bool {
+        !item.isRead || freshIDs.contains(item.id)
     }
 
     func hide() {
         isShown = false
+        freshIDs = []
     }
 
     /// The app came back: the shown tab reads and marks again, any other tab only refreshes its badge (D36).

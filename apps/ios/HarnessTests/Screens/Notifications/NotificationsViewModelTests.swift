@@ -285,6 +285,33 @@ struct NotificationsViewModelTests {
             #expect(sut.badgeLabel == nil)
         }
 
+        /// AC4, AC8, D21: the API echoes our own markAllRead as a signal; the all-read list it returns keeps the new markers of the shown tab.
+        @MainActor @Test static func givenShown_whenEchoOfOwnMarkReadAnswersAllRead_thenItemsStayNewAndNothingIsMarkedAgain() async {
+            let allRead = NotificationList(items: [.fixture(id: "a", isRead: true), .fixture(id: "b", isRead: true)], unreadCount: 0)
+            let repository = NotificationRepositoryMock(listResults: [.success(NotificationsViewModelTests.list(unread: 2)), .success(allRead)])
+            let sut = NotificationsViewModel(repository: repository)
+            await sut.show()
+
+            await sut.notificationsChanged()
+
+            #expect(await repository.calls == [.notifications, .markAllRead, .notifications])
+            #expect(sut.isNew(sut.items[0]))
+            #expect(!sut.isNew(sut.items[1]))
+        }
+
+        /// AC8: the markers last while the tab stays shown; shown again, the read items are no longer new.
+        @MainActor @Test static func givenFreshItems_whenHiddenThenShownAgainAllRead_thenNoItemIsNew() async {
+            let allRead = NotificationList(items: [.fixture(id: "a", isRead: true), .fixture(id: "b", isRead: true)], unreadCount: 0)
+            let repository = NotificationRepositoryMock(listResults: [.success(NotificationsViewModelTests.list(unread: 2)), .success(allRead)])
+            let sut = NotificationsViewModel(repository: repository)
+            await sut.show()
+
+            sut.hide()
+            await sut.show()
+
+            #expect(sut.items.allSatisfy { !sut.isNew($0) })
+        }
+
         /// AC8: a signal after the flow ended writes nothing.
         @MainActor @Test static func givenFlowEnded_whenNotificationsChanged_thenWritesNothing() async {
             let repository = NotificationRepositoryMock(listResults: [.success(NotificationsViewModelTests.list(unread: 4))])
