@@ -3,7 +3,7 @@ import Observation
 @MainActor
 @Observable
 final class NotificationsViewModel {
-    /// The last list read, newest first. Items that were new when read keep their marker until the next read (AC8).
+    /// The last list read, newest first. Items that were new when read keep their marker while the tab stays shown (AC8).
     private(set) var items: [NotificationItem] = []
     /// Unread in all, for the tab badge: zero once the tab has been shown and the API has them read.
     private(set) var unreadCount = 0

@@ -44,9 +44,9 @@ struct NotificationFormatter {
         return date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).month(.abbreviated).day())
     }
 
-    /// One sentence for the whole row, "Unread" first when it is new (AC31).
-    func accessibilityLabel(of item: NotificationItem) -> String {
-        [item.isRead ? nil : localized("notifications.unread"), title(for: item.kind), body(of: item), time(of: item.createdAt)]
+    /// One sentence for the whole row, "Unread" first when it wears the "new" marker (AC31), so it agrees with the dot.
+    func accessibilityLabel(of item: NotificationItem, isNew: Bool) -> String {
+        [isNew ? localized("notifications.unread") : nil, title(for: item.kind), body(of: item), time(of: item.createdAt)]
             .compactMap { $0 }
             .joined(separator: ", ")
     }
