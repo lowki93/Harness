@@ -38,3 +38,4 @@ Email plus password is standard, unique and reusable for a later password reset.
 | 2026-12-04 | Password reset is now decided in [ADR-0024](0024-password-reset-by-emailed-code.md): the "password reset" out-of-scope line and the "later password reset" rationale no longer hold |
 | 2026-12-05 | User deletion is now decided in [ADR-0025](0025-user-deletion.md): the "user deletion" out-of-scope mention in D4 no longer holds |
 | 2026-12-06 | Profile is now decided in [ADR-0029](0029-user-profile.md): the "profile management" out-of-scope line no longer holds |
+| 2026-12-18 | The "MFA" out-of-scope mention no longer holds for passkeys: an opt-in passkey second factor is decided in [ADR-0039](0039-passkey-as-an-opt-in-second-factor.md); other factors stay out |
