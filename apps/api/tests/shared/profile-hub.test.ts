@@ -67,6 +67,43 @@ describe("ProfileHub", () => {
     expect(await other.rest()).toBe("")
   })
 
+  test("a new stream starts with the profile then a notifications event", async () => {
+    const { hub } = setup()
+    const stream = reader(hub.subscribe("u1", "s1", ada))
+
+    expect(await stream.opened()).toBe(eventText(ada) + notificationsText)
+  })
+
+  test("a notifications signal reaches every stream of that user and none of another user", async () => {
+    const { hub } = setup()
+    const first = reader(hub.subscribe("u1", "s1", ada))
+    const second = reader(hub.subscribe("u1", "s2", ada))
+    const other = reader(hub.subscribe("u2", "s3", grace))
+    await Promise.all([first.opened(), second.opened(), other.opened()])
+
+    const reached = hub.publish("u1", { type: "notifications" })
+    hub.close("u1", { kind: "all" })
+    hub.close("u2", { kind: "all" })
+
+    expect(reached).toBe(2)
+    expect(await first.rest()).toBe(notificationsText)
+    expect(await second.rest()).toBe(notificationsText)
+    expect(await other.rest()).toBe("")
+  })
+
+  test("logs notifications_event_published with the user id and count", async () => {
+    const { hub } = setup()
+    const stream = reader(hub.subscribe("u1", "s1", ada))
+    await stream.opened()
+    logged.mockClear()
+
+    hub.publish("u1", { type: "notifications" })
+
+    const lines = logged.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, string>)
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ message: "notifications_event_published", user_id: "u1", count: "1" })
+  })
+
   test("publishing to a user with no stream reaches nobody", () => {
     const { hub } = setup()
 

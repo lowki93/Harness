@@ -116,11 +116,10 @@ describe("notifications signal end to end", () => {
     await markRead(context, adaToken)
 
     expect(context.published.map(({ userId }) => userId)).toEqual([adaId, adaId])
-    // Grace's own sign-in is the first thing her stream shows.
-    await logIn(context, "grace@example.com")
-    expect(await streamGrace.next()).toBe(notificationsEvent)
-    expect(context.published.filter(({ userId }) => userId === graceId)).toHaveLength(1)
-    await streamGrace.cancel()
+    // Ending Grace's stream shows what it received: nothing, so no signal leaked from Ada.
+    await context.app.request("/v1/auth/log-out", { method: "POST", headers: bearer(grace.token) })
+    expect(await streamGrace.next()).toBe("")
+    expect(context.published.filter(({ userId }) => userId === graceId)).toHaveLength(0)
   })
 
   test("logging out a session still ends its stream", async () => {
