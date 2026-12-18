@@ -54,7 +54,7 @@ internal class UserRepositoryMock(
     var isLive = false
 
     /** What [followProfileEvents] runs: by default it stays connected until cancelled; a test scripts a stream or a failure. */
-    var followHandler: suspend () -> Unit = { awaitCancellation() }
+    var followHandler: suspend (onNotificationsChanged: () -> Unit) -> Unit = { awaitCancellation() }
     var followCount = 0
         private set
 
@@ -95,9 +95,9 @@ internal class UserRepositoryMock(
 
     override fun profileStates(): StateFlow<Profile?> = profileStore
 
-    override suspend fun followProfileEvents() {
+    override suspend fun followProfileEvents(onNotificationsChanged: () -> Unit) {
         followCount++
-        followHandler()
+        followHandler(onNotificationsChanged)
     }
 
     override suspend fun refreshProfileUnlessLive() {

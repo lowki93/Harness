@@ -2,6 +2,7 @@ package com.harness.app.app
 
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Profile
+import com.harness.app.core.model.ProfileStreamEvent
 import com.harness.app.core.model.Session
 import com.harness.app.core.repository.DefaultUserRepository
 import com.harness.app.mock.services.network.AvatarUploadServiceMock
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.runCurrent
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.User
 import com.harness.app.mock.coroutines.MainDispatcherRule
+import com.harness.app.mock.repository.NotificationRepositoryMock
 import com.harness.app.mock.repository.UserRepositoryMock
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -44,7 +46,7 @@ class RootViewModelTests {
         fun givenSignedInAndNotStarted_whenCreated_thenNoConnection() = runTest {
             val repository = UserRepositoryMock(signedIn)
 
-            RootViewModel(repository)
+            RootViewModel(repository, NotificationRepositoryMock())
 
             assertEquals(0, repository.followCount)
         }
@@ -52,7 +54,7 @@ class RootViewModelTests {
         @Test
         fun givenSignedIn_whenTheActivityStarts_thenConnectsOnce() = runTest {
             val repository = UserRepositoryMock(signedIn)
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
 
             viewModel.setForeground(true)
 
@@ -62,7 +64,7 @@ class RootViewModelTests {
         @Test
         fun givenConnected_whenStartedAgain_thenStillOneConnection() = runTest {
             val repository = UserRepositoryMock(signedIn)
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
 
             viewModel.setForeground(true)
             viewModel.setForeground(true)
@@ -73,7 +75,7 @@ class RootViewModelTests {
         @Test
         fun givenSignedOutAndStarted_whenCreated_thenNoConnection() = runTest {
             val repository = UserRepositoryMock(SessionState.SignedOut)
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
 
             viewModel.setForeground(true)
 
@@ -83,7 +85,7 @@ class RootViewModelTests {
         @Test
         fun givenStartedAndSignedOut_whenLoggingIn_thenConnects() = runTest {
             val repository = UserRepositoryMock(SessionState.SignedOut)
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
             viewModel.setForeground(true)
 
             repository.states.value = signedIn
@@ -94,12 +96,27 @@ class RootViewModelTests {
         @Test
         fun givenStateNotLoadedYet_whenTheActivityStarts_thenConnectsOnceTheSessionIsSignedIn() = runTest {
             val repository = UserRepositoryMock(initial = null)
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
             viewModel.setForeground(true)
 
             repository.states.value = signedIn
 
             assertEquals(1, repository.followCount)
+        }
+
+        @Test
+        fun givenANotificationsSignalOnTheStream_thenItIsForwardedToTheNotificationRepository() = runTest {
+            val repository = UserRepositoryMock(signedIn)
+            val notifications = NotificationRepositoryMock()
+            repository.followHandler = { onNotificationsChanged ->
+                onNotificationsChanged()
+                awaitCancellation()
+            }
+            val viewModel = RootViewModel(repository, notifications)
+
+            viewModel.setForeground(true)
+
+            assertEquals(listOf<NotificationRepositoryMock.Call>(NotificationRepositoryMock.Call.NotifyChanged), notifications.calls)
         }
 
         @Test
@@ -113,7 +130,7 @@ class RootViewModelTests {
                     cancelled = true
                 }
             }
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
             viewModel.setForeground(true)
 
             viewModel.setForeground(false)
@@ -132,7 +149,7 @@ class RootViewModelTests {
                     cancelled = true
                 }
             }
-            RootViewModel(repository).setForeground(true)
+            RootViewModel(repository, NotificationRepositoryMock()).setForeground(true)
 
             repository.states.value = SessionState.SignedOut
 
@@ -142,7 +159,7 @@ class RootViewModelTests {
         @Test
         fun givenStoppedThenStartedAgain_whenTheActivityReturns_thenConnectsAgain() = runTest {
             val repository = UserRepositoryMock(signedIn)
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
             viewModel.setForeground(true)
             viewModel.setForeground(false)
 
@@ -155,7 +172,7 @@ class RootViewModelTests {
         fun givenStopped_whenTheSessionStaysSignedIn_thenNothingReconnectsInTheBackground() = runTest {
             val repository = UserRepositoryMock(signedIn)
             repository.followHandler = { throw AuthError.Transport }
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
             viewModel.setForeground(true)
             viewModel.setForeground(false)
 
@@ -185,7 +202,7 @@ class RootViewModelTests {
         @Test
         fun givenFailingConnections_whenReconnecting_thenDelaysDoubleFromOneToThirtySeconds() = runTest {
             record()
-            val viewModel = RootViewModel(repository, jitter = { it })
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it })
             viewModel.setForeground(true)
 
             advanceTimeBy(200_000)
@@ -198,7 +215,7 @@ class RootViewModelTests {
         @Test
         fun givenJitter_whenReconnecting_thenItIsAddedToEachDelayAndTheDelayNeverExceedsThirtySeconds() = runTest {
             record()
-            val viewModel = RootViewModel(repository, jitter = { it + 100 })
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it + 100 })
             viewModel.setForeground(true)
 
             advanceTimeBy(200_000)
@@ -212,7 +229,7 @@ class RootViewModelTests {
         @Test
         fun givenTheServerClosedTheStream_whenReconnecting_thenWaitsOneSecondAndTheBackoffRestarts() = runTest {
             record(listOf({ throw AuthError.Transport }, { throw AuthError.Transport }, { Unit }))
-            val viewModel = RootViewModel(repository, jitter = { it })
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it })
             viewModel.setForeground(true)
 
             advanceTimeBy(20_000)
@@ -226,7 +243,7 @@ class RootViewModelTests {
         @Test
         fun givenARejectedSession_whenTheStreamFails_thenItDoesNotReconnect() = runTest {
             record(listOf({ throw AuthError.SessionExpired }))
-            val viewModel = RootViewModel(repository, jitter = { it })
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it })
             viewModel.setForeground(true)
 
             advanceTimeBy(120_000)
@@ -239,7 +256,7 @@ class RootViewModelTests {
         @Test
         fun givenASignedOutAnswer_whenTheStreamFails_thenItDoesNotReconnect() = runTest {
             record(listOf({ throw AuthError.SignedOut }))
-            val viewModel = RootViewModel(repository, jitter = { it })
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it })
             viewModel.setForeground(true)
 
             advanceTimeBy(120_000)
@@ -252,7 +269,7 @@ class RootViewModelTests {
         @Test
         fun givenAnUnexpectedFailure_whenTheStreamFails_thenItReconnectsLikeAnyOther() = runTest {
             record(listOf({ throw IllegalStateException("boom") }))
-            val viewModel = RootViewModel(repository, jitter = { it })
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it })
             viewModel.setForeground(true)
 
             advanceTimeBy(1_000)
@@ -265,7 +282,7 @@ class RootViewModelTests {
         @Test
         fun givenTheActivityStopsWhileWaitingToReconnect_whenTheDelayEnds_thenNothingConnects() = runTest {
             record()
-            val viewModel = RootViewModel(repository, jitter = { it })
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it })
             viewModel.setForeground(true)
 
             viewModel.setForeground(false)
@@ -279,7 +296,7 @@ class RootViewModelTests {
         @Test
         fun givenTheDefaultJitter_whenReconnecting_thenTheFirstDelayIsBetweenOneAndThirtySeconds() = runTest {
             record()
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
             viewModel.setForeground(true)
 
             advanceTimeBy(30_000)
@@ -303,12 +320,12 @@ class RootViewModelTests {
             val service = UserNetworkServiceMock().apply {
                 eventsFlow = flow {
                     connection++
-                    emit(Profile("ada@example.com", username = "v$connection"))
+                    emit(ProfileStreamEvent.Profile(Profile("ada@example.com", username = "v$connection")))
                     throw AuthError.Transport
                 }
             }
             val repository = DefaultUserRepository(service, storage, AvatarUploadServiceMock())
-            val viewModel = RootViewModel(repository, jitter = { it })
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it })
             viewModel.setForeground(true)
             assertEquals("v1", storage.profileStates().value?.username)
 
@@ -324,7 +341,7 @@ class RootViewModelTests {
             val storage = SessionStorageMock(Session("tok_abc123", "ada@example.com"))
             val service = UserNetworkServiceMock().apply { eventsFlow = flow { throw AuthError.SessionExpired } }
             val repository = DefaultUserRepository(service, storage, AvatarUploadServiceMock())
-            val viewModel = RootViewModel(repository, jitter = { it })
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it })
 
             viewModel.setForeground(true)
 
@@ -340,7 +357,7 @@ class RootViewModelTests {
 
         @Test
         fun givenStateNotLoaded_whenCreated_thenHasNoState() = runTest {
-            val viewModel = RootViewModel(UserRepositoryMock(initial = null))
+            val viewModel = RootViewModel(UserRepositoryMock(initial = null), NotificationRepositoryMock())
 
             assertNull(viewModel.state.value)
         }
@@ -349,7 +366,7 @@ class RootViewModelTests {
         fun givenSignedOut_whenCreated_thenStateIsSignedOutAndNothingIsRefreshed() = runTest {
             val repository = UserRepositoryMock(SessionState.SignedOut)
 
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
 
             assertEquals(SessionState.SignedOut, viewModel.state.value)
             assertEquals(0, repository.refreshCount)
@@ -358,7 +375,7 @@ class RootViewModelTests {
         @Test
         fun givenSignedOut_whenLoggingIn_thenStateFollowsAndNothingIsRefreshed() = runTest {
             val repository = UserRepositoryMock(SessionState.SignedOut)
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
 
             repository.states.value = signedIn
 
@@ -375,7 +392,7 @@ class RootViewModelTests {
         fun givenRestoredSession_whenCreated_thenRefreshesItOnce() = runTest {
             val repository = UserRepositoryMock(signedIn)
 
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
 
             assertEquals(signedIn, viewModel.state.value)
             assertEquals(1, repository.refreshCount)
@@ -384,7 +401,7 @@ class RootViewModelTests {
         @Test
         fun givenStateLoadedLater_whenItIsSignedIn_thenRefreshesItOnce() = runTest {
             val repository = UserRepositoryMock(initial = null)
-            RootViewModel(repository)
+            RootViewModel(repository, NotificationRepositoryMock())
 
             repository.states.value = signedIn
 
@@ -394,7 +411,7 @@ class RootViewModelTests {
         @Test
         fun givenRestoredSession_whenLoggingOutAndInAgain_thenRefreshesOnlyAtLaunch() = runTest {
             val repository = UserRepositoryMock(signedIn)
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
 
             repository.states.value = SessionState.SignedOut
             repository.states.value = SessionState.SignedIn(User("bob@example.com"))
@@ -406,9 +423,9 @@ class RootViewModelTests {
         @Test
         fun givenEarlierActivityInThisProcess_whenANewOneStartsSignedIn_thenNothingMoreIsRefreshed() = runTest {
             val repository = UserRepositoryMock(signedIn)
-            RootViewModel(repository)
+            RootViewModel(repository, NotificationRepositoryMock())
 
-            RootViewModel(repository)
+            RootViewModel(repository, NotificationRepositoryMock())
 
             assertEquals(1, repository.refreshCount)
         }
@@ -416,10 +433,10 @@ class RootViewModelTests {
         @Test
         fun givenLaunchSignedOutThenLoggedIn_whenANewActivityStarts_thenNothingIsRefreshed() = runTest {
             val repository = UserRepositoryMock(SessionState.SignedOut)
-            RootViewModel(repository)
+            RootViewModel(repository, NotificationRepositoryMock())
             repository.states.value = signedIn
 
-            RootViewModel(repository)
+            RootViewModel(repository, NotificationRepositoryMock())
 
             assertEquals(0, repository.refreshCount)
         }
@@ -447,7 +464,7 @@ class RootViewModelTests {
 
         private fun assertFollowsTheStateAfterRefreshFails(error: AuthError) {
             val repository = UserRepositoryMock(signedIn, refreshResult = Result.failure(error))
-            val viewModel = RootViewModel(repository)
+            val viewModel = RootViewModel(repository, NotificationRepositoryMock())
 
             repository.states.value = SessionState.SignedOut
 

@@ -37,19 +37,37 @@ internal class NotificationsViewModel(
     private val mutableState = MutableStateFlow(NotificationsUiState())
     val state: StateFlow<NotificationsUiState> = mutableState.asStateFlow()
     private var isReading = false
+    private var isShown = false
+
+    /** Ids that arrived unread while shown: they stay marked new when a later read lists them read (D17, AC4). */
+    private val newIds = mutableSetOf<String>()
+
+    init {
+        // A change reported by the live stream while shown re-reads the list like a visit (D18).
+        viewModelScope.launch { repository.changes.collect { if (isShown) onShown() } }
+    }
+
+    /** The tab is hidden or left: the markers go, so the next visit lists everything as the API has it. */
+    fun onHidden() {
+        isShown = false
+        newIds.clear()
+    }
 
     /**
      * Called each time the tab shows and each time the app returns to the foreground while it shows (D36): reads the list,
      * then marks everything read when something was unread (D17). A failed mark is silent: the next visit marks again.
      */
     fun onShown() {
+        isShown = true
         viewModelScope.launch { mutableState.update { it.copy(showsPermissionCard = shouldAsk()) } }
         if (isReading) return
         isReading = true
         viewModelScope.launch {
             try {
                 val feed = repository.notifications()
-                mutableState.update { it.copy(items = feed.items, isLoading = false, error = null) }
+                newIds += feed.items.filterNot { it.isRead }.map { it.id }
+                val items = feed.items.map { if (it.id in newIds) it.copy(isRead = false) else it }
+                mutableState.update { it.copy(items = items, isLoading = false, error = null) }
                 if (feed.unreadCount > 0) markAllRead()
             } catch (error: AuthError) {
                 // An ended session swaps the root, so it needs no banner.

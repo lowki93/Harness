@@ -27,6 +27,64 @@ private val read = NotificationItem("n2", NotificationType.DeviceLoggedOut, "iPh
 @RunWith(Enclosed::class)
 class NotificationsViewModelTests {
 
+    class LiveChanges {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+
+        private val allRead = NotificationFeed(listOf(unread.copy(isRead = true)), 0)
+
+        @Test
+        fun givenShown_whenAChangeArrives_thenListsTheNewItemMarkedNewAndMarksAllRead() = runTest {
+            val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(read), 0))
+            val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
+            viewModel.onShown()
+            repository.feed = NotificationFeed(listOf(unread, read), 1)
+
+            repository.notifyChanged()
+
+            assertEquals(listOf(unread, read), viewModel.state.value.items)
+            assertEquals(listOf(Call.MarkAllRead), repository.calls.filter { it == Call.MarkAllRead })
+            assertEquals(0, repository.unreadCount.value)
+        }
+
+        @Test
+        fun givenShown_whenTheEchoOfTheMarkReturnsAllRead_thenTheItemStaysMarkedNewAndNothingIsMarkedAgain() = runTest {
+            val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(unread, read), 1))
+            val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
+            viewModel.onShown()
+            repository.feed = NotificationFeed(listOf(unread.copy(isRead = true), read), 0)
+
+            repository.notifyChanged()
+
+            assertEquals(listOf(unread, read), viewModel.state.value.items)
+            assertEquals(1, repository.calls.count { it == Call.MarkAllRead })
+            assertEquals(0, repository.unreadCount.value)
+        }
+
+        @Test
+        fun givenHiddenThenShownAgain_thenTheEarlierMarkersAreGone() = runTest {
+            val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(unread), 1))
+            val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
+            viewModel.onShown()
+            repository.feed = allRead
+
+            viewModel.onHidden()
+            viewModel.onShown()
+
+            assertEquals(listOf(unread.copy(isRead = true)), viewModel.state.value.items)
+        }
+
+        @Test
+        fun givenNotShown_whenAChangeArrives_thenNothingIsRead() = runTest {
+            val repository = NotificationRepositoryMock()
+            NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
+
+            repository.notifyChanged()
+
+            assertEquals(listOf(Call.NotifyChanged), repository.calls)
+        }
+    }
+
     class Showing {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()
@@ -115,6 +173,7 @@ class NotificationsViewModelTests {
             viewModel.onShown()
             repository.feed = NotificationFeed(listOf(unread.copy(isRead = true)), 0)
 
+            viewModel.onHidden()
             viewModel.onShown()
 
             assertTrue(viewModel.state.value.items.single().isRead)

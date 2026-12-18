@@ -7,6 +7,7 @@ import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Profile
+import com.harness.app.core.model.ProfileStreamEvent
 import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.Session
@@ -50,9 +51,10 @@ internal interface UserRepository {
 
     /**
      * Follows the live profile stream (D23): writes each event to the store, and returns when the server ends the
-     * stream or the caller is cancelled. Throws [AuthError] only; a rejected session ends the session like any call.
+     * stream or the caller is cancelled; each notifications signal calls [onNotificationsChanged]. Throws [AuthError]
+     * only; a rejected session ends the session like any call.
      */
-    suspend fun followProfileEvents()
+    suspend fun followProfileEvents(onNotificationsChanged: () -> Unit)
 
     /** Reads the profile into the store unless the stream is live, where the next event does it (AC7, AC9). Throws [AuthError] only. */
     suspend fun refreshProfileUnlessLive()
@@ -185,12 +187,15 @@ internal class DefaultUserRepository(
     override suspend fun profile(): Profile =
         guarded { generation -> networkService.profile().also { storage.saveProfile(it, generation) } }
 
-    override suspend fun followProfileEvents() {
+    override suspend fun followProfileEvents(onNotificationsChanged: () -> Unit) {
         try {
             guarded { generation ->
-                networkService.profileEvents().collect { profile ->
+                networkService.profileEvents().collect { event ->
                     isLive.set(true)
-                    storage.saveProfile(profile, generation)
+                    when (event) {
+                        is ProfileStreamEvent.Profile -> storage.saveProfile(event.profile, generation)
+                        ProfileStreamEvent.NotificationsChanged -> onNotificationsChanged()
+                    }
                 }
             }
         } finally {

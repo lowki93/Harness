@@ -50,6 +50,8 @@ internal class AppTabsViewModel(
             }
         }
         viewModelScope.launch { notificationRepository.unreadCount.collect { count -> mutableState.update { it.copy(unreadCount = count) } } }
+        // The live stream reports a change (D18): the Notifications screen re-reads itself, so only the other tab asks.
+        viewModelScope.launch { notificationRepository.changes.collect { if (mutableState.value.selected != AppTab.Notifications) refreshUnread() } }
         refreshUnread()
         registerPush()
     }

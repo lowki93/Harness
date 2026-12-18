@@ -5,6 +5,7 @@ import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Profile
+import com.harness.app.core.model.ProfileStreamEvent
 import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.User
@@ -15,8 +16,7 @@ import com.harness.app.core.services.network.serverSentEvents
 import com.harness.app.core.services.network.toAuthError
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.serialization.SerializationException
 import java.time.format.DateTimeParseException
 import kotlinx.serialization.json.Json
@@ -67,10 +67,10 @@ internal interface UserNetworkService {
     suspend fun logOutOtherDevices()
 
     /**
-     * The live profile: the current one first, then one per change (D23), until the server closes the stream or the
+     * The live profile: the current one first, then one per change (D23), plus a signal per notifications change, until the server closes the stream or the
      * collector is cancelled. Fails with [AuthError] only, before the first profile on a rejected session.
      */
-    fun profileEvents(): Flow<Profile>
+    fun profileEvents(): Flow<ProfileStreamEvent>
 }
 
 internal class DefaultUserNetworkService(
@@ -136,10 +136,15 @@ internal class DefaultUserNetworkService(
         send(UserEndpoint.LogOutOtherSessions)
     }
 
-    override fun profileEvents(): Flow<Profile> = apiClient.lines(UserEndpoint.Events)
+    override fun profileEvents(): Flow<ProfileStreamEvent> = apiClient.lines(UserEndpoint.Events)
         .serverSentEvents()
-        .filter { it.name == PROFILE_EVENT }
-        .map { decodeProfile(it.data.toByteArray()) }
+        .mapNotNull {
+            when (it.name) {
+                PROFILE_EVENT -> ProfileStreamEvent.Profile(decodeProfile(it.data.toByteArray()))
+                NOTIFICATIONS_EVENT -> ProfileStreamEvent.NotificationsChanged
+                else -> null
+            }
+        }
         .catch { error -> throw if (error is ApiError) error.toSessionError() else error }
 
     private suspend fun send(endpoint: UserEndpoint): ByteArray = try {
@@ -173,3 +178,4 @@ private fun ApiError.toSessionError(): AuthError = when (this) {
 }
 
 private const val PROFILE_EVENT = "profile"
+private const val NOTIFICATIONS_EVENT = "notifications"

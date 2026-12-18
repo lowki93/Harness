@@ -118,7 +118,7 @@ internal class AppDependencies(context: Context) {
 
     fun makeEnvironmentPickerViewModel(): EnvironmentPickerViewModel = EnvironmentPickerViewModel(environmentRepository)
 
-    fun makeRootViewModel(): RootViewModel = RootViewModel(makeUserRepository())
+    fun makeRootViewModel(): RootViewModel = RootViewModel(makeUserRepository(), makeNotificationRepository())
 
     fun makeLogInViewModel(navigator: Navigator<AuthRoute>): LogInViewModel =
         LogInViewModel(makeAuthRepository(), makeUserRepository(), navigator)

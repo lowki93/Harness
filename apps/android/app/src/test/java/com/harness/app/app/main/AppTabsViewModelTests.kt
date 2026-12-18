@@ -95,6 +95,33 @@ class AppTabsViewModelTests {
         }
     }
 
+    class LiveBadge {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+
+        @Test
+        fun givenAChangeWhileSettingsIsSelected_thenTheBadgeRefreshes() = runTest {
+            val notifications = NotificationRepositoryMock(feed = NotificationFeed(emptyList(), 1))
+            val viewModel = AppTabsViewModel(user, UserRepositoryMock(), notifications)
+            notifications.feed = NotificationFeed(emptyList(), 120)
+
+            notifications.notifyChanged()
+
+            assertEquals(120, viewModel.state.value.unreadCount)
+        }
+
+        @Test
+        fun givenAChangeWhileNotificationsIsSelected_thenNoBadgeRefreshRuns() = runTest {
+            val notifications = NotificationRepositoryMock()
+            val viewModel = AppTabsViewModel(user, UserRepositoryMock(), notifications)
+            viewModel.select(AppTab.Notifications)
+
+            notifications.notifyChanged()
+
+            assertEquals(listOf(Call.Reset, Call.Notifications, Call.RegisterPush, Call.NotifyChanged), notifications.calls)
+        }
+    }
+
     class Avatar {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()

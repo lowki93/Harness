@@ -7,7 +7,9 @@ import com.harness.app.core.services.network.notification.NotificationNetworkSer
 import com.harness.app.core.services.push.PushAvailability
 import com.harness.app.core.services.storage.SessionStorage
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -15,6 +17,12 @@ import kotlinx.coroutines.flow.asStateFlow
 internal interface NotificationRepository {
     /** The unread count shared by the Notifications tab badge and the list: set by each read of the list, zeroed by [markAllRead] (D36). */
     val unreadCount: StateFlow<Int>
+
+    /** One signal per change of the user's notifications reported by the live stream; a collector refreshes what it shows. */
+    val changes: SharedFlow<Unit>
+
+    /** The live stream reported a notifications change: emits on [changes]. */
+    fun notifyChanged()
 
     /** The 50 most recent notifications, with no side effect, and publishes their unread count. */
     suspend fun notifications(): NotificationFeed
@@ -56,6 +64,14 @@ internal class DefaultNotificationRepository(
     private val count = MutableStateFlow(0)
 
     override val unreadCount: StateFlow<Int> = count.asStateFlow()
+
+    private val changeSignals = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    override val changes: SharedFlow<Unit> = changeSignals
+
+    override fun notifyChanged() {
+        changeSignals.tryEmit(Unit)
+    }
 
     override suspend fun notifications(): NotificationFeed = guarded { generation ->
         networkService.notifications().also { publish(it.unreadCount, generation) }
