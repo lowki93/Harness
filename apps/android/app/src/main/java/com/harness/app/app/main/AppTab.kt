@@ -7,6 +7,7 @@ import com.harness.app.core.model.Profile
 import com.harness.app.core.model.User
 import com.harness.app.core.repository.NotificationRepository
 import com.harness.app.core.repository.UserRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,9 @@ internal class AppTabsViewModel(
 
     private val mutableState = MutableStateFlow(AppTabsUiState(avatar = Profile(email = user.email)))
     val state: StateFlow<AppTabsUiState> = mutableState.asStateFlow()
+
+    /** Only the latest badge read may write the count: an earlier one still in flight is cancelled (AC1, AC2). */
+    private var refreshJob: Job? = null
 
     init {
         notificationRepository.reset()
@@ -78,7 +82,8 @@ internal class AppTabsViewModel(
     }
 
     private fun refreshUnread() {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             try {
                 notificationRepository.notifications()
             } catch (error: AuthError) {

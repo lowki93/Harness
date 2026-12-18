@@ -62,6 +62,24 @@ class NotificationsViewModelTests {
         }
 
         @Test
+        fun givenAReadInFlight_whenAChangeArrives_thenReadsAgainAfterItListingTheNewItemAndMarkingRead() = runTest {
+            val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(read), 0)).apply { gate = CompletableDeferred() }
+            val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
+            viewModel.onShown()
+            val firstGate = repository.gate!!
+            repository.gate = null
+            repository.feed = NotificationFeed(listOf(unread, read), 1)
+
+            repository.notifyChanged()
+            repository.notifyChanged()
+            firstGate.complete(Unit)
+
+            assertEquals(listOf(unread, read), viewModel.state.value.items)
+            assertEquals(2, repository.calls.count { it == Call.Notifications })
+            assertEquals(0, repository.unreadCount.value)
+        }
+
+        @Test
         fun givenHiddenThenShownAgain_thenTheEarlierMarkersAreGone() = runTest {
             val repository = NotificationRepositoryMock(feed = NotificationFeed(listOf(unread), 1))
             val viewModel = NotificationsViewModel(repository, PushAvailabilityMock(), NotificationPermissionMock())
