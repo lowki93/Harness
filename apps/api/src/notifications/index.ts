@@ -3,6 +3,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi"
 import type { SessionEnv } from "../identity/controllers/session-middleware"
 import type { Mailer } from "../shared/mailer"
 import type { Notifier } from "../shared/notifier"
+import type { ProfileEvents } from "../shared/profile-events"
 import type { PushSender } from "../shared/push-sender"
 import type { Background } from "../shared/request-pool"
 import { createNotificationController } from "./controllers/notification-controller"
@@ -24,6 +25,7 @@ export interface NotificationsDependencies {
   readonly pushRegistrationRepository: PushRegistrationRepository
   readonly pushSender: PushSender
   readonly mailer: Mailer
+  readonly profileEvents: ProfileEvents
   readonly appBaseUrl: string
   readonly background?: Background
   readonly now: () => Date
@@ -38,6 +40,7 @@ export const createNotifications = ({
   pushRegistrationRepository,
   pushSender,
   mailer,
+  profileEvents,
   appBaseUrl,
   background,
   now,
@@ -49,6 +52,7 @@ export const createNotifications = ({
     pushRegistrations: pushRegistrationRepository,
     pushSender,
     mailer,
+    profileEvents,
     appBaseUrl,
     now,
     sessionLifetimeMs,

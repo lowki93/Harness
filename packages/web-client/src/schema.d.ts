@@ -598,13 +598,13 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description A Server-Sent Events stream. Each `profile` event carries the whole profile: first the current one, then one per change. A `: ping` comment arrives every 25 seconds. The server ends the stream after 30 minutes or when the session ends. */
+                /** @description A Server-Sent Events stream. The first events are `profile` then `notifications`. Each `profile` event carries the whole profile: first the current one, then one per change. Each `notifications` event has the data `{}` and means the user's notifications changed: refetch them. A `: ping` comment arrives every 25 seconds. The server ends the stream after 30 minutes or when the session ends. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/event-stream": components["schemas"]["ProfileEvent"];
+                        "text/event-stream": components["schemas"]["ProfileEvent"] | components["schemas"]["NotificationsEvent"];
                     };
                 };
                 /** @description There is no valid session */
@@ -1827,6 +1827,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ProfileEvent: {
+            email: string;
+            username: string | null;
+            fullName: string | null;
+            avatarUrl: string | null;
+        };
+        NotificationsEvent: Record<string, never>;
         HealthResponse: {
             /** @enum {string} */
             status: "ok";
@@ -1888,12 +1895,6 @@ export interface components {
         UpdateProfileRequest: {
             username: string | null;
             fullName: string | null;
-        };
-        ProfileEvent: {
-            email: string;
-            username: string | null;
-            fullName: string | null;
-            avatarUrl: string | null;
         };
         AvatarUploadResponse: {
             uploadUrl: string;

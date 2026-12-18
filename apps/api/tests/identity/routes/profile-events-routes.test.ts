@@ -61,6 +61,8 @@ const streamOf = (response: Response) => {
       if (data === undefined) throw new Error(`not a profile event: ${text}`)
       return ProfileEvent.parse(JSON.parse(data))
     },
+    // The `notifications` event every stream sends right after `profile`.
+    nextNotifications: async () => decoder.decode((await reader.read()).value),
     cancel: () => reader.cancel(),
   }
 }
@@ -107,6 +109,17 @@ describe("GET /v1/users/me/events", () => {
     expect(await stream.next()).toBe(
       `event: profile\ndata: ${JSON.stringify({ email: "ada@example.com", username: null, fullName: null, avatarUrl: null })}\n\n`,
     )
+    await stream.cancel()
+  })
+
+  test("sends a notifications event with an empty object right after the profile", async () => {
+    const context = setup()
+    const { token } = await context.signUpAs("ada@example.com")
+
+    const stream = streamOf(await openEvents(context, bearer(token)))
+    await stream.nextProfile()
+
+    expect(await stream.nextNotifications()).toBe("event: notifications\ndata: {}\n\n")
     await stream.cancel()
   })
 
@@ -192,6 +205,7 @@ describe("live profile updates end to end", () => {
     const second = (await login.json()) as { token: string }
     const listener = streamOf(await openEvents(context, bearer(first.token)))
     await listener.nextProfile()
+    await listener.nextNotifications()
     return { context, listener, writerToken: second.token, listenerToken: first.token }
   }
 
@@ -244,8 +258,10 @@ describe("live profile updates end to end", () => {
     const grace = await context.signUpAs("grace@example.com")
     const graceStream = streamOf(await openEvents(context, bearer(grace.token)))
     await graceStream.nextProfile()
+    await graceStream.nextNotifications()
     const adaStream = streamOf(await openEvents(context, bearer(ada.token)))
     await adaStream.nextProfile()
+    await adaStream.nextNotifications()
 
     await putProfile(context, ada.token, { username: "ada", fullName: null })
     await adaStream.nextProfile()
