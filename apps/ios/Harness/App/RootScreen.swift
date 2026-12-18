@@ -15,7 +15,7 @@ struct RootScreen: View {
             case .signedOut:
                 AuthFlowScreen()
             case .signedIn(let user):
-                AppFlowScreen(user: user)
+                AppFlowScreen(user: user, notificationsChanges: viewModel.notificationsChanges)
             }
         }
         // Links are caught by the app entry point from the first frame; the one that started the app is opened here (D32).

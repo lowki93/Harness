@@ -255,6 +255,49 @@ struct NotificationsViewModelTests {
         }
     }
 
+    enum Signal {
+        /// AC1, AC2: tab hidden, a signal refreshes the badge and its label, with no side effect.
+        @MainActor @Test static func givenHidden_whenNotificationsChanged_thenOnlyRefreshesTheBadge() async {
+            let repository = NotificationRepositoryMock(listResults: [.success(NotificationsViewModelTests.list(unread: 1)), .success(NotificationsViewModelTests.list(unread: 100))])
+            let sut = NotificationsViewModel(repository: repository)
+            await sut.refresh()
+
+            await sut.notificationsChanged()
+
+            #expect(await repository.calls == [.notifications, .notifications])
+            #expect(sut.unreadCount == 100)
+            #expect(sut.badgeLabel == "99+")
+        }
+
+        /// AC4, AC7: tab shown, the new item is listed marked as new, then everything is read and the count is 0.
+        @MainActor @Test static func givenShown_whenNotificationsChanged_thenListsNewItemMarkedThenMarksReadAndCountIsZero() async {
+            let arrived = NotificationList(items: [.fixture(id: "c"), .fixture(id: "a", isRead: true)], unreadCount: 1)
+            let repository = NotificationRepositoryMock(listResults: [.success(NotificationsViewModelTests.list(unread: 0)), .success(arrived)])
+            let sut = NotificationsViewModel(repository: repository)
+            await sut.show()
+
+            await sut.notificationsChanged()
+
+            #expect(await repository.calls == [.notifications, .notifications, .markAllRead])
+            #expect(sut.items.map(\.id) == ["c", "a"])
+            #expect(sut.items.first?.isRead == false)
+            #expect(sut.unreadCount == 0)
+            #expect(sut.badgeLabel == nil)
+        }
+
+        /// AC8: a signal after the flow ended writes nothing.
+        @MainActor @Test static func givenFlowEnded_whenNotificationsChanged_thenWritesNothing() async {
+            let repository = NotificationRepositoryMock(listResults: [.success(NotificationsViewModelTests.list(unread: 4))])
+            let sut = NotificationsViewModel(repository: repository)
+            sut.end()
+
+            await sut.notificationsChanged()
+
+            #expect(sut.unreadCount == 0)
+            #expect(sut.items.isEmpty)
+        }
+    }
+
     enum Badge {
         @MainActor @Test(arguments: [(0, String?.none), (3, "3"), (99, "99"), (100, "99+"), (250, "99+")])
         static func givenUnreadCount_whenBadgeLabel_thenHiddenAtZeroAndCappedAt99(count: Int, expectedLabel: String?) async {

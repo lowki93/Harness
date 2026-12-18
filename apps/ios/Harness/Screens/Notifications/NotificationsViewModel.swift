@@ -86,15 +86,24 @@ final class NotificationsViewModel {
 
     /// The app came back: the shown tab reads and marks again, any other tab only refreshes its badge (D36).
     func foregrounded() async {
+        await readAgain()
+    }
+
+    /// A signal on the profile stream says a notification was created or read elsewhere: same as coming back to the app (D7, D18).
+    func notificationsChanged() async {
+        await readAgain()
+    }
+}
+
+private extension NotificationsViewModel {
+    func readAgain() async {
         if isShown {
             await show()
         } else {
             await refresh()
         }
     }
-}
 
-private extension NotificationsViewModel {
     func isCurrent(_ sequence: Int) -> Bool {
         !hasEnded && sequence == readSequence
     }

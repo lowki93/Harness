@@ -314,9 +314,9 @@ struct UserNetworkServiceTests {
 
             let events = try await sut.profileEvents()
 
-            var received: [Profile] = []
-            for try await profile in events { received.append(profile) }
-            #expect(received == [.fixture(), Profile(email: "ada@example.com")])
+            var received: [ProfileStreamEvent] = []
+            for try await event in events { received.append(event) }
+            #expect(received == [.profile(.fixture()), .profile(Profile(email: "ada@example.com"))])
             #expect(await client.endpoints as? [UserEndpoint] == [.events])
         }
 
@@ -326,9 +326,21 @@ struct UserNetworkServiceTests {
 
             let events = try await sut.profileEvents()
 
-            var received: [Profile] = []
-            for try await profile in events { received.append(profile) }
-            #expect(received == [.fixture()])
+            var received: [ProfileStreamEvent] = []
+            for try await event in events { received.append(event) }
+            #expect(received == [.profile(.fixture())])
+        }
+
+        /// AC1, AC5: a payload-less `notifications` event is a signal; it never ends the stream.
+        @Test static func givenNotificationsEvents_whenProfileEvents_thenYieldsSignalsBetweenProfilesAndKeepsGoing() async throws {
+            let client = APIClientMock(result: .success(Data()), lines: ["event: profile", ada, "event: notifications", "data: {}", "event: notifications", "data: {}", "event: profile", ada])
+            let sut = DefaultUserNetworkService(apiClient: client, decoder: JSONDecoder())
+
+            let events = try await sut.profileEvents()
+
+            var received: [ProfileStreamEvent] = []
+            for try await event in events { received.append(event) }
+            #expect(received == [.profile(.fixture()), .notificationsChanged, .notificationsChanged, .profile(.fixture())])
         }
 
         @Test static func givenUndecodableData_whenProfileEvents_thenStreamFailsUnexpected() async throws {
