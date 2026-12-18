@@ -264,12 +264,15 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     signOut(check.error.code === "session_expired" ? sessionExpiredMessage : undefined)
   }, [check.error, signOut])
 
-  // One live stream while signed in: each event is the profile, written straight to the cache (D22, D27).
+  // One live stream while signed in: the profile is written straight to the cache, a notifications signal refetches the list (D22, D27).
   // Closed when the session ends. A browser without EventSource keeps today's reload on show.
   const signedIn = email !== undefined
   useEffect(() => {
     if (!signedIn || typeof EventSource === "undefined") return
-    return openProfileEvents({ onProfile: (profile) => queryClient.setQueryData(profileKey, profile) })
+    return openProfileEvents({
+      onProfile: (profile) => queryClient.setQueryData(profileKey, profile),
+      onNotifications: () => void queryClient.invalidateQueries({ queryKey: notificationsKey }),
+    })
   }, [signedIn, queryClient])
 
   const session = useMemo(

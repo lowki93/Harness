@@ -7,8 +7,9 @@ const ada = { email: "ada@example.com", username: "ada", fullName: "Ada Lovelace
 const open = (random = () => 0) => {
   const onProfile = vi.fn()
   const onLiveChange = vi.fn()
-  const close = openProfileEvents({ onProfile, onLiveChange, random })
-  return { onProfile, onLiveChange, close }
+  const onNotifications = vi.fn()
+  const close = openProfileEvents({ onProfile, onNotifications, onLiveChange, random })
+  return { onProfile, onNotifications, onLiveChange, close }
 }
 
 describe("openProfileEvents", () => {
@@ -37,6 +38,25 @@ describe("openProfileEvents", () => {
     expect(onProfile).toHaveBeenCalledWith(ada)
     expect(onLiveChange).toHaveBeenLastCalledWith(true)
     expect(isProfileLive()).toBe(true)
+  })
+
+  test("calls onNotifications on a notifications event, on the one source", () => {
+    const { onNotifications, onProfile } = open()
+
+    FakeEventSource.instances[0]?.emit("notifications", "{}")
+
+    expect(onNotifications).toHaveBeenCalledTimes(1)
+    expect(onProfile).not.toHaveBeenCalled()
+    expect(FakeEventSource.instances).toHaveLength(1)
+  })
+
+  test("ignores an event it does not know", () => {
+    const { onNotifications, onProfile } = open()
+
+    FakeEventSource.instances[0]?.emit("something-else", "{}")
+
+    expect(onNotifications).not.toHaveBeenCalled()
+    expect(onProfile).not.toHaveBeenCalled()
   })
 
   test("ignores an event whose data is not JSON", () => {
