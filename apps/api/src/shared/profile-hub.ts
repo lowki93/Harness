@@ -1,5 +1,5 @@
 import { logInfo } from "./log"
-import type { ProfileEventData, StreamCloseReason, StreamScope } from "./profile-events"
+import type { ProfileEventData, ProfileStreamEvent, StreamCloseReason, StreamScope } from "./profile-events"
 
 export const PING_INTERVAL_MS = 25_000
 export const STREAM_LIFETIME_MS = 30 * 60_000
@@ -27,7 +27,10 @@ interface OpenStream {
 }
 
 const encoder = new TextEncoder()
-const profileEvent = (profile: ProfileEventData) => encoder.encode(`event: profile\ndata: ${JSON.stringify(profile)}\n\n`)
+const sse = (name: string, data: unknown) => encoder.encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`)
+const profileEvent = (profile: ProfileEventData) => sse("profile", profile)
+const notificationsEvent = () => sse("notifications", {})
+const encode = (event: ProfileStreamEvent) => (event.type === "profile" ? profileEvent(event.profile) : notificationsEvent())
 const ping = encoder.encode(": ping\n\n")
 
 const matches = (scope: StreamScope, sessionId: string) => {
@@ -51,7 +54,7 @@ export class ProfileHub {
     this.#timers = timers
   }
 
-  // The first event is the given profile (D23); a ping keeps the connection alive; the stream ends after its lifetime.
+  // The first events are the given profile then `notifications`, so a reconnect catches the badge up (D19); a ping keeps the connection alive; the stream ends after its lifetime.
   subscribe(userId: string, sessionId: string, profile: ProfileEventData): ReadableStream<Uint8Array> {
     let open: OpenStream | undefined
     const finish = (reason: StreamCloseReason, end: boolean) => {
@@ -80,6 +83,7 @@ export class ProfileHub {
           },
         }
         controller.enqueue(profileEvent(profile))
+        controller.enqueue(notificationsEvent())
         const own = this.#streams.get(userId) ?? new Set<OpenStream>()
         own.add(open)
         this.#streams.set(userId, own)
@@ -90,15 +94,18 @@ export class ProfileHub {
   }
 
   // Answers how many streams were reached.
-  publish(userId: string, profile: ProfileEventData): number {
+  publish(userId: string, event: ProfileStreamEvent): number {
     const own = this.#streams.get(userId)
-    const data = profileEvent(profile)
+    const data = encode(event)
     let count = 0
     for (const stream of own ?? []) {
       stream.controller.enqueue(data)
       count += 1
     }
-    logInfo("profile_event_published", { user_id: userId, count: String(count) })
+    logInfo(event.type === "profile" ? "profile_event_published" : "notifications_event_published", {
+      user_id: userId,
+      count: String(count),
+    })
     return count
   }
 

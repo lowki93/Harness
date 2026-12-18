@@ -4,6 +4,6 @@ import { ProfileHub } from "./profile-hub"
 // Bun and tests: one hub in the process holds every stream.
 export const createInProcessProfileEvents = (hub: ProfileHub = new ProfileHub()): ProfileEvents => ({
   open: async ({ userId, sessionId, profile }) => hub.subscribe(userId, sessionId, profile),
-  publish: async (userId, profile) => void hub.publish(userId, profile),
+  publish: async (userId, event) => void hub.publish(userId, event),
   close: async (userId, scope) => hub.close(userId, scope),
 })

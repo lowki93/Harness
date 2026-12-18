@@ -14,10 +14,24 @@ A record of activity on their account, shown on a Notifications page in every ap
 ## Notifications page
 
 - Lists the 50 most recent notifications, newest first; each says what happened, on which Device and when. Older ones are kept but not shown (no pagination yet).
-- Unread notifications are marked; the entry point shows the unread count. Showing the page marks everything read. There is no per-item read, delete or dismiss.
+- Unread notifications are marked; the entry point shows the unread count. Showing the page marks everything read. There is no per-item read, delete or dismiss. The count stays current live, see Live unread badge.
 - While loading, the list shows 3 static placeholder rows shaped like a notification (no spinner, no visible loading text), announced once as "Loading notifications". Once loaded, the empty state or an error replaces them; they never show beside either.
 - With none, an empty state explains what will show there.
 - A User only ever sees their own notifications. They are deleted with the User, with settings and push registrations.
+
+## Live unread badge
+
+The unread count on the Notifications tab updates within seconds on web, iOS and Android, while the web tab is open or the mobile app is in the foreground. It is a live update (see [user-profile.md](user-profile.md), Live updates).
+
+- A new notification raises the badge without any action from the User, on every open Device and browser tab.
+- Showing the Notifications page on one Device (or tab) drops the badge to 0 on all the User's other open Devices and tabs.
+- On the Notifications tab, a new notification appears at the top of the list marked as new, and is read at once: the badge stays at 0, on that Device and the others.
+- After a lost connection or a return to the foreground, the badge shows the current count, changes made meanwhile included.
+- With no live connection the badge keeps its last value and refreshes on the existing triggers (opening the tab, foreground or focus, Android push). No error or message is shown.
+- Display and accessibility are unchanged: hidden at 0, "99+" above 99, accessible name "Notifications, N unread" following the live count. A change never interrupts a screen reader with an announcement.
+- Only the User's own signed-in sessions receive their count; a signed-out tab or another User receives nothing, and a session that ends stops receiving it.
+- Android push is unchanged and still refreshes the badge.
+- Known limit: a notification created at the same instant the User marks all read may be read without the "new" highlight; it stays in the list.
 
 ## Navigation
 
@@ -50,6 +64,7 @@ Tabs, switches, unread markers, badge and permission card have accessible names 
 ## Limits and out of scope
 
 - No push on iOS ([known-issues.md](../known-issues.md)) or web.
+- No live badge while the mobile app is in the background (it refreshes on return to the foreground) and no badge on the OS app icon.
 - No pagination past 50 or expiry; revisit if volume grows.
 - Out of scope: announcements, digests, SMS, quiet hours, per-Device push settings, admin broadcast, per-item read or delete.
 - Success is shown by tests: a notification appears within seconds of its event and every switch is honoured on its channel; no metrics.

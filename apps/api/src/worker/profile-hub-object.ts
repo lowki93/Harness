@@ -3,19 +3,23 @@ import { z } from "zod"
 import { ProfileHub } from "../shared/profile-hub"
 import type { DurableObjectState } from "./durable-object-types"
 
-const profile = z.object({
+const profile = z.strictObject({
   email: z.string(),
   username: z.string().nullable(),
   fullName: z.string().nullable(),
   avatarUrl: z.string().nullable(),
 })
+const streamEvent = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("profile"), profile }),
+  z.strictObject({ type: z.literal("notifications") }),
+])
 const scope = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("session"), sessionId: z.string() }),
   z.object({ kind: z.literal("others"), keepSessionId: z.string() }),
   z.object({ kind: z.literal("all") }),
 ])
 const open = z.object({ userId: z.string(), sessionId: z.string(), profile })
-const publish = z.object({ userId: z.string(), profile })
+const publish = z.strictObject({ userId: z.string(), event: streamEvent })
 const close = z.object({ userId: z.string(), scope })
 
 const STREAM_HEADERS = {
@@ -45,7 +49,7 @@ export class ProfileHubObject {
     if (path === "/publish") {
       const parsed = publish.safeParse(body)
       if (!parsed.success) return new Response(null, { status: 400 })
-      this.#hub.publish(parsed.data.userId, parsed.data.profile)
+      this.#hub.publish(parsed.data.userId, parsed.data.event)
       return new Response(null, { status: 204 })
     }
     const parsed = close.safeParse(body)

@@ -44,12 +44,24 @@ describe("durable profile events", () => {
     await expect(events.open({ userId: "u1", sessionId: "s1", profile })).rejects.toThrow()
   })
 
-  test("publishes the profile to the object of the user", async () => {
+  test("publishes the profile event to the object of the user", async () => {
     const { events, calls } = setup()
 
-    await events.publish("u2", profile)
+    await events.publish("u2", { type: "profile", profile })
 
-    expect(calls).toEqual([{ name: "user_u2", path: "/publish", method: "POST", body: { userId: "u2", profile } }])
+    expect(calls).toEqual([
+      { name: "user_u2", path: "/publish", method: "POST", body: { userId: "u2", event: { type: "profile", profile } } },
+    ])
+  })
+
+  test("publishes a notifications signal to the object of the user", async () => {
+    const { events, calls } = setup()
+
+    await events.publish("u2", { type: "notifications" })
+
+    expect(calls).toEqual([
+      { name: "user_u2", path: "/publish", method: "POST", body: { userId: "u2", event: { type: "notifications" } } },
+    ])
   })
 
   test("closes streams by scope through the object of the user", async () => {
@@ -65,6 +77,6 @@ describe("durable profile events", () => {
   test("rejects a publish the object refused so the caller logs it", async () => {
     const { events } = setup(() => new Response("boom", { status: 500 }))
 
-    await expect(events.publish("u2", profile)).rejects.toThrow()
+    await expect(events.publish("u2", { type: "notifications" })).rejects.toThrow()
   })
 })

@@ -41,7 +41,7 @@ A profile change (username, full name or profile photo) made on one device or ta
 - With no connection the profile is reloaded when the screen is shown, as before. Nothing is shown to the User: no message, no focus move, no screen reader announcement (no aria-live).
 - A lost connection reconnects by itself with a growing delay, and receives the current profile when it is back.
 - The connection needs a valid User session and is closed when the session is revoked or expires, or the User is deleted.
-- Email change and remote log out are not pushed; revisit when a second realtime event is requested.
+- Email change and remote log out are not pushed. The Notifications unread count is the second live update (see [notifications.md](notifications.md), Live unread badge); how it shares this connection is decided in its technical design.
 
 ## Errors and messages (English)
 
@@ -60,4 +60,4 @@ The avatar has an accessible label ("Profile photo", or the initials read out wh
 
 ## Out of scope
 
-Other Users seeing a profile, search and the friend system itself; production; in-app crop or edit tools; third-party avatars such as Gravatar; asking for a username or name at sign-up; a limit on username changes; push of email change or remote log out (revisit when a second realtime event is requested).
+Other Users seeing a profile, search and the friend system itself; production; in-app crop or edit tools; third-party avatars such as Gravatar; asking for a username or name at sign-up; a limit on username changes; push of email change or remote log out.
