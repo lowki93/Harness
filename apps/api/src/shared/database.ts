@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect, type Generated } from "kysely"
+import { Kysely, PostgresDialect, type ColumnType, type Generated } from "kysely"
 import pg from "pg"
 
 import { logError } from "./log"
@@ -87,6 +87,37 @@ interface StravaConnectionsTable {
   updated_at: Date
 }
 
+interface UserPasskeysTable {
+  id: Generated<string>
+  user_id: string
+  credential_id: string
+  public_key: string
+  // bigint: pg answers it as a string, the adapters convert.
+  counter: ColumnType<string, number, number>
+  transports: string[]
+  name: string
+  created_at: Date
+  last_used_at: Generated<Date | null>
+}
+
+// The pending second factor of a log in (D25); the T2 adapter reads and writes it.
+interface SecondFactorStepsTable {
+  user_id: string
+  token_hash: string
+  password_hash: string
+  challenge: string | null
+  code_hash: string | null
+  handoff_code_hash: string | null
+  expires_at: Date
+  attempts: Generated<number>
+}
+
+interface PasskeyRegistrationsTable {
+  user_id: string
+  challenge: string
+  expires_at: Date
+}
+
 export interface Database {
   users: UsersTable
   user_sessions: UserSessionsTable
@@ -97,6 +128,9 @@ export interface Database {
   notification_opt_outs: NotificationOptOutsTable
   push_registrations: PushRegistrationsTable
   strava_connections: StravaConnectionsTable
+  user_passkeys: UserPasskeysTable
+  second_factor_steps: SecondFactorStepsTable
+  passkey_registrations: PasskeyRegistrationsTable
 }
 
 // Only the connect timeout is set here: migrations and feature queries are not capped.

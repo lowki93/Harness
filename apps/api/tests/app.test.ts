@@ -155,7 +155,7 @@ describe("GET /openapi.json", () => {
     const operations = Object.entries(document.paths).flatMap(([path, methods]) =>
       Object.values(methods).map((operation) => ({ path, tags: operation.tags })),
     )
-    expect(operations).toHaveLength(33)
+    expect(operations).toHaveLength(37)
     for (const { path, tags } of operations) expect(tags).toEqual([tagFor(path)])
     for (const path of Object.keys(document.paths)) {
       expect(path === "/health" || path.startsWith("/v1/auth/") || path.startsWith("/v1/strava") || path === "/v1/users/me" || path.startsWith("/v1/users/me/")).toBe(true)

@@ -1,0 +1,5 @@
+A passkey was removed from your Harness account: {{var:passkeyName}}.
+
+Removed on {{var:removedAt}}.
+
+If this was not you, change your password in Harness.

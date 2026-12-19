@@ -10,4 +10,11 @@ export const MailjetTemplateIds = {
   "account-deleted": 8596326,
   "new-sign-in": 8628237,
   "device-logged-out": 8628238,
+  // PLACEHOLDER ids (D32): the next numbers in the sequence. Replace them with the real ids in a follow-up once main has
+  // pushed the templates (`mail-templates:push`). Until then Mailjet refuses these sends; every send is fire-and-forget and
+  // logged, so a notice never fails the action.
+  "second-factor-code": 8628239,
+  "passkey-added": 8628240,
+  "passkey-removed": 8628241,
+  "backup-code-sign-in": 8628242,
 } as const satisfies Record<MailTemplate, number>

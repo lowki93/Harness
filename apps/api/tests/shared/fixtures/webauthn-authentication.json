@@ -1,0 +1,26 @@
+{
+  "rpId": "harness.example",
+  "origin": "https://harness.example",
+  "challenge": "eZZHiOc1Uz6rny94bTdPZJ94SGXUZOg540KFNTP4V0o",
+  "credential": {
+    "credentialId": "IOFT6pF4gmwdLnn1ug49T2hUddXtnph7hjC3-92yEBg",
+    "publicKey": "pQECAyYgASFYIMZwu04B3vPP0Xm9HhGrKwW6gZW3RVjaBC-KLH7ZR4zgIlggj2u3i_edp84vsOgnPrvZi0NxzhoFDqkvRh4Uk2pAIz4",
+    "counter": 0,
+    "transports": [
+      "internal",
+      "hybrid"
+    ]
+  },
+  "response": {
+    "id": "IOFT6pF4gmwdLnn1ug49T2hUddXtnph7hjC3-92yEBg",
+    "rawId": "IOFT6pF4gmwdLnn1ug49T2hUddXtnph7hjC3-92yEBg",
+    "type": "public-key",
+    "clientExtensionResults": {},
+    "response": {
+      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiZVpaSGlPYzFVejZybnk5NGJUZFBaSjk0U0dYVVpPZzU0MEtGTlRQNFYwbyIsIm9yaWdpbiI6Imh0dHBzOi8vaGFybmVzcy5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+      "authenticatorData": "OF78fIP4q7u2bgS36pq9DXtmEZBWFoFum1QWfLZ7JxUFAAAABw",
+      "signature": "MEUCIQCxRusf-PaqmopmhGCRcQu0-_wm--0Lx8RIb1hWee9YMQIgHIqCHpfKk5oD61zh5lUeboptNcVNE_XV5Y_d1MvSRFE"
+    }
+  },
+  "newCounter": 7
+}
