@@ -80,6 +80,9 @@ internal interface AuthRepository {
      */
     suspend fun passkeyUrl(): String?
 
+    /** Asks the server whether the pending step is alive. `SignedOut` without one; `CodeExpired` ends it with a notice on Log in. */
+    suspend fun checkSecondFactor()
+
     /** Emails a code to the User of the pending step. `SignedOut` without one. */
     suspend fun sendSecondFactorEmailCode()
 
@@ -177,6 +180,11 @@ internal class DefaultAuthRepository(
     override suspend fun passkeyUrl(): String? {
         val step = pendingSecondFactor ?: return null
         return "${webBaseUrl()}/second-factor/mobile#token=${URLEncoder.encode(step.token, "UTF-8")}"
+    }
+
+    override suspend fun checkSecondFactor() {
+        val step = pendingSecondFactor ?: throw AuthError.SignedOut
+        endedWhenExpired { networkService.checkSecondFactor(step.token) }
     }
 
     override suspend fun sendSecondFactorEmailCode() {

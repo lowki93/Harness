@@ -103,6 +103,19 @@ class AuthRepositoryTests {
         }
 
         @Test
+        fun givenALiveStep_whenChecking_thenAsksTheServerAndKeepsTheStep() = runTest {
+            val network = AuthNetworkServiceMock(result = secondFactorRequired)
+            val repository = repository(network)
+            repository.logIn(email, "secret123")
+
+            repository.checkSecondFactor()
+
+            assertEquals(Call.CheckSecondFactor("sftok_abc123"), network.calls.last())
+            assertTrue(repository.hasPendingSecondFactor)
+            assertNull(repository.logInNotice.value)
+        }
+
+        @Test
         fun givenARightEmailCode_whenVerifying_thenSavesTheSessionAndEndsTheStep() = runTest {
             val network = AuthNetworkServiceMock(result = secondFactorRequired)
             val repository = repository(network)
@@ -134,6 +147,7 @@ class AuthRepositoryTests {
             val repository = repository(network)
 
             assertEquals(AuthError.SignedOut, runCatching { repository.sendSecondFactorEmailCode() }.exceptionOrNull())
+            assertEquals(AuthError.SignedOut, runCatching { repository.checkSecondFactor() }.exceptionOrNull())
             assertEquals(AuthError.SignedOut, runCatching { repository.verifySecondFactorEmailCode(code) }.exceptionOrNull())
             assertEquals(AuthError.SignedOut, runCatching { repository.completePasskey("hand_abc123") }.exceptionOrNull())
             assertTrue(network.calls.isEmpty())
@@ -166,6 +180,7 @@ class AuthRepositoryTests {
         fun givenCodeExpiredOnAnySecondFactorCall_thenEndsTheStepAndLeavesTheExpiredNotice() = runTest {
             val calls = listOf<suspend (AuthRepository) -> Unit>(
                 { it.sendSecondFactorEmailCode() },
+                { it.checkSecondFactor() },
                 { it.verifySecondFactorEmailCode(code) },
                 { it.completePasskey("hand_abc123") },
             )

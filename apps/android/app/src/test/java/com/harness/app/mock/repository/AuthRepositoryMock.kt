@@ -57,6 +57,7 @@ internal class AuthRepositoryMock(
         data class RequestPasswordReset(val email: String) : Call
         data class ResetPassword(val code: String, val newPassword: String) : Call
         data object DropPasswordReset : Call
+        data object CheckSecondFactor : Call
         data object SendSecondFactorEmailCode : Call
         data class VerifySecondFactorEmailCode(val code: String) : Call
         data class CompletePasskey(val handoffCode: String) : Call
@@ -110,6 +111,12 @@ internal class AuthRepositoryMock(
     }
 
     override suspend fun passkeyUrl(): String? = passkeyUrl
+
+    override suspend fun checkSecondFactor() {
+        recordedCalls += Call.CheckSecondFactor
+        gate?.await()
+        secondFactorResult.getOrThrow()
+    }
 
     override suspend fun sendSecondFactorEmailCode() {
         recordedCalls += Call.SendSecondFactorEmailCode

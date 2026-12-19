@@ -34,6 +34,9 @@ internal sealed class AuthEndpoint : Endpoint {
 
     class Handoff(val secondFactorToken: String, val handoffCode: String) : AuthEndpoint()
 
+    /** Asks whether the step is alive before the browser opens; the answer is ignored. */
+    class PasskeyOptions(val secondFactorToken: String) : AuthEndpoint()
+
     data object LogOut : AuthEndpoint()
 
     override val path: String
@@ -48,18 +51,19 @@ internal sealed class AuthEndpoint : Endpoint {
             is SendSecondFactorEmailCode -> "/v1/auth/second-factor/email-code"
             is VerifySecondFactorEmailCode -> "/v1/auth/second-factor/email-code/verify"
             is Handoff -> "/v1/auth/second-factor/handoff"
+            is PasskeyOptions -> "/v1/auth/second-factor/passkey/options"
         }
 
     override val method: HttpMethod
         get() = when (this) {
             is SignUp, is LogIn, is Verify, is ResendVerification, is RequestPasswordReset, is ConfirmPasswordReset,
-            is SendSecondFactorEmailCode, is VerifySecondFactorEmailCode, is Handoff, LogOut -> HttpMethod.POST
+            is SendSecondFactorEmailCode, is VerifySecondFactorEmailCode, is Handoff, is PasskeyOptions, LogOut -> HttpMethod.POST
         }
 
     override val requiresAuthentication: Boolean
         get() = when (this) {
             is SignUp, is LogIn, is Verify, is ResendVerification, is RequestPasswordReset, is ConfirmPasswordReset,
-            is SendSecondFactorEmailCode, is VerifySecondFactorEmailCode, is Handoff -> false
+            is SendSecondFactorEmailCode, is VerifySecondFactorEmailCode, is Handoff, is PasskeyOptions -> false
             LogOut -> true
         }
 
@@ -76,6 +80,7 @@ internal sealed class AuthEndpoint : Endpoint {
             is VerifySecondFactorEmailCode ->
                 Json.encodeToString(SecondFactorEmailCodeApiModel(secondFactorToken, code.value)).toByteArray()
             is Handoff -> Json.encodeToString(HandoffApiModel(secondFactorToken, handoffCode)).toByteArray()
+            is PasskeyOptions -> Json.encodeToString(SecondFactorTokenApiModel(secondFactorToken)).toByteArray()
             LogOut -> null
         }
 }

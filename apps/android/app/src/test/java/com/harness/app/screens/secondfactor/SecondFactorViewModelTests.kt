@@ -71,6 +71,41 @@ class SecondFactorViewModelTests {
         }
 
         @Test
+        fun givenAnExpiredStep_whenUsingThePasskey_thenGoesBackToLogInAndOpensNothing() {
+            val viewModel = SecondFactorViewModel(repository(Result.failure(AuthError.CodeExpired)), browser, navigator)
+
+            viewModel.usePasskey()
+
+            assertTrue(browser.urls.isEmpty())
+            assertEquals(1, navigator.popToRootCount)
+            assertNull(viewModel.state.value.error)
+        }
+
+        @Test
+        fun givenAFailedCheck_whenUsingThePasskey_thenShowsTheErrorAndOpensNothing() {
+            val viewModel = SecondFactorViewModel(repository(Result.failure(AuthError.Transport)), browser, navigator)
+
+            viewModel.usePasskey()
+
+            assertTrue(browser.urls.isEmpty())
+            assertEquals(AuthError.Transport, viewModel.state.value.error)
+            assertEquals(0, navigator.popToRootCount)
+        }
+
+        @Test
+        fun givenTheCheckInFlight_whenUsingThePasskeyTwice_thenChecksAndOpensOnce() = runTest {
+            val repository = repository().apply { gate = CompletableDeferred() }
+            val viewModel = SecondFactorViewModel(repository, browser, navigator)
+
+            viewModel.usePasskey()
+            viewModel.usePasskey()
+            repository.gate?.complete(Unit)
+
+            assertEquals(listOf<Call>(Call.CheckSecondFactor), repository.calls)
+            assertEquals(listOf(passkeyUrl), browser.urls)
+        }
+
+        @Test
         fun givenNoBrowser_whenUsingThePasskey_thenShowsThePasskeyErrorAndKeepsTheStep() {
             val viewModel = SecondFactorViewModel(repository(), BrowserLauncherMock(canOpen = false), navigator)
 

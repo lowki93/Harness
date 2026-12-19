@@ -183,6 +183,15 @@ class AuthEndpointTests {
         private val sendCode = AuthEndpoint.SendSecondFactorEmailCode("sftok_abc123")
         private val verifyCode = AuthEndpoint.VerifySecondFactorEmailCode("sftok_abc123", VerificationCode.parse("123456")!!)
         private val handoff = AuthEndpoint.Handoff("sftok_abc123", "hand_abc123")
+        private val passkeyOptions = AuthEndpoint.PasskeyOptions("sftok_abc123")
+
+        @Test
+        fun givenPasskeyOptions_thenPostsTheTokenToV1Publicly() {
+            assertEquals("/v1/auth/second-factor/passkey/options", passkeyOptions.path)
+            assertEquals(HttpMethod.POST, passkeyOptions.method)
+            assertFalse(passkeyOptions.requiresAuthentication)
+            assertEquals(JsonObject(mapOf("secondFactorToken" to JsonPrimitive("sftok_abc123"))), passkeyOptions.jsonBody())
+        }
 
         @Test
         fun givenSendEmailCode_thenPostsTheTokenToV1Publicly() {

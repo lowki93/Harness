@@ -51,6 +51,9 @@ internal interface AuthNetworkService {
 
     /** `200` is a session: the code the passkey page handed back plus the token the app holds (D26). */
     suspend fun exchangeHandoff(secondFactorToken: String, handoffCode: String): Session
+
+    /** `200`: the step is alive (the answer is ignored). An expired step is `CodeExpired`. */
+    suspend fun checkSecondFactor(secondFactorToken: String)
     suspend fun logOut()
 }
 
@@ -100,6 +103,10 @@ internal class DefaultAuthNetworkService(
 
     override suspend fun exchangeHandoff(secondFactorToken: String, handoffCode: String): Session =
         decode<SessionApiModel>(send(AuthEndpoint.Handoff(secondFactorToken, handoffCode)).body).toModel()
+
+    override suspend fun checkSecondFactor(secondFactorToken: String) {
+        send(AuthEndpoint.PasskeyOptions(secondFactorToken))
+    }
 
     override suspend fun logOut() {
         send(AuthEndpoint.LogOut)
