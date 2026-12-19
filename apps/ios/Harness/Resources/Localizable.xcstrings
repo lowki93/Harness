@@ -152,6 +152,16 @@
         }
       }
     },
+    "Loading two-factor status": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement du statut de la double authentification"
+          }
+        }
+      }
+    },
     "Loading settings": {
       "localizations": {
         "fr": {
@@ -188,23 +198,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mot de passe"
-          }
-        }
-      }
-    },
-    "security.twoFactor.loading": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Loading…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chargement…"
           }
         }
       }
