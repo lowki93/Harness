@@ -146,6 +146,24 @@ struct RootViewModelTests {
         #expect(await repository.calls.filter { $0 == .followProfileEvents }.count == 1)
     }
 
+    /// AC1, AC5: each signal from the followed stream bumps the counter the screen watches.
+    @Test(.timeLimit(.minutes(1))) func givenFollowing_whenNotificationsSignalArrives_thenNotificationsChangesGoesUpPerSignal() async {
+        let repository = UserRepositoryMock()
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: ClockMock())
+        await observe(sut, repository, emitting: [.signedIn(ada)])
+        let follow = Task { await sut.followProfile(isActive: true) }
+        var started = repository.followStarted.makeAsyncIterator()
+        await started.next()
+        #expect(sut.notificationsChanges == 0)
+
+        await repository.signalNotificationsChanged()
+        await repository.signalNotificationsChanged()
+
+        #expect(sut.notificationsChanges == 2)
+        follow.cancel()
+        await follow.value
+    }
+
     @Test(.timeLimit(.minutes(1))) func givenConnectionFailures_whenFollowProfile_thenDelaysDoubleFromOneToThirtySeconds() async {
         let failures = [Result<Void, AuthError>](repeating: .failure(.transport), count: 7)
         let repository = UserRepositoryMock(followResults: failures)

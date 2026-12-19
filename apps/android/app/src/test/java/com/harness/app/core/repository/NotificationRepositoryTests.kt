@@ -19,6 +19,8 @@ import com.harness.app.mock.services.storage.SessionStorageMock
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
@@ -267,6 +269,22 @@ class NotificationRepositoryTests {
             repository.refreshUnreadCount()
 
             assertTrue(storage.save(Session("tok_new", "grace@example.com"), ifGenerationIs = startedAt))
+        }
+    }
+
+    class Changes {
+        @Test
+        fun givenACollector_whenNotifyingChanged_thenItReceivesOneSignalPerCall() = runTest(UnconfinedTestDispatcher()) {
+            val storage = SessionStorageMock(storedSession)
+            val repository = notificationRepository(NotificationNetworkServiceMock(), storage)
+            var signals = 0
+            val collector = launch { repository.changes.collect { signals++ } }
+
+            repository.notifyChanged()
+            repository.notifyChanged()
+            collector.cancel()
+
+            assertEquals(2, signals)
         }
     }
 

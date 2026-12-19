@@ -33,8 +33,8 @@ actor UserNetworkServiceMock: UserNetworkService {
     private let avatarUploadResult: Result<AvatarUpload, AuthError>
     private let holds: Bool
     private let eventsError: AuthError?
-    private let events: AsyncThrowingStream<Profile, any Error>
-    private let eventsContinuation: AsyncThrowingStream<Profile, any Error>.Continuation
+    private let events: AsyncThrowingStream<ProfileStreamEvent, any Error>
+    private let eventsContinuation: AsyncThrowingStream<ProfileStreamEvent, any Error>.Continuation
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
 
@@ -74,7 +74,7 @@ actor UserNetworkServiceMock: UserNetworkService {
     }
 
     /// One stream for the whole mock: `emit` feeds it, `finishEvents` ends it. `eventsError` fails the call itself.
-    func profileEvents() async throws(AuthError) -> AsyncThrowingStream<Profile, any Error> {
+    func profileEvents() async throws(AuthError) -> AsyncThrowingStream<ProfileStreamEvent, any Error> {
         calls.append(.profileEvents)
         if let eventsError { throw eventsError }
         return events
@@ -82,7 +82,12 @@ actor UserNetworkServiceMock: UserNetworkService {
 
     /// Sends a profile event down the stream.
     func emit(_ profile: Profile) {
-        eventsContinuation.yield(profile)
+        eventsContinuation.yield(.profile(profile))
+    }
+
+    /// Sends a notifications signal down the stream.
+    func emitNotificationsChanged() {
+        eventsContinuation.yield(.notificationsChanged)
     }
 
     /// Ends the stream, as a server close would, or fails it like a lost connection.

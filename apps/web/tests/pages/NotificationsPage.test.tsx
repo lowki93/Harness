@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { App } from "../../src/App"
+import { FakeEventSource, installFakeEventSource } from "../support/fake-event-source"
 
 type Handler = (request: Request) => Response | Promise<Response>
 
@@ -282,5 +283,92 @@ describe("TopNavigation in the app", () => {
     renderAt("/login")
 
     expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument()
+  })
+
+  describe("live signal", () => {
+    // The list the server would answer with, changed by the test as the account changes elsewhere.
+    const serve = (items: readonly object[], unreadCount: number) => {
+      let current = { items, unreadCount }
+      stubApi({ [listPath]: () => Response.json(current) })
+      return (next: { items: readonly object[]; unreadCount: number }) => {
+        current = next
+      }
+    }
+    const signal = () => act(() => FakeEventSource.instances[0]?.emit("notifications", "{}"))
+
+    beforeEach(() => {
+      installFakeEventSource()
+    })
+
+    test("shows the new count on the Notifications tab from another page", async () => {
+      const change = serve([], 0)
+      renderAt("/settings")
+      await screen.findByRole("link", { name: "Notifications" })
+      change({ items: [signIn], unreadCount: 3 })
+
+      signal()
+
+      expect(await screen.findByRole("link", { name: "Notifications, 3 unread" })).toBeInTheDocument()
+    })
+
+    test("shows 99+ above 99 unread", async () => {
+      const change = serve([], 0)
+      renderAt("/settings")
+      await screen.findByRole("link", { name: "Notifications" })
+      change({ items: [signIn], unreadCount: 120 })
+
+      signal()
+
+      expect(await screen.findByRole("link", { name: "Notifications, 120 unread" })).toHaveTextContent("99+")
+    })
+
+    test("hides the badge once the notifications were read elsewhere", async () => {
+      const change = serve([signIn], 2)
+      renderAt("/settings")
+      await screen.findByRole("link", { name: "Notifications, 2 unread" })
+      change({ items: [{ ...signIn, read: true }], unreadCount: 0 })
+
+      signal()
+
+      await waitFor(() => expect(screen.queryByRole("link", { name: /unread/ })).not.toBeInTheDocument())
+    })
+
+    test("lists the new notification as new on the Notifications page and marks it read", async () => {
+      const change = serve([loggedOut], 0)
+      const fetch = vi.mocked(globalThis.fetch) as unknown as ReturnType<typeof stubApi>
+      renderAt("/notifications")
+      await screen.findByText("Device logged out")
+      change({ items: [signIn, loggedOut], unreadCount: 1 })
+
+      signal()
+
+      expect(await screen.findByText("Pixel 8 signed in to your account.")).toBeInTheDocument()
+      expect(screen.getByText("New")).toBeInTheDocument()
+      await waitFor(() => expect(callsTo(fetch, readPath, "POST")).toHaveLength(1))
+      expect(screen.queryByRole("link", { name: /unread/ })).not.toBeInTheDocument()
+    })
+
+    test("keeps the badge and shows no error when the stream fails", async () => {
+      serve([signIn], 2)
+      renderAt("/settings")
+      await screen.findByRole("link", { name: "Notifications, 2 unread" })
+
+      act(() => FakeEventSource.instances[0]?.fail(false))
+
+      expect(screen.getByRole("link", { name: "Notifications, 2 unread" })).toBeInTheDocument()
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    })
+
+    test("keeps the badge and the focus refetch without EventSource", async () => {
+      vi.stubGlobal("EventSource", undefined)
+      const change = serve([signIn], 2)
+      renderAt("/settings")
+      await screen.findByRole("link", { name: "Notifications, 2 unread" })
+      change({ items: [signIn], unreadCount: 5 })
+
+      act(hideTabThenShowIt)
+
+      expect(await screen.findByRole("link", { name: "Notifications, 5 unread" })).toBeInTheDocument()
+    })
   })
 })

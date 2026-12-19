@@ -30,7 +30,7 @@
 
 **FCM delivery (D35).** FCM HTTP v1 called directly with `fetch`: RS256 service-account JWT signed with WebCrypto, access token cached per isolate. Secrets `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`; any missing = push disabled, no error. An UNREGISTERED or invalid-token answer deletes the registration. Tokens are never logged.
 
-**Unread freshness (D36).** Clients fetch `GET /notifications` on open, on app foreground / web tab visible, and on Android push receipt. No new SSE event; the tab avatar reuses the existing profile stream ([ADR-0030](0030-live-profile-updates-over-sse.md)) unchanged.
+**Unread freshness (D36).** Unread count is live (amended 2026-12-18): the API publishes a payload-less `notifications` signal on the profile stream ([ADR-0030](0030-live-profile-updates-over-sse.md)) once per Notifier call after `record()`, and once after `markAllRead` (actor included), in the background, never failing the action. Clients run their existing refresh on the signal (web query invalidate, iOS `refresh()`, Android `refreshUnreadCount()`), or the show flow when the Notifications tab is shown, so a notification arriving there is listed as new and marked read. The existing fetch triggers (open, app foreground / web tab visible, Android push receipt) stay as fallback. Rejected: carrying `unreadCount` in the event (a `countUnread` per publish, new client write paths, and the tab still needs a refetch).
 
 **Mail templates (D31).** The two notification email templates are pushed by the mail-templates workflow on `main`; their real ids land in `mailjet-template-ids.ts` in a follow-up change. Until then notification emails fail in Mailjet mode, are logged, and never fail the action.
 
@@ -40,7 +40,7 @@
 
 ## Rationale
 
-Ports match the existing pattern; no event bus or queue is needed at two types. Storing only opt-outs gives default-on without backfill. Session cascade drops push tokens on any log out. No SDK fits Workers, so `fetch` + WebCrypto. A live count would touch the port, the Durable Object and three clients for no spec need. No other users' ids appear in paths; GET stays side-effect free.
+Ports match the existing pattern; no event bus or queue is needed at two types. Storing only opt-outs gives default-on without backfill. Session cascade drops push tokens on any log out. No SDK fits Workers, so `fetch` + WebCrypto. A payload-less signal reuses each client's refresh and stale-answer guards and keeps the event schema trivial. No other users' ids appear in paths; GET stays side-effect free.
 
 ## Consequences
 
@@ -53,3 +53,4 @@ Ports match the existing pattern; no event bus or queue is needed at two types. 
 | Date | Change |
 |---|---|
 | 2026-12-13 | Created |
+| 2026-12-18 | D36 amended: unread freshness is live via the `notifications` signal on the profile stream; fetch triggers kept as fallback; `unreadCount` in the event rejected |

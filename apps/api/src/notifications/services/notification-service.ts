@@ -1,6 +1,7 @@
 import { logError, logInfo } from "../../shared/log"
 import type { Mailer, MailMessage } from "../../shared/mailer"
 import type { DevicesLoggedOutEvent, NewSignInEvent, Notifier } from "../../shared/notifier"
+import { publishNotifications, type ProfileEvents } from "../../shared/profile-events"
 import type { PushData, PushResult, PushSender } from "../../shared/push-sender"
 import type { Background } from "../../shared/request-pool"
 import { LIST_LIMIT, type NewNotification, type Notification, type NotificationList } from "../domain/notification"
@@ -17,6 +18,8 @@ export interface NotificationServiceDependencies {
   // Disabled when no FCM secret is set: nothing is read and nothing is sent (AC29).
   readonly pushSender: PushSender
   readonly mailer: Mailer
+  // Tells the user's open streams that their notifications changed (D18); never fails the action (D21).
+  readonly profileEvents: ProfileEvents
   // Public web origin the email links to (D24).
   readonly appBaseUrl: string
   // Runs the sends after the response; the Worker binds it to waitUntil. Absent runs them unawaited.
@@ -33,6 +36,7 @@ export const createNotificationService = ({
   pushRegistrations,
   pushSender,
   mailer,
+  profileEvents,
   appBaseUrl,
   background = () => {},
   now,
@@ -49,6 +53,11 @@ export const createNotificationService = ({
       logError("notification_failed", error, { user_id: input.userId, stage: "create" })
       return undefined
     }
+  }
+
+  // Signals the user's open streams in the background; publishNotifications never throws.
+  const signal = (userId: string) => {
+    background(publishNotifications(profileEvents, userId))
   }
 
   // Sends the email in the background. Only notification emails pass here: the security notices go out from identity and
@@ -155,10 +164,13 @@ export const createNotificationService = ({
     newSignIn: async ({ userId, email, sessionId, deviceLabel, at }: NewSignInEvent) => {
       const input: NewNotification = { userId, type: "new_sign_in", deviceLabel, actorDeviceLabel: null, createdAt: at }
       const created = await record(input)
-      if (created !== undefined) await deliver(userId, created, newSignInEmail({ to: email, deviceLabel, at, appBaseUrl }), sessionId)
+      if (created === undefined) return
+      signal(userId)
+      await deliver(userId, created, newSignInEmail({ to: email, deviceLabel, at, appBaseUrl }), sessionId)
     },
 
     devicesLoggedOut: async ({ userId, email, actorSessionId, actorDeviceLabel, devices, at }: DevicesLoggedOutEvent) => {
+      let recorded = 0
       for (const device of devices) {
         const input: NewNotification = {
           userId,
@@ -169,10 +181,12 @@ export const createNotificationService = ({
         }
         const created = await record(input)
         if (created !== undefined) {
+          recorded += 1
           const message = deviceLoggedOutEmail({ to: email, deviceLabel: device.deviceLabel, actorDeviceLabel, at, appBaseUrl })
           await deliver(userId, created, message, actorSessionId)
         }
       }
+      if (recorded > 0) signal(userId)
     },
   }
 
@@ -191,6 +205,7 @@ export const createNotificationService = ({
     // Marks every unread notification of the user read (AC8). Idempotent.
     markAllRead: async (userId: string) => {
       await notifications.markAllRead(userId, now())
+      signal(userId)
     },
   }
 }

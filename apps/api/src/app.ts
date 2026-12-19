@@ -12,6 +12,7 @@ import type { PasswordResetRepository } from "./identity/repositories/password-r
 import type { SessionRepository } from "./identity/repositories/session-repository"
 import type { UserRepository } from "./identity/repositories/user-repository"
 import { SESSION_LIFETIME_SECONDS } from "./identity/services/session-service"
+import { NotificationsEvent, ProfileEvent } from "./identity/routes/user-routes"
 import { createNotifications } from "./notifications"
 import type { NotificationRepository } from "./notifications/repositories/notification-repository"
 import type { NotificationSettingsRepository } from "./notifications/repositories/notification-settings-repository"
@@ -133,12 +134,17 @@ export const createApp = ({
 
   registerWellKnown(app)
 
+  // The events route documents them by $ref inside a oneOf, which does not register them on its own.
+  app.openAPIRegistry.register("ProfileEvent", ProfileEvent)
+  app.openAPIRegistry.register("NotificationsEvent", NotificationsEvent)
+
   const notifications = createNotifications({
     notificationRepository,
     notificationSettingsRepository,
     pushRegistrationRepository,
     pushSender,
     mailer,
+    profileEvents,
     appBaseUrl,
     now,
     sessionLifetimeMs: SESSION_LIFETIME_SECONDS * 1000,

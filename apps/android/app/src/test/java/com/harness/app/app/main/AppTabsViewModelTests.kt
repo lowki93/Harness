@@ -8,6 +8,7 @@ import com.harness.app.mock.coroutines.MainDispatcherRule
 import com.harness.app.mock.repository.NotificationRepositoryMock
 import com.harness.app.mock.repository.NotificationRepositoryMock.Call
 import com.harness.app.mock.repository.UserRepositoryMock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -92,6 +93,50 @@ class AppTabsViewModelTests {
             viewModel.onForeground()
 
             assertEquals(listOf(Call.Reset, Call.Notifications, Call.RegisterPush), notifications.calls)
+        }
+    }
+
+    class LiveBadge {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+
+        @Test
+        fun givenAChangeWhileSettingsIsSelected_thenTheBadgeRefreshes() = runTest {
+            val notifications = NotificationRepositoryMock(feed = NotificationFeed(emptyList(), 1))
+            val viewModel = AppTabsViewModel(user, UserRepositoryMock(), notifications)
+            notifications.feed = NotificationFeed(emptyList(), 120)
+
+            notifications.notifyChanged()
+
+            assertEquals(120, viewModel.state.value.unreadCount)
+        }
+
+        @Test
+        fun givenTwoBadgeReadsWhereTheEarlierAnswersLast_thenTheBadgeShowsTheLaterAnswer() = runTest {
+            val notifications = NotificationRepositoryMock(feed = NotificationFeed(emptyList(), 5)).apply { gate = CompletableDeferred() }
+            val viewModel = AppTabsViewModel(user, UserRepositoryMock(), notifications)
+            val firstGate = notifications.gate!!
+            val secondGate = CompletableDeferred<Unit>()
+            notifications.gate = secondGate
+            notifications.feed = NotificationFeed(emptyList(), 0)
+            notifications.notifyChanged()
+
+            secondGate.complete(Unit)
+            notifications.feed = NotificationFeed(emptyList(), 5)
+            firstGate.complete(Unit)
+
+            assertEquals(0, viewModel.state.value.unreadCount)
+        }
+
+        @Test
+        fun givenAChangeWhileNotificationsIsSelected_thenNoBadgeRefreshRuns() = runTest {
+            val notifications = NotificationRepositoryMock()
+            val viewModel = AppTabsViewModel(user, UserRepositoryMock(), notifications)
+            viewModel.select(AppTab.Notifications)
+
+            notifications.notifyChanged()
+
+            assertEquals(listOf(Call.Reset, Call.Notifications, Call.RegisterPush, Call.NotifyChanged), notifications.calls)
         }
     }
 

@@ -16,12 +16,14 @@ export const isProfileLive = () => live
 
 interface Options {
   readonly onProfile: (profile: ProfileEvent) => void
+  // The notifications changed (created or read); the event carries no data, the list is refetched.
+  readonly onNotifications?: () => void
   readonly onLiveChange?: (live: boolean) => void
   readonly random?: () => number
 }
 
 // One EventSource for the signed-in session. Returns the function that closes it for good (AC14).
-export const openProfileEvents = ({ onProfile, onLiveChange, random = Math.random }: Options): (() => void) => {
+export const openProfileEvents = ({ onProfile, onNotifications, onLiveChange, random = Math.random }: Options): (() => void) => {
   let source: EventSource | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let attempt = 0
@@ -47,6 +49,7 @@ export const openProfileEvents = ({ onProfile, onLiveChange, random = Math.rando
       setLive(true)
       onProfile(profile)
     })
+    current.addEventListener("notifications", () => onNotifications?.())
     current.onerror = () => {
       setLive(false)
       if (stopped || current.readyState !== closedState) return

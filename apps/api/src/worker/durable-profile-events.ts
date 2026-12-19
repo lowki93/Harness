@@ -23,9 +23,9 @@ export const createDurableProfileEvents = (namespace: DurableObjectNamespace): P
         throw error
       }
     },
-    // Failures reject: the service-side wrapper logs `profile_event_publish_failed` and keeps the write.
-    publish: async (userId, profile) => {
-      expectOk(await send(userId, "/publish", { userId, profile }), "/publish")
+    // Failures reject: the service-side wrapper logs the publish failure and keeps the write.
+    publish: async (userId, event) => {
+      expectOk(await send(userId, "/publish", { userId, event }), "/publish")
     },
     close: async (userId, scope) => {
       expectOk(await send(userId, "/close", { userId, scope }), "/close")

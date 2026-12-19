@@ -100,6 +100,36 @@ describe("GET /openapi.json", () => {
     paths: z.record(z.string(), z.record(z.string(), z.object({ tags: z.array(z.string()).optional() }))),
   })
 
+  test("documents the profile and notifications events on the event stream response", async () => {
+    const response = await healthyApp().request("/openapi.json")
+
+    const eventsPath = z.object({
+      get: z.object({
+        responses: z.object({
+          "200": z.object({
+            description: z.string(),
+            content: z.object({
+              "text/event-stream": z.object({ schema: z.object({ oneOf: z.array(z.object({ $ref: z.string() })) }) }),
+            }),
+          }),
+        }),
+      }),
+    })
+    const document = z
+      .object({
+        paths: z.object({ "/v1/users/me/events": eventsPath }),
+        components: z.object({ schemas: z.record(z.string(), z.unknown()) }),
+      })
+      .parse(await response.json())
+    const ok = document.paths["/v1/users/me/events"].get.responses["200"]
+    expect(ok.content["text/event-stream"].schema.oneOf.map((entry) => entry.$ref)).toEqual([
+      "#/components/schemas/ProfileEvent",
+      "#/components/schemas/NotificationsEvent",
+    ])
+    expect(ok.description).toContain("`profile` then `notifications`")
+    expect(Object.keys(document.components.schemas)).toContain("NotificationsEvent")
+  })
+
   test("declares the Health, Auth, Account, Notifications and Strava tags in order, each described", async () => {
     const response = await healthyApp().request("/openapi.json")
 

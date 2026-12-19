@@ -9,6 +9,7 @@ import { disabledPushSender, type PushSender } from "../../../src/shared/push-se
 import { createNotificationService } from "../../../src/notifications/services/notification-service"
 import { createInMemoryRepositories } from "../../identity/fakes/in-memory-repositories"
 import { createRecordingMailer } from "../../shared/fakes/recording-mailer"
+import { createRecordingProfileEvents } from "../../shared/fakes/recording-profile-events"
 import { createRecordingPushSender } from "../../shared/fakes/recording-push-sender"
 
 const start = new Date("2026-01-01T10:00:00Z")
@@ -41,6 +42,7 @@ const build = (
 ) => {
   const repositories = createInMemoryRepositories()
   const recording = createRecordingMailer()
+  const profileEvents = createRecordingProfileEvents()
   // Background tasks the service started, so a test waits for them like the Worker's waitUntil does.
   const backgroundTasks: Promise<unknown>[] = []
   let current = start
@@ -50,6 +52,7 @@ const build = (
     pushRegistrations: (options.wrapRegistrations ?? ((inner) => inner))(repositories.pushRegistrationRepository),
     pushSender: options.pushSender ?? disabledPushSender,
     mailer: (options.wrapMailer ?? ((inner) => inner))(recording.mailer),
+    profileEvents: profileEvents.events,
     appBaseUrl,
     background: (task) => void backgroundTasks.push(task),
     now: () => current,
@@ -58,6 +61,7 @@ const build = (
   return {
     service,
     repositories,
+    profileEvents,
     sent: recording.notificationEmails,
     backgroundTasks,
     settleBackground: async () => void (await Promise.all(backgroundTasks)),
@@ -98,6 +102,90 @@ describe("NotificationService.newSignIn", () => {
     const serialised = JSON.stringify(lines(info))
     expect(serialised).not.toContain(email)
     expect(serialised).not.toContain("Chrome on macOS")
+  })
+})
+
+describe("NotificationService notifications signal", () => {
+  const loggedOutBy = (devices: readonly { sessionId: string; deviceLabel: string | null }[]) => ({
+    userId,
+    email,
+    actorSessionId: "s0",
+    actorDeviceLabel: "Safari on iPhone",
+    devices,
+    at: start,
+  })
+
+  test("newSignIn signals the user once after the row is written, in the background", async () => {
+    const { service, profileEvents, backgroundTasks, settleBackground } = build()
+    const before = backgroundTasks.length
+
+    await service.newSignIn(signedIn)
+
+    expect(backgroundTasks.length).toBeGreaterThan(before)
+    await settleBackground()
+    expect(profileEvents.notifications).toEqual([userId])
+  })
+
+  test("devicesLoggedOut signals once per call after the loop", async () => {
+    const { service, profileEvents, settleBackground } = build()
+
+    await service.devicesLoggedOut(
+      loggedOutBy([
+        { sessionId: "s1", deviceLabel: "Chrome on macOS" },
+        { sessionId: "s2", deviceLabel: null },
+      ]),
+    )
+
+    await settleBackground()
+    expect(profileEvents.notifications).toEqual([userId])
+  })
+
+  test("devicesLoggedOut with no device signals nothing", async () => {
+    const { service, profileEvents, settleBackground } = build()
+
+    await service.devicesLoggedOut(loggedOutBy([]))
+
+    await settleBackground()
+    expect(profileEvents.notifications).toEqual([])
+  })
+
+  test("signals nothing when no row was created", async () => {
+    const failing = (inner: NotificationRepository): NotificationRepository => ({
+      ...inner,
+      create: async () => {
+        throw new Error("down")
+      },
+    })
+    const { service, profileEvents, settleBackground } = build(failing)
+
+    await service.newSignIn(signedIn)
+    await service.devicesLoggedOut(loggedOutBy([{ sessionId: "s1", deviceLabel: null }]))
+
+    await settleBackground()
+    expect(profileEvents.notifications).toEqual([])
+  })
+
+  test("markAllRead signals the user once", async () => {
+    const { service, profileEvents, settleBackground } = build()
+
+    await service.markAllRead(userId)
+
+    await settleBackground()
+    expect(profileEvents.notifications).toEqual([userId])
+  })
+
+  test("a failing ProfileEvents is logged as notifications_event_publish_failed and the action succeeds", async () => {
+    const { service, profileEvents, settleBackground } = build()
+    profileEvents.failWith(new Error("hub down"))
+
+    await service.newSignIn(signedIn)
+    await service.markAllRead(userId)
+    await settleBackground()
+
+    expect((await service.list(userId)).unreadCount).toBe(0)
+    const failures = lines(error).filter((line) => line["message"] === "notifications_event_publish_failed")
+    expect(failures).toHaveLength(2)
+    expect(failures[0]).toMatchObject({ user_id: userId })
   })
 })
 
@@ -219,7 +307,8 @@ describe("NotificationService email channel", () => {
 
     await service.newSignIn(signedIn)
 
-    expect(backgroundTasks).toHaveLength(1)
+    // The signal and the email.
+    expect(backgroundTasks).toHaveLength(2)
     await settleBackground()
     expect(sent).toEqual([
       {
@@ -529,8 +618,8 @@ describe("NotificationService push channel", () => {
     await service.newSignIn({ ...signedIn, userId: id, sessionId: newSession })
 
     expect(push.sent).toEqual([])
-    // Only the email task.
-    expect(backgroundTasks).toHaveLength(1)
+    // Only the signal and the email task.
+    expect(backgroundTasks).toHaveLength(2)
     expect(lines(info).some((line) => String(line["message"]).startsWith("push_"))).toBe(false)
   })
 

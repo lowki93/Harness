@@ -255,8 +255,8 @@ describe("POST /v1/users/me/sessions/{id}/log-out", () => {
     await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
     await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
 
-    // The notifications context logs its own notification_created lines (covered by its own tests).
-    const lines = logged.mock.calls.map((call) => String(call[0])).filter((line) => !line.includes("notification_created"))
+    // The notifications context logs its own notification_created and notifications_event_published lines (covered by its own tests).
+    const lines = logged.mock.calls.map((call) => String(call[0])).filter((line) => !line.includes("notification_created") && !line.includes("notifications_event_published"))
     expect(lines).toHaveLength(1)
     const entry = JSON.parse(lines[0] ?? "")
     expect(entry).toMatchObject({ message: "user_session_revoked", session_id: id })
@@ -325,8 +325,8 @@ describe("POST /v1/users/me/sessions/log-out-others", () => {
 
     await harness.post("/v1/users/me/sessions/log-out-others", current)
 
-    // The notifications context logs its own notification_created lines (covered by its own tests).
-    const lines = logged.mock.calls.map((call) => String(call[0])).filter((line) => !line.includes("notification_created"))
+    // The notifications context logs its own notification_created and notifications_event_published lines (covered by its own tests).
+    const lines = logged.mock.calls.map((call) => String(call[0])).filter((line) => !line.includes("notification_created") && !line.includes("notifications_event_published"))
     expect(lines).toHaveLength(1)
     const entry = JSON.parse(lines[0] ?? "")
     expect(entry).toMatchObject({ message: "other_user_sessions_revoked", count: "2" })

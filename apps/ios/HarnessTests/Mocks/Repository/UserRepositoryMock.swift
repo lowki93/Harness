@@ -64,6 +64,8 @@ actor UserRepositoryMock: UserRepository {
     /// Yields once each time `followProfileEvents()` is called.
     nonisolated let followStarted: AsyncStream<Void>
     private let followStartedContinuation: AsyncStream<Void>.Continuation
+    /// The callback of the latest `followProfileEvents` call, as the stream owner gave it.
+    private var notificationsChangedHandler: (@MainActor @Sendable () -> Void)?
 
     /// `changeResult` answers every account action, except confirm when `confirmResult` is set. With `holdsChanges`, an account action suspends until `release()`.
     init(
@@ -222,14 +224,20 @@ extension UserRepositoryMock {
         profilesContinuation.finish()
     }
 
-    func followProfileEvents() async throws(AuthError) {
+    func followProfileEvents(onNotificationsChanged: @escaping @MainActor @Sendable () -> Void) async throws(AuthError) {
         calls.append(.followProfileEvents)
+        notificationsChangedHandler = onNotificationsChanged
         followStartedContinuation.yield()
         guard !followResults.isEmpty else {
             try? await Task.sleep(for: .seconds(3600))
             return
         }
         try followResults.removeFirst().get()
+    }
+
+    /// Plays a notifications signal on the stream followed last.
+    func signalNotificationsChanged() async {
+        await notificationsChangedHandler?()
     }
 
     /// How many times `followProfileEvents()` was called.
