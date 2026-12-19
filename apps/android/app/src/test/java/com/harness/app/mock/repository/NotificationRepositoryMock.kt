@@ -5,7 +5,9 @@ import com.harness.app.core.model.NotificationFeed
 import com.harness.app.core.model.NotificationSettings
 import com.harness.app.core.repository.NotificationRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -24,6 +26,8 @@ internal class NotificationRepositoryMock(
 ) : NotificationRepository {
     private val count = MutableStateFlow(0)
     override val unreadCount: StateFlow<Int> = count
+    private val changeSignals = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val changes: SharedFlow<Unit> = changeSignals
     private val recordedCalls = mutableListOf<Call>()
     val calls: List<Call> get() = recordedCalls
     var gate: CompletableDeferred<Unit>? = null
@@ -37,6 +41,7 @@ internal class NotificationRepositoryMock(
         data class RegisterPushToken(val token: String) : Call
         data object UnregisterPush : Call
         data object RefreshUnreadCount : Call
+        data object NotifyChanged : Call
         data class UpdateSettings(val settings: NotificationSettings) : Call
     }
 
@@ -81,6 +86,11 @@ internal class NotificationRepositoryMock(
 
     override suspend fun refreshUnreadCount() {
         recordedCalls += Call.RefreshUnreadCount
+    }
+
+    override fun notifyChanged() {
+        recordedCalls += Call.NotifyChanged
+        changeSignals.tryEmit(Unit)
     }
 
     override fun reset() {

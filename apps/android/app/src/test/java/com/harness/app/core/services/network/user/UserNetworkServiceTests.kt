@@ -5,6 +5,7 @@ import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Profile
+import com.harness.app.core.model.ProfileStreamEvent
 import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.User
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
@@ -40,18 +42,31 @@ class UserNetworkServiceTests {
                 linesFlow = flowOf(": ping", "", "event: profile", "data: $data", "", ": ping", "event: profile", "data: $data")
             }
 
-            val profiles = DefaultUserNetworkService(apiClient, json).profileEvents().toList()
+            val events = DefaultUserNetworkService(apiClient, json).profileEvents().toList()
 
-            val expected = Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/avatars/usr_1/photo.jpg")
-            assertEquals(listOf(expected, expected), profiles)
+            val expected = ProfileStreamEvent.Profile(Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/avatars/usr_1/photo.jpg"))
+            assertEquals(listOf(expected, expected), events)
             assertEquals(UserEndpoint.Events, apiClient.endpoints.single())
+        }
+
+        @Test
+        fun givenANotificationsEvent_whenFollowing_thenEmitsNotificationsChangedBetweenProfiles() = runTest {
+            val apiClient = ApiClientMock().apply {
+                linesFlow = flowOf("event: profile", "data: $data", "", "event: notifications", "data: {}", "")
+            }
+
+            val events = DefaultUserNetworkService(apiClient, json).profileEvents().toList()
+
+            assertEquals(2, events.size)
+            assertTrue(events[0] is ProfileStreamEvent.Profile)
+            assertEquals(ProfileStreamEvent.NotificationsChanged, events[1])
         }
 
         @Test
         fun givenAnotherEventName_whenFollowing_thenIgnoresIt() = runTest {
             val apiClient = ApiClientMock().apply { linesFlow = flowOf("event: other", "data: $data") }
 
-            assertEquals(emptyList<Profile>(), DefaultUserNetworkService(apiClient, json).profileEvents().toList())
+            assertEquals(emptyList<ProfileStreamEvent>(), DefaultUserNetworkService(apiClient, json).profileEvents().toList())
         }
 
         @Test

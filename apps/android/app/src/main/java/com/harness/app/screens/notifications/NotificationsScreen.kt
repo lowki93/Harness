@@ -55,7 +55,7 @@ internal fun NotificationsScreen(viewModel: NotificationsViewModel) {
     val state by viewModel.state.collectAsState()
     LifecycleResumeEffect(Unit) {
         viewModel.onShown()
-        onPauseOrDispose { }
+        onPauseOrDispose { viewModel.onHidden() }
     }
 
     Column(

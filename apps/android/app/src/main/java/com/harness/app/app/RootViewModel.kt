@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.SessionState
+import com.harness.app.core.repository.NotificationRepository
 import com.harness.app.core.repository.UserRepository
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
  */
 internal class RootViewModel(
     private val repository: UserRepository,
+    private val notifications: NotificationRepository,
     /** Adds randomness to a reconnect delay so devices do not reconnect together; a test passes a fixed one. */
     private val jitter: (Long) -> Long = ::randomJitter,
 ) : ViewModel() {
@@ -74,7 +76,7 @@ internal class RootViewModel(
         var backoff = INITIAL_BACKOFF_MILLIS
         while (true) {
             try {
-                repository.followProfileEvents()
+                repository.followProfileEvents(notifications::notifyChanged)
                 backoff = INITIAL_BACKOFF_MILLIS
             } catch (error: CancellationException) {
                 throw error

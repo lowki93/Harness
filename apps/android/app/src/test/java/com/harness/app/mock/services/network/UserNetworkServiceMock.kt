@@ -4,6 +4,7 @@ import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Profile
+import com.harness.app.core.model.ProfileStreamEvent
 import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.User
@@ -39,7 +40,7 @@ internal class UserNetworkServiceMock(
     var gate: CompletableDeferred<Unit>? = null
 
     /** What [profileEvents] replays; a flow that throws plays a failing stream. */
-    var eventsFlow: Flow<Profile> = emptyFlow()
+    var eventsFlow: Flow<ProfileStreamEvent> = emptyFlow()
 
     sealed interface Call {
         data class ChangePassword(val currentPassword: String, val newPassword: String) : Call
@@ -142,7 +143,7 @@ internal class UserNetworkServiceMock(
         actionResult.getOrThrow()
     }
 
-    override fun profileEvents(): Flow<Profile> {
+    override fun profileEvents(): Flow<ProfileStreamEvent> {
         recordedCalls += Call.ProfileEvents
         return eventsFlow
     }
