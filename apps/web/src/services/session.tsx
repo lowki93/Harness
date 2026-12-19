@@ -23,6 +23,11 @@ export interface PendingReset {
   readonly resetToken: string
 }
 
+// A password accepted for a User with passkeys, waiting for the second factor. In memory only: a refresh drops it, and the token never reaches storage or the URL.
+export interface PendingSecondFactor {
+  readonly secondFactorToken: string
+}
+
 // An email change waiting for its code. In memory only: a refresh drops it (D18, D26).
 export interface PendingEmailChange {
   readonly email: string
@@ -42,6 +47,9 @@ interface Session {
   readonly clearStatus: () => void
   // A 401 from a signed-in call drops the session; returns whether it did (D16).
   readonly dropIfUnauthenticated: (error: unknown) => boolean
+  readonly pendingSecondFactor: PendingSecondFactor | undefined
+  readonly startSecondFactor: (pending: PendingSecondFactor) => void
+  readonly clearSecondFactor: () => void
   readonly pendingReset: PendingReset | undefined
   // The email typed on Log in, carried to "Reset your password" (D9, D20); empty when none.
   readonly resetEmail: string
@@ -81,6 +89,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
   const [pending, setPending] = useState<PendingVerification>()
   const [pendingEmailChange, setPendingEmailChange] = useState<PendingEmailChange>()
   const [pendingReset, setPendingReset] = useState<PendingReset>()
+  const [pendingSecondFactor, setPendingSecondFactor] = useState<PendingSecondFactor>()
   const [resetEmail, setResetEmail] = useState("")
   const [status, setStatus] = useState<string>()
   const [incomingCode, setIncomingCode] = useState<AuthLink | AppLink>()
@@ -114,6 +123,7 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       setNotice(undefined)
       setPending(undefined)
       setPendingReset(undefined)
+      setPendingSecondFactor(undefined)
       setResetEmail("")
       setPendingEmailChange(undefined)
       setStatus(undefined)
@@ -182,6 +192,9 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
     dropIncomingCode()
     setPending(undefined)
   }, [dropIncomingCode])
+
+  const startSecondFactor = useCallback((next: PendingSecondFactor) => setPendingSecondFactor(next), [])
+  const clearSecondFactor = useCallback(() => setPendingSecondFactor(undefined), [])
 
   const prepareReset = useCallback((next: string) => setResetEmail(next), [])
   const startReset = useCallback(
@@ -287,6 +300,9 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       announce,
       clearStatus,
       dropIfUnauthenticated,
+      pendingSecondFactor,
+      startSecondFactor,
+      clearSecondFactor,
       pendingReset,
       resetEmail,
       prepareReset,
@@ -312,6 +328,9 @@ export const SessionProvider = ({ children }: { readonly children: ReactNode }) 
       announce,
       clearStatus,
       dropIfUnauthenticated,
+      pendingSecondFactor,
+      startSecondFactor,
+      clearSecondFactor,
       pendingReset,
       resetEmail,
       prepareReset,

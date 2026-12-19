@@ -128,6 +128,19 @@ describe("ResetPasswordPage", () => {
     expect(resetButton()).not.toHaveAttribute("aria-disabled", "true")
   })
 
+  test("goes to Log in with Password changed, log in when the User has passkeys and no session was created (AC16)", async () => {
+    stubApi({ [confirmPath]: () => new Response(null, { status: 204 }) })
+    await reachChoosePassword()
+    fill()
+
+    fireEvent.click(resetButton())
+
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/login")
+    expect(screen.getByRole("alert")).toHaveTextContent("Your password was changed. Log in to continue.")
+    expect(localStorage).toHaveLength(0)
+  })
+
   test("posts the token, the code and the password and lands on the Notifications page on a 200", async () => {
     const fetch = stubApi({ [confirmPath]: () => Response.json({ token: "secret", email: "ada@example.com" }) })
     await reachChoosePassword()

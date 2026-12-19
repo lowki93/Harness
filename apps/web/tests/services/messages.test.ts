@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { apiErrorMessage, avatarMessage, credentialsMessage, photoMessage, profileMessage, userDeletedMessage, activityInputMessage } from "../../src/services/messages"
+import { apiErrorMessage, avatarMessage, passwordChangedMessage, passkeyPromptFailedMessage, secondFactorExpiredMessage, credentialsMessage, photoMessage, profileMessage, userDeletedMessage, activityInputMessage } from "../../src/services/messages"
 import { HttpError, TransportError } from "../../src/services/requests/errors"
 
 describe("credentialsMessage", () => {
@@ -167,5 +167,25 @@ describe("activityInputMessage", () => {
     ["descriptionLength", "Description can be up to 2000 characters."],
   ] as const)("maps %s to its copy", (error, message) => {
     expect(activityInputMessage(error)).toBe(message)
+  })
+})
+
+describe("second-factor messages", () => {
+  test("a wrong code reads Incorrect code", () => {
+    expect(apiErrorMessage(new HttpError(400, "incorrect_code"), "secondFactor")).toBe("Incorrect code")
+  })
+
+  test("a rejected passkey asks to try again", () => {
+    expect(apiErrorMessage(new HttpError(400, "passkey_rejected"), "secondFactor")).toBe("This passkey was not accepted. Try again.")
+  })
+
+  test("invalid_input is the generic message", () => {
+    expect(apiErrorMessage(new HttpError(400, "invalid_input"), "secondFactor")).toBe("Something went wrong, try again later")
+  })
+
+  test("the fixed notices read in plain English", () => {
+    expect(secondFactorExpiredMessage).toBe("Your sign-in timed out. Log in again.")
+    expect(passwordChangedMessage).toBe("Your password was changed. Log in to continue.")
+    expect(passkeyPromptFailedMessage).toBe("The passkey prompt was cancelled or failed. Try again, or ask for a code by email.")
   })
 })

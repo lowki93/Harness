@@ -18,6 +18,8 @@ import { NotificationSettingsPage } from "./pages/NotificationSettingsPage"
 import { NotificationsPage } from "./pages/NotificationsPage"
 import { ProfilePage } from "./pages/ProfilePage"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage"
+import { MobileSecondFactorPage } from "./pages/MobileSecondFactorPage"
+import { SecondFactorPage } from "./pages/SecondFactorPage"
 import { SecurityPage } from "./pages/SecurityPage"
 import { SignedInPage } from "./pages/SignedInPage"
 import { SignUpPage } from "./pages/SignUpPage"
@@ -28,7 +30,7 @@ import { navigate, resolveRoute, type Route, usePathname } from "./services/rout
 import { SessionProvider, useSession } from "./services/session"
 
 const useRoute = () => {
-  const { email, pending, pendingEmailChange, pendingReset } = useSession()
+  const { email, pending, pendingEmailChange, pendingReset, pendingSecondFactor } = useSession()
   const pathname = usePathname()
   const route = resolveRoute(
     pathname,
@@ -36,6 +38,7 @@ const useRoute = () => {
     pending !== undefined,
     pendingEmailChange !== undefined,
     pendingReset !== undefined,
+    pendingSecondFactor !== undefined,
   )
   return { pathname, route, signedIn: email !== undefined }
 }
@@ -98,6 +101,10 @@ const Page = ({ route }: { route: Route }) => {
       return <ForgotPasswordPage />
     case "/password-reset/confirm":
       return <ResetPasswordPage />
+    case "/second-factor":
+      return <SecondFactorPage />
+    case "/second-factor/mobile":
+      return <MobileSecondFactorPage />
     case "/activities":
       return <ActivitiesPage />
     case "/activities/new":

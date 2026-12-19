@@ -4,10 +4,10 @@ import { Button } from "../components/control/Button"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { CodeField, codeLength } from "../components/field/CodeField"
 import { PasswordField } from "../components/field/PasswordField"
-import { apiErrorMessage, credentialsMessage } from "../services/messages"
+import { apiErrorMessage, credentialsMessage, passwordChangedMessage } from "../services/messages"
 import { requestPasswordReset, resetPassword } from "../services/requests/auth"
 import { HttpError } from "../services/requests/errors"
-import { followLink } from "../services/router"
+import { followLink, navigate } from "../services/router"
 import { useSession } from "../services/session"
 
 const cooldownSeconds = 60
@@ -20,7 +20,7 @@ const passwordFits = (password: string) => password.length >= 8 && password.leng
 const isCodeError = (error: unknown) => error instanceof HttpError && (error.code === "incorrect_code" || error.code === "code_expired")
 
 export const ResetPasswordPage = () => {
-  const { pendingReset, startReset, clearReset, signIn, incomingCode, clearIncomingCode } = useSession()
+  const { pendingReset, startReset, clearReset, signIn, showNotice, incomingCode, clearIncomingCode } = useSession()
   const [code, setCode] = useState("")
   const [password, setPassword] = useState("")
   const [edited, setEdited] = useState(false)
@@ -28,7 +28,16 @@ export const ResetPasswordPage = () => {
   const [endsAt, setEndsAt] = useState(() => Date.now() + cooldownSeconds * 1000)
   const [remaining, setRemaining] = useState(cooldownSeconds)
 
-  const reset = useMutation({ mutationFn: resetPassword, onSuccess: (account) => signIn(account.email) })
+  // A User with passkeys gets no session: the password changed, they log in again with their second factor (D27).
+  const reset = useMutation({
+    mutationFn: resetPassword,
+    onSuccess: (outcome) => {
+      if (outcome.status === "signedIn") return signIn(outcome.email)
+      clearReset()
+      showNotice(passwordChangedMessage)
+      navigate("/login")
+    },
+  })
   // Resend asks for a fresh code and replaces the token (D16).
   const resend = useMutation({
     mutationFn: requestPasswordReset,
