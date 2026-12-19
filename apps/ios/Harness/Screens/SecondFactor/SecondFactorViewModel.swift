@@ -124,10 +124,16 @@ final class SecondFactorViewModel {
 
 private extension SecondFactorViewModel {
     /// A cancelled or failed sheet reads like a refused passkey: the user can retry or switch to the email code (AC8).
+    /// The web page answers an expired step itself and never tells the app, so the step is checked first: expired goes back to Log in (AC9).
     func authenticate(at url: URL) async throws(AuthError) -> String {
         do {
             return try await browserSession.authenticate(url: url)
         } catch {
+            do {
+                try await repository.checkSecondFactor()
+            } catch .codeExpired {
+                throw .codeExpired
+            } catch {}
             throw .passkeyRejected
         }
     }

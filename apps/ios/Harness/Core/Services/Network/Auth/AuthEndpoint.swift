@@ -12,6 +12,7 @@ enum AuthEndpoint: Endpoint, Equatable {
     case sendSecondFactorEmailCode(token: String)
     case verifySecondFactorEmailCode(token: String, code: VerificationCode)
     case handoff(token: String, handoffCode: String)
+    case passkeyOptions(token: String)
 
     var path: String {
         switch self {
@@ -25,20 +26,21 @@ enum AuthEndpoint: Endpoint, Equatable {
         case .sendSecondFactorEmailCode: "/v1/auth/second-factor/email-code"
         case .verifySecondFactorEmailCode: "/v1/auth/second-factor/email-code/verify"
         case .handoff: "/v1/auth/second-factor/handoff"
+        case .passkeyOptions: "/v1/auth/second-factor/passkey/options"
         }
     }
 
     var method: HTTPMethod {
         switch self {
         case .signUp, .logIn, .logOut, .verify, .resendVerification, .requestPasswordReset, .confirmPasswordReset,
-             .sendSecondFactorEmailCode, .verifySecondFactorEmailCode, .handoff: .post
+             .sendSecondFactorEmailCode, .verifySecondFactorEmailCode, .handoff, .passkeyOptions: .post
         }
     }
 
     var requiresAuthentication: Bool {
         switch self {
         case .signUp, .logIn, .verify, .resendVerification, .requestPasswordReset, .confirmPasswordReset,
-             .sendSecondFactorEmailCode, .verifySecondFactorEmailCode, .handoff: false
+             .sendSecondFactorEmailCode, .verifySecondFactorEmailCode, .handoff, .passkeyOptions: false
         case .logOut: true
         }
     }
@@ -57,7 +59,7 @@ enum AuthEndpoint: Endpoint, Equatable {
             try? JSONEncoder().encode(PasswordResetRequest(email: email.rawValue))
         case .confirmPasswordReset(let token, let code, let newPassword):
             try? JSONEncoder().encode(PasswordResetConfirmation(resetToken: token, code: code.rawValue, newPassword: newPassword.rawValue))
-        case .sendSecondFactorEmailCode(let token):
+        case .sendSecondFactorEmailCode(let token), .passkeyOptions(let token):
             try? JSONEncoder().encode(SecondFactorToken(secondFactorToken: token))
         case .verifySecondFactorEmailCode(let token, let code):
             try? JSONEncoder().encode(SecondFactorEmailCode(secondFactorToken: token, code: code.rawValue))

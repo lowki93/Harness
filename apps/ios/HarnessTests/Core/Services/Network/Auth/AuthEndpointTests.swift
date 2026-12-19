@@ -107,6 +107,16 @@ struct AuthEndpointTests {
         #expect(sut.headers.isEmpty)
         #expect(!sut.requiresAuthentication)
     }
+
+    @Test func givenPasskeyOptions_thenPostsTheTokenWithoutAuthentication() throws {
+        let sut = AuthEndpoint.passkeyOptions(token: "sf_abc123")
+
+        #expect(sut.path == "/v1/auth/second-factor/passkey/options")
+        #expect(sut.method == .post)
+        #expect(try Self.json(sut) == ["secondFactorToken": "sf_abc123"])
+        #expect(sut.headers.isEmpty)
+        #expect(!sut.requiresAuthentication)
+    }
 }
 
 private extension AuthEndpointTests {
