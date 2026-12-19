@@ -5,6 +5,8 @@ import URLRouting
 enum Link: Sendable, Equatable {
     case auth(AuthLink)
     case app(AppLink)
+    /// The return of Strava's authorization, whether it came through the Strava app or the in-app sheet (D27, D32).
+    case strava(StravaReturn)
 }
 
 /// `/code-link/<flow>#<6 digits>`: the code sits in the fragment, so it never reaches the server (D13, D19).
@@ -17,6 +19,9 @@ var linkRouter: some Parser<URLRequestData, Link> {
         }
         Route(Link.app) {
             appLinkRouter
+        }
+        Route(Link.strava) {
+            stravaLinkRouter
         }
     }
 }

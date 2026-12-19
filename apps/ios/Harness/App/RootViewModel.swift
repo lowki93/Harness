@@ -12,6 +12,7 @@ final class RootViewModel {
 
     @ObservationIgnored private let repository: any UserRepository
     @ObservationIgnored private let authRepository: any AuthRepository
+    @ObservationIgnored private let stravaAuthorization: any StravaAuthorizationRepository
     @ObservationIgnored private let clock: any Clock<Duration>
     /// A value in `0...1`; injected so the reconnect delays are exact in tests.
     @ObservationIgnored private let jitter: @Sendable () -> Double
@@ -21,12 +22,14 @@ final class RootViewModel {
     init(
         repository: any UserRepository,
         authRepository: any AuthRepository,
+        stravaAuthorization: any StravaAuthorizationRepository,
         clock: any Clock<Duration> = ContinuousClock(),
         jitter: @escaping @Sendable () -> Double = { .random(in: 0...1) },
         takePendingURL: @escaping @MainActor () -> URL? = { nil }
     ) {
         self.repository = repository
         self.authRepository = authRepository
+        self.stravaAuthorization = stravaAuthorization
         self.clock = clock
         self.jitter = jitter
         self.takePendingURL = takePendingURL
@@ -46,10 +49,12 @@ final class RootViewModel {
     }
 
     /// Hands an incoming link to the repository of its flow, which keeps it until a screen reads it (D32).
+    /// A Strava return goes to the pending authorization, which judges it against the signed-in User (D28).
     func open(_ link: Link) async {
         switch link {
         case .auth(let authLink): await authRepository.open(authLink)
         case .app(let appLink): await repository.open(appLink)
+        case .strava(let stravaReturn): await stravaAuthorization.handle(stravaReturn)
         }
     }
 
@@ -58,11 +63,11 @@ final class RootViewModel {
         if let url = takePendingURL() { await open(url: url) }
     }
 
-    /// A URL under `/code-link/` that does not parse is kept as malformed (AC7); any other URL is ignored (D10).
+    /// An https URL under `/code-link/` that does not parse is kept as malformed (AC7); any other URL is ignored (D10).
     func open(url: URL) async {
         if let link = try? linkRouter.match(url: url) {
             await open(link)
-        } else if url.path.hasPrefix("/code-link/") {
+        } else if url.scheme == "https", url.path.hasPrefix("/code-link/") {
             await repository.openMalformedLink()
         }
     }

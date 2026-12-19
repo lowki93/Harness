@@ -7,14 +7,14 @@ struct RootViewModelTests {
     let ada = User(email: "ada@example.com")
 
     @Test func givenNothingObserved_whenCreated_thenHasNoState() {
-        let sut = RootViewModel(repository: UserRepositoryMock(), authRepository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: UserRepositoryMock(), authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         #expect(sut.state == nil)
     }
 
     @Test func givenSignedOut_whenObserve_thenStateIsSignedOutAndNothingIsRefreshed() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedOut])
 
@@ -24,7 +24,7 @@ struct RootViewModelTests {
 
     @Test func givenSignedOutThenSaved_whenObserve_thenStateFollowsToSignedIn() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedOut, .signedIn(ada)])
 
@@ -33,7 +33,7 @@ struct RootViewModelTests {
 
     @Test func givenSignedInThenCleared_whenObserve_thenStateFollowsToSignedOut() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedIn(ada), .signedOut])
 
@@ -42,7 +42,7 @@ struct RootViewModelTests {
 
     @Test func givenSignedIn_whenObserve_thenRefreshesTheSessionOnce() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
@@ -51,7 +51,7 @@ struct RootViewModelTests {
 
     @Test func givenSeveralStatesWhileSignedIn_whenObserve_thenRefreshesOnlyOnce() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedIn(ada), .signedIn(User(email: "bob@example.com"))])
 
@@ -60,7 +60,7 @@ struct RootViewModelTests {
 
     @Test func givenRestoredSessionLoggedOutAndInAgain_whenObserve_thenRefreshesOnlyAtLaunch() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedIn(ada), .signedOut, .signedIn(ada)])
 
@@ -70,7 +70,7 @@ struct RootViewModelTests {
     /// The API has just answered the log in or sign up (D16): no check follows it.
     @Test func givenSignedOutThenLoggedIn_whenObserve_thenNothingIsRefreshed() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedOut, .signedIn(ada)])
 
@@ -80,7 +80,7 @@ struct RootViewModelTests {
     @Test(arguments: [AuthError.transport, .unexpected, .tooManyAttempts])
     func givenTheServerCannotAnswer_whenObserve_thenStaysSignedIn(error: AuthError) async {
         let repository = UserRepositoryMock(refreshResult: .failure(error))
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
@@ -94,7 +94,7 @@ struct RootViewModelTests {
             finishesStates: true
         )
         let repository = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await sut.observe()
 
@@ -105,7 +105,7 @@ struct RootViewModelTests {
 
     @Test func givenSignedOut_whenFollowProfile_thenNeverConnects() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: ClockMock())
         await observe(sut, repository, emitting: [.signedOut])
 
         await sut.followProfile(isActive: true)
@@ -115,7 +115,7 @@ struct RootViewModelTests {
 
     @Test func givenNotObservedYet_whenFollowProfile_thenNeverConnects() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: ClockMock())
 
         await sut.followProfile(isActive: true)
 
@@ -124,7 +124,7 @@ struct RootViewModelTests {
 
     @Test func givenSignedInInBackground_whenFollowProfile_thenNeverConnects() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: ClockMock())
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         await sut.followProfile(isActive: false)
@@ -134,7 +134,7 @@ struct RootViewModelTests {
 
     @Test(.timeLimit(.minutes(1))) func givenSignedInActive_whenFollowProfileThenCancelled_thenConnectedOnceAndReturns() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: ClockMock())
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         let follow = Task { await sut.followProfile(isActive: true) }
@@ -149,7 +149,7 @@ struct RootViewModelTests {
     /// AC1, AC5: each signal from the followed stream bumps the counter the screen watches.
     @Test(.timeLimit(.minutes(1))) func givenFollowing_whenNotificationsSignalArrives_thenNotificationsChangesGoesUpPerSignal() async {
         let repository = UserRepositoryMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock())
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: ClockMock())
         await observe(sut, repository, emitting: [.signedIn(ada)])
         let follow = Task { await sut.followProfile(isActive: true) }
         var started = repository.followStarted.makeAsyncIterator()
@@ -168,7 +168,7 @@ struct RootViewModelTests {
         let failures = [Result<Void, AuthError>](repeating: .failure(.transport), count: 7)
         let repository = UserRepositoryMock(followResults: failures)
         let clock = ClockMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: clock, jitter: { 0 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: clock, jitter: { 0 })
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         let follow = Task { await sut.followProfile(isActive: true) }
@@ -191,7 +191,7 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1))) func givenJitter_whenFollowProfileReconnects_thenDelayGrowsByUpToAQuarter() async {
         let repository = UserRepositoryMock(followResults: [.failure(.transport)])
         let clock = ClockMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: clock, jitter: { 1 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: clock, jitter: { 1 })
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         let follow = Task { await sut.followProfile(isActive: true) }
@@ -212,7 +212,7 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1))) func givenStreamEndedByTheServer_whenFollowProfile_thenReconnectsAfterOneSecond() async {
         let repository = UserRepositoryMock(followResults: [.success(())])
         let clock = ClockMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: clock, jitter: { 0 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: clock, jitter: { 0 })
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         let follow = Task { await sut.followProfile(isActive: true) }
@@ -231,7 +231,7 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1)), arguments: [AuthError.sessionExpired, .signedOut])
     func givenRejectedSession_whenFollowProfile_thenStopsWithoutReconnecting(error: AuthError) async {
         let repository = UserRepositoryMock(followResults: [.failure(error)])
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: ClockMock(), jitter: { 0 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: ClockMock(), jitter: { 0 })
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         await sut.followProfile(isActive: true)
@@ -242,7 +242,7 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1))) func givenWaitingToReconnect_whenCancelled_thenReturnsAndNeverReconnects() async {
         let repository = UserRepositoryMock(followResults: [.failure(.transport)])
         let clock = ClockMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: clock, jitter: { 0 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: clock, jitter: { 0 })
         await observe(sut, repository, emitting: [.signedIn(ada)])
 
         let follow = Task { await sut.followProfile(isActive: true) }
@@ -258,7 +258,7 @@ struct RootViewModelTests {
     @Test(.timeLimit(.minutes(1))) func givenSessionEndedWhileWaiting_whenReconnectDue_thenStopsInsteadOfConnecting() async {
         let repository = UserRepositoryMock(followResults: [.failure(.transport)])
         let clock = ClockMock()
-        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), clock: clock, jitter: { 0 })
+        let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock(), stravaAuthorization: StravaAuthorizationRepositoryMock(), clock: clock, jitter: { 0 })
         await repository.emit(.signedIn(ada))
         let observing = Task { await sut.observe() }
         while sut.state != .signedIn(ada) { await Task.yield() }
@@ -281,7 +281,7 @@ extension RootViewModelTests {
     @Test func givenAuthLinkUrl_whenOpen_thenHandsItToTheAuthRepositoryOnly() async {
         let users = UserRepositoryMock()
         let auth = AuthRepositoryMock()
-        let sut = RootViewModel(repository: users, authRepository: auth)
+        let sut = RootViewModel(repository: users, authRepository: auth, stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await sut.open(url: URL(string: "https://harness-staging.kevinbudain.fr/code-link/verify#482971")!)
 
@@ -292,7 +292,7 @@ extension RootViewModelTests {
     @Test func givenAppLinkUrl_whenOpen_thenHandsItToTheUserRepositoryOnly() async {
         let users = UserRepositoryMock()
         let auth = AuthRepositoryMock()
-        let sut = RootViewModel(repository: users, authRepository: auth)
+        let sut = RootViewModel(repository: users, authRepository: auth, stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await sut.open(.app(.confirmEmail(Self.code)))
 
@@ -304,7 +304,7 @@ extension RootViewModelTests {
     @Test func givenPendingUrl_whenOpenPendingLink_thenOpensItOnce() async {
         let auth = AuthRepositoryMock()
         var pending: URL? = URL(string: "https://harness-staging.kevinbudain.fr/code-link/verify#482971")
-        let sut = RootViewModel(repository: UserRepositoryMock(), authRepository: auth, takePendingURL: { defer { pending = nil }; return pending })
+        let sut = RootViewModel(repository: UserRepositoryMock(), authRepository: auth, stravaAuthorization: StravaAuthorizationRepositoryMock(), takePendingURL: { defer { pending = nil }; return pending })
 
         await sut.openPendingLink()
         await sut.openPendingLink()
@@ -312,11 +312,23 @@ extension RootViewModelTests {
         #expect(await auth.calls == [.open(.verifyEmail(Self.code))])
     }
 
+    @Test(arguments: ["harness://host.example.com/code-link/verify#482971", "harness://host.example.com/code-link/verify#4829", "harness://host.example.com/code-link/unknown#482971"])
+    func givenCodeLinkOnHarnessScheme_whenOpen_thenIsIgnored(address: String) async {
+        let users = UserRepositoryMock()
+        let auth = AuthRepositoryMock()
+        let sut = RootViewModel(repository: users, authRepository: auth, stravaAuthorization: StravaAuthorizationRepositoryMock())
+
+        await sut.open(url: URL(string: address)!)
+
+        #expect(await users.calls.isEmpty)
+        #expect(await auth.calls.isEmpty)
+    }
+
     @Test(arguments: ["/code-link/verify#4829", "/code-link/unknown#482971", "/code-link/reset"])
     func givenMalformedCodeLinkUrl_whenOpen_thenHandsItAsMalformed(path: String) async {
         let users = UserRepositoryMock()
         let auth = AuthRepositoryMock()
-        let sut = RootViewModel(repository: users, authRepository: auth)
+        let sut = RootViewModel(repository: users, authRepository: auth, stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await sut.open(url: URL(string: "https://harness-staging.kevinbudain.fr" + path)!)
 
@@ -327,7 +339,7 @@ extension RootViewModelTests {
     @Test func givenOtherUrl_whenOpen_thenIgnoresIt() async {
         let users = UserRepositoryMock()
         let auth = AuthRepositoryMock()
-        let sut = RootViewModel(repository: users, authRepository: auth)
+        let sut = RootViewModel(repository: users, authRepository: auth, stravaAuthorization: StravaAuthorizationRepositoryMock())
 
         await sut.open(url: URL(string: "https://harness-staging.kevinbudain.fr/profile")!)
 
@@ -342,5 +354,26 @@ private extension RootViewModelTests {
         for state in states { await repository.emit(state) }
         await repository.finishStates()
         await sut.observe()
+    }
+
+    // MARK: - Strava return (D27, D32)
+
+    /// The return reaches the pending authorization, whatever host Strava was given.
+    @Test func givenStravaReturnURL_whenOpen_thenTheAuthorizationRepositoryJudgesIt() async {
+        let authorization = StravaAuthorizationRepositoryMock()
+        let sut = RootViewModel(repository: UserRepositoryMock(), authRepository: AuthRepositoryMock(), stravaAuthorization: authorization)
+
+        await sut.open(url: URL(string: "harness://harness-staging.kevinbudain.fr/strava?state=s1&code=c1&scope=read")!)
+
+        #expect(await authorization.calls == [.handle(StravaReturn(state: "s1", code: "c1", scope: "read", error: nil))])
+    }
+
+    @Test func givenOtherHarnessURL_whenOpen_thenNothingIsJudged() async {
+        let authorization = StravaAuthorizationRepositoryMock()
+        let sut = RootViewModel(repository: UserRepositoryMock(), authRepository: AuthRepositoryMock(), stravaAuthorization: authorization)
+
+        await sut.open(url: URL(string: "harness://harness-staging.kevinbudain.fr/other?code=c1")!)
+
+        #expect(await authorization.calls.isEmpty)
     }
 }

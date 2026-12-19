@@ -22,6 +22,17 @@ enum AuthError: Error, Equatable {
     case codeExpired
     /// The stored session expired on the server (shows the expired message).
     case sessionExpired
+    /// Strava has no connection for this User (`409`).
+    case stravaNotConnected
+    /// Strava ended the connection, for example the User revoked access on Strava (`409`).
+    case stravaConnectionEnded
+    /// A required Strava permission was not granted (`400`).
+    case stravaScopeMissing
+    /// Strava is not configured, did not answer or is over quota (`503`).
+    case stravaUnavailable
+    /// The Strava authorization ended without a connection: Strava reported a cancel, or the return did not match the request
+    /// the app started (D10). Never sent by the API.
+    case stravaCancelled
     /// No session, or the server rejected it for another reason (back to Log in silently).
     /// Also a stale verification token on verify or resend.
     case signedOut

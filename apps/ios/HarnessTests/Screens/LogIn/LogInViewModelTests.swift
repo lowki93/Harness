@@ -40,7 +40,8 @@ struct LogInViewModelTests {
             await sut.load()
 
             #expect(sut.error == .sessionExpired)
-            #expect(await users.calls == [.consumeSignOutReason])
+            // `load()` also starts the link observer, whose `incomingLinks` call may land before or after.
+            #expect(await users.calls.filter { $0 != .incomingLinks } == [.consumeSignOutReason])
         }
 
         @MainActor @Test static func givenUserDeletedReason_whenLoad_thenShowsTheDeletedNoticeAndNoError() async {

@@ -17,6 +17,10 @@ extension AuthError {
         case .httpStatus(_, "email_unchanged"): .emailUnchanged
         case .httpStatus(_, "incorrect_code"): .incorrectCode
         case .httpStatus(_, "code_expired"): .codeExpired
+        case .httpStatus(_, "strava_not_connected"): .stravaNotConnected
+        case .httpStatus(_, "strava_connection_ended"): .stravaConnectionEnded
+        case .httpStatus(_, "strava_scope_missing"): .stravaScopeMissing
+        case .httpStatus(_, "strava_unavailable"): .stravaUnavailable
         case .httpStatus, .invalidURL, .invalidResponse: .unexpected
         }
     }
