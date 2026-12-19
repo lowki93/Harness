@@ -17,6 +17,7 @@ extension AuthError {
         case .httpStatus(_, "email_unchanged"): .emailUnchanged
         case .httpStatus(_, "incorrect_code"): .incorrectCode
         case .httpStatus(_, "code_expired"): .codeExpired
+        case .httpStatus(_, "passkey_rejected"): .passkeyRejected
         case .httpStatus, .invalidURL, .invalidResponse: .unexpected
         }
     }

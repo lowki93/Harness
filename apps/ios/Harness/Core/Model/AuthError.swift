@@ -25,6 +25,8 @@ enum AuthError: Error, Equatable {
     /// No session, or the server rejected it for another reason (back to Log in silently).
     /// Also a stale verification token on verify or resend.
     case signedOut
+    /// The passkey assertion was refused: the second-factor step stays.
+    case passkeyRejected
     /// The server could not be reached; the stored session is kept.
     case transport
     case unexpected

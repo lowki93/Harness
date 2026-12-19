@@ -44,8 +44,11 @@ final class LogInViewModel {
         case .sessionExpired: error = .sessionExpired
         case .userDeleted: notice = .userDeleted
         case .codeLinkNotUsed: notice = .codeLinkNotUsed
-        case nil: break
+        // Only the auth repository records these two.
+        case .passwordReset, .secondFactorExpired, nil: break
         }
+        // A reset without session or an ended second-factor step sent the user back here (AC9, AC10, AC16).
+        if let reason = await authRepository.consumeLogInNotice() { notice = reason }
     }
 
     func submit() async {
@@ -68,9 +71,13 @@ final class LogInViewModel {
         isSending = true
         defer { isSending = false }
         do {
-            // A saved session changes the session state, which swaps the root (D59); an unverified user gets a code screen instead (D26).
-            if case .verificationRequired = try await authRepository.logIn(email: email, password: password) {
-                router.push(AuthRoute.checkEmail)
+            // A saved session changes the session state, which swaps the root (D59); an unverified user gets a code screen instead (D26),
+            // and a user with two-factor the second-factor step (D14).
+            switch try await authRepository.logIn(email: email, password: password) {
+            case .signedIn: break
+            case .verificationRequired: router.push(AuthRoute.checkEmail)
+            case .secondFactorRequired: router.push(AuthRoute.secondFactor)
+            case .passwordChanged: break
             }
         } catch {
             self.error = error

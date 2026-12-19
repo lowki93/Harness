@@ -9,6 +9,9 @@ enum AuthEndpoint: Endpoint, Equatable {
     case resendVerification(token: String)
     case requestPasswordReset(email: Email)
     case confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password)
+    case sendSecondFactorEmailCode(token: String)
+    case verifySecondFactorEmailCode(token: String, code: VerificationCode)
+    case handoff(token: String, handoffCode: String)
 
     var path: String {
         switch self {
@@ -19,18 +22,23 @@ enum AuthEndpoint: Endpoint, Equatable {
         case .resendVerification: "/v1/auth/verification/resend"
         case .requestPasswordReset: "/v1/auth/password-reset"
         case .confirmPasswordReset: "/v1/auth/password-reset/confirm"
+        case .sendSecondFactorEmailCode: "/v1/auth/second-factor/email-code"
+        case .verifySecondFactorEmailCode: "/v1/auth/second-factor/email-code/verify"
+        case .handoff: "/v1/auth/second-factor/handoff"
         }
     }
 
     var method: HTTPMethod {
         switch self {
-        case .signUp, .logIn, .logOut, .verify, .resendVerification, .requestPasswordReset, .confirmPasswordReset: .post
+        case .signUp, .logIn, .logOut, .verify, .resendVerification, .requestPasswordReset, .confirmPasswordReset,
+             .sendSecondFactorEmailCode, .verifySecondFactorEmailCode, .handoff: .post
         }
     }
 
     var requiresAuthentication: Bool {
         switch self {
-        case .signUp, .logIn, .verify, .resendVerification, .requestPasswordReset, .confirmPasswordReset: false
+        case .signUp, .logIn, .verify, .resendVerification, .requestPasswordReset, .confirmPasswordReset,
+             .sendSecondFactorEmailCode, .verifySecondFactorEmailCode, .handoff: false
         case .logOut: true
         }
     }
@@ -49,6 +57,12 @@ enum AuthEndpoint: Endpoint, Equatable {
             try? JSONEncoder().encode(PasswordResetRequest(email: email.rawValue))
         case .confirmPasswordReset(let token, let code, let newPassword):
             try? JSONEncoder().encode(PasswordResetConfirmation(resetToken: token, code: code.rawValue, newPassword: newPassword.rawValue))
+        case .sendSecondFactorEmailCode(let token):
+            try? JSONEncoder().encode(SecondFactorToken(secondFactorToken: token))
+        case .verifySecondFactorEmailCode(let token, let code):
+            try? JSONEncoder().encode(SecondFactorEmailCode(secondFactorToken: token, code: code.rawValue))
+        case .handoff(let token, let handoffCode):
+            try? JSONEncoder().encode(Handoff(secondFactorToken: token, handoffCode: handoffCode))
         case .logOut:
             nil
         }
@@ -66,6 +80,20 @@ enum AuthEndpoint: Endpoint, Equatable {
 
     private struct Resend: Encodable {
         let verificationToken: String
+    }
+
+    private struct SecondFactorToken: Encodable {
+        let secondFactorToken: String
+    }
+
+    private struct SecondFactorEmailCode: Encodable {
+        let secondFactorToken: String
+        let code: String
+    }
+
+    private struct Handoff: Encodable {
+        let secondFactorToken: String
+        let handoffCode: String
     }
 
     private struct PasswordResetRequest: Encodable {

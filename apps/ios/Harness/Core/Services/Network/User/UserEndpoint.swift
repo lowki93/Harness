@@ -17,6 +17,8 @@ enum UserEndpoint: Endpoint, Equatable {
     case sessions
     case logOutSession(id: String)
     case logOutOtherSessions
+    /// The passkeys of the user: the app only counts them (D18).
+    case passkeys
 
     var path: String {
         switch self {
@@ -33,12 +35,13 @@ enum UserEndpoint: Endpoint, Equatable {
         case .sessions: "/v1/users/me/sessions"
         case .logOutSession(let id): "/v1/users/me/sessions/\(id)/log-out"
         case .logOutOtherSessions: "/v1/users/me/sessions/log-out-others"
+        case .passkeys: "/v1/users/me/passkeys"
         }
     }
 
     var method: HTTPMethod {
         switch self {
-        case .me, .events, .sessions: .get
+        case .me, .events, .sessions, .passkeys: .get
         case .updateProfile, .confirmAvatar: .put
         case .removeAvatar: .delete
         case .requestAvatarUpload, .changePassword, .requestEmailChange, .confirmEmailChange, .resendEmailChange, .deleteUser, .logOutSession, .logOutOtherSessions: .post
@@ -61,7 +64,7 @@ enum UserEndpoint: Endpoint, Equatable {
             try? JSONEncoder().encode(ConfirmEmailChangeRequestAPIModel(code: code.rawValue))
         case .deleteUser(let currentPassword):
             try? JSONEncoder().encode(DeleteUserRequestAPIModel(currentPassword: currentPassword))
-        case .me, .events, .removeAvatar, .resendEmailChange, .sessions, .logOutSession, .logOutOtherSessions:
+        case .me, .events, .removeAvatar, .resendEmailChange, .sessions, .logOutSession, .logOutOtherSessions, .passkeys:
             nil
         }
     }

@@ -20,6 +20,7 @@ actor UserRepositoryMock: UserRepository {
         case devices
         case logOutDevice(id: String)
         case logOutOtherDevices
+        case twoFactorStatus
         case uploadAvatar(jpeg: Data)
         case removeAvatar
         case profileStates
@@ -48,6 +49,7 @@ actor UserRepositoryMock: UserRepository {
     private let pendingEmail: String?
     /// Answers `devices()` in order, the last one again and again.
     private var devicesResults: [Result<[Device], AuthError>]
+    private let twoFactorResult: Result<TwoFactorStatus, AuthError>
     private let changeStatus: ChangeStatus?
     private let links: AsyncStream<LinkEvent<AppLink>>
     private let linksContinuation: AsyncStream<LinkEvent<AppLink>>.Continuation
@@ -80,6 +82,7 @@ actor UserRepositoryMock: UserRepository {
         pendingEmail: String? = nil,
         changeStatus: ChangeStatus? = nil,
         devicesResults: [Result<[Device], AuthError>] = [.success([])],
+        twoFactorResult: Result<TwoFactorStatus, AuthError> = .success(TwoFactorStatus(passkeyCount: 0)),
         holdsChanges: Bool = false,
         refreshProfileResult: Result<Void, AuthError> = .success(()),
         followResults: [Result<Void, AuthError>] = []
@@ -101,6 +104,7 @@ actor UserRepositoryMock: UserRepository {
         self.confirmResult = confirmResult
         self.pendingEmail = pendingEmail
         self.devicesResults = devicesResults
+        self.twoFactorResult = twoFactorResult
         self.changeStatus = changeStatus
         self.holdsChanges = holdsChanges
     }
@@ -195,6 +199,11 @@ extension UserRepositoryMock {
     func logOutOtherDevices() async throws(AuthError) {
         calls.append(.logOutOtherDevices)
         try await answerChange()
+    }
+
+    func twoFactorStatus() async throws(AuthError) -> TwoFactorStatus {
+        calls.append(.twoFactorStatus)
+        return try twoFactorResult.get()
     }
 
     func uploadAvatar(jpeg: Data) async throws(AuthError) -> Profile {

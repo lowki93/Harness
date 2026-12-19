@@ -183,3 +183,29 @@ struct AuthErrorFormatterTests {
         #expect(french.string(for: status) == fr)
     }
 }
+
+struct AuthErrorFormatterSecondFactorTests {
+    let english = AuthErrorFormatter(locale: Locale(identifier: "en"))
+    let french = AuthErrorFormatter(locale: Locale(identifier: "fr"))
+
+    @Test(arguments: [
+        (AuthError.passkeyRejected, "The passkey did not go through. Try again or get a code by email.", "La clé d'accès n'a pas abouti. Réessayez ou recevez un code par e-mail."),
+        (.incorrectCode, "Incorrect code", "Code incorrect"),
+        (.tooManyAttempts, "Too many attempts, try again later", "Trop de tentatives, réessayez plus tard"),
+        (.transport, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+    ] as [(AuthError, String, String)])
+    func givenAuthErrorInSecondFactor_whenString_thenReturnsEnglishAndFrenchCopy(error: AuthError, en: String, fr: String) {
+        #expect(english.string(for: error, context: .secondFactor) == en)
+        #expect(french.string(for: error, context: .secondFactor) == fr)
+    }
+
+    @Test func givenPasswordResetReason_whenString_thenAsksToLogIn() {
+        #expect(english.string(for: SignOutReason.passwordReset) == "Your password was changed. Log in with your new password.")
+        #expect(french.string(for: SignOutReason.passwordReset) == "Votre mot de passe a été modifié. Connectez-vous avec votre nouveau mot de passe.")
+    }
+
+    @Test func givenSecondFactorExpiredReason_whenString_thenAsksToEnterThePasswordAgain() {
+        #expect(english.string(for: SignOutReason.secondFactorExpired) == "That step expired. Enter your password again to continue.")
+        #expect(french.string(for: SignOutReason.secondFactorExpired) == "Cette étape a expiré. Saisissez à nouveau votre mot de passe pour continuer.")
+    }
+}

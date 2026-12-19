@@ -13,4 +13,13 @@ enum APIEnvironment: String, CaseIterable, Sendable, Hashable {
         case .staging: URL(string: "https://harness-staging.kevinbudain.fr/api")!
         }
     }
+
+    /// The web app's origin, where the passkey page of the second factor lives (D26).
+    /// Staging serves the web at the root and the API under `/api`; the dev tunnel serves both from one origin.
+    var webURL: URL {
+        switch self {
+        case .dev: baseURL
+        case .staging: URL(string: "https://harness-staging.kevinbudain.fr")!
+        }
+    }
 }

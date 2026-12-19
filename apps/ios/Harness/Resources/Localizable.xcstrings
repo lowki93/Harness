@@ -11,6 +11,16 @@
         }
       }
     },
+    "Add or remove passkeys on the web.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajoutez ou retirez des clés d'accès sur le web."
+          }
+        }
+      }
+    },
     "Already have an account?": {
       "localizations": {
         "fr": {
@@ -21,12 +31,73 @@
         }
       }
     },
+    "auth.error.passkeyRejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The passkey did not go through. Try again or get a code by email."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La clé d'accès n'a pas abouti. Réessayez ou recevez un code par e-mail."
+          }
+        }
+      }
+    },
+    "auth.notice.passwordReset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your password was changed. Log in with your new password."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre mot de passe a été modifié. Connectez-vous avec votre nouveau mot de passe."
+          }
+        }
+      }
+    },
+    "auth.notice.secondFactorExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That step expired. Enter your password again to continue."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette étape a expiré. Saisissez à nouveau votre mot de passe pour continuer."
+          }
+        }
+      }
+    },
     "Confirm password": {
       "localizations": {
         "fr": {
           "stringUnit": {
             "state": "translated",
             "value": "Confirmer le mot de passe"
+          }
+        }
+      }
+    },
+    "Confirm with your passkey, or get a code by email.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmez avec votre clé d'accès, ou recevez un code par e-mail."
           }
         }
       }
@@ -117,6 +188,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mot de passe"
+          }
+        }
+      }
+    },
+    "security.twoFactor.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement…"
+          }
+        }
+      }
+    },
+    "security.twoFactor.off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivée"
+          }
+        }
+      }
+    },
+    "security.twoFactor.on %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "On · %lld passkey"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "On · %lld passkeys"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Activée · %lld clé d'accès"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Activée · %lld clés d'accès"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "security.twoFactor.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indisponible"
+          }
+        }
+      }
+    },
+    "Send a code by email": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer un code par e-mail"
           }
         }
       }
@@ -389,6 +562,56 @@
         }
       }
     },
+    "Two-factor authentication": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentification à deux facteurs"
+          }
+        }
+      }
+    },
+    "Use a passkey instead": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser une clé d'accès à la place"
+          }
+        }
+      }
+    },
+    "Use passkey": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utiliser une clé d'accès"
+          }
+        }
+      }
+    },
+    "Valid for 5 minutes": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valable 5 minutes"
+          }
+        }
+      }
+    },
+    "Verify it's you": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmez que c'est vous"
+          }
+        }
+      }
+    },
     "verify.resendCountdown": {
       "extractionState": "manual",
       "localizations": {
@@ -469,6 +692,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Renvoyer le code"
+          }
+        }
+      }
+    },
+    "We sent a 6-digit code to your email.": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nous avons envoyé un code à 6 chiffres à votre e-mail."
+          }
+        }
+      }
+    },
+    "Wrong account?": {
+      "localizations": {
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mauvais compte ?"
           }
         }
       }

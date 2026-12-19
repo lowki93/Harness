@@ -950,6 +950,39 @@ struct UserRepositoryTests {
             #expect(await links.next() == .unused)
         }
     }
+
+    enum TwoFactor {
+        @Test static func givenPasskeys_whenTwoFactorStatus_thenReturnsItAndKeepsSession() async throws {
+            let service = UserNetworkServiceMock(twoFactorResult: .success(TwoFactorStatus(passkeyCount: 2)))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage, uploadService: AvatarUploadServiceMock())
+
+            let status = try await sut.twoFactorStatus()
+
+            #expect(status == TwoFactorStatus(passkeyCount: 2))
+            #expect(await service.calls == [.twoFactorStatus])
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+
+        @Test static func givenSessionExpired_whenTwoFactorStatus_thenThrowsAndEndsSessionAsExpired() async {
+            let service = UserNetworkServiceMock(twoFactorResult: .failure(.sessionExpired))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage, uploadService: AvatarUploadServiceMock())
+
+            await #expect(throws: AuthError.sessionExpired) { _ = try await sut.twoFactorStatus() }
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeSignOutReason() == .sessionExpired)
+        }
+
+        @Test static func givenTransportFailure_whenTwoFactorStatus_thenThrowsAndKeepsSession() async {
+            let service = UserNetworkServiceMock(twoFactorResult: .failure(.transport))
+            let storage = SessionStorageMock(session: UserRepositoryTests.stored)
+            let sut = DefaultUserRepository(networkService: service, storage: storage, uploadService: AvatarUploadServiceMock())
+
+            await #expect(throws: AuthError.transport) { _ = try await sut.twoFactorStatus() }
+            #expect(await storage.session == UserRepositoryTests.stored)
+        }
+    }
 }
 
 private extension UserRepositoryTests {

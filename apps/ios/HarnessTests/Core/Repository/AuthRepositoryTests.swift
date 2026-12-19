@@ -262,6 +262,31 @@ struct AuthRepositoryTests {
             #expect(await storage.session == nil)
         }
 
+        @Test static func givenNoContent_whenResetPassword_thenReturnsPasswordChangedWithNoSessionAndKeepsANoticeForLogIn() async throws {
+            let storage = SessionStorageMock()
+            let service = AuthNetworkServiceMock(confirmResetResult: .success(.passwordChanged))
+            let sut = DefaultAuthRepository(networkService: service, storage: storage)
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+            let outcome = try await sut.resetPassword(code: code, newPassword: .fixture("secret123"))
+
+            #expect(outcome == .passwordChanged)
+            #expect(await storage.session == nil)
+            #expect(await sut.pendingResetEmail() == nil)
+            #expect(await sut.consumeLogInNotice() == .passwordReset)
+            #expect(await sut.consumeLogInNotice() == nil)
+        }
+
+        @Test static func givenSession_whenResetPassword_thenReturnsSignedInWithoutANotice() async throws {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+            try await sut.requestPasswordReset(email: .fixture("a@b.co"))
+
+            let outcome = try await sut.resetPassword(code: code, newPassword: .fixture("secret123"))
+
+            #expect(outcome == .signedIn)
+            #expect(await sut.consumeLogInNotice() == nil)
+        }
+
         @Test static func givenPendingReset_whenDropPasswordReset_thenForgetsItAndThePrefill() async throws {
             let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
             await sut.rememberResetEmail("ada@example.com")
@@ -558,6 +583,179 @@ struct AuthRepositoryTests {
 
             #expect(await links.next() == .unused)
             #expect(await late.next() == .link(.verifyEmail(code)))
+        }
+    }
+
+    enum SecondFactor {
+        private static let code = VerificationCode("482971")!
+        private static let pending = PendingSecondFactor(token: "sf_abc123")
+        private static let web = URL(string: "https://harness-staging.kevinbudain.fr")!
+
+        /// A repository that has just logged in a 2FA user.
+        private static func loggedIn(
+            service: AuthNetworkServiceMock = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending))),
+            storage: any SessionStorage = SessionStorageMock()
+        ) async throws -> DefaultAuthRepository {
+            let sut = DefaultAuthRepository(networkService: service, storage: storage, webBaseURL: web)
+            try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+            return sut
+        }
+
+        @Test static func givenSecondFactorRequired_whenLogIn_thenReturnsItAndStoresNoSession() async throws {
+            let storage = SessionStorageMock()
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending))), storage: storage)
+
+            let outcome = try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+
+            #expect(outcome == .secondFactorRequired)
+            #expect(await storage.session == nil)
+            #expect(await sut.hasPendingSecondFactor())
+        }
+
+        @Test static func givenSecondFactorRequired_whenLogIn_thenKeepsTheTokenInMemoryOnly() async throws {
+            let keychain = TokenKeychainFake()
+            let storage = KeychainSessionStorage(keychain: keychain, suiteName: "harness.tests.\(UUID().uuidString)")
+
+            _ = try await loggedIn(storage: storage)
+
+            #expect(try await storage.load() == nil)
+            #expect(try keychain.token() == nil)
+        }
+
+        @Test static func givenNoLogIn_thenNoSecondFactorIsPendingAndThereIsNoPasskeyURL() async {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+
+            #expect(await sut.hasPendingSecondFactor() == false)
+            #expect(await sut.passkeyURL() == nil)
+        }
+
+        @Test static func givenPendingSecondFactor_whenPasskeyURL_thenPointsToTheWebMobilePageWithTheTokenInTheFragment() async throws {
+            let sut = try await loggedIn()
+
+            let url = try #require(await sut.passkeyURL())
+
+            #expect(url.absoluteString == "https://harness-staging.kevinbudain.fr/second-factor/mobile#token=sf_abc123")
+            #expect(url.query == nil)
+        }
+
+        @Test static func givenPendingSecondFactor_whenCompletePasskey_thenExchangesTheHandoffAndSavesTheSession() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)))
+            let storage = SessionStorageMock()
+            let sut = try await loggedIn(service: service, storage: storage)
+
+            try await sut.completePasskey(handoffCode: "hc_abc123")
+
+            #expect(await service.calls.last == .handoff(token: "sf_abc123", handoffCode: "hc_abc123"))
+            #expect(await storage.session == AuthRepositoryTests.stored)
+            #expect(await sut.hasPendingSecondFactor() == false)
+        }
+
+        @Test static func givenNoPendingSecondFactor_whenCompletePasskey_thenThrowsSignedOutWithoutACall() async {
+            let service = AuthNetworkServiceMock()
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+
+            await #expect(throws: AuthError.signedOut) { try await sut.completePasskey(handoffCode: "hc_abc123") }
+            #expect(await service.calls.isEmpty)
+        }
+
+        @Test static func givenExpiredStep_whenCompletePasskey_thenDropsTheStepAndLeavesANoticeForLogIn() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)), secondFactorResult: .failure(.codeExpired))
+            let storage = SessionStorageMock()
+            let sut = try await loggedIn(service: service, storage: storage)
+
+            await #expect(throws: AuthError.codeExpired) { try await sut.completePasskey(handoffCode: "hc_abc123") }
+
+            #expect(await sut.hasPendingSecondFactor() == false)
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeLogInNotice() == .secondFactorExpired)
+        }
+
+        @Test(arguments: [AuthError.transport, .unexpected, .passkeyRejected])
+        static func givenOtherFailure_whenCompletePasskey_thenKeepsTheStep(error: AuthError) async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)), secondFactorResult: .failure(error))
+            let sut = try await loggedIn(service: service)
+
+            await #expect(throws: error) { try await sut.completePasskey(handoffCode: "hc_abc123") }
+
+            #expect(await sut.hasPendingSecondFactor())
+            #expect(await sut.consumeLogInNotice() == nil)
+        }
+
+        @Test static func givenPendingSecondFactor_whenSendEmailCode_thenSendsItWithTheToken() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)))
+            let sut = try await loggedIn(service: service)
+
+            try await sut.sendSecondFactorEmailCode()
+
+            #expect(await service.calls.last == .sendSecondFactorEmailCode(token: "sf_abc123"))
+        }
+
+        @Test static func givenNoPendingSecondFactor_whenSendEmailCode_thenThrowsSignedOut() async {
+            let sut = DefaultAuthRepository(networkService: AuthNetworkServiceMock(), storage: SessionStorageMock())
+
+            await #expect(throws: AuthError.signedOut) { try await sut.sendSecondFactorEmailCode() }
+        }
+
+        @Test static func givenExpiredStep_whenSendEmailCode_thenDropsTheStepAndLeavesANotice() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)), sendEmailCodeResult: .failure(.codeExpired))
+            let sut = try await loggedIn(service: service)
+
+            await #expect(throws: AuthError.codeExpired) { try await sut.sendSecondFactorEmailCode() }
+
+            #expect(await sut.hasPendingSecondFactor() == false)
+            #expect(await sut.consumeLogInNotice() == .secondFactorExpired)
+        }
+
+        @Test static func givenThrottled_whenSendEmailCode_thenKeepsTheStep() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)), sendEmailCodeResult: .failure(.tooManyAttempts))
+            let sut = try await loggedIn(service: service)
+
+            await #expect(throws: AuthError.tooManyAttempts) { try await sut.sendSecondFactorEmailCode() }
+
+            #expect(await sut.hasPendingSecondFactor())
+        }
+
+        @Test static func givenRightCode_whenVerifyEmailCode_thenSavesTheSessionAndEndsTheStep() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)))
+            let storage = SessionStorageMock()
+            let sut = try await loggedIn(service: service, storage: storage)
+
+            try await sut.verifySecondFactorEmailCode(code)
+
+            #expect(await service.calls.last == .verifySecondFactorEmailCode(token: "sf_abc123", code: code))
+            #expect(await storage.session == AuthRepositoryTests.stored)
+            #expect(await sut.hasPendingSecondFactor() == false)
+        }
+
+        @Test static func givenWrongCode_whenVerifyEmailCode_thenKeepsTheStepAndSavesNothing() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)), secondFactorResult: .failure(.incorrectCode))
+            let storage = SessionStorageMock()
+            let sut = try await loggedIn(service: service, storage: storage)
+
+            await #expect(throws: AuthError.incorrectCode) { try await sut.verifySecondFactorEmailCode(code) }
+
+            #expect(await sut.hasPendingSecondFactor())
+            #expect(await storage.session == nil)
+            #expect(await sut.consumeLogInNotice() == nil)
+        }
+
+        @Test static func givenFiveWrongCodes_whenVerifyEmailCode_thenTheStepEndsWithANoticeForLogIn() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)), secondFactorResult: .failure(.codeExpired))
+            let sut = try await loggedIn(service: service)
+
+            await #expect(throws: AuthError.codeExpired) { try await sut.verifySecondFactorEmailCode(code) }
+
+            #expect(await sut.hasPendingSecondFactor() == false)
+            #expect(await sut.consumeLogInNotice() == .secondFactorExpired)
+        }
+
+        @Test static func givenPendingSecondFactor_whenDrop_thenForgetsItWithoutANotice() async throws {
+            let sut = try await loggedIn()
+
+            await sut.dropSecondFactor()
+
+            #expect(await sut.hasPendingSecondFactor() == false)
+            #expect(await sut.consumeLogInNotice() == nil)
         }
     }
 }

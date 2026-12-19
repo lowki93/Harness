@@ -77,6 +77,36 @@ struct AuthEndpointTests {
         #expect(sut.headers.isEmpty)
         #expect(sut.requiresAuthentication)
     }
+
+    @Test func givenSendSecondFactorEmailCode_thenPostsTheTokenWithoutAuthentication() throws {
+        let sut = AuthEndpoint.sendSecondFactorEmailCode(token: "sf_abc123")
+
+        #expect(sut.path == "/v1/auth/second-factor/email-code")
+        #expect(sut.method == .post)
+        #expect(try Self.json(sut) == ["secondFactorToken": "sf_abc123"])
+        #expect(sut.headers.isEmpty)
+        #expect(!sut.requiresAuthentication)
+    }
+
+    @Test func givenVerifySecondFactorEmailCode_thenPostsTokenAndCodeWithoutAuthentication() throws {
+        let sut = AuthEndpoint.verifySecondFactorEmailCode(token: "sf_abc123", code: try #require(VerificationCode("482971")))
+
+        #expect(sut.path == "/v1/auth/second-factor/email-code/verify")
+        #expect(sut.method == .post)
+        #expect(try Self.json(sut) == ["secondFactorToken": "sf_abc123", "code": "482971"])
+        #expect(sut.headers.isEmpty)
+        #expect(!sut.requiresAuthentication)
+    }
+
+    @Test func givenHandoff_thenPostsTokenAndHandoffCodeWithoutAuthentication() throws {
+        let sut = AuthEndpoint.handoff(token: "sf_abc123", handoffCode: "hc_abc123")
+
+        #expect(sut.path == "/v1/auth/second-factor/handoff")
+        #expect(sut.method == .post)
+        #expect(try Self.json(sut) == ["secondFactorToken": "sf_abc123", "handoffCode": "hc_abc123"])
+        #expect(sut.headers.isEmpty)
+        #expect(!sut.requiresAuthentication)
+    }
 }
 
 private extension AuthEndpointTests {

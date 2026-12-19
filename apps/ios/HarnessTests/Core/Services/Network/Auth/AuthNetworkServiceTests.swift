@@ -130,9 +130,9 @@ struct AuthNetworkServiceTests {
         let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
         let code = try #require(VerificationCode("482971"))
 
-        let session = try await sut.confirmPasswordReset(token: "rt_abc123", code: code, newPassword: .fixture("secret123"))
+        let result = try await sut.confirmPasswordReset(token: "rt_abc123", code: code, newPassword: .fixture("secret123"))
 
-        #expect(session == Session(token: "tok_abc123", email: "ada@example.com"))
+        #expect(result == .session(Session(token: "tok_abc123", email: "ada@example.com")))
         #expect(await client.endpoints as? [AuthEndpoint] == [.confirmPasswordReset(token: "rt_abc123", code: code, newPassword: .fixture("secret123"))])
     }
 
@@ -255,5 +255,81 @@ struct AuthNetworkServiceTests {
         await #expect(throws: AuthError.transport) {
             try await sut.logOut()
         }
+    }
+
+    @Test func givenSecondFactorRequiredFixtureWith202_whenLogIn_thenReturnsSecondFactorRequired() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("second-factor-required")), statusCode: 202)
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        let result = try await sut.logIn(email: .fixture("a@b.co"), password: "secret123")
+
+        #expect(result == .secondFactorRequired(PendingSecondFactor(token: "sf_abc123")))
+    }
+
+    @Test func givenNoContent_whenConfirmPasswordReset_thenReturnsPasswordChanged() async throws {
+        let client = APIClientMock(result: .success(Data()), statusCode: 204)
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        let result = try await sut.confirmPasswordReset(token: "rt_abc123", code: try #require(VerificationCode("482971")), newPassword: .fixture("secret123"))
+
+        #expect(result == .passwordChanged)
+    }
+
+    @Test func givenNoContent_whenSendSecondFactorEmailCode_thenSendsTheEndpoint() async throws {
+        let client = APIClientMock(result: .success(Data()), statusCode: 204)
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        try await sut.sendSecondFactorEmailCode(token: "sf_abc123")
+
+        #expect(await client.endpoints as? [AuthEndpoint] == [.sendSecondFactorEmailCode(token: "sf_abc123")])
+    }
+
+    @Test func givenSessionFixture_whenVerifySecondFactorEmailCode_thenReturnsTheSessionAndSendsEndpoint() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("session")))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+        let code = try #require(VerificationCode("482971"))
+
+        let session = try await sut.verifySecondFactorEmailCode(token: "sf_abc123", code: code)
+
+        #expect(session == Session(token: "tok_abc123", email: "ada@example.com"))
+        #expect(await client.endpoints as? [AuthEndpoint] == [.verifySecondFactorEmailCode(token: "sf_abc123", code: code)])
+    }
+
+    @Test func givenSessionFixture_whenExchangeHandoff_thenReturnsTheSessionAndSendsEndpoint() async throws {
+        let client = APIClientMock(result: .success(try Fixture.data("session")))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        let session = try await sut.exchangeHandoff(token: "sf_abc123", handoffCode: "hc_abc123")
+
+        #expect(session == Session(token: "tok_abc123", email: "ada@example.com"))
+        #expect(await client.endpoints as? [AuthEndpoint] == [.handoff(token: "sf_abc123", handoffCode: "hc_abc123")])
+    }
+
+    @Test(arguments: [
+        (400, "incorrect_code", AuthError.incorrectCode),
+        (400, "code_expired", AuthError.codeExpired),
+        (400, "passkey_rejected", AuthError.passkeyRejected),
+        (429, "too_many_attempts", AuthError.tooManyAttempts),
+        (500, nil, AuthError.unexpected),
+    ] as [(Int, String?, AuthError)])
+    func givenHTTPFailure_whenSecondFactorCall_thenMapsToAuthError(status: Int, code: String?, expected: AuthError) async throws {
+        let client = APIClientMock(result: .failure(.httpStatus(status, code: code)))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: expected) {
+            _ = try await sut.exchangeHandoff(token: "sf_abc123", handoffCode: "hc_abc123")
+        }
+        await #expect(throws: expected) {
+            _ = try await sut.verifySecondFactorEmailCode(token: "sf_abc123", code: try #require(VerificationCode("482971")))
+        }
+        await #expect(throws: expected) {
+            try await sut.sendSecondFactorEmailCode(token: "sf_abc123")
+        }
+    }
+
+    @Test func givenPasskeyRejectedFixture_whenMapped_thenPasskeyRejected() throws {
+        let body = try JSONDecoder().decode(ErrorAPIModel.self, from: Fixture.data("error-passkey-rejected"))
+
+        #expect(AuthError(.httpStatus(400, code: body.code)) == .passkeyRejected)
     }
 }
