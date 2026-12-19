@@ -39,6 +39,8 @@ protocol UserNetworkService: Sendable {
     func logOutSession(id: String) async throws(AuthError)
     /// `204`: every session but this one is ended.
     func logOutOtherSessions() async throws(AuthError)
+    /// `200`: how many passkeys the user has, so the app shows whether two-factor is on.
+    func twoFactorStatus() async throws(AuthError) -> TwoFactorStatus
 }
 
 struct DefaultUserNetworkService: UserNetworkService {
@@ -170,6 +172,17 @@ struct DefaultUserNetworkService: UserNetworkService {
 
     func logOutOtherSessions() async throws(AuthError) {
         try await send(.logOutOtherSessions)
+    }
+
+    func twoFactorStatus() async throws(AuthError) -> TwoFactorStatus {
+        do {
+            let data = try await apiClient.send(UserEndpoint.passkeys)
+            return try decoder.decode(PasskeysResponseAPIModel.self, from: data).toModel()
+        } catch let error as APIError {
+            throw AuthError(sessionError: error)
+        } catch {
+            throw .unexpected
+        }
     }
 }
 

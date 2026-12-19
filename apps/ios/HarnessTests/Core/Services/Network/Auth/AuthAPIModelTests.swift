@@ -32,6 +32,19 @@ struct AuthAPIModelTests {
 
         #expect(throws: (any Error).self) { try values.toDomainModel(.allElements) }
     }
+
+    @Test func givenSecondFactorRequiredFixture_whenToModel_thenHasTheToken() throws {
+        let dto = try JSONDecoder().decode(SecondFactorRequiredAPIModel.self, from: Fixture.data("second-factor-required"))
+
+        #expect(try dto.toModel() == PendingSecondFactor(token: "sf_abc123"))
+    }
+
+    @Test func givenPendingSecondFactor_whenPrinted_thenTheTokenIsRedacted() {
+        let pending = PendingSecondFactor(token: "sf_abc123")
+
+        #expect(!"\(pending)".contains("sf_abc123"))
+        #expect(!String(reflecting: pending).contains("sf_abc123"))
+    }
 }
 
 private struct ThrowingDTO: ModelConvertible {

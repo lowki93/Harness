@@ -17,6 +17,7 @@ actor UserNetworkServiceMock: UserNetworkService {
         case sessions
         case logOutSession(id: String)
         case logOutOtherSessions
+        case twoFactorStatus
         case requestAvatarUpload(contentLength: Int)
         case confirmAvatar(key: String)
         case removeAvatar
@@ -30,6 +31,7 @@ actor UserNetworkServiceMock: UserNetworkService {
     private let changeResult: Result<Void, AuthError>
     private let confirmResult: Result<User, AuthError>
     private let sessionsResult: Result<[Device], AuthError>
+    private let twoFactorResult: Result<TwoFactorStatus, AuthError>
     private let avatarUploadResult: Result<AvatarUpload, AuthError>
     private let holds: Bool
     private let eventsError: AuthError?
@@ -45,6 +47,7 @@ actor UserNetworkServiceMock: UserNetworkService {
         changeResult: Result<Void, AuthError> = .success(()),
         confirmResult: Result<User, AuthError> = .success(User(email: "new@example.com")),
         sessionsResult: Result<[Device], AuthError> = .success([]),
+        twoFactorResult: Result<TwoFactorStatus, AuthError> = .success(TwoFactorStatus(passkeyCount: 0)),
         avatarUploadResult: Result<AvatarUpload, AuthError> = .success(AvatarUpload(uploadURL: URL(string: "https://r2.example.com/avatars/u1/a.jpg")!, key: "avatars/u1/a.jpg")),
         holds: Bool = false,
         eventsError: AuthError? = nil
@@ -57,6 +60,7 @@ actor UserNetworkServiceMock: UserNetworkService {
         self.changeResult = changeResult
         self.confirmResult = confirmResult
         self.sessionsResult = sessionsResult
+        self.twoFactorResult = twoFactorResult
         self.avatarUploadResult = avatarUploadResult
         self.holds = holds
     }
@@ -141,6 +145,11 @@ actor UserNetworkServiceMock: UserNetworkService {
     func logOutOtherSessions() async throws(AuthError) {
         calls.append(.logOutOtherSessions)
         try changeResult.get()
+    }
+
+    func twoFactorStatus() async throws(AuthError) -> TwoFactorStatus {
+        calls.append(.twoFactorStatus)
+        return try twoFactorResult.get()
     }
 
     func requestAvatarUpload(contentLength: Int) async throws(AuthError) -> AvatarUpload {

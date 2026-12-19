@@ -13,8 +13,18 @@ protocol AuthNetworkService: Sendable {
     func resendVerification(token: String) async throws(AuthError)
     /// `202` for every valid email, known or not: the reset token to confirm with. A throttled address answers `429`.
     func requestPasswordReset(email: Email) async throws(AuthError) -> String
-    /// `200` is a new session; a wrong or unknown token answers `incorrect_code`, an expired or burnt code `code_expired`.
-    func confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password) async throws(AuthError) -> Session
+    /// `200` is a new session, `204` a changed password with no session (a user with two-factor, D10);
+    /// a wrong or unknown token answers `incorrect_code`, an expired or burnt code `code_expired`.
+    func confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password) async throws(AuthError) -> PasswordResetResult
+    /// `204`: a code was emailed to the user of the second-factor step. A throttled step answers `429`.
+    func sendSecondFactorEmailCode(token: String) async throws(AuthError)
+    /// `200` is a session; a wrong code is `incorrect_code`, an expired step or too many wrong codes `code_expired`.
+    func verifySecondFactorEmailCode(token: String, code: VerificationCode) async throws(AuthError) -> Session
+    /// `200` is a session for the app; a wrong, used or expired code is `code_expired`.
+    func exchangeHandoff(token: String, handoffCode: String) async throws(AuthError) -> Session
+    /// Asks whether the step is still alive (`passkey/options`, the body is ignored): an expired step answers `code_expired`.
+    /// A live step only gets a new stored challenge, which the web page fetches again on its next attempt.
+    func checkSecondFactor(token: String) async throws(AuthError)
 }
 
 struct DefaultAuthNetworkService: AuthNetworkService {
@@ -41,6 +51,9 @@ struct DefaultAuthNetworkService: AuthNetworkService {
         do {
             let response = try await apiClient.response(for: AuthEndpoint.logIn(email: email, password: password))
             if response.statusCode == 202 {
+                if let second = try? decoder.decode(SecondFactorRequiredAPIModel.self, from: response.data) {
+                    return .secondFactorRequired(try second.toModel())
+                }
                 return .verificationRequired(try decoder.decode(VerificationRequiredAPIModel.self, from: response.data).toModel())
             }
             return .session(try decoder.decode(SessionAPIModel.self, from: response.data).toModel())
@@ -89,9 +102,47 @@ struct DefaultAuthNetworkService: AuthNetworkService {
         }
     }
 
-    func confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password) async throws(AuthError) -> Session {
+    func confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password) async throws(AuthError) -> PasswordResetResult {
         do {
-            let data = try await apiClient.send(AuthEndpoint.confirmPasswordReset(token: token, code: code, newPassword: newPassword))
+            let response = try await apiClient.response(for: AuthEndpoint.confirmPasswordReset(token: token, code: code, newPassword: newPassword))
+            if response.statusCode == 204 { return .passwordChanged }
+            return .session(try decoder.decode(SessionAPIModel.self, from: response.data).toModel())
+        } catch let error as APIError {
+            throw AuthError(error)
+        } catch {
+            throw .unexpected
+        }
+    }
+
+    func sendSecondFactorEmailCode(token: String) async throws(AuthError) {
+        do {
+            _ = try await apiClient.send(AuthEndpoint.sendSecondFactorEmailCode(token: token))
+        } catch {
+            throw AuthError(error)
+        }
+    }
+
+    func verifySecondFactorEmailCode(token: String, code: VerificationCode) async throws(AuthError) -> Session {
+        try await session(from: .verifySecondFactorEmailCode(token: token, code: code))
+    }
+
+    func exchangeHandoff(token: String, handoffCode: String) async throws(AuthError) -> Session {
+        try await session(from: .handoff(token: token, handoffCode: handoffCode))
+    }
+
+    func checkSecondFactor(token: String) async throws(AuthError) {
+        do {
+            _ = try await apiClient.send(AuthEndpoint.passkeyOptions(token: token))
+        } catch {
+            throw AuthError(error)
+        }
+    }
+}
+
+private extension DefaultAuthNetworkService {
+    func session(from endpoint: AuthEndpoint) async throws(AuthError) -> Session {
+        do {
+            let data = try await apiClient.send(endpoint)
             return try decoder.decode(SessionAPIModel.self, from: data).toModel()
         } catch let error as APIError {
             throw AuthError(error)
@@ -99,9 +150,7 @@ struct DefaultAuthNetworkService: AuthNetworkService {
             throw .unexpected
         }
     }
-}
 
-private extension DefaultAuthNetworkService {
     /// On verify and resend a `401` means the token is stale, not that credentials are wrong: back to Log in (D25).
     func verificationError(_ error: APIError) -> AuthError {
         if case .httpStatus(401, _) = error { return .signedOut }

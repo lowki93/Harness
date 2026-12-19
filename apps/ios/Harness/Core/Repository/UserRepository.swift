@@ -58,6 +58,9 @@ protocol UserRepository: Sendable {
     /// Ends every session but this one, which stays signed in.
     func logOutOtherDevices() async throws(AuthError)
 
+    /// Whether two-factor is on, and with how many passkeys. A rejected session is ended like on refresh.
+    func twoFactorStatus() async throws(AuthError) -> TwoFactorStatus
+
     /// Keeps the link, replacing an earlier one, until a screen has read it (D32). Whether a change is pending is checked by the readers.
     func open(_ link: AppLink) async
     /// Keeps a `/code-link/` URL that did not parse, so the root screen takes AC7 (a notice unless a code screen is shown).
@@ -252,6 +255,13 @@ actor DefaultUserRepository: UserRepository {
         let startedAt = await storage.generation()
         try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
             try await networkService.logOutSession(id: id)
+        }
+    }
+
+    func twoFactorStatus() async throws(AuthError) -> TwoFactorStatus {
+        let startedAt = await storage.generation()
+        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
+            try await networkService.twoFactorStatus()
         }
     }
 

@@ -27,6 +27,8 @@ struct AuthErrorFormatter {
         case photo
         /// The code step of an email change.
         case confirmEmail
+        /// The second-factor step after the password: the passkey sheet or the emailed code.
+        case secondFactor
     }
 
     /// Errors that cannot happen on the screen (an expired session while signing up) read as unexpected.
@@ -64,6 +66,9 @@ struct AuthErrorFormatter {
         case (.confirmEmail, .codeExpired): localized("auth.error.codeExpired")
         case (.confirmEmail, .emailTaken): localized("auth.error.emailTaken")
         case (.confirmEmail, .tooManyAttempts): localized("auth.error.tooManyAttempts")
+        case (.secondFactor, .passkeyRejected): localized("auth.error.passkeyRejected")
+        case (.secondFactor, .incorrectCode): localized("auth.error.incorrectCode")
+        case (.secondFactor, .tooManyAttempts): localized("auth.error.tooManyAttempts")
         default: localized("auth.error.unexpected")
         }
     }
@@ -74,6 +79,8 @@ struct AuthErrorFormatter {
         case .sessionExpired: localized("auth.error.sessionExpired")
         case .userDeleted: localized("auth.notice.userDeleted")
         case .codeLinkNotUsed: localized("link.notice.otherDevice")
+        case .passwordReset: localized("auth.notice.passwordReset")
+        case .secondFactorExpired: localized("auth.notice.secondFactorExpired")
         }
     }
 

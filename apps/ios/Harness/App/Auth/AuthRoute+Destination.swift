@@ -25,6 +25,8 @@ private struct AuthRouteDestination: View {
             ForgotPasswordScreen(viewModel: appDependencies.makeForgotPasswordViewModel(router: router))
         case .resetPassword:
             ResetPasswordScreen(viewModel: appDependencies.makeResetPasswordViewModel(router: router))
+        case .secondFactor:
+            SecondFactorScreen(viewModel: appDependencies.makeSecondFactorViewModel(router: router))
         }
     }
 }

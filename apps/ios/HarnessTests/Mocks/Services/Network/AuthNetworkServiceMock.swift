@@ -12,6 +12,10 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         case resendVerification(token: String)
         case requestPasswordReset(email: Email)
         case confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password)
+        case sendSecondFactorEmailCode(token: String)
+        case verifySecondFactorEmailCode(token: String, code: VerificationCode)
+        case handoff(token: String, handoffCode: String)
+        case checkSecondFactor(token: String)
     }
 
     enum Held {
@@ -28,6 +32,10 @@ actor AuthNetworkServiceMock: AuthNetworkService {
     private let resendResult: Result<Void, AuthError>
     private let logOutResult: Result<Void, AuthError>
     private let requestResetResult: Result<[String], AuthError>
+    private let confirmResetResult: Result<PasswordResetResult, AuthError>
+    private let sendEmailCodeResult: Result<Void, AuthError>
+    private let secondFactorResult: Result<Session, AuthError>
+    private let checkResult: Result<Void, AuthError>
     private let held: Held?
     private let startedContinuation: AsyncStream<Void>.Continuation
     private var heldContinuation: CheckedContinuation<Void, Never>?
@@ -39,6 +47,10 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         resendResult: Result<Void, AuthError> = .success(()),
         logOutResult: Result<Void, AuthError> = .success(()),
         resetTokens: Result<[String], AuthError> = .success(["rt_abc123"]),
+        confirmResetResult: Result<PasswordResetResult, AuthError>? = nil,
+        sendEmailCodeResult: Result<Void, AuthError> = .success(()),
+        secondFactorResult: Result<Session, AuthError>? = nil,
+        checkResult: Result<Void, AuthError> = .success(()),
         holds held: Held? = nil
     ) {
         (heldCallStarted, startedContinuation) = AsyncStream.makeStream()
@@ -50,6 +62,11 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         self.resendResult = resendResult
         self.logOutResult = logOutResult
         requestResetResult = resetTokens
+        // A session result stands for the reset confirm and the second-factor sessions too; the parameters override them.
+        self.confirmResetResult = confirmResetResult ?? sessionResult.map(PasswordResetResult.session)
+        self.sendEmailCodeResult = sendEmailCodeResult
+        self.secondFactorResult = secondFactorResult ?? sessionResult
+        self.checkResult = checkResult
     }
 
     func signUp(email: Email, password: Password) async throws(AuthError) -> PendingVerification {
@@ -81,9 +98,29 @@ actor AuthNetworkServiceMock: AuthNetworkService {
         return tokens[min(previousRequests, tokens.count - 1)]
     }
 
-    func confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password) async throws(AuthError) -> Session {
+    func confirmPasswordReset(token: String, code: VerificationCode, newPassword: Password) async throws(AuthError) -> PasswordResetResult {
         calls.append(.confirmPasswordReset(token: token, code: code, newPassword: newPassword))
-        return try verifyResult.get()
+        return try confirmResetResult.get()
+    }
+
+    func sendSecondFactorEmailCode(token: String) async throws(AuthError) {
+        calls.append(.sendSecondFactorEmailCode(token: token))
+        try sendEmailCodeResult.get()
+    }
+
+    func verifySecondFactorEmailCode(token: String, code: VerificationCode) async throws(AuthError) -> Session {
+        calls.append(.verifySecondFactorEmailCode(token: token, code: code))
+        return try secondFactorResult.get()
+    }
+
+    func exchangeHandoff(token: String, handoffCode: String) async throws(AuthError) -> Session {
+        calls.append(.handoff(token: token, handoffCode: handoffCode))
+        return try secondFactorResult.get()
+    }
+
+    func checkSecondFactor(token: String) async throws(AuthError) {
+        calls.append(.checkSecondFactor(token: token))
+        try checkResult.get()
     }
 
     func logOut() async throws(AuthError) {
