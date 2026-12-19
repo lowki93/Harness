@@ -85,3 +85,11 @@ export const unwrap = async <TData>(call: Promise<ClientResult<TData>>) => {
 export const unwrapNoContent = async (call: Promise<ClientResult<unknown>>) => {
   await settle(call)
 }
+
+// For a call that answers a body on one success and 204 No Content on another: a 204 resolves to undefined.
+export const unwrapOrNoContent = async <TData>(call: Promise<ClientResult<TData>>) => {
+  const result = await settle(call)
+  if (result.response.status === 204) return undefined
+  if (result.data === undefined) throw new DecodingError(new Error("Empty response body"))
+  return result.data
+}

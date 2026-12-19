@@ -105,6 +105,18 @@ describe("LogInPage", () => {
     expect(localStorage).toHaveLength(0)
   })
 
+  test("routes to the second-factor step, signs nobody in and stores nothing, when the User has passkeys (AC5)", async () => {
+    stubApi({ [logInPath]: () => Response.json({ secondFactorToken: "step-token" }, { status: 202 }) })
+    renderAt("/login")
+
+    fillAndSubmit("ada@example.com", "correct horse")
+
+    expect(await screen.findByRole("heading", { name: "Confirm it's you" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/second-factor")
+    expect(localStorage).toHaveLength(0)
+    expect(window.location.href).not.toContain("step-token")
+  })
+
   test("shows Incorrect email or password on a 401 and keeps the input", async () => {
     stubApi({ [logInPath]: () => Response.json({ code: "unauthenticated" }, { status: 401 }) })
     renderAt("/login")

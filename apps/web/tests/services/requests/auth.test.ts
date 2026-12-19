@@ -1,6 +1,19 @@
 import { describe, expect, test, vi } from "vitest"
 import { DecodingError, HttpError, TransportError } from "../../../src/services/requests/errors"
-import { logIn, logOut, requestPasswordReset, resendVerification, resetPassword, signUp, verify } from "../../../src/services/requests/auth"
+import {
+  handOffPasskey,
+  logIn,
+  logOut,
+  requestPasskeyOptions,
+  requestPasswordReset,
+  resendVerification,
+  resetPassword,
+  sendSecondFactorCode,
+  signInWithPasskey,
+  signUp,
+  verify,
+  verifySecondFactorCode,
+} from "../../../src/services/requests/auth"
 
 const credentials = { email: "ada@example.com", password: "correct horse" }
 
@@ -63,10 +76,87 @@ describe("logIn when verified", () => {
 })
 
 describe("logIn when the User has passkeys", () => {
-  test("is not supported by this client yet: it throws a DecodingError rather than treating the answer as a session", async () => {
+  test("resolves to the second-factor step with its token, not to a session", async () => {
     stubFetch(() => Response.json({ secondFactorToken: "step-token" }, { status: 202 }))
 
-    await expect(logIn(credentials)).rejects.toBeInstanceOf(DecodingError)
+    await expect(logIn(credentials)).resolves.toEqual({ status: "secondFactorRequired", secondFactorToken: "step-token" })
+  })
+})
+
+const assertion = {
+  id: "credential-1",
+  rawId: "AQID",
+  type: "public-key" as const,
+  clientExtensionResults: {},
+  response: { authenticatorData: "BAU", clientDataJSON: "Bgc", signature: "CAk" },
+}
+
+describe("second factor", () => {
+  test("requestPasskeyOptions posts the step token and resolves to the options", async () => {
+    const fetchStub = stubFetch(() => Response.json({ challenge: "abc" }))
+
+    await expect(requestPasskeyOptions("step-token")).resolves.toEqual({ challenge: "abc" })
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/auth/second-factor/passkey/options")
+    expect(await request?.json()).toEqual({ secondFactorToken: "step-token" })
+  })
+
+  test("signInWithPasskey posts the assertion without handoff and resolves to the email only", async () => {
+    const fetchStub = stubFetch(() => Response.json({ token: "secret", email: "ada@example.com" }))
+
+    await expect(signInWithPasskey({ secondFactorToken: "step-token", response: assertion })).resolves.toEqual({ email: "ada@example.com" })
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/auth/second-factor/passkey")
+    expect(await request?.json()).toEqual({ secondFactorToken: "step-token", response: assertion })
+  })
+
+  test("signInWithPasskey throws a DecodingError when the answer is a handoff code", async () => {
+    stubFetch(() => Response.json({ handoffCode: "code-1" }))
+
+    await expect(signInWithPasskey({ secondFactorToken: "step-token", response: assertion })).rejects.toBeInstanceOf(DecodingError)
+  })
+
+  test("handOffPasskey posts handoff: true and resolves to the handoff code", async () => {
+    const fetchStub = stubFetch(() => Response.json({ handoffCode: "code-1" }))
+
+    await expect(handOffPasskey({ secondFactorToken: "step-token", response: assertion })).resolves.toEqual({ handoffCode: "code-1" })
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(await request?.json()).toEqual({ secondFactorToken: "step-token", response: assertion, handoff: true })
+  })
+
+  test("handOffPasskey throws an HttpError carrying passkey_rejected", async () => {
+    stubFetch(() => Response.json({ code: "passkey_rejected" }, { status: 400 }))
+
+    await expect(handOffPasskey({ secondFactorToken: "step-token", response: assertion })).rejects.toMatchObject({ status: 400, code: "passkey_rejected" })
+  })
+
+  test("sendSecondFactorCode resolves on a 204 and posts the step token", async () => {
+    const fetchStub = stubFetch(() => new Response(null, { status: 204 }))
+
+    await expect(sendSecondFactorCode("step-token")).resolves.toBeUndefined()
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/auth/second-factor/email-code")
+    expect(await request?.json()).toEqual({ secondFactorToken: "step-token" })
+  })
+
+  test("verifySecondFactorCode posts the token and code and resolves to the email only", async () => {
+    const fetchStub = stubFetch(() => Response.json({ token: "secret", email: "ada@example.com" }))
+
+    await expect(verifySecondFactorCode({ secondFactorToken: "step-token", code: "482971" })).resolves.toEqual({ email: "ada@example.com" })
+
+    const request = fetchStub.mock.calls[0]?.[0]
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/auth/second-factor/email-code/verify")
+    expect(await request?.json()).toEqual({ secondFactorToken: "step-token", code: "482971" })
+  })
+
+  test("verifySecondFactorCode throws an HttpError carrying the code", async () => {
+    stubFetch(() => Response.json({ code: "code_expired" }, { status: 400 }))
+
+    await expect(verifySecondFactorCode({ secondFactorToken: "step-token", code: "482971" })).rejects.toMatchObject({ status: 400, code: "code_expired" })
   })
 })
 
@@ -206,7 +296,7 @@ describe("resetPassword", () => {
   test("posts the token, the code and the new password and resolves to the email only, never the session token", async () => {
     const fetchStub = stubFetch(() => Response.json({ token: "secret-token", email: "ada@example.com" }))
 
-    await expect(resetPassword(input)).resolves.toEqual({ email: "ada@example.com" })
+    await expect(resetPassword(input)).resolves.toEqual({ status: "signedIn", email: "ada@example.com" })
 
     const request = fetchStub.mock.calls[0]?.[0]
     expect(request?.method).toBe("POST")
@@ -230,5 +320,13 @@ describe("resetPassword", () => {
     stubFetch(brokenJson)
 
     await expect(resetPassword(input)).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
+describe("resetPassword for a User with passkeys", () => {
+  test("resolves to passwordChanged on a 204, with no session", async () => {
+    stubFetch(() => new Response(null, { status: 204 }))
+
+    await expect(resetPassword({ resetToken: "reset-123", code: "482971", newPassword: "correct horse" })).resolves.toEqual({ status: "passwordChanged" })
   })
 })

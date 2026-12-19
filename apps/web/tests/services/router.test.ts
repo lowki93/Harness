@@ -145,3 +145,21 @@ describe("resolveRoute with a code link", () => {
     expect(resolveRoute("/code-link/other", true, false, false)).toBe("/notifications")
   })
 })
+
+describe("resolveRoute with a pending second factor", () => {
+  test("keeps a signed-out visitor with a pending second factor on /second-factor", () => {
+    expect(resolveRoute("/second-factor", false, false, false, false, true)).toBe("/second-factor")
+  })
+
+  test("sends a signed-out visitor without a pending second factor from /second-factor to /login", () => {
+    expect(resolveRoute("/second-factor", false, false, false)).toBe("/login")
+  })
+
+  test("sends a signed-in user from /second-factor to /notifications", () => {
+    expect(resolveRoute("/second-factor", true, false, false, false, true)).toBe("/notifications")
+  })
+
+  test.each([true, false])("always allows /second-factor/mobile, signed in: %s", (signedIn) => {
+    expect(resolveRoute("/second-factor/mobile", signedIn, false, false)).toBe("/second-factor/mobile")
+  })
+})
