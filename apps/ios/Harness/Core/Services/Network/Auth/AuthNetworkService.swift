@@ -22,6 +22,9 @@ protocol AuthNetworkService: Sendable {
     func verifySecondFactorEmailCode(token: String, code: VerificationCode) async throws(AuthError) -> Session
     /// `200` is a session for the app; a wrong, used or expired code is `code_expired`.
     func exchangeHandoff(token: String, handoffCode: String) async throws(AuthError) -> Session
+    /// Asks whether the step is still alive (`passkey/options`, the body is ignored): an expired step answers `code_expired`.
+    /// A live step only gets a new stored challenge, which the web page fetches again on its next attempt.
+    func checkSecondFactor(token: String) async throws(AuthError)
 }
 
 struct DefaultAuthNetworkService: AuthNetworkService {
@@ -125,6 +128,14 @@ struct DefaultAuthNetworkService: AuthNetworkService {
 
     func exchangeHandoff(token: String, handoffCode: String) async throws(AuthError) -> Session {
         try await session(from: .handoff(token: token, handoffCode: handoffCode))
+    }
+
+    func checkSecondFactor(token: String) async throws(AuthError) {
+        do {
+            _ = try await apiClient.send(AuthEndpoint.passkeyOptions(token: token))
+        } catch {
+            throw AuthError(error)
+        }
     }
 }
 

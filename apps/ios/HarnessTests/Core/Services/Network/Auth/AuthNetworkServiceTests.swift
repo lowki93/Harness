@@ -284,6 +284,22 @@ struct AuthNetworkServiceTests {
         #expect(await client.endpoints as? [AuthEndpoint] == [.sendSecondFactorEmailCode(token: "sf_abc123")])
     }
 
+    @Test func givenOk_whenCheckSecondFactor_thenSendsPasskeyOptionsAndIgnoresTheBody() async throws {
+        let client = APIClientMock(result: .success(Data("{\"challenge\":\"x\"}".utf8)))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        try await sut.checkSecondFactor(token: "sf_abc123")
+
+        #expect(await client.endpoints as? [AuthEndpoint] == [.passkeyOptions(token: "sf_abc123")])
+    }
+
+    @Test func givenExpiredStep_whenCheckSecondFactor_thenThrowsCodeExpired() async {
+        let client = APIClientMock(result: .failure(.httpStatus(400, code: "code_expired")))
+        let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())
+
+        await #expect(throws: AuthError.codeExpired) { try await sut.checkSecondFactor(token: "sf_abc123") }
+    }
+
     @Test func givenSessionFixture_whenVerifySecondFactorEmailCode_thenReturnsTheSessionAndSendsEndpoint() async throws {
         let client = APIClientMock(result: .success(try Fixture.data("session")))
         let sut = DefaultAuthNetworkService(apiClient: client, decoder: JSONDecoder())

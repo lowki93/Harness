@@ -21,6 +21,7 @@ actor AuthRepositoryMock: AuthRepository {
         case passkeyURL
         case sendSecondFactorEmailCode
         case verifySecondFactorEmailCode(code: VerificationCode)
+        case checkSecondFactor
         case completePasskey(handoffCode: String)
         case dropSecondFactor
         case consumeLogInNotice
@@ -45,6 +46,7 @@ actor AuthRepositoryMock: AuthRepository {
     private let url: URL?
     private let sendEmailCodeResult: Result<Void, AuthError>
     private let secondFactorResult: Result<Void, AuthError>
+    private let checkResult: Result<Void, AuthError>
     private let logInNotice: SignOutReason?
     private let resetEmail: String?
     private let prefill: String?
@@ -65,6 +67,7 @@ actor AuthRepositoryMock: AuthRepository {
         passkeyURL: URL? = URL(string: "https://web.example.com/second-factor/mobile#token=sf_abc123"),
         sendEmailCodeResult: Result<Void, AuthError> = .success(()),
         secondFactorResult: Result<Void, AuthError> = .success(()),
+        checkResult: Result<Void, AuthError> = .success(()),
         logInNotice: SignOutReason? = nil,
         pendingResetEmail: String? = "ada@example.com",
         resetEmailPrefill: String? = nil,
@@ -83,6 +86,7 @@ actor AuthRepositoryMock: AuthRepository {
         url = passkeyURL
         self.sendEmailCodeResult = sendEmailCodeResult
         self.secondFactorResult = secondFactorResult
+        self.checkResult = checkResult
         self.logInNotice = logInNotice
         resetEmail = pendingResetEmail
         prefill = resetEmailPrefill
@@ -162,6 +166,11 @@ actor AuthRepositoryMock: AuthRepository {
         calls.append(.verifySecondFactorEmailCode(code: code))
         if holdsAuthentication { await hold() }
         try secondFactorResult.get()
+    }
+
+    func checkSecondFactor() async throws(AuthError) {
+        calls.append(.checkSecondFactor)
+        try checkResult.get()
     }
 
     func completePasskey(handoffCode: String) async throws(AuthError) {

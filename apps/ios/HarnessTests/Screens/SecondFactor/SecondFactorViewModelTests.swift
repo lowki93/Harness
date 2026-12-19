@@ -63,8 +63,31 @@ struct SecondFactorViewModelTests {
             #expect(sut.error == .passkeyRejected)
             #expect(sut.step == .choice)
             #expect(test.router.popToRootCallCount == 0)
-            #expect(await repository.calls == [.passkeyURL])
+            #expect(await repository.calls == [.passkeyURL, .checkSecondFactor])
             #expect(!sut.isWorking)
+        }
+
+        @MainActor @Test(arguments: [PasskeyBrowserError.cancelled, .failed])
+        static func givenExpiredStepAndClosedSheet_whenUsePasskey_thenGoesBackToLogInWithoutAnErrorHere(failure: PasskeyBrowserError) async {
+            let test = SecondFactorViewModelTests()
+            let repository = AuthRepositoryMock(checkResult: .failure(.codeExpired))
+            let sut = test.makeSUT(repository, browser: PasskeyBrowserSessionMock(result: .failure(failure)))
+
+            await sut.usePasskey()
+
+            #expect(test.router.popToRootCallCount == 1)
+            #expect(sut.error == nil)
+            #expect(await repository.calls == [.passkeyURL, .checkSecondFactor])
+        }
+
+        @MainActor @Test static func givenCheckFailsOtherwise_whenSheetClosed_thenKeepsTheStepWithPasskeyRejected() async {
+            let test = SecondFactorViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock(checkResult: .failure(.transport)), browser: PasskeyBrowserSessionMock(result: .failure(.cancelled)))
+
+            await sut.usePasskey()
+
+            #expect(sut.error == .passkeyRejected)
+            #expect(test.router.popToRootCallCount == 0)
         }
 
         @MainActor @Test static func givenFailedSheet_whenUsePasskey_thenKeepsTheStepWithAnError() async {

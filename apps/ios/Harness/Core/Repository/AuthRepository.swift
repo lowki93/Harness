@@ -45,6 +45,9 @@ protocol AuthRepository: Sendable {
     /// Saves the session on the right code. A wrong code keeps the step. An expired step or too many wrong codes
     /// (`.codeExpired`) end it, and Log in shows a notice.
     func verifySecondFactorEmailCode(_ code: VerificationCode) async throws(AuthError)
+    /// After a cancelled or failed passkey sheet: whether the step is still alive. `.codeExpired` ends it like the other calls
+    /// (the step is dropped, Log in shows a notice); any other failure keeps it. `.signedOut` without a step.
+    func checkSecondFactor() async throws(AuthError)
     /// Exchanges the code of the passkey callback, with the held token, for a session and saves it.
     /// Same `.codeExpired` and `.signedOut` rules as the email code.
     func completePasskey(handoffCode: String) async throws(AuthError)
@@ -216,6 +219,16 @@ final class DefaultAuthRepository: AuthRepository {
         do {
             let session = try await networkService.verifySecondFactorEmailCode(token: step.token, code: code)
             try await finishSecondFactor(with: session, ifGenerationIs: startedAt)
+        } catch {
+            await endSecondFactorIfExpired(error)
+            throw error
+        }
+    }
+
+    func checkSecondFactor() async throws(AuthError) {
+        let step = try await requireSecondFactor()
+        do {
+            try await networkService.checkSecondFactor(token: step.token)
         } catch {
             await endSecondFactorIfExpired(error)
             throw error

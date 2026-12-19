@@ -670,6 +670,46 @@ struct AuthRepositoryTests {
             #expect(await sut.consumeLogInNotice() == .secondFactorExpired)
         }
 
+        @Test static func givenExpiredStep_whenCheckSecondFactor_thenDropsTheStepAndLeavesANoticeForLogIn() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)), checkResult: .failure(.codeExpired))
+            let sut = try await loggedIn(service: service)
+
+            await #expect(throws: AuthError.codeExpired) { try await sut.checkSecondFactor() }
+
+            #expect(await service.calls.last == .checkSecondFactor(token: "sf_abc123"))
+            #expect(await sut.hasPendingSecondFactor() == false)
+            #expect(await sut.consumeLogInNotice() == .secondFactorExpired)
+        }
+
+        @Test static func givenLiveStep_whenCheckSecondFactor_thenKeepsTheStep() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)))
+            let sut = try await loggedIn(service: service)
+
+            try await sut.checkSecondFactor()
+
+            #expect(await service.calls.last == .checkSecondFactor(token: "sf_abc123"))
+            #expect(await sut.hasPendingSecondFactor())
+            #expect(await sut.consumeLogInNotice() == nil)
+        }
+
+        @Test static func givenOtherFailure_whenCheckSecondFactor_thenKeepsTheStep() async throws {
+            let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)), checkResult: .failure(.transport))
+            let sut = try await loggedIn(service: service)
+
+            await #expect(throws: AuthError.transport) { try await sut.checkSecondFactor() }
+
+            #expect(await sut.hasPendingSecondFactor())
+            #expect(await sut.consumeLogInNotice() == nil)
+        }
+
+        @Test static func givenNoPendingSecondFactor_whenCheckSecondFactor_thenThrowsSignedOutWithoutACall() async {
+            let service = AuthNetworkServiceMock()
+            let sut = DefaultAuthRepository(networkService: service, storage: SessionStorageMock())
+
+            await #expect(throws: AuthError.signedOut) { try await sut.checkSecondFactor() }
+            #expect(await service.calls.isEmpty)
+        }
+
         @Test(arguments: [AuthError.transport, .unexpected, .passkeyRejected])
         static func givenOtherFailure_whenCompletePasskey_thenKeepsTheStep(error: AuthError) async throws {
             let service = AuthNetworkServiceMock(logInResult: .success(.secondFactorRequired(pending)), secondFactorResult: .failure(error))
