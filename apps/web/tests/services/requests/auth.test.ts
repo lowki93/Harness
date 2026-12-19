@@ -160,6 +160,35 @@ describe("second factor", () => {
   })
 })
 
+describe.each([
+  { name: "requestPasskeyOptions", call: () => requestPasskeyOptions("step-token"), failure: { status: 401, code: "unauthenticated" } },
+  { name: "signInWithPasskey", call: () => signInWithPasskey({ secondFactorToken: "step-token", response: assertion }), failure: { status: 400, code: "passkey_rejected" } },
+  { name: "handOffPasskey", call: () => handOffPasskey({ secondFactorToken: "step-token", response: assertion }), failure: { status: 400, code: "passkey_rejected" } },
+  { name: "sendSecondFactorCode", call: () => sendSecondFactorCode("step-token"), failure: { status: 429, code: "too_many_attempts" } },
+  { name: "verifySecondFactorCode", call: () => verifySecondFactorCode({ secondFactorToken: "step-token", code: "482971" }), failure: { status: 400, code: "incorrect_code" } },
+])("$name failures", ({ call, failure }) => {
+  test("throws a TransportError when the fetch rejects", async () => {
+    rejectFetch()
+
+    await expect(call()).rejects.toBeInstanceOf(TransportError)
+  })
+
+  test("throws an HttpError carrying the status and the decoded code", async () => {
+    stubFetch(() => Response.json({ code: failure.code }, { status: failure.status }))
+
+    const error = await call().catch((cause: unknown) => cause)
+
+    expect(error).toBeInstanceOf(HttpError)
+    expect(error).toMatchObject(failure)
+  })
+
+  test("throws a DecodingError when a 2xx body is not valid JSON", async () => {
+    stubFetch(brokenJson)
+
+    await expect(call()).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
 describe("verify", () => {
   const input = { verificationToken: "token-123", code: "482971" }
 
