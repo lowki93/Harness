@@ -2418,7 +2418,7 @@
             }
           },
           "400": {
-            "description": "The current password is invalid or incorrect",
+            "description": "The current password is missing or invalid",
             "content": {
               "application/json": {
                 "schema": {
@@ -2429,6 +2429,16 @@
           },
           "401": {
             "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The current password is incorrect",
             "content": {
               "application/json": {
                 "schema": {
@@ -2499,7 +2509,7 @@
             "description": "The passkey is removed and the passkey-removed notice emailed when it is the caller's; an unknown, removed or foreign id changes nothing. Removing the last passkey turns two-factor authentication off"
           },
           "400": {
-            "description": "The id or the current password is invalid, or the current password is incorrect",
+            "description": "The id or the current password is invalid",
             "content": {
               "application/json": {
                 "schema": {
@@ -2510,6 +2520,16 @@
           },
           "401": {
             "description": "There is no valid session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The current password is incorrect",
             "content": {
               "application/json": {
                 "schema": {

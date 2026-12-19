@@ -1420,7 +1420,7 @@ export interface paths {
                         "application/json": components["schemas"]["PasskeyRegistrationOptions"];
                     };
                 };
-                /** @description The current password is invalid or incorrect */
+                /** @description The current password is missing or invalid */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1431,6 +1431,15 @@ export interface paths {
                 };
                 /** @description There is no valid session */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The current password is incorrect */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1496,7 +1505,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description The id or the current password is invalid, or the current password is incorrect */
+                /** @description The id or the current password is invalid */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1507,6 +1516,15 @@ export interface paths {
                 };
                 /** @description There is no valid session */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description The current password is incorrect */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };

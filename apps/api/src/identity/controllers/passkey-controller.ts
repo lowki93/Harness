@@ -31,7 +31,7 @@ export const createPasskeyController = (passkeyService: PasskeyService) => {
     if (!result.ok) {
       switch (result.code) {
         case "incorrect_password":
-          return context.json({ code: result.code }, 400)
+          return context.json({ code: result.code }, 403)
         case "passkey_limit_reached":
           return context.json({ code: result.code }, 409)
         case "too_many_attempts":
@@ -68,7 +68,7 @@ export const createPasskeyController = (passkeyService: PasskeyService) => {
     if (!result.ok) {
       switch (result.code) {
         case "incorrect_password":
-          return context.json({ code: result.code }, 400)
+          return context.json({ code: result.code }, 403)
         case "too_many_attempts":
           return context.json({ code: result.code }, 429)
         default:

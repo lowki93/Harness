@@ -126,13 +126,13 @@ describe("POST /v1/users/me/passkeys/registration-options", () => {
     expect(options.rp).toEqual({ name: "Harness", id: "harness.example.com" })
   })
 
-  test("answers 400 incorrect_password for a wrong password", async () => {
+  test("answers 403 incorrect_password for a wrong password", async () => {
     const context = setup()
     const { token } = await signUpVerified(context.app, context.recording)
 
     const response = await askOptions(context, token, { currentPassword: "wrong password" })
 
-    expect(response.status).toBe(400)
+    expect(response.status).toBe(403)
     expect(await codeOf(response)).toBe("incorrect_password")
   })
 
@@ -140,7 +140,7 @@ describe("POST /v1/users/me/passkeys/registration-options", () => {
     const context = setup()
     const { token } = await signUpVerified(context.app, context.recording)
     for (let index = 0; index < 5; index++) {
-      expect((await askOptions(context, token, { currentPassword: "wrong password" })).status).toBe(400)
+      expect((await askOptions(context, token, { currentPassword: "wrong password" })).status).toBe(403)
     }
 
     const blocked = await askOptions(context, token)
@@ -353,14 +353,14 @@ describe("DELETE /v1/users/me/passkeys/{id}", () => {
     ])
   })
 
-  test("answers 400 incorrect_password and keeps the passkey for a wrong password", async () => {
+  test("answers 403 incorrect_password and keeps the passkey for a wrong password", async () => {
     const context = setup()
     const { token } = await signUpVerified(context.app, context.recording)
     const added = await addPasskey(context, token, "credential-1")
 
     const response = await remove(context, token, added.id, { currentPassword: "wrong password" })
 
-    expect(response.status).toBe(400)
+    expect(response.status).toBe(403)
     expect(await codeOf(response)).toBe("incorrect_password")
     expect(PasskeyListResponse.parse(await (await list(context, token)).json()).passkeys).toHaveLength(1)
   })

@@ -109,8 +109,9 @@ export const passkeyRegistrationOptionsRoute = createRoute({
       description: "Options for navigator.credentials.create(); their challenge is kept for 5 minutes, for one save",
       content: { "application/json": { schema: PasskeyRegistrationOptions } },
     },
-    400: errorContent("The current password is invalid or incorrect"),
+    400: errorContent("The current password is missing or invalid"),
     401: errorContent("There is no valid session"),
+    403: errorContent("The current password is incorrect"),
     409: errorContent("The caller already has the most passkeys a User may have"),
     429: errorContent("Too many wrong current passwords for this user"),
   },
@@ -149,8 +150,9 @@ export const removePasskeyRoute = createRoute({
       description:
         "The passkey is removed and the passkey-removed notice emailed when it is the caller's; an unknown, removed or foreign id changes nothing. Removing the last passkey turns two-factor authentication off",
     },
-    400: errorContent("The id or the current password is invalid, or the current password is incorrect"),
+    400: errorContent("The id or the current password is invalid"),
     401: errorContent("There is no valid session"),
+    403: errorContent("The current password is incorrect"),
     429: errorContent("Too many wrong current passwords for this user"),
   },
 })
