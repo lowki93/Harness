@@ -9,6 +9,7 @@ import { createAccountService } from "../../../src/identity/services/account-ser
 import { createPasskeyService } from "../../../src/identity/services/passkey-service"
 import { createPasswordCheck } from "../../../src/identity/services/password-check"
 import { createFakePasskeyVerifier } from "../../shared/fakes/fake-passkey-verifier"
+import { createSecondFactorService } from "../../../src/identity/services/second-factor-service"
 import { createSessionService } from "../../../src/identity/services/session-service"
 import { createUserService } from "../../../src/identity/services/user-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
@@ -41,6 +42,8 @@ export const setup = () => {
     users: repositories.userRepository,
     sessions: repositories.sessionRepository,
     verification,
+    passkeys: repositories.passkeyRepository,
+    secondFactorSteps: repositories.secondFactorRepository,
     now,
     profileEvents: profileEvents.events,
     notifier: recordingNotifier.notifier,
@@ -50,6 +53,18 @@ export const setup = () => {
   // One password-check throttle for every flow that asks for the current password (D11).
   const passwordCheck = createPasswordCheck({ users: repositories.userRepository, now })
   const verifier = createFakePasskeyVerifier()
+  const secondFactorService = createSecondFactorService({
+    users: repositories.userRepository,
+    passkeys: repositories.passkeyRepository,
+    steps: repositories.secondFactorRepository,
+    verifier,
+    sessionService,
+    verification,
+    mailer: recording.mailer,
+    notifier: recordingNotifier.notifier,
+    now,
+    appBaseUrl,
+  })
   const passkeyService = createPasskeyService({
     passkeys: repositories.passkeyRepository,
     registrations: repositories.passkeyRegistrationRepository,
@@ -74,6 +89,15 @@ export const setup = () => {
     avatarStorage: avatars.storage,
     background: (task) => void backgroundTasks.push(task),
   })
+  // Signs up, reads the code from the email and verifies: the result opens a session.
+  const signUpAndVerify = async (input: { email: string; password: string } = credentials) => {
+    const signedUp = await userService.signUp({ ...input, source })
+    if (!signedUp.ok) throw new Error(`sign-up failed: ${signedUp.code}`)
+    const code = codeFrom(recording.sentTo(signedUp.email).at(-1))
+    const verified = await sessionService.verify({ verificationToken: signedUp.verificationToken, code })
+    if (!verified.ok) throw new Error(`verify failed: ${verified.code}`)
+    return verified
+  }
   return {
     ...repositories,
     now,
@@ -87,6 +111,7 @@ export const setup = () => {
     mailer: recording.mailer,
     accountService,
     passkeyService,
+    secondFactorService,
     passwordCheck,
     verifier,
     sessionService,
@@ -95,13 +120,23 @@ export const setup = () => {
     sent: recording.sent,
     sentTo: recording.sentTo,
     // Signs up, reads the code from the email and verifies: the result opens a session.
-    signUpAndVerify: async (input: { email: string; password: string } = credentials) => {
-      const signedUp = await userService.signUp({ ...input, source })
-      if (!signedUp.ok) throw new Error(`sign-up failed: ${signedUp.code}`)
-      const code = codeFrom(recording.sentTo(signedUp.email).at(-1))
-      const verified = await sessionService.verify({ verificationToken: signedUp.verificationToken, code })
-      if (!verified.ok) throw new Error(`verify failed: ${verified.code}`)
-      return verified
+    signUpAndVerify,
+    // Signs up and verifies, then gives the User one passkey straight in the repository (the management routes are T1's).
+    signUpWithPasskey: async (input: { email: string; password: string } = credentials) => {
+      const verified = await signUpAndVerify(input)
+      const authenticated = await sessionService.authenticate(verified.token)
+      if (!authenticated.ok) throw new Error("no session after sign-up")
+      const passkey = await repositories.passkeyRepository.create({
+        userId: authenticated.session.userId,
+        credentialId: passkeyCredentialId,
+        publicKey: "cHVibGljLWtleQ",
+        counter: 4,
+        transports: ["internal"],
+        name: "Chrome on macOS",
+        now: current,
+      })
+      if (passkey === "credential_taken") throw new Error("credential taken")
+      return { userId: authenticated.session.userId, passkey }
     },
     advance: (milliseconds: number) => {
       current = new Date(current.getTime() + milliseconds)
@@ -109,6 +144,7 @@ export const setup = () => {
   }
 }
 
+export const passkeyCredentialId = "credential-1"
 export const credentials = { email: "ada@example.com", password: "correct horse" }
 export const source = "203.0.113.7"
 

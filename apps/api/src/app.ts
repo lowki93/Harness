@@ -10,6 +10,7 @@ import type { EmailChangeRepository } from "./identity/repositories/email-change
 import type { EmailVerificationRepository } from "./identity/repositories/email-verification-repository"
 import type { PasskeyRegistrationRepository } from "./identity/repositories/passkey-registration-repository"
 import type { PasskeyRepository } from "./identity/repositories/passkey-repository"
+import type { SecondFactorRepository } from "./identity/repositories/second-factor-repository"
 import type { PasswordResetRepository } from "./identity/repositories/password-reset-repository"
 import type { SessionRepository } from "./identity/repositories/session-repository"
 import type { UserRepository } from "./identity/repositories/user-repository"
@@ -53,6 +54,7 @@ export interface AppDependencies {
   readonly passwordResetRepository: PasswordResetRepository
   readonly passkeyRepository: PasskeyRepository
   readonly passkeyRegistrationRepository: PasskeyRegistrationRepository
+  readonly secondFactorRepository: SecondFactorRepository
   readonly notificationRepository: NotificationRepository
   readonly notificationSettingsRepository: NotificationSettingsRepository
   readonly pushRegistrationRepository: PushRegistrationRepository
@@ -96,6 +98,7 @@ export const createApp = ({
   passwordResetRepository,
   passkeyRepository,
   passkeyRegistrationRepository,
+  secondFactorRepository,
   notificationRepository,
   notificationSettingsRepository,
   pushRegistrationRepository,
@@ -180,6 +183,7 @@ export const createApp = ({
     passwordResetRepository,
     passkeyRepository,
     passkeyRegistrationRepository,
+    secondFactorRepository,
     passkeyVerifier,
     mailer,
     now,

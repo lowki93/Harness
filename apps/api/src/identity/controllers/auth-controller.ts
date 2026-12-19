@@ -65,6 +65,8 @@ export const createAuthController = ({
     switch (result.status) {
       case "verification_required":
         return context.json({ verificationToken: result.verificationToken, email: result.email }, 202)
+      case "second_factor_required":
+        return context.json({ secondFactorToken: result.secondFactorToken }, 202)
       case "signed_in":
         setSessionCookie(context, result.token, cookieSecure)
         return context.json({ token: result.token, email: result.email }, 200)
@@ -137,6 +139,8 @@ export const createAuthController = ({
           return result satisfies never
       }
     }
+    // A User with passkeys gets no session from a reset (D27).
+    if (result.status === "password_changed") return context.body(null, 204)
     setSessionCookie(context, result.token, cookieSecure)
     return context.json({ token: result.token, email: result.email }, 200)
   }

@@ -12,6 +12,11 @@ export const VerificationRequiredResponse = z
   .object({ verificationToken: z.string(), email: z.string() })
   .openapi("VerificationRequiredResponse")
 
+// Told apart from `VerificationRequiredResponse` by its key (D28).
+export const SecondFactorRequiredResponse = z
+  .object({ secondFactorToken: z.string().min(1).max(128) })
+  .openapi("SecondFactorRequiredResponse")
+
 export const SignUpRequest = z
   .object({
     email: z.string().overwrite(normaliseEmail).max(254).email(),
@@ -91,8 +96,9 @@ export const logInRoute = createRoute({
       content: { "application/json": { schema: SessionResponse } },
     },
     202: {
-      description: "The password is right but the email is not verified; a new code was emailed",
-      content: { "application/json": { schema: VerificationRequiredResponse } },
+      description:
+        "The password is right but a step remains, told apart by the key: `verificationToken` when the email is not verified (a new code was emailed), `secondFactorToken` when the User has passkeys; no session is opened",
+      content: { "application/json": { schema: z.union([VerificationRequiredResponse, SecondFactorRequiredResponse]) } },
     },
     400: errorContent("The request body is invalid"),
     401: errorContent("The email or the password is wrong"),
@@ -169,6 +175,10 @@ export const confirmPasswordResetRoute = createRoute({
     200: {
       description: "The password was replaced, the other sessions were revoked and the caller is signed in",
       content: { "application/json": { schema: SessionResponse } },
+    },
+    204: {
+      description:
+        "The password was replaced and every session ended, but the User has passkeys: no session is opened, they log in and pass the second factor",
     },
     400: errorContent(
       "The request body is invalid, the code or the token is wrong, or the code expired or ran out of attempts",

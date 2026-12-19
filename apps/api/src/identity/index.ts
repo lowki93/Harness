@@ -4,6 +4,7 @@ import { createAccountController } from "./controllers/account-controller"
 import { createPasskeyController } from "./controllers/passkey-controller"
 import { createAvatarController } from "./controllers/avatar-controller"
 import { createAuthController } from "./controllers/auth-controller"
+import { createSecondFactorController } from "./controllers/second-factor-controller"
 import { createSessionMiddleware, type SessionEnv } from "./controllers/session-middleware"
 import { createSessionController } from "./controllers/session-controller"
 import { createUserController } from "./controllers/user-controller"
@@ -20,6 +21,7 @@ import type { EmailVerificationRepository } from "./repositories/email-verificat
 import type { PasskeyRegistrationRepository } from "./repositories/passkey-registration-repository"
 import type { PasskeyRepository } from "./repositories/passkey-repository"
 import type { PasswordResetRepository } from "./repositories/password-reset-repository"
+import type { SecondFactorRepository } from "./repositories/second-factor-repository"
 import type { SessionRepository } from "./repositories/session-repository"
 import type { UserRepository } from "./repositories/user-repository"
 import {
@@ -45,6 +47,13 @@ import {
   removePasskeyRoute,
 } from "./routes/passkey-routes"
 import { confirmAvatarRoute, removeAvatarRoute, requestAvatarUploadRoute } from "./routes/avatar-routes"
+import {
+  secondFactorEmailCodeRoute,
+  secondFactorEmailCodeVerifyRoute,
+  secondFactorHandoffRoute,
+  secondFactorPasskeyOptionsRoute,
+  secondFactorPasskeyRoute,
+} from "./routes/second-factor-routes"
 import { listSessionsRoute, revokeOtherSessionsRoute, revokeSessionRoute } from "./routes/session-routes"
 import { meRoute, profileEventsRoute, updateProfileRoute } from "./routes/user-routes"
 import { createAccountService } from "./services/account-service"
@@ -53,6 +62,7 @@ import { createPasskeyService } from "./services/passkey-service"
 import { createPasswordCheck } from "./services/password-check"
 import { createPasswordResetService } from "./services/password-reset-service"
 import { createProfileService } from "./services/profile-service"
+import { createSecondFactorService } from "./services/second-factor-service"
 import { createSessionService } from "./services/session-service"
 import { createVerificationSendThrottle } from "./services/throttle"
 import { createVerificationService } from "./services/verification-service"
@@ -66,6 +76,7 @@ export interface IdentityDependencies {
   readonly passwordResetRepository: PasswordResetRepository
   readonly passkeyRepository: PasskeyRepository
   readonly passkeyRegistrationRepository: PasskeyRegistrationRepository
+  readonly secondFactorRepository: SecondFactorRepository
   readonly passkeyVerifier: PasskeyVerifier
   readonly mailer: Mailer
   readonly now: () => Date
@@ -90,6 +101,7 @@ export const registerIdentity = (
     passwordResetRepository,
     passkeyRepository,
     passkeyRegistrationRepository,
+    secondFactorRepository,
     passkeyVerifier,
     mailer,
     now,
@@ -117,6 +129,8 @@ export const registerIdentity = (
     users: userRepository,
     sessions: sessionRepository,
     verification,
+    passkeys: passkeyRepository,
+    secondFactorSteps: secondFactorRepository,
     now,
     profileEvents,
     notifier,
@@ -124,6 +138,7 @@ export const registerIdentity = (
   const userService = createUserService({ users: userRepository, verification, now })
   const passwordReset = createPasswordResetService({
     users: userRepository,
+    passkeys: passkeyRepository,
     resets: passwordResetRepository,
     sessionService,
     verification,
@@ -176,6 +191,19 @@ export const registerIdentity = (
     appBaseUrl,
   })
   const passkeyController = createPasskeyController(passkeyService)
+  const secondFactorService = createSecondFactorService({
+    users: userRepository,
+    passkeys: passkeyRepository,
+    steps: secondFactorRepository,
+    verifier: passkeyVerifier,
+    sessionService,
+    verification,
+    mailer,
+    notifier,
+    now,
+    appBaseUrl,
+  })
+  const secondFactorController = createSecondFactorController(secondFactorService, cookieSecure)
 
   app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
     type: "http",
@@ -199,6 +227,11 @@ export const registerIdentity = (
   app.openapi(logOutRoute, authController.logOut)
   app.openapi(passwordResetRoute, authController.requestPasswordReset)
   app.openapi(confirmPasswordResetRoute, authController.confirmPasswordReset)
+  app.openapi(secondFactorPasskeyOptionsRoute, secondFactorController.passkeyOptions)
+  app.openapi(secondFactorPasskeyRoute, secondFactorController.passkey)
+  app.openapi(secondFactorEmailCodeRoute, secondFactorController.sendEmailCode)
+  app.openapi(secondFactorEmailCodeVerifyRoute, secondFactorController.verifyEmailCode)
+  app.openapi(secondFactorHandoffRoute, secondFactorController.handoff)
   app.openapi(meRoute, userController.me)
   app.openapi(updateProfileRoute, userController.updateProfile)
   app.openapi(profileEventsRoute, userController.events)

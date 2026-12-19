@@ -24,6 +24,7 @@ const build = (wrapResets: (inner: PasswordResetRepository) => PasswordResetRepo
   const resets = wrapResets(context.passwordResetRepository)
   const service = createPasswordResetService({
     users: context.userRepository,
+    passkeys: context.passkeyRepository,
     resets,
     sessionService: context.sessionService,
     verification: context.verification,
@@ -118,6 +119,51 @@ describe("PasswordResetService.confirm", () => {
         at: context.now(),
       },
     ])
+  })
+
+  test("for a User with passkeys sets the password, ends every session, opens none and tells no new sign-in", async () => {
+    const context = build()
+    const { userId } = await context.signUpWithPasskey()
+    const reset = await context.service.request({ email, source })
+    if (!reset.ok) throw new Error("unexpected")
+    const code = codeFrom(context.resetMails().at(-1))
+    const noticesBefore = context.signedInNotices.length
+
+    const result = await context.service.confirm({ resetToken: reset.resetToken, code, newPassword, source, deviceLabel: "Firefox on Linux" })
+
+    expect(result).toEqual({ ok: true, status: "password_changed", email })
+    expect(await context.sessionRepository.listActive(userId, new Date(0))).toEqual([])
+    expect(context.signedInNotices).toHaveLength(noticesBefore)
+    expect(context.sentTo(email).at(-1)?.template).toBe("password-changed")
+    expect(await context.sessionService.logIn({ email, password: newPassword })).toMatchObject({ ok: true, status: "second_factor_required" })
+  })
+
+  test("for a User with passkeys lifts the log-in lock like any reset", async () => {
+    const context = build()
+    await context.signUpWithPasskey()
+    const reset = await context.service.request({ email, source })
+    if (!reset.ok) throw new Error("unexpected")
+    for (let attempt = 0; attempt < 5; attempt++) await context.sessionService.logIn({ email, password: "wrong horse" })
+
+    await context.service.confirm({ resetToken: reset.resetToken, code: codeFrom(context.resetMails().at(-1)), newPassword, source })
+
+    expect(await context.sessionService.logIn({ email, password: newPassword })).toMatchObject({ ok: true })
+  })
+
+  test("a second-factor step pending before the reset dies with the old password", async () => {
+    const context = build()
+    await context.signUpWithPasskey()
+    const pending = await context.sessionService.logIn(credentials)
+    if (!pending.ok || pending.status !== "second_factor_required") throw new Error("unexpected")
+    const reset = await context.service.request({ email, source })
+    if (!reset.ok) throw new Error("unexpected")
+
+    await context.service.confirm({ resetToken: reset.resetToken, code: codeFrom(context.resetMails().at(-1)), newPassword, source })
+
+    expect(await context.secondFactorService.passkeyOptions({ secondFactorToken: pending.secondFactorToken })).toEqual({
+      ok: false,
+      code: "code_expired",
+    })
   })
 
   test("a failed confirm notifies nothing", async () => {

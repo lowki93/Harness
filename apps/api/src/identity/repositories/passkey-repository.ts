@@ -14,6 +14,9 @@ export interface PasskeyRepository {
     readonly name: string
     readonly now: Date
   }) => Promise<StoredPasskey | "credential_taken">
+  // A successful assertion: stores the reported sign counter and the moment of use. The counter is recorded, never
+  // enforced (D30). An unknown id changes nothing.
+  readonly recordUse: (input: { readonly passkeyId: string; readonly counter: number; readonly now: Date }) => Promise<void>
   // Deletes the passkey only when it belongs to the User; answers it, or undefined when nothing went.
   readonly deleteForUser: (userId: string, passkeyId: string) => Promise<StoredPasskey | undefined>
 }

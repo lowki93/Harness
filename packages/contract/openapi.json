@@ -198,6 +198,19 @@
           "email"
         ]
       },
+      "SecondFactorRequiredResponse": {
+        "type": "object",
+        "properties": {
+          "secondFactorToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "secondFactorToken"
+        ]
+      },
       "LogInRequest": {
         "type": "object",
         "properties": {
@@ -294,6 +307,202 @@
           "resetToken",
           "code",
           "newPassword"
+        ]
+      },
+      "PasskeyAuthenticationOptions": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "rpId": {
+            "type": "string"
+          },
+          "timeout": {
+            "type": "number"
+          },
+          "allowCredentials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "public-key"
+                  ]
+                },
+                "transports": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "id"
+              ]
+            }
+          },
+          "userVerification": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge"
+        ]
+      },
+      "SecondFactorTokenRequest": {
+        "type": "object",
+        "properties": {
+          "secondFactorToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "secondFactorToken"
+        ]
+      },
+      "HandoffCodeResponse": {
+        "type": "object",
+        "properties": {
+          "handoffCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "handoffCode"
+        ]
+      },
+      "SecondFactorPasskeyRequest": {
+        "type": "object",
+        "properties": {
+          "secondFactorToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "response": {
+            "$ref": "#/components/schemas/PasskeyAuthenticationResponse"
+          },
+          "handoff": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "secondFactorToken",
+          "response"
+        ]
+      },
+      "PasskeyAuthenticationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "rawId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32768
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "public-key"
+            ]
+          },
+          "authenticatorAttachment": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "clientExtensionResults": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "response": {
+            "type": "object",
+            "properties": {
+              "clientDataJSON": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              },
+              "authenticatorData": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              },
+              "signature": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              },
+              "userHandle": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32768
+              }
+            },
+            "required": [
+              "clientDataJSON",
+              "authenticatorData",
+              "signature"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rawId",
+          "type",
+          "clientExtensionResults",
+          "response"
+        ]
+      },
+      "SecondFactorEmailCodeRequest": {
+        "type": "object",
+        "properties": {
+          "secondFactorToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": [
+          "secondFactorToken",
+          "code"
+        ]
+      },
+      "HandoffRequest": {
+        "type": "object",
+        "properties": {
+          "secondFactorToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "handoffCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "secondFactorToken",
+          "handoffCode"
         ]
       },
       "CurrentUserResponse": {
@@ -1205,11 +1414,18 @@
             }
           },
           "202": {
-            "description": "The password is right but the email is not verified; a new code was emailed",
+            "description": "The password is right but a step remains, told apart by the key: `verificationToken` when the email is not verified (a new code was emailed), `secondFactorToken` when the User has passkeys; no session is opened",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VerificationRequiredResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/VerificationRequiredResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SecondFactorRequiredResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -1473,6 +1689,9 @@
               }
             }
           },
+          "204": {
+            "description": "The password was replaced and every session ended, but the User has passkeys: no session is opened, they log in and pass the second factor"
+          },
           "400": {
             "description": "The request body is invalid, the code or the token is wrong, or the code expired or ran out of attempts",
             "content": {
@@ -1485,6 +1704,241 @@
           },
           "429": {
             "description": "Too many confirms from this connection, or too many wrong reset codes for this user in the last hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/second-factor/passkey/options": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Options for the passkey prompt; the challenge is kept on the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyAuthenticationOptions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid, or the step is unknown, expired or over: log in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/second-factor/passkey": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "user-agent",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorPasskeyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The passkey is verified and the caller is signed in; with `handoff`, a one-time code to exchange for the session instead",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SessionResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HandoffCodeResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid, the passkey was rejected (the step stays), or the step is gone or expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/second-factor/email-code": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "A six-digit code was emailed; any earlier one no longer works"
+          },
+          "400": {
+            "description": "The request body is invalid, or the step is unknown, expired or over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many codes sent to this email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/second-factor/email-code/verify": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "user-agent",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorEmailCodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The code is right and the caller is signed in; the passkeys are untouched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid, the code is wrong, or the step expired or ran out of attempts (the fifth wrong code ends it)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/second-factor/handoff": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "user-agent",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The handoff code and the token open the session of the app; no cookie is set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request body is invalid, or the code is wrong or used, or the step expired",
             "content": {
               "application/json": {
                 "schema": {

@@ -54,3 +54,7 @@ Strava ships on API and web first (D1, D6). iOS and Android have no Strava tab y
 ## Strava return uses a custom scheme
 
 On iOS and Android the Strava authorization returns to the app through `harness://` ([ADR-0038](tech/adr/0038-strava-on-ios-and-android.md) D24, D25). Another installed app can claim the same scheme and catch the Strava authorization code: on Android, or on iOS when the Strava app handles the approval. Strava has no PKCE, so the code alone is not protected. The `state` check still blocks forged returns. Revisit when App Links / universal links are verified (see "Code links do not open the apps yet").
+
+## Mobile passkeys can only be tested on staging
+
+The mobile second factor opens the web origin in a browser sheet, and a passkey is tied to the RP ID, the hostname of `APP_BASE_URL` ([ADR-0040](tech/adr/0040-passkey-second-factor-implementation.md) D26, D30). A local `localhost` origin cannot be reached from a phone or an emulator as the same RP ID, so iOS and Android passkey log in is only testable against staging. The email code works everywhere.

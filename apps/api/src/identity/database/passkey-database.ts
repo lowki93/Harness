@@ -65,6 +65,10 @@ export const createPasskeyDatabase = (database: Kysely<Database>): PasskeyReposi
     }
   },
 
+  recordUse: async ({ passkeyId, counter, now }) => {
+    await database.updateTable("user_passkeys").set({ counter, last_used_at: now }).where("id", "=", passkeyId).execute()
+  },
+
   deleteForUser: async (userId, passkeyId) => {
     const row = await database
       .deleteFrom("user_passkeys")

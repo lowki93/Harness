@@ -1,6 +1,6 @@
 import type { components } from "@harness/web-client"
 import { apiClient } from "../api"
-import { unwrap, unwrapNoContent } from "./errors"
+import { DecodingError, unwrap, unwrapNoContent } from "./errors"
 
 interface Credentials {
   readonly email: string
@@ -23,8 +23,12 @@ const toOutcome = (data: SessionResponse | VerificationRequiredResponse): AuthOu
 export const signUp = async (credentials: Credentials) =>
   toOutcome(await unwrap(apiClient.POST("/v1/auth/sign-up", { body: credentials })))
 
-export const logIn = async (credentials: Credentials) =>
-  toOutcome(await unwrap(apiClient.POST("/v1/auth/log-in", { body: credentials })))
+export const logIn = async (credentials: Credentials) => {
+  const data = await unwrap(apiClient.POST("/v1/auth/log-in", { body: credentials }))
+  // The second-factor step is the web log-in ticket's work: until it lands, a User with passkeys cannot get past here.
+  if ("secondFactorToken" in data) throw new DecodingError(new Error("Second factor is not supported by this client yet"))
+  return toOutcome(data)
+}
 
 export const verify = async (input: { readonly verificationToken: string; readonly code: string }) => {
   const { email } = await unwrap(apiClient.POST("/v1/auth/verify", { body: input }))

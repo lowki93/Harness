@@ -147,13 +147,13 @@ export interface paths {
                         "application/json": components["schemas"]["SessionResponse"];
                     };
                 };
-                /** @description The password is right but the email is not verified; a new code was emailed */
+                /** @description The password is right but a step remains, told apart by the key: `verificationToken` when the email is not verified (a new code was emailed), `secondFactorToken` when the User has passkeys; no session is opened */
                 202: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["VerificationRequiredResponse"];
+                        "application/json": components["schemas"]["VerificationRequiredResponse"] | components["schemas"]["SecondFactorRequiredResponse"];
                     };
                 };
                 /** @description The request body is invalid */
@@ -446,6 +446,13 @@ export interface paths {
                         "application/json": components["schemas"]["SessionResponse"];
                     };
                 };
+                /** @description The password was replaced and every session ended, but the User has passkeys: no session is opened, they log in and pass the second factor */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description The request body is invalid, the code or the token is wrong, or the code expired or ran out of attempts */
                 400: {
                     headers: {
@@ -457,6 +464,259 @@ export interface paths {
                 };
                 /** @description Too many confirms from this connection, or too many wrong reset codes for this user in the last hour */
                 429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/second-factor/passkey/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SecondFactorTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description Options for the passkey prompt; the challenge is kept on the step */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasskeyAuthenticationOptions"];
+                    };
+                };
+                /** @description The request body is invalid, or the step is unknown, expired or over: log in again */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/second-factor/passkey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "user-agent"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SecondFactorPasskeyRequest"];
+                };
+            };
+            responses: {
+                /** @description The passkey is verified and the caller is signed in; with `handoff`, a one-time code to exchange for the session instead */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionResponse"] | components["schemas"]["HandoffCodeResponse"];
+                    };
+                };
+                /** @description The request body is invalid, the passkey was rejected (the step stays), or the step is gone or expired */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/second-factor/email-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SecondFactorTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description A six-digit code was emailed; any earlier one no longer works */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The request body is invalid, or the step is unknown, expired or over */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Too many codes sent to this email */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/second-factor/email-code/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "user-agent"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SecondFactorEmailCodeRequest"];
+                };
+            };
+            responses: {
+                /** @description The code is right and the caller is signed in; the passkeys are untouched */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionResponse"];
+                    };
+                };
+                /** @description The request body is invalid, the code is wrong, or the step expired or ran out of attempts (the fifth wrong code ends it) */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/second-factor/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "user-agent"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HandoffRequest"];
+                };
+            };
+            responses: {
+                /** @description The handoff code and the token open the session of the app; no cookie is set */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionResponse"];
+                    };
+                };
+                /** @description The request body is invalid, or the code is wrong or used, or the step expired */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2116,6 +2376,9 @@ export interface components {
             token: string;
             email: string;
         };
+        SecondFactorRequiredResponse: {
+            secondFactorToken: string;
+        };
         LogInRequest: {
             email: string;
             password: string;
@@ -2138,6 +2401,54 @@ export interface components {
             resetToken: string;
             code: string;
             newPassword: string;
+        };
+        PasskeyAuthenticationOptions: {
+            challenge: string;
+            rpId?: string;
+            timeout?: number;
+            allowCredentials?: {
+                id: string;
+                /** @enum {string} */
+                type?: "public-key";
+                transports?: string[];
+            }[];
+            userVerification?: string;
+        };
+        SecondFactorTokenRequest: {
+            secondFactorToken: string;
+        };
+        HandoffCodeResponse: {
+            handoffCode: string;
+        };
+        SecondFactorPasskeyRequest: {
+            secondFactorToken: string;
+            response: components["schemas"]["PasskeyAuthenticationResponse"];
+            /** @enum {boolean} */
+            handoff?: true;
+        };
+        PasskeyAuthenticationResponse: {
+            id: string;
+            rawId: string;
+            /** @enum {string} */
+            type: "public-key";
+            authenticatorAttachment?: string;
+            clientExtensionResults: {
+                [key: string]: unknown;
+            };
+            response: {
+                clientDataJSON: string;
+                authenticatorData: string;
+                signature: string;
+                userHandle?: string;
+            };
+        };
+        SecondFactorEmailCodeRequest: {
+            secondFactorToken: string;
+            code: string;
+        };
+        HandoffRequest: {
+            secondFactorToken: string;
+            handoffCode: string;
         };
         CurrentUserResponse: {
             email: string;
