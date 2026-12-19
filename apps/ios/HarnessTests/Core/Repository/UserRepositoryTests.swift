@@ -736,7 +736,7 @@ struct UserRepositoryTests {
             let (sut, service, storage) = UserRepositoryTests.makeLive()
             var states = await sut.profileStates().makeAsyncIterator()
             _ = await states.next()
-            let follow = Task { try await sut.followProfileEvents() }
+            let follow = Task { try await sut.followProfileEvents(onNotificationsChanged: {}) }
 
             await service.emit(.fixture())
             #expect(await states.next() == .fixture())
@@ -747,6 +747,27 @@ struct UserRepositoryTests {
 
             #expect(await storage.storedProfile == grace)
             #expect(await service.calls == [.profileEvents])
+        }
+
+        /// AC1: each signal reaches the caller, in order with the profiles; the stream goes on after it.
+        @Test(.timeLimit(.minutes(1))) static func givenStream_whenSignalsArrive_thenCallsBackOncePerSignalAndKeepsStoringProfiles() async throws {
+            let (sut, service, storage) = UserRepositoryTests.makeLive()
+            let (signals, signal) = AsyncStream<Void>.makeStream()
+            var received = signals.makeAsyncIterator()
+            var states = await sut.profileStates().makeAsyncIterator()
+            _ = await states.next()
+            let follow = Task { try await sut.followProfileEvents(onNotificationsChanged: { signal.yield() }) }
+
+            await service.emitNotificationsChanged()
+            await received.next()
+            await service.emit(grace)
+            #expect(await states.next() == grace)
+            await service.emitNotificationsChanged()
+            await received.next()
+            await service.finishEvents()
+            try await follow.value
+
+            #expect(await storage.storedProfile == grace)
         }
 
         @Test(.timeLimit(.minutes(1))) static func givenFollowing_whenEmailChangeConfirmed_thenNextEventStillReachesTheStore() async throws {
@@ -808,7 +829,7 @@ struct UserRepositoryTests {
         @Test static func givenSessionExpiredOnStream_whenFollow_thenThrowsAndClearsLikeOtherCalls() async {
             let (sut, _, storage) = UserRepositoryTests.makeLive(eventsError: .sessionExpired)
 
-            await #expect(throws: AuthError.sessionExpired) { try await sut.followProfileEvents() }
+            await #expect(throws: AuthError.sessionExpired) { try await sut.followProfileEvents(onNotificationsChanged: {}) }
 
             #expect(await storage.session == nil)
             #expect(await sut.consumeSignOutReason() == .sessionExpired)
@@ -817,7 +838,7 @@ struct UserRepositoryTests {
         @Test static func givenSignedOutOnStream_whenFollow_thenThrowsAndClearsSilently() async {
             let (sut, _, storage) = UserRepositoryTests.makeLive(eventsError: .signedOut)
 
-            await #expect(throws: AuthError.signedOut) { try await sut.followProfileEvents() }
+            await #expect(throws: AuthError.signedOut) { try await sut.followProfileEvents(onNotificationsChanged: {}) }
 
             #expect(await storage.session == nil)
             #expect(await sut.consumeSignOutReason() == nil)
@@ -826,14 +847,14 @@ struct UserRepositoryTests {
         @Test static func givenTransportErrorOnConnect_whenFollow_thenThrowsAndKeepsSession() async {
             let (sut, _, storage) = UserRepositoryTests.makeLive(eventsError: .transport)
 
-            await #expect(throws: AuthError.transport) { try await sut.followProfileEvents() }
+            await #expect(throws: AuthError.transport) { try await sut.followProfileEvents(onNotificationsChanged: {}) }
 
             #expect(await storage.session == UserRepositoryTests.stored)
         }
 
         @Test(.timeLimit(.minutes(1))) static func givenConnectionLostMidStream_whenFollow_thenThrowsTransportKeepsSessionAndIsNotLive() async throws {
             let (sut, service, storage) = UserRepositoryTests.makeLive()
-            let follow = Task { try await sut.followProfileEvents() }
+            let follow = Task { try await sut.followProfileEvents(onNotificationsChanged: {}) }
             await service.emit(.fixture())
             await service.finishEvents(throwing: .transport)
 
@@ -942,7 +963,7 @@ private extension UserRepositoryTests {
     static func startFollowing(_ sut: DefaultUserRepository, _ service: UserNetworkServiceMock) async throws -> Task<Void, any Error> {
         var states = await sut.profileStates().makeAsyncIterator()
         _ = await states.next()
-        let follow = Task { try await sut.followProfileEvents() }
+        let follow = Task { try await sut.followProfileEvents(onNotificationsChanged: {}) }
         await service.emit(.fixture())
         _ = await states.next()
         return follow

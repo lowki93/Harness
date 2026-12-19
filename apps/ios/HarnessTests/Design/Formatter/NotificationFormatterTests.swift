@@ -78,13 +78,20 @@ struct NotificationFormatterTests {
         @Test static func givenUnreadItem_whenLabel_thenStartsWithUnread() {
             let item = NotificationItem.fixture(kind: .newSignIn, deviceLabel: "Chrome on macOS", isRead: false)
 
-            #expect(NotificationFormatterTests.sut().accessibilityLabel(of: item) == "Unread, New sign-in, Chrome on macOS signed in to your account., 2:02\u{202F}PM")
+            #expect(NotificationFormatterTests.sut().accessibilityLabel(of: item, isNew: true) == "Unread, New sign-in, Chrome on macOS signed in to your account., 2:02\u{202F}PM")
         }
 
         @Test static func givenReadItem_whenLabel_thenNoUnreadPrefix() {
             let item = NotificationItem.fixture(kind: .newSignIn, deviceLabel: "Chrome on macOS", isRead: true)
 
-            #expect(NotificationFormatterTests.sut().accessibilityLabel(of: item) == "New sign-in, Chrome on macOS signed in to your account., 2:02\u{202F}PM")
+            #expect(NotificationFormatterTests.sut().accessibilityLabel(of: item, isNew: false) == "New sign-in, Chrome on macOS signed in to your account., 2:02\u{202F}PM")
+        }
+
+        /// A row read in the list but still wearing the "new" dot is announced as unread.
+        @Test static func givenReadItemStillNew_whenLabel_thenStartsWithUnread() {
+            let item = NotificationItem.fixture(kind: .newSignIn, deviceLabel: "Chrome on macOS", isRead: true)
+
+            #expect(NotificationFormatterTests.sut().accessibilityLabel(of: item, isNew: true) == "Unread, New sign-in, Chrome on macOS signed in to your account., 2:02\u{202F}PM")
         }
 
         @Test static func givenUnread_whenTabLabel_thenNamesTheCount() {

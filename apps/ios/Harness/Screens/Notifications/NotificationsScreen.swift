@@ -80,8 +80,8 @@ private extension NotificationsScreen {
                             title: formatter.title(for: item.kind),
                             message: formatter.body(of: item),
                             time: formatter.time(of: item.createdAt),
-                            isUnread: !item.isRead,
-                            accessibilityLabel: formatter.accessibilityLabel(of: item)
+                            isUnread: viewModel.isNew(item),
+                            accessibilityLabel: formatter.accessibilityLabel(of: item, isNew: viewModel.isNew(item))
                         )
                         if item.id != viewModel.items.last?.id {
                             Divider().overlay(Color.border)

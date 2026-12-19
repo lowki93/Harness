@@ -25,9 +25,10 @@ protocol UserRepository: Sendable {
     /// all write to it, and signing out empties it (D22). Screens observe it instead of fetching.
     func profileStates() async -> AsyncStream<Profile?>
     /// Follows `/v1/users/me/events` and writes each profile it sends to the store, the first one included (D23).
+    /// Each signal that the user's notifications changed calls `onNotificationsChanged`, once, in stream order (D22).
     /// Returns when the stream ends (server close, lifetime) or the calling task is cancelled; throws when it cannot connect
     /// or the connection drops. A rejected session is ended like on any other call (D25).
-    func followProfileEvents() async throws(AuthError)
+    func followProfileEvents(onNotificationsChanged: @escaping @MainActor @Sendable () -> Void) async throws(AuthError)
     /// Fetches the profile into the store unless the stream is live, since the stream already keeps it current (D10, AC7).
     func refreshProfileUnlessLive() async throws(AuthError)
 
@@ -148,15 +149,18 @@ actor DefaultUserRepository: UserRepository {
         await storage.profileStates()
     }
 
-    func followProfileEvents() async throws(AuthError) {
+    func followProfileEvents(onNotificationsChanged: @escaping @MainActor @Sendable () -> Void) async throws(AuthError) {
         let startedAt = await storage.generation()
         try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
             let events = try await networkService.profileEvents()
             isLive = true
             defer { isLive = false }
             do {
-                for try await profile in events {
-                    await store(profile, startedAt: startedAt)
+                for try await event in events {
+                    switch event {
+                    case .profile(let profile): await store(profile, startedAt: startedAt)
+                    case .notificationsChanged: await onNotificationsChanged()
+                    }
                 }
             } catch let error as AuthError {
                 throw error

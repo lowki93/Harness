@@ -5,6 +5,8 @@ import SwiftUI
 /// The user of the signed-in state goes down the environment, since routes carry no data.
 struct AppFlowScreen: View {
     let user: User
+    /// Goes up per signal on the profile stream that the user's notifications changed (D22).
+    let notificationsChanges: Int
     /// The app opens on Settings (AC12).
     @State private var selectedTab = AppTab.settings
     @State private var viewModel: AppFlowViewModel
@@ -13,8 +15,9 @@ struct AppFlowScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     private let formatter = NotificationFormatter()
 
-    init(user: User) {
+    init(user: User, notificationsChanges: Int) {
         self.user = user
+        self.notificationsChanges = notificationsChanges
         _viewModel = State(initialValue: appDependencies.makeAppFlowViewModel(user: user))
     }
 
@@ -54,6 +57,10 @@ struct AppFlowScreen: View {
         .task { await notifications.refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await notifications.foregrounded() } }
+        }
+        // A notification was created or read elsewhere: the badge follows, and the shown tab lists it and reads it (AC1, AC4).
+        .onChange(of: notificationsChanges) {
+            Task { await notifications.notificationsChanged() }
         }
         // The flow is gone (signed out): what a notification read still has in flight must not reach the next session.
         .onDisappear(perform: notifications.end)

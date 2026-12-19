@@ -7,6 +7,8 @@ import Observation
 final class RootViewModel {
     /// `nil` until the first value.
     private(set) var state: SessionState?
+    /// Goes up by one per signal that the user's notifications changed on the profile stream (D22): the signed-in flow watches it.
+    private(set) var notificationsChanges = 0
 
     @ObservationIgnored private let repository: any UserRepository
     @ObservationIgnored private let authRepository: any AuthRepository
@@ -73,7 +75,7 @@ final class RootViewModel {
         var attempt = 0
         while isActive, !Task.isCancelled, case .signedIn = state {
             do {
-                try await repository.followProfileEvents()
+                try await repository.followProfileEvents { [weak self] in self?.notificationsChanges += 1 }
                 attempt = 0
             } catch .sessionExpired, .signedOut {
                 return
