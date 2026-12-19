@@ -63,9 +63,11 @@ describe("SessionService.logIn", () => {
   })
 
   test("does not count a log in that throws as a failure", async () => {
-    const { userRepository, sessionRepository, verification } = setup()
+    const { userRepository, sessionRepository, verification, passkeyRepository, secondFactorRepository } = setup()
     let failing = false
     const sessionService = createSessionService({
+      passkeys: passkeyRepository,
+      secondFactorSteps: secondFactorRepository,
       users: {
         ...userRepository,
         findByEmail: (email) => (failing ? Promise.reject(new Error("repository down")) : userRepository.findByEmail(email)),
@@ -86,10 +88,12 @@ describe("SessionService.logIn", () => {
 
 describe("SessionService.logIn racing a password change", () => {
   test("answers unauthenticated and opens no session when the password was replaced after it was checked", async () => {
-    const { signUpAndVerify, userRepository, sessionRepository, verification } = setup()
+    const { signUpAndVerify, userRepository, sessionRepository, verification, passkeyRepository, secondFactorRepository } = setup()
     await signUpAndVerify()
     const attempted: string[] = []
     const racing = createSessionService({
+      passkeys: passkeyRepository,
+      secondFactorSteps: secondFactorRepository,
       users: {
         ...userRepository,
         // The reset commits right after log in read the user: the hash it verifies against is already stale.
@@ -296,6 +300,8 @@ describe("SessionService.verify against a password reset", () => {
     if (user === undefined) throw new Error("unexpected")
     const attempted: string[] = []
     const sessionService = createSessionService({
+      passkeys: harness.passkeyRepository,
+      secondFactorSteps: harness.secondFactorRepository,
       users: harness.userRepository,
       sessions: {
         ...harness.sessionRepository,
@@ -523,5 +529,86 @@ describe("SessionService notifications", () => {
     await context.sessionService.logOut(context.session)
 
     expect(context.loggedOutNotices).toHaveLength(0)
+  })
+})
+
+describe("SessionService.logIn for a User with passkeys", () => {
+  test("answers a second-factor token and opens no session and tells no new sign-in", async () => {
+    const { signUpWithPasskey, sessionService, signedInNotices, sessionRepository } = setup()
+    const { userId } = await signUpWithPasskey()
+    const noticesBefore = signedInNotices.length
+
+    const result = await sessionService.logIn(credentials, "Safari on iOS")
+
+    if (!result.ok || result.status !== "second_factor_required") throw new Error("unexpected")
+    expect(result.secondFactorToken.length).toBeGreaterThanOrEqual(32)
+    expect(result.email).toBe("ada@example.com")
+    // Only the sign-up session exists: this log in added none.
+    expect(await sessionRepository.listActive(userId, new Date(0))).toHaveLength(1)
+    expect(signedInNotices).toHaveLength(noticesBefore)
+  })
+
+  test("a wrong password gets the same answer as for a User without passkeys", async () => {
+    const withPasskey = setup()
+    await withPasskey.signUpWithPasskey()
+    const without = setup()
+    await without.signUpAndVerify()
+    const wrong = { email: "ada@example.com", password: "wrong horse" }
+
+    expect(await withPasskey.sessionService.logIn(wrong)).toEqual(await without.sessionService.logIn(wrong))
+  })
+
+  test("an unverified User with passkeys is sent to the email verification first", async () => {
+    const { userService, userRepository, passkeyRepository, sessionService, now } = setup()
+    await userService.signUp({ ...credentials, source })
+    const user = await userRepository.findByEmail(credentials.email)
+    if (user === undefined) throw new Error("unexpected")
+    await passkeyRepository.create({ userId: user.id, credentialId: "c", publicKey: "k", counter: 0, transports: [], name: "Key", now: now() })
+
+    const result = await sessionService.logIn(credentials)
+
+    expect(result).toMatchObject({ ok: true, status: "verification_required" })
+  })
+
+  test("a User without passkeys still gets a session", async () => {
+    const { signUpAndVerify, sessionService } = setup()
+    await signUpAndVerify()
+
+    expect(await sessionService.logIn(credentials)).toMatchObject({ ok: true, status: "signed_in" })
+  })
+
+  test("the step is issued for the password that was checked: a password change in between answers unauthenticated", async () => {
+    const context = setup()
+    const { userId } = await context.signUpWithPasskey()
+    const racing = createSessionService({
+      passkeys: context.passkeyRepository,
+      secondFactorSteps: context.secondFactorRepository,
+      users: {
+        ...context.userRepository,
+        findByEmail: async (email) => {
+          const user = await context.userRepository.findByEmail(email)
+          if (user !== undefined) await context.userRepository.updatePassword({ id: userId, currentHash: user.passwordHash, newHash: "replaced" })
+          return user
+        },
+      },
+      sessions: context.sessionRepository,
+      verification: context.verification,
+      now: context.now,
+    })
+
+    expect(await racing.logIn(credentials)).toEqual({ ok: false, code: "unauthenticated" })
+  })
+
+  test("logs the second-factor step by User id, with no token", async () => {
+    const { signUpWithPasskey, sessionService } = setup()
+    const { userId } = await signUpWithPasskey()
+
+    const result = await sessionService.logIn(credentials)
+
+    if (!result.ok || result.status !== "second_factor_required") throw new Error("unexpected")
+    const lines = loggedLines().filter((line) => line.includes("auth_second_factor_required"))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain(userId)
+    expect(loggedLines().filter((line) => line.includes(result.secondFactorToken))).toEqual([])
   })
 })

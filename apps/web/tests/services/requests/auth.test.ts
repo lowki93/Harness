@@ -62,6 +62,14 @@ describe("logIn when verified", () => {
   })
 })
 
+describe("logIn when the User has passkeys", () => {
+  test("is not supported by this client yet: it throws a DecodingError rather than treating the answer as a session", async () => {
+    stubFetch(() => Response.json({ secondFactorToken: "step-token" }, { status: 202 }))
+
+    await expect(logIn(credentials)).rejects.toBeInstanceOf(DecodingError)
+  })
+})
+
 describe("verify", () => {
   const input = { verificationToken: "token-123", code: "482971" }
 

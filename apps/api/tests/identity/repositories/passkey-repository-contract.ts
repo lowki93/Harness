@@ -100,6 +100,24 @@ export const describePasskeyRepositoryContract = (name: string, createHarness: (
       expect(await harness.passkeys.listByUserId(ownerId)).toEqual([created])
     })
 
+    test("recordUse stores the new counter and the moment of use", async () => {
+      const harness = createHarness()
+      const userId = await newUser(harness)
+      const created = await harness.passkeys.create(input(userId))
+      if (created === "credential_taken") throw new Error("unexpected duplicate")
+      const usedAt = new Date("2026-01-03T00:00:00Z")
+
+      await harness.passkeys.recordUse({ passkeyId: created.id, counter: 7, now: usedAt })
+
+      expect(await harness.passkeys.listByUserId(userId)).toEqual([{ ...created, counter: 7, lastUsedAt: usedAt }])
+    })
+
+    test("recordUse on an unknown passkey changes nothing", async () => {
+      const harness = createHarness()
+
+      await harness.passkeys.recordUse({ passkeyId: randomUUID(), counter: 1, now })
+    })
+
     test("deleting the User deletes their passkeys", async () => {
       const harness = createHarness()
       const userId = await newUser(harness)

@@ -12,6 +12,7 @@ import {
   generateVerificationToken,
   hashSecret,
 } from "../domain/verification"
+import type { PasskeyRepository } from "../repositories/passkey-repository"
 import type { PasswordResetRepository } from "../repositories/password-reset-repository"
 import type { UserRepository } from "../repositories/user-repository"
 import { createResetConfirmThrottle, createResetRequestThrottle, createResetWrongCodeThrottle } from "./throttle"
@@ -20,6 +21,8 @@ import type { VerificationService } from "./verification-service"
 
 export interface PasswordResetServiceDependencies {
   readonly users: UserRepository
+  // A User with passkeys gets no session from a reset (D27).
+  readonly passkeys: PasskeyRepository
   readonly resets: PasswordResetRepository
   readonly sessionService: SessionService
   readonly verification: VerificationService
@@ -38,6 +41,7 @@ const userIdOf = (
 
 export const createPasswordResetService = ({
   users,
+  passkeys,
   resets,
   sessionService,
   verification,
@@ -123,14 +127,17 @@ export const createPasswordResetService = ({
       if (user === undefined) return { ok: false, code: "incorrect_code" } as const
       // The reset ended every earlier session (D20); the session opened below has no stream yet.
       await closeProfileStreams(profileEvents, user.userId, { kind: "all" })
-      const opened = await sessionService.open(user.userId, newPasswordHash, deviceLabel)
+      // A User with passkeys must pass the second factor to get a session, so a reset opens none (D27, AC16).
+      const secondFactor = (await passkeys.listByUserId(user.userId)).length > 0
+      const opened = secondFactor ? undefined : await sessionService.open(user.userId, newPasswordHash, deviceLabel)
       // The password was replaced again between the reset and the session: nothing is opened.
-      if (opened === undefined) return { ok: false, code: "incorrect_code" } as const
+      if (!secondFactor && opened === undefined) return { ok: false, code: "incorrect_code" } as const
       sessionService.forget(user.email)
       void mailer.send(passwordChangedEmail({ to: user.email, changedAt: now() }))
-      logInfo("auth_password_reset_succeeded", { user_id: user.userId })
+      logInfo("auth_password_reset_succeeded", { user_id: user.userId, second_factor: String(secondFactor) })
+      if (opened === undefined) return { ok: true, status: "password_changed", email: user.email } as const
       await notifier.newSignIn({ userId: user.userId, email: user.email, sessionId: opened.sessionId, deviceLabel, at: now() })
-      return { ok: true, token: opened.token, email: user.email } as const
+      return { ok: true, status: "signed_in", token: opened.token, email: user.email } as const
     },
   }
 }
