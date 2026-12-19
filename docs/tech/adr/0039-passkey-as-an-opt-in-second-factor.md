@@ -54,3 +54,4 @@ The request is a second factor against a leaked password; passwordless would dou
 | Date | Change |
 |---|---|
 | 2026-12-18 | Created |
+| 2026-12-19 | Implementation decisions (library, storage, mobile handoff, API contracts) recorded in [ADR-0040](0040-passkey-second-factor-implementation.md) |

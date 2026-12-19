@@ -51,3 +51,4 @@ JWT: rejected, revocation on log out needs server state anyway.
 | 2026-12-05 | Password hashing is now PBKDF2 via WebCrypto instead of `Bun.password` argon2id, see [0027](0027-staging-on-cloudflare-workers.md) |
 | 2026-12-17 | Strava routes live under `/v1/strava/*` with their own `requireSession` registration, a deliberate deviation from the `/v1/users/me/*` convention, see [0037](0037-strava-integration.md) (D30) |
 | 2026-12-18 | Log in for a User with passkey 2FA returns no session after the password, only a pending second-factor step; contract shape decided in the plan ([ADR-0039](0039-passkey-as-an-opt-in-second-factor.md) D14) |
+| 2026-12-19 | Log in for a User with passkeys returns `202 { secondFactorToken }` and routes under `/v1/auth/second-factor`, see [0040](0040-passkey-second-factor-implementation.md) (D28) |
