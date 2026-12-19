@@ -128,6 +128,30 @@ describe("SecondFactorService.passkey", () => {
     expect(result).toEqual({ ok: false, code: "passkey_rejected" })
   })
 
+  test("another User's registered passkey is rejected on this User's step, which survives without a session", async () => {
+    const { secondFactorService, secondFactorToken, assert, signUpAndVerify, sessionService, passkeyRepository, signedInNotices, now } = await atSecondFactor()
+    const other = await signUpAndVerify({ email: "grace@example.com", password: "another horse" })
+    const authenticated = await sessionService.authenticate(other.token)
+    if (!authenticated.ok) throw new Error("no session for the other User")
+    const otherUserId = authenticated.session.userId
+    const created = await passkeyRepository.create({
+      userId: otherUserId,
+      credentialId: "credential-b",
+      publicKey: "b3RoZXI",
+      counter: 1,
+      transports: ["internal"],
+      name: "Other",
+      now: now(),
+    })
+    if (created === "credential_taken") throw new Error("credential taken")
+
+    const stolen = await secondFactorService.passkey({ secondFactorToken, response: await assert({ credentialId: "credential-b" }) })
+
+    expect(stolen).toEqual({ ok: false, code: "passkey_rejected" })
+    expect(signedInNotices).toHaveLength(0)
+    expect(await secondFactorService.passkey({ secondFactorToken, response: await assert() })).toMatchObject({ ok: true, status: "signed_in" })
+  })
+
   test("answers code_expired for an unknown token", async () => {
     const { secondFactorService } = await atSecondFactor()
 
@@ -276,6 +300,40 @@ describe("SecondFactorService email code", () => {
 
     expect(await secondFactorService.sendEmailCode({ secondFactorToken: "nope" })).toEqual({ ok: false, code: "code_expired" })
     expect(await secondFactorService.verifyEmailCode({ secondFactorToken: "nope", code: "123456" })).toEqual({ ok: false, code: "code_expired" })
+  })
+
+  test("a refused send keeps the earlier code valid and the attempts counted", async () => {
+    const { secondFactorService, secondFactorToken, emailCode } = await atSecondFactor()
+    let answer = await secondFactorService.sendEmailCode({ secondFactorToken })
+    while (answer.ok) answer = await secondFactorService.sendEmailCode({ secondFactorToken })
+    const delivered = emailCode()
+    const wrong = wrongCodeOf(delivered)
+    for (let attempt = 0; attempt < 3; attempt += 1) await secondFactorService.verifyEmailCode({ secondFactorToken, code: wrong })
+
+    expect(await secondFactorService.sendEmailCode({ secondFactorToken })).toEqual({ ok: false, code: "too_many_attempts" })
+
+    expect(await secondFactorService.verifyEmailCode({ secondFactorToken, code: wrong })).toEqual({ ok: false, code: "incorrect_code" })
+    expect(await secondFactorService.verifyEmailCode({ secondFactorToken, code: wrong })).toEqual({ ok: false, code: "code_expired" })
+  })
+
+  test("a refused send does not replace the code that was mailed", async () => {
+    const { secondFactorService, secondFactorToken, emailCode } = await atSecondFactor()
+    let answer = await secondFactorService.sendEmailCode({ secondFactorToken })
+    while (answer.ok) answer = await secondFactorService.sendEmailCode({ secondFactorToken })
+    const delivered = emailCode()
+    await secondFactorService.sendEmailCode({ secondFactorToken })
+
+    expect(await secondFactorService.verifyEmailCode({ secondFactorToken, code: delivered })).toMatchObject({ ok: true })
+  })
+
+  test("resending codes cannot push the wrong codes of one step beyond five", async () => {
+    const { secondFactorService, secondFactorToken, emailCode } = await atSecondFactor()
+    await secondFactorService.sendEmailCode({ secondFactorToken })
+    for (let attempt = 0; attempt < 3; attempt += 1) await secondFactorService.verifyEmailCode({ secondFactorToken, code: wrongCodeOf(emailCode()) })
+    await secondFactorService.sendEmailCode({ secondFactorToken })
+
+    expect(await secondFactorService.verifyEmailCode({ secondFactorToken, code: wrongCodeOf(emailCode()) })).toEqual({ ok: false, code: "incorrect_code" })
+    expect(await secondFactorService.verifyEmailCode({ secondFactorToken, code: wrongCodeOf(emailCode()) })).toEqual({ ok: false, code: "code_expired" })
   })
 
   test("caps the codes sent to one address per hour", async () => {

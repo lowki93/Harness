@@ -153,7 +153,7 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     setCode: async ({ tokenHash, codeHash, now }) => {
       const step = liveStep(tokenHash, now)
       if (step === undefined) return undefined
-      const updated = { ...step, codeHash, attempts: 0 }
+      const updated = { ...step, codeHash }
       steps.set(step.userId, updated)
       return updated
     },

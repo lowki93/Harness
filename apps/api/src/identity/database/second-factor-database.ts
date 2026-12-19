@@ -87,7 +87,7 @@ export const createSecondFactorDatabase = (database: Kysely<Database>): SecondFa
       return row === undefined ? undefined : toStored(row)
     },
 
-    setCode: ({ tokenHash, codeHash, now }) => updateLive(tokenHash, now, sql`code_hash = ${codeHash}, attempts = 0`),
+    setCode: ({ tokenHash, codeHash, now }) => updateLive(tokenHash, now, sql`code_hash = ${codeHash}`),
 
     consumeAttempt: async (tokenHash, now) => {
       // One statement: the cap, the liveness check and the increment cannot be split by a parallel request.

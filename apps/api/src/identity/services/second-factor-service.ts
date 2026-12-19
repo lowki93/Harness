@@ -143,15 +143,17 @@ export const createSecondFactorService = ({
         "handoff",
       ),
 
-    // Emails a fresh code that stands in for the passkey (D20), replacing any earlier one.
+    // Emails a fresh code that stands in for the passkey (D20), replacing any earlier one. Attempts are kept, so the five wrong codes are counted per step.
     sendEmailCode: async ({ secondFactorToken }: { readonly secondFactorToken: string }) => {
       const tokenHash = hashSecret(secondFactorToken)
-      const code = generateCode()
-      const step = await steps.setCode({ tokenHash, codeHash: hashSecret(code), now: now() })
+      const step = await steps.findLive(tokenHash, now())
       if (step === undefined) return expired
       const user = await users.findById(step.userId)
       if (user === undefined) return expired
+      // Reserve the send first: a refused one must leave the earlier code and the attempts alone.
       if (!verification.reserveSend(user.email)) return { ok: false, code: "too_many_attempts" } as const
+      const code = generateCode()
+      if ((await steps.setCode({ tokenHash, codeHash: hashSecret(code), now: now() })) === undefined) return expired
       void mailer.send(secondFactorCodeEmail({ to: user.email, code }))
       logInfo("second_factor_code_sent", { user_id: user.id })
       return { ok: true } as const

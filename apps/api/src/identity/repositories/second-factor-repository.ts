@@ -22,7 +22,7 @@ export interface SecondFactorRepository {
   // Atomically takes the challenge of a live step: answers the step as it was, with the challenge it held, and clears it,
   // so one challenge serves one assertion. Undefined when there is no live step.
   readonly takeChallenge: (tokenHash: string, now: Date) => Promise<StoredSecondFactorStep | undefined>
-  // Replaces the email code of a live step and resets the attempts; the step, or undefined when there is none.
+  // Replaces the email code of a live step and keeps the attempts, so the cap counts every wrong code of the step; the step, or undefined when there is none.
   readonly setCode: (input: {
     readonly tokenHash: string
     readonly codeHash: string

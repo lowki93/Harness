@@ -125,7 +125,7 @@ export const describeSecondFactorRepositoryContract = (name: string, createHarne
       expect(await steps.consume({ tokenHash, now })).toBeUndefined()
     })
 
-    test("setCode stores the code and resets the attempts", async () => {
+    test("setCode stores the code and keeps the attempts", async () => {
       const harness = createHarness()
       const { tokenHash } = await issue(harness)
       await harness.steps.setCode({ tokenHash, codeHash: "first", now })
@@ -134,7 +134,7 @@ export const describeSecondFactorRepositoryContract = (name: string, createHarne
 
       const replaced = await harness.steps.setCode({ tokenHash, codeHash: "second", now })
 
-      expect(replaced).toMatchObject({ codeHash: "second", attempts: 0 })
+      expect(replaced).toMatchObject({ codeHash: "second", attempts: 2 })
     })
 
     test("consumeAttempt counts each attempt and stops at five", async () => {
