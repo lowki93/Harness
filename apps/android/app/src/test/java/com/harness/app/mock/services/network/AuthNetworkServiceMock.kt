@@ -45,6 +45,7 @@ internal class AuthNetworkServiceMock(
         data class ResetPassword(val token: String, val code: String, val newPassword: String) : Call
         data class SendSecondFactorEmailCode(val token: String) : Call
         data class VerifySecondFactorEmailCode(val token: String, val code: String) : Call
+        data class CheckSecondFactor(val token: String) : Call
         data class ExchangeHandoff(val token: String, val handoffCode: String) : Call
         data object LogOut : Call
     }
@@ -103,6 +104,12 @@ internal class AuthNetworkServiceMock(
         gate?.await()
         secondFactorError?.let { throw it }
         return sessionResult.getOrThrow()
+    }
+
+    override suspend fun checkSecondFactor(secondFactorToken: String) {
+        recordedCalls += Call.CheckSecondFactor(secondFactorToken)
+        gate?.await()
+        secondFactorError?.let { throw it }
     }
 
     override suspend fun logOut() {

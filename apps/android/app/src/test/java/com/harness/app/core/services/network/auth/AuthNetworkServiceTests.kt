@@ -194,6 +194,15 @@ class AuthNetworkServiceTests {
         }
 
         @Test
+        fun givenOk_whenCheckingTheSecondFactor_thenAsksThePasskeyOptionsWithTheToken() = runTest {
+            val apiClient = ApiClientMock(statusCode = 200)
+
+            DefaultAuthNetworkService(apiClient, json).checkSecondFactor("sftok_abc123")
+
+            assertEquals("/v1/auth/second-factor/passkey/options", apiClient.endpoints.single().path)
+        }
+
+        @Test
         fun givenSessionFixture_whenVerifyingTheEmailCode_thenReturnsTheSession() = runTest {
             val apiClient = ApiClientMock(fixture("session.json"))
 
@@ -227,6 +236,7 @@ class AuthNetworkServiceTests {
                 assertEquals(expected, runCatching { service.exchangeHandoff("sftok_abc123", "hand_abc123") }.exceptionOrNull())
                 assertEquals(expected, runCatching { service.verifySecondFactorEmailCode("sftok_abc123", code) }.exceptionOrNull())
                 assertEquals(expected, runCatching { service.sendSecondFactorEmailCode("sftok_abc123") }.exceptionOrNull())
+                assertEquals(expected, runCatching { service.checkSecondFactor("sftok_abc123") }.exceptionOrNull())
             }
         }
 

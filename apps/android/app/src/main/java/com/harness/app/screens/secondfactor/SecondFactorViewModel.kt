@@ -69,13 +69,14 @@ internal class SecondFactorViewModel(
     }
 
     /**
-     * Opens the web passkey page in the browser. The result comes back as a `harness://second-factor?code=…` link, which the exchange above
+     * Checks the step is alive, then opens the web passkey page in the browser. The result comes back as a `harness://second-factor?code=…` link, which the exchange above
      * handles; cancelling in the browser gives the app no signal, so the step stays and the User can try again or use the email code (AC8).
      */
     fun usePasskey() {
         if (mutableState.value.isWorking) return
-        mutableState.update { it.copy(error = null) }
         viewModelScope.launch {
+            // An expired step would open a dead page: ask first, and go back to Log in with the notice when it is gone (AC9, AC10).
+            if (!perform { repository.checkSecondFactor() }) return@launch
             val url = repository.passkeyUrl()
             when {
                 url == null -> navigator.popToRoot()
