@@ -8,3 +8,4 @@
 | [staging-environment.md](staging-environment.md) | The shared staging environment: URL, auto-deploy from main, `/api` vs web routing, real emails, mobile environment picker, known limits |
 | [notifications.md](notifications.md) | Notifications: new sign-in and device logged out, the Notifications page, unread count, tab bar on mobile and top tabs on web, settings per type and channel, email, Android push, limits |
 | [strava.md](strava.md) | Strava: connect a Strava account, the Activities tab, the 30 most recent activities, manual activity entry created on Strava, disconnect, iOS and Android behaviour, errors, limits, out of scope and possible future features |
+| [two-factor-passkeys.md](two-factor-passkeys.md) | Two-factor authentication with passkeys: opt-in, add and remove passkeys on web, second-factor step at log in on web, iOS and Android, email backup code, reset behaviour, notice emails, limits, out of scope |

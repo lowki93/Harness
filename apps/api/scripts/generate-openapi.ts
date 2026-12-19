@@ -23,6 +23,8 @@ const app = createApp({
   emailVerificationRepository: { save: unused, replaceCode: unused, findByTokenHash: unused, consumeAttempt: unused, consumeAndVerify: unused, delete: unused },
   emailChangeRepository: { save: unused, replaceCode: unused, find: unused, consumeAttempt: unused, delete: unused },
   passwordResetRepository: { save: unused, consumeAttempt: unused, consume: unused },
+  passkeyRepository: { listByUserId: unused, create: unused, deleteForUser: unused },
+  passkeyRegistrationRepository: { save: unused, consume: unused },
   notificationRepository: { create: unused, listNewest: unused, countUnread: unused, markAllRead: unused },
   notificationSettingsRepository: { listOptOuts: unused, replaceOptOuts: unused },
   pushRegistrationRepository: { upsert: unused, remove: unused, removeByToken: unused, listOthers: unused },

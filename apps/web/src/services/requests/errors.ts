@@ -20,6 +20,8 @@ const knownErrorCodes = {
   strava_connection_ended: true,
   strava_scope_missing: true,
   strava_unavailable: true,
+  passkey_rejected: true,
+  passkey_limit_reached: true,
   internal_error: true,
 } satisfies Record<ErrorCode, true>
 

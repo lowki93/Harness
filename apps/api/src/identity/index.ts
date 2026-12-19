@@ -1,6 +1,7 @@
 import type { OpenAPIHono } from "@hono/zod-openapi"
 
 import { createAccountController } from "./controllers/account-controller"
+import { createPasskeyController } from "./controllers/passkey-controller"
 import { createAvatarController } from "./controllers/avatar-controller"
 import { createAuthController } from "./controllers/auth-controller"
 import { createSessionMiddleware, type SessionEnv } from "./controllers/session-middleware"
@@ -9,12 +10,15 @@ import { createUserController } from "./controllers/user-controller"
 import type { AvatarStorage } from "../shared/avatar-storage"
 import type { ClientAddress } from "../shared/client-address"
 import type { Mailer } from "../shared/mailer"
+import type { PasskeyVerifier } from "../shared/passkey-verifier"
 import type { Notifier } from "../shared/notifier"
 import type { ProfileEvents } from "../shared/profile-events"
 import type { Background } from "../shared/request-pool"
 import type { UserDeletionHook } from "../shared/user-deletion-hook"
 import type { EmailChangeRepository } from "./repositories/email-change-repository"
 import type { EmailVerificationRepository } from "./repositories/email-verification-repository"
+import type { PasskeyRegistrationRepository } from "./repositories/passkey-registration-repository"
+import type { PasskeyRepository } from "./repositories/passkey-repository"
 import type { PasswordResetRepository } from "./repositories/password-reset-repository"
 import type { SessionRepository } from "./repositories/session-repository"
 import type { UserRepository } from "./repositories/user-repository"
@@ -34,11 +38,19 @@ import {
   signUpRoute,
   verifyRoute,
 } from "./routes/auth-routes"
+import {
+  addPasskeyRoute,
+  listPasskeysRoute,
+  passkeyRegistrationOptionsRoute,
+  removePasskeyRoute,
+} from "./routes/passkey-routes"
 import { confirmAvatarRoute, removeAvatarRoute, requestAvatarUploadRoute } from "./routes/avatar-routes"
 import { listSessionsRoute, revokeOtherSessionsRoute, revokeSessionRoute } from "./routes/session-routes"
 import { meRoute, profileEventsRoute, updateProfileRoute } from "./routes/user-routes"
 import { createAccountService } from "./services/account-service"
 import { createAvatarService } from "./services/avatar-service"
+import { createPasskeyService } from "./services/passkey-service"
+import { createPasswordCheck } from "./services/password-check"
 import { createPasswordResetService } from "./services/password-reset-service"
 import { createProfileService } from "./services/profile-service"
 import { createSessionService } from "./services/session-service"
@@ -52,6 +64,9 @@ export interface IdentityDependencies {
   readonly emailVerificationRepository: EmailVerificationRepository
   readonly emailChangeRepository: EmailChangeRepository
   readonly passwordResetRepository: PasswordResetRepository
+  readonly passkeyRepository: PasskeyRepository
+  readonly passkeyRegistrationRepository: PasskeyRegistrationRepository
+  readonly passkeyVerifier: PasskeyVerifier
   readonly mailer: Mailer
   readonly now: () => Date
   readonly appBaseUrl: string
@@ -73,6 +88,9 @@ export const registerIdentity = (
     emailVerificationRepository,
     emailChangeRepository,
     passwordResetRepository,
+    passkeyRepository,
+    passkeyRegistrationRepository,
+    passkeyVerifier,
     mailer,
     now,
     appBaseUrl,
@@ -131,10 +149,13 @@ export const registerIdentity = (
   })
   const avatarController = createAvatarController({ avatarService, avatarStorage })
   const sessionController = createSessionController(sessionService, cookieSecure)
+  // One current-password throttle for change email, change password, delete and the passkey flows (D11).
+  const passwordCheck = createPasswordCheck({ users: userRepository, now })
   const accountService = createAccountService({
     users: userRepository,
     sessions: sessionRepository,
     emailChanges: emailChangeRepository,
+    passwordCheck,
     mailer,
     now,
     appBaseUrl,
@@ -145,6 +166,16 @@ export const registerIdentity = (
     ...(background === undefined ? {} : { background }),
   })
   const accountController = createAccountController({ accountService, cookieSecure, avatarStorage })
+  const passkeyService = createPasskeyService({
+    passkeys: passkeyRepository,
+    registrations: passkeyRegistrationRepository,
+    verifier: passkeyVerifier,
+    passwordCheck,
+    mailer,
+    now,
+    appBaseUrl,
+  })
+  const passkeyController = createPasskeyController(passkeyService)
 
   app.openAPIRegistry.registerComponent("securitySchemes", "bearerAuth", {
     type: "http",
@@ -182,6 +213,10 @@ export const registerIdentity = (
   app.openapi(changeEmailRoute, accountController.changeEmail)
   app.openapi(confirmEmailChangeRoute, accountController.confirmEmailChange)
   app.openapi(resendEmailChangeRoute, accountController.resendEmailChange)
+  app.openapi(listPasskeysRoute, passkeyController.list)
+  app.openapi(passkeyRegistrationOptionsRoute, passkeyController.registrationOptions)
+  app.openapi(addPasskeyRoute, passkeyController.add)
+  app.openapi(removePasskeyRoute, passkeyController.remove)
 
   // Other contexts guard their own paths with it.
   return { requireSession }

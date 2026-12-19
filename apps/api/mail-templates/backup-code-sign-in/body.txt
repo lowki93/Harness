@@ -1,0 +1,5 @@
+Your Harness account was signed in on a device with a code sent by email instead of a passkey: {{var:deviceLabel}}.
+
+Signed in on {{var:signedInAt}}.
+
+If this was not you, change your password in Harness and log out the other devices.

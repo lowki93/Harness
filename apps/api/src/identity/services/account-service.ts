@@ -2,26 +2,26 @@ import { type AvatarStorage, purgeAvatarPrefix } from "../../shared/avatar-stora
 import { logError, logInfo } from "../../shared/log"
 import type { Mailer } from "../../shared/mailer"
 import { closeProfileStreams, type ProfileEvents, noProfileEvents, publishProfile } from "../../shared/profile-events"
-import { hashPassword, verifyPassword } from "../../shared/password"
+import { hashPassword } from "../../shared/password"
 import type { Background } from "../../shared/request-pool"
 import { noCleanup, noUserDeletionHook, type UserDeletionHook } from "../../shared/user-deletion-hook"
 import { emailChangeCodeEmail, emailChangedEmail, passwordChangedEmail, userDeletedEmail } from "../domain/account"
 import { normaliseEmail } from "../domain/email"
 import type { AuthenticatedSession } from "../domain/session"
-import type { UserWithPasswordHash } from "../domain/user"
 import { toProfileView } from "./profile-view"
 import { CODE_LIFETIME_MS, codeMatches, generateCode, hashSecret } from "../domain/verification"
 import type { EmailChangeRepository } from "../repositories/email-change-repository"
 import type { SessionRepository } from "../repositories/session-repository"
 import type { UserRepository } from "../repositories/user-repository"
-import { createPasswordCheckThrottle, type createVerificationSendThrottle } from "./throttle"
-
-type PasswordCheckTicket = NonNullable<ReturnType<ReturnType<typeof createPasswordCheckThrottle>["acquire"]>>
+import type { PasswordCheck } from "./password-check"
+import type { createVerificationSendThrottle } from "./throttle"
 
 export interface AccountServiceDependencies {
   readonly users: UserRepository
   readonly sessions: SessionRepository
   readonly emailChanges: EmailChangeRepository
+  // The throttled current-password check, shared with the passkey flows (D11).
+  readonly passwordCheck: PasswordCheck
   readonly mailer: Mailer
   readonly now: () => Date
   // Public web origin the code link points to (D29).
@@ -41,6 +41,7 @@ export const createAccountService = ({
   users,
   sessions,
   emailChanges,
+  passwordCheck,
   mailer,
   now,
   appBaseUrl,
@@ -50,8 +51,6 @@ export const createAccountService = ({
   profileEvents = noProfileEvents,
   userDeletionHook = noUserDeletionHook,
 }: AccountServiceDependencies) => {
-  const passwordCheckThrottle = createPasswordCheckThrottle(now)
-
   const newExpiry = () => new Date(now().getTime() + CODE_LIFETIME_MS)
 
   // Counts one send to this address against the hourly cap (D23); false when the cap is reached.
@@ -89,31 +88,6 @@ export const createAccountService = ({
     }
   }
 
-  // The throttled current-password check of both flows (D8, D23). The ticket reserves a slot before the first await,
-  // so parallel guesses cannot slip past the limit. `proceed` settles the ticket; a throw of ours counts for nothing.
-  const withPasswordCheck = async <Result>(
-    userId: string,
-    currentPassword: string,
-    proceed: (user: UserWithPasswordHash, attempt: PasswordCheckTicket) => Promise<Result>,
-  ) => {
-    const attempt = passwordCheckThrottle.acquire(userId)
-    if (attempt === undefined) {
-      logInfo("auth_throttled", { action: "password_check" })
-      return { ok: false, code: "too_many_attempts" } as const
-    }
-    try {
-      const user = await users.findById(userId)
-      if (user === undefined || !(await verifyPassword(currentPassword, user.passwordHash))) {
-        attempt.fail()
-        return { ok: false, code: "incorrect_password" } as const
-      }
-      return await proceed(user, attempt)
-    } catch (error) {
-      attempt.cancel()
-      throw error
-    }
-  }
-
   return {
     // Checks the current password behind the per-User throttle, then replaces it, revokes the other sessions and
     // starts the notice without awaiting it (D10, D20). The caller keeps its session.
@@ -126,7 +100,7 @@ export const createAccountService = ({
       readonly currentPassword: string
       readonly newPassword: string
     }) => {
-      return withPasswordCheck(session.userId, currentPassword, async (user, attempt) => {
+      return passwordCheck(session.userId, currentPassword, async (user, attempt) => {
         const newHash = await hashPassword(newPassword)
         const updated = await users.updatePassword({ id: user.id, currentHash: user.passwordHash, newHash })
         if (!updated) {
@@ -152,7 +126,7 @@ export const createAccountService = ({
       readonly session: AuthenticatedSession
       readonly currentPassword: string
     }) => {
-      return withPasswordCheck(session.userId, currentPassword, async (user, attempt) => {
+      return passwordCheck(session.userId, currentPassword, async (user, attempt) => {
         attempt.succeed()
         const cleanup = await prepareCleanup(user.id)
         const removed = await users.deleteById(user.id)
@@ -179,7 +153,7 @@ export const createAccountService = ({
     }) => {
       const target = normaliseEmail(newEmail)
       if (target === normaliseEmail(session.email)) return { ok: false, code: "email_unchanged" } as const
-      return withPasswordCheck(session.userId, currentPassword, async (user, attempt) => {
+      return passwordCheck(session.userId, currentPassword, async (user, attempt) => {
         attempt.succeed()
         // An unverified holder does not block the change (D15); only a verified one does.
         const holder = await users.findByEmail(target)

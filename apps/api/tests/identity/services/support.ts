@@ -6,6 +6,9 @@ import { createRecordingNotifier } from "../../shared/fakes/recording-notifier"
 import { createRecordingProfileEvents } from "../../shared/fakes/recording-profile-events"
 import { createInMemoryRepositories } from "../fakes/in-memory-repositories"
 import { createAccountService } from "../../../src/identity/services/account-service"
+import { createPasskeyService } from "../../../src/identity/services/passkey-service"
+import { createPasswordCheck } from "../../../src/identity/services/password-check"
+import { createFakePasskeyVerifier } from "../../shared/fakes/fake-passkey-verifier"
 import { createSessionService } from "../../../src/identity/services/session-service"
 import { createUserService } from "../../../src/identity/services/user-service"
 import { createVerificationSendThrottle } from "../../../src/identity/services/throttle"
@@ -44,12 +47,25 @@ export const setup = () => {
   })
   const userService = createUserService({ users: repositories.userRepository, verification, now })
   const avatars = createInMemoryAvatarStorage({ now })
+  // One password-check throttle for every flow that asks for the current password (D11).
+  const passwordCheck = createPasswordCheck({ users: repositories.userRepository, now })
+  const verifier = createFakePasskeyVerifier()
+  const passkeyService = createPasskeyService({
+    passkeys: repositories.passkeyRepository,
+    registrations: repositories.passkeyRegistrationRepository,
+    verifier,
+    passwordCheck,
+    mailer: recording.mailer,
+    now,
+    appBaseUrl,
+  })
   // Background tasks the service started, so a test can wait for them like the Worker's waitUntil does.
   const backgroundTasks: Promise<unknown>[] = []
   const accountService = createAccountService({
     users: repositories.userRepository,
     sessions: repositories.sessionRepository,
     emailChanges: repositories.emailChangeRepository,
+    passwordCheck,
     mailer: recording.mailer,
     now,
     appBaseUrl,
@@ -70,6 +86,9 @@ export const setup = () => {
     settleBackground: async () => void (await Promise.all(backgroundTasks)),
     mailer: recording.mailer,
     accountService,
+    passkeyService,
+    passwordCheck,
+    verifier,
     sessionService,
     userService,
     verification,
