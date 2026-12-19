@@ -118,6 +118,9 @@ const SampleValues = {
   actorDeviceLabel: "Safari on iPhone",
   signedInAt: "2026-01-01 00:00 UTC",
   loggedOutAt: "2026-01-01 00:00 UTC",
+  passkeyName: "Chrome on macOS",
+  addedAt: "2026-01-01 00:00 UTC",
+  removedAt: "2026-01-01 00:00 UTC",
 } as const
 
 const messageErrorOf = (message: unknown): string | undefined => {

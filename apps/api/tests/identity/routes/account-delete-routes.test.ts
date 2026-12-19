@@ -110,6 +110,35 @@ describe("POST /v1/users/me/delete", () => {
     expect((await me(context, stranger.token)).status).toBe(200)
   })
 
+  test("deletes the User's passkeys and pending registration and leaves another User's alone", async () => {
+    const context = setup()
+    const sessionA = await signUpVerified(context.app, context.recording)
+    await signUpVerified(context.app, context.recording, "grace@example.com")
+    const userId = (await context.repositories.userRepository.findByEmail(email))?.id ?? ""
+    const strangerId = (await context.repositories.userRepository.findByEmail("grace@example.com"))?.id ?? ""
+    const { passkeyRepository, passkeyRegistrationRepository } = context.repositories
+    const expiresAt = new Date("2026-01-01T00:05:00Z")
+    for (const owner of [userId, strangerId]) {
+      await passkeyRepository.create({
+        userId: owner,
+        credentialId: `credential-of-${owner}`,
+        publicKey: "key",
+        counter: 0,
+        transports: [],
+        name: "Laptop",
+        now: new Date("2026-01-01T00:00:00Z"),
+      })
+      await passkeyRegistrationRepository.save({ userId: owner, challenge: "pending", expiresAt })
+    }
+
+    await deleteUser(context, sessionA.token, { currentPassword: password })
+
+    expect(await passkeyRepository.listByUserId(userId)).toEqual([])
+    expect(await passkeyRegistrationRepository.consume(userId, new Date("2026-01-01T00:01:00Z"))).toBeUndefined()
+    expect(await passkeyRepository.listByUserId(strangerId)).toHaveLength(1)
+    expect(await passkeyRegistrationRepository.consume(strangerId, new Date("2026-01-01T00:01:00Z"))).toBe("pending")
+  })
+
   test("deletes the User's notifications and leaves another User's alone", async () => {
     const context = setup()
     const sessionA = await signUpVerified(context.app, context.recording)

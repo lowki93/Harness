@@ -6,6 +6,9 @@ import type { StoredPasswordReset } from "../../../src/identity/domain/password-
 import type { EmailChangeRepository } from "../../../src/identity/repositories/email-change-repository"
 import type { EmailVerificationRepository } from "../../../src/identity/repositories/email-verification-repository"
 import type { StoredEmailChange } from "../../../src/identity/domain/account"
+import type { PendingRegistration, StoredPasskey } from "../../../src/identity/domain/passkey"
+import type { PasskeyRegistrationRepository } from "../../../src/identity/repositories/passkey-registration-repository"
+import type { PasskeyRepository } from "../../../src/identity/repositories/passkey-repository"
 import { isUsable, MAX_CODE_ATTEMPTS, type StoredVerification } from "../../../src/identity/domain/verification"
 import type { UserRepository } from "../../../src/identity/repositories/user-repository"
 import type { UserWithPasswordHash } from "../../../src/identity/domain/user"
@@ -41,6 +44,8 @@ export interface InMemoryRepositories {
   readonly emailVerificationRepository: EmailVerificationRepository
   readonly emailChangeRepository: EmailChangeRepository
   readonly passwordResetRepository: PasswordResetRepository
+  readonly passkeyRepository: PasskeyRepository
+  readonly passkeyRegistrationRepository: PasskeyRegistrationRepository
   readonly notificationRepository: NotificationRepository
   readonly notificationSettingsRepository: NotificationSettingsRepository
   readonly pushRegistrationRepository: PushRegistrationRepository
@@ -77,6 +82,38 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
   )
 
   const stravaConnectionRepository = createInMemoryStravaConnectionRepository((listener) => userRemovedListeners.push(listener))
+
+  // Like ON DELETE CASCADE from users: the User's passkeys and pending registration go with it.
+  const passkeys = new Map<string, StoredPasskey>()
+  const registrations = new Map<string, PendingRegistration>()
+  userRemovedListeners.push((userId) => {
+    registrations.delete(userId)
+    for (const [id, passkey] of passkeys) if (passkey.userId === userId) passkeys.delete(id)
+  })
+  const passkeyRepository: PasskeyRepository = {
+    listByUserId: async (userId) =>
+      [...passkeys.values()].filter((passkey) => passkey.userId === userId).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+    create: async ({ now, ...input }) => {
+      if ([...passkeys.values()].some((passkey) => passkey.credentialId === input.credentialId)) return "credential_taken"
+      const passkey: StoredPasskey = { ...input, id: randomUUID(), createdAt: now, lastUsedAt: null }
+      passkeys.set(passkey.id, passkey)
+      return passkey
+    },
+    deleteForUser: async (userId, passkeyId) => {
+      const passkey = passkeys.get(passkeyId)
+      if (passkey === undefined || passkey.userId !== userId) return undefined
+      passkeys.delete(passkeyId)
+      return passkey
+    },
+  }
+  const passkeyRegistrationRepository: PasskeyRegistrationRepository = {
+    save: async ({ userId, challenge, expiresAt }) => void registrations.set(userId, { userId, challenge, expiresAt }),
+    consume: async (userId, now) => {
+      const row = registrations.get(userId)
+      registrations.delete(userId)
+      return row !== undefined && row.expiresAt > now ? row.challenge : undefined
+    },
+  }
 
   const userRepository: UserRepository = {
     create: async ({ email, passwordHash }) => {
@@ -307,6 +344,8 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     emailVerificationRepository,
     emailChangeRepository,
     passwordResetRepository,
+    passkeyRepository,
+    passkeyRegistrationRepository,
     notificationRepository,
     notificationSettingsRepository,
     pushRegistrationRepository,

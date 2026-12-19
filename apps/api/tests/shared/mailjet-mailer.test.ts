@@ -18,6 +18,10 @@ const config: MailjetConfig = {
     "account-deleted": 106,
     "new-sign-in": 107,
     "device-logged-out": 108,
+    "second-factor-code": 109,
+    "passkey-added": 110,
+    "passkey-removed": 111,
+    "backup-code-sign-in": 112,
   },
 }
 

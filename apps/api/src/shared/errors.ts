@@ -12,6 +12,8 @@ export const ErrorCode = z.enum([
   "email_unchanged",
   "username_taken",
   "avatar_not_uploaded",
+  "passkey_rejected",
+  "passkey_limit_reached",
   "storage_unavailable",
   "strava_not_connected",
   "strava_connection_ended",

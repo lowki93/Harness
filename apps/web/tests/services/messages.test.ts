@@ -58,6 +58,8 @@ describe("apiErrorMessage", () => {
     ["strava_unavailable", "Strava is unavailable right now. Try again."],
     ["strava_connection_ended", "Your Strava connection has ended. Connect again."],
     ["strava_scope_missing", "Harness needs permission to read and create your activities."],
+    ["passkey_rejected", "This passkey was not accepted. Try again."],
+    ["passkey_limit_reached", "You have reached the limit of 10 passkeys."],
   ] as const)("%s reads %s in both contexts", (code, message) => {
     const error = new HttpError(400, code)
 

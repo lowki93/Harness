@@ -73,6 +73,10 @@ export const apiErrorMessage = (error: unknown, context: AuthContext) => {
       return stravaEndedMessage
     case "strava_scope_missing":
       return "Harness needs permission to read and create your activities."
+    case "passkey_rejected":
+      return "This passkey was not accepted. Try again."
+    case "passkey_limit_reached":
+      return "You have reached the limit of 10 passkeys."
     case "session_expired":
     case "avatar_not_uploaded":
     case "storage_unavailable":
