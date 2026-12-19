@@ -29,6 +29,8 @@ struct AuthErrorFormatter {
         case confirmEmail
         /// The Activities tab: the Strava connection.
         case strava
+        /// The second-factor step after the password: the passkey sheet or the emailed code.
+        case secondFactor
     }
 
     /// Errors that cannot happen on the screen (an expired session while signing up) read as unexpected.
@@ -70,6 +72,9 @@ struct AuthErrorFormatter {
         case (.strava, .stravaScopeMissing): localized("strava.error.scopeMissing")
         case (.strava, .stravaConnectionEnded), (.strava, .stravaNotConnected): localized("strava.error.ended")
         case (.strava, .stravaUnavailable): localized("strava.error.unavailable")
+        case (.secondFactor, .passkeyRejected): localized("auth.error.passkeyRejected")
+        case (.secondFactor, .incorrectCode): localized("auth.error.incorrectCode")
+        case (.secondFactor, .tooManyAttempts): localized("auth.error.tooManyAttempts")
         default: localized("auth.error.unexpected")
         }
     }
@@ -80,6 +85,8 @@ struct AuthErrorFormatter {
         case .sessionExpired: localized("auth.error.sessionExpired")
         case .userDeleted: localized("auth.notice.userDeleted")
         case .codeLinkNotUsed: localized("link.notice.otherDevice")
+        case .passwordReset: localized("auth.notice.passwordReset")
+        case .secondFactorExpired: localized("auth.notice.secondFactorExpired")
         }
     }
 

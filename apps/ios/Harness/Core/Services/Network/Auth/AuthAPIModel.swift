@@ -32,3 +32,14 @@ extension PasswordResetAPIModel: ModelConvertible {
         resetToken
     }
 }
+
+/// `SecondFactorRequiredResponse` of log in for a user with passkeys (`202`).
+struct SecondFactorRequiredAPIModel: Decodable, Sendable {
+    let secondFactorToken: String
+}
+
+extension SecondFactorRequiredAPIModel: ModelConvertible {
+    func toModel() throws -> PendingSecondFactor {
+        PendingSecondFactor(token: secondFactorToken)
+    }
+}

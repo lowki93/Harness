@@ -6,6 +6,11 @@ import type { StoredPasswordReset } from "../../../src/identity/domain/password-
 import type { EmailChangeRepository } from "../../../src/identity/repositories/email-change-repository"
 import type { EmailVerificationRepository } from "../../../src/identity/repositories/email-verification-repository"
 import type { StoredEmailChange } from "../../../src/identity/domain/account"
+import type { PendingRegistration, StoredPasskey } from "../../../src/identity/domain/passkey"
+import type { PasskeyRegistrationRepository } from "../../../src/identity/repositories/passkey-registration-repository"
+import type { PasskeyRepository } from "../../../src/identity/repositories/passkey-repository"
+import type { SecondFactorRepository } from "../../../src/identity/repositories/second-factor-repository"
+import type { StoredSecondFactorStep } from "../../../src/identity/domain/second-factor"
 import { isUsable, MAX_CODE_ATTEMPTS, type StoredVerification } from "../../../src/identity/domain/verification"
 import type { UserRepository } from "../../../src/identity/repositories/user-repository"
 import type { UserWithPasswordHash } from "../../../src/identity/domain/user"
@@ -41,6 +46,9 @@ export interface InMemoryRepositories {
   readonly emailVerificationRepository: EmailVerificationRepository
   readonly emailChangeRepository: EmailChangeRepository
   readonly passwordResetRepository: PasswordResetRepository
+  readonly passkeyRepository: PasskeyRepository
+  readonly passkeyRegistrationRepository: PasskeyRegistrationRepository
+  readonly secondFactorRepository: SecondFactorRepository
   readonly notificationRepository: NotificationRepository
   readonly notificationSettingsRepository: NotificationSettingsRepository
   readonly pushRegistrationRepository: PushRegistrationRepository
@@ -77,6 +85,101 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
   )
 
   const stravaConnectionRepository = createInMemoryStravaConnectionRepository((listener) => userRemovedListeners.push(listener))
+
+  // Like ON DELETE CASCADE from users: the User's passkeys and pending registration go with it.
+  const passkeys = new Map<string, StoredPasskey>()
+  const registrations = new Map<string, PendingRegistration>()
+  userRemovedListeners.push((userId) => {
+    registrations.delete(userId)
+    for (const [id, passkey] of passkeys) if (passkey.userId === userId) passkeys.delete(id)
+  })
+  const passkeyRepository: PasskeyRepository = {
+    listByUserId: async (userId) =>
+      [...passkeys.values()].filter((passkey) => passkey.userId === userId).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+    create: async ({ now, ...input }) => {
+      if ([...passkeys.values()].some((passkey) => passkey.credentialId === input.credentialId)) return "credential_taken"
+      const passkey: StoredPasskey = { ...input, id: randomUUID(), createdAt: now, lastUsedAt: null }
+      passkeys.set(passkey.id, passkey)
+      return passkey
+    },
+    recordUse: async ({ passkeyId, counter, now }) => {
+      const passkey = passkeys.get(passkeyId)
+      if (passkey !== undefined) passkeys.set(passkeyId, { ...passkey, counter, lastUsedAt: now })
+    },
+    deleteForUser: async (userId, passkeyId) => {
+      const passkey = passkeys.get(passkeyId)
+      if (passkey === undefined || passkey.userId !== userId) return undefined
+      passkeys.delete(passkeyId)
+      return passkey
+    },
+  }
+  const passkeyRegistrationRepository: PasskeyRegistrationRepository = {
+    save: async ({ userId, challenge, expiresAt }) => void registrations.set(userId, { userId, challenge, expiresAt }),
+    consume: async (userId, now) => {
+      const row = registrations.get(userId)
+      registrations.delete(userId)
+      return row !== undefined && row.expiresAt > now ? row.challenge : undefined
+    },
+  }
+
+  // Like ON DELETE CASCADE from users: one step per User, live while bound to the User's current password.
+  const steps = new Map<string, StoredSecondFactorStep>()
+  userRemovedListeners.push((userId) => void steps.delete(userId))
+  const liveStep = (tokenHash: string, now: Date) => {
+    const step = [...steps.values()].find((row) => row.tokenHash === tokenHash)
+    if (step === undefined || step.expiresAt <= now || users.get(step.userId)?.passwordHash !== step.passwordHash) return undefined
+    return step
+  }
+  const secondFactorRepository: SecondFactorRepository = {
+    save: async ({ userId, tokenHash, passwordHash, expiresAt }) => {
+      if (users.get(userId)?.passwordHash !== passwordHash) return false
+      steps.set(userId, { userId, tokenHash, passwordHash, challenge: null, codeHash: null, handoffCodeHash: null, expiresAt, attempts: 0 })
+      return true
+    },
+    findLive: async (tokenHash, now) => liveStep(tokenHash, now),
+    setChallenge: async ({ tokenHash, challenge, now }) => {
+      const step = liveStep(tokenHash, now)
+      if (step === undefined) return undefined
+      const updated = { ...step, challenge }
+      steps.set(step.userId, updated)
+      return updated
+    },
+    takeChallenge: async (tokenHash, now) => {
+      const step = liveStep(tokenHash, now)
+      if (step === undefined) return undefined
+      steps.set(step.userId, { ...step, challenge: null })
+      return step
+    },
+    setCode: async ({ tokenHash, codeHash, now }) => {
+      const step = liveStep(tokenHash, now)
+      if (step === undefined) return undefined
+      const updated = { ...step, codeHash }
+      steps.set(step.userId, updated)
+      return updated
+    },
+    consumeAttempt: async (tokenHash, now) => {
+      const step = liveStep(tokenHash, now)
+      if (step === undefined || step.attempts >= MAX_CODE_ATTEMPTS) return undefined
+      const updated = { ...step, attempts: step.attempts + 1 }
+      steps.set(step.userId, updated)
+      return updated
+    },
+    setHandoffCode: async ({ tokenHash, handoffCodeHash, now }) => {
+      const step = liveStep(tokenHash, now)
+      if (step === undefined) return false
+      steps.set(step.userId, { ...step, handoffCodeHash })
+      return true
+    },
+    consume: async ({ tokenHash, now, codeHash, handoffCodeHash }) => {
+      const step = liveStep(tokenHash, now)
+      if (step === undefined) return undefined
+      if (codeHash !== undefined && step.codeHash !== codeHash) return undefined
+      if (handoffCodeHash !== undefined && step.handoffCodeHash !== handoffCodeHash) return undefined
+      steps.delete(step.userId)
+      return { userId: step.userId, passwordHash: step.passwordHash }
+    },
+    delete: async (userId) => void steps.delete(userId),
+  }
 
   const userRepository: UserRepository = {
     create: async ({ email, passwordHash }) => {
@@ -307,6 +410,9 @@ export const createInMemoryRepositories = (): InMemoryRepositories => {
     emailVerificationRepository,
     emailChangeRepository,
     passwordResetRepository,
+    passkeyRepository,
+    passkeyRegistrationRepository,
+    secondFactorRepository,
     notificationRepository,
     notificationSettingsRepository,
     pushRegistrationRepository,

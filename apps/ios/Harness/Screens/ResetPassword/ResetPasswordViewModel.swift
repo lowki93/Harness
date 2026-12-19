@@ -72,7 +72,10 @@ final class ResetPasswordViewModel {
         defer { isSending = false }
         do {
             // The saved session changes the session state, which swaps the root (D59).
-            try await repository.resetPassword(code: code, newPassword: password)
+            // Without one (a user with two-factor, D10) Log in follows, with the notice the repository kept.
+            if try await repository.resetPassword(code: code, newPassword: password) == .passwordChanged {
+                router.popToRoot()
+            }
         } catch {
             show(error)
         }

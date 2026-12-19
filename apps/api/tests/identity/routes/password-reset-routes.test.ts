@@ -41,6 +41,7 @@ const setup = (wrapMailer: (inner: Mailer) => Mailer = (inner) => inner) => {
   return {
     app,
     recording,
+    repositories,
     sent: recording.sent,
     // The latest reset email of an address: a reset mail has no "verification" subject line of its own, so it is the
     // last message sent to the address.
@@ -369,6 +370,35 @@ describe("POST /v1/auth/password-reset/confirm", () => {
 
     expect(confirmChange.status).toBe(400)
     expect(ErrorResponse.parse(await confirmChange.json())).toEqual({ code: "code_expired" })
+  })
+})
+
+describe("POST /v1/auth/password-reset/confirm for a User with passkeys", () => {
+  test("answers 204 with no cookie and no session, and the next log in needs the second factor", async () => {
+    const context = setup()
+    const first = await context.signUpVerified()
+    const user = await context.repositories.userRepository.findByEmail(email)
+    if (user === undefined) throw new Error("unexpected")
+    await context.repositories.passkeyRepository.create({
+      userId: user.id,
+      credentialId: "credential-1",
+      publicKey: "cHVibGljLWtleQ",
+      counter: 0,
+      transports: [],
+      name: "Chrome on macOS",
+      now: new Date("2026-01-01T00:00:00Z"),
+    })
+    const resetToken = await requestToken(await context.request())
+
+    const response = await context.confirm({ resetToken, code: context.latestCode(), newPassword })
+
+    expect(response.status).toBe(204)
+    expect(response.headers.get("set-cookie")).toBeNull()
+    expect(await response.text()).toBe("")
+    expect((await context.me(first.token)).status).toBe(401)
+    const loggedIn = await context.logIn(newPassword)
+    expect(loggedIn.status).toBe(202)
+    expect(Object.keys((await loggedIn.json()) as object)).toEqual(["secondFactorToken"])
   })
 })
 

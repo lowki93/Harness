@@ -4,9 +4,19 @@ import type { PhotoError } from "./photo-file"
 import type { ProfileError } from "./profile-input"
 import { HttpError } from "./requests/errors"
 
-export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "devices" | "updateProfile" | "notifications" | "strava"
+export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "secondFactor" | "devices" | "updateProfile" | "notifications" | "strava"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
+
+export const secondFactorExpiredMessage = "Your sign-in timed out. Log in again."
+
+export const passwordChangedMessage = "Your password was changed. Log in to continue."
+
+export const passkeyPromptFailedMessage = "The passkey prompt was cancelled or failed. Try again, or ask for a code by email."
+
+export const mobileSecondFactorExpiredMessage = "Your sign-in timed out. Go back to the app and log in again."
+
+export const missingMobileTokenMessage = "This link is missing its sign-in token. Go back to the app and try again."
 
 export const userDeletedMessage = "Your account was deleted."
 
@@ -33,6 +43,7 @@ const invalidInputMessage = (context: AuthContext) => {
     case "confirmEmail":
     case "forgotPassword":
     case "resetPassword":
+    case "secondFactor":
     case "devices":
     case "updateProfile":
     case "notifications":
@@ -73,6 +84,10 @@ export const apiErrorMessage = (error: unknown, context: AuthContext) => {
       return stravaEndedMessage
     case "strava_scope_missing":
       return "Harness needs permission to read and create your activities."
+    case "passkey_rejected":
+      return "This passkey was not accepted. Try again."
+    case "passkey_limit_reached":
+      return "You have reached the limit of 10 passkeys."
     case "session_expired":
     case "avatar_not_uploaded":
     case "storage_unavailable":

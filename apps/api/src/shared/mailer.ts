@@ -7,6 +7,10 @@ export const MailTemplateVariables = {
   "account-deleted": ["deletedAt"],
   "new-sign-in": ["deviceLabel", "signedInAt", "link"],
   "device-logged-out": ["deviceLabel", "actorDeviceLabel", "loggedOutAt", "link"],
+  "second-factor-code": ["code", "expiresInMinutes"],
+  "passkey-added": ["passkeyName", "addedAt"],
+  "passkey-removed": ["passkeyName", "removedAt"],
+  "backup-code-sign-in": ["deviceLabel", "signedInAt"],
 } as const
 
 export type MailTemplate = keyof typeof MailTemplateVariables

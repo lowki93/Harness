@@ -60,6 +60,7 @@ describe("accountService.changePassword", () => {
     const racing = createAccountService({
       users: { ...context.userRepository, updatePassword: async () => false },
       sessions: context.sessionRepository,
+      passwordCheck: context.passwordCheck,
       emailChanges: context.emailChangeRepository,
       mailer: context.mailer,
       now: context.now,
@@ -196,6 +197,7 @@ describe("accountService.deleteUser", () => {
     const racing = createAccountService({
       users: { ...context.userRepository, deleteById: async () => false },
       sessions: context.sessionRepository,
+      passwordCheck: context.passwordCheck,
       emailChanges: context.emailChangeRepository,
       mailer: context.mailer,
       now: context.now,
@@ -227,6 +229,7 @@ describe("accountService.deleteUser: user deletion hook", () => {
         },
       },
       sessions: context.sessionRepository,
+      passwordCheck: context.passwordCheck,
       emailChanges: context.emailChangeRepository,
       mailer: context.mailer,
       now: context.now,
@@ -379,6 +382,7 @@ describe("accountService.deleteUser: avatar purge", () => {
     const racing = createAccountService({
       users: { ...context.userRepository, deleteById: async () => false },
       sessions: context.sessionRepository,
+      passwordCheck: context.passwordCheck,
       emailChanges: context.emailChangeRepository,
       mailer: context.mailer,
       now: context.now,
@@ -399,6 +403,7 @@ describe("accountService.deleteUser: avatar purge", () => {
     const bare = createAccountService({
       users: context.userRepository,
       sessions: context.sessionRepository,
+      passwordCheck: context.passwordCheck,
       emailChanges: context.emailChangeRepository,
       mailer: context.mailer,
       now: context.now,

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest"
-import { DecodingError, HttpError, TransportError } from "../../../src/services/requests/errors"
+import { DecodingError, HttpError, TransportError, unwrapOrNoContent } from "../../../src/services/requests/errors"
 import { fetchHealth } from "../../../src/services/requests/health"
 
 describe("request errors", () => {
@@ -50,5 +50,28 @@ describe("request errors", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ code }, { status: 400 })))
 
     await expect(fetchHealth()).rejects.toMatchObject({ status: 400, code })
+  })
+})
+
+describe("unwrapOrNoContent", () => {
+  test("resolves to undefined on a 204 with no body", async () => {
+    await expect(unwrapOrNoContent(Promise.resolve({ response: new Response(null, { status: 204 }) }))).resolves.toBeUndefined()
+  })
+
+  test("resolves to the data on a 200 with a body", async () => {
+    await expect(unwrapOrNoContent(Promise.resolve({ data: { email: "ada@example.com" }, response: new Response(null, { status: 200 }) }))).resolves.toEqual({
+      email: "ada@example.com",
+    })
+  })
+
+  test("throws a DecodingError on a non-204 success with an empty body", async () => {
+    await expect(unwrapOrNoContent(Promise.resolve({ response: new Response(null, { status: 200 }) }))).rejects.toBeInstanceOf(DecodingError)
+  })
+
+  test("throws an HttpError on a non-2xx response", async () => {
+    await expect(unwrapOrNoContent(Promise.resolve({ error: { code: "incorrect_code" }, response: new Response(null, { status: 400 }) }))).rejects.toMatchObject({
+      status: 400,
+      code: "incorrect_code",
+    })
   })
 })

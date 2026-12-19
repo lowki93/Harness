@@ -1,0 +1,5 @@
+Use this code to finish logging in to your Harness account: {{var:code}}
+
+It is valid for {{var:expiresInMinutes}} minutes.
+
+If you did not try to log in, change your password in Harness.

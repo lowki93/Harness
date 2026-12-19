@@ -8,6 +8,9 @@ import { registerIdentity } from "./identity"
 import type { SessionEnv } from "./identity/controllers/session-middleware"
 import type { EmailChangeRepository } from "./identity/repositories/email-change-repository"
 import type { EmailVerificationRepository } from "./identity/repositories/email-verification-repository"
+import type { PasskeyRegistrationRepository } from "./identity/repositories/passkey-registration-repository"
+import type { PasskeyRepository } from "./identity/repositories/passkey-repository"
+import type { SecondFactorRepository } from "./identity/repositories/second-factor-repository"
 import type { PasswordResetRepository } from "./identity/repositories/password-reset-repository"
 import type { SessionRepository } from "./identity/repositories/session-repository"
 import type { UserRepository } from "./identity/repositories/user-repository"
@@ -23,9 +26,11 @@ import type { StravaConfig } from "./shared/config"
 import { logError } from "./shared/log"
 import { createInProcessProfileEvents } from "./shared/in-process-profile-events"
 import type { Mailer } from "./shared/mailer"
+import type { PasskeyVerifier } from "./shared/passkey-verifier"
 import type { ProfileEvents } from "./shared/profile-events"
 import { disabledPushSender, type PushSender } from "./shared/push-sender"
 import { openApiTags } from "./shared/openapi-tags"
+import { createSimpleWebAuthnVerifier } from "./shared/simple-webauthn-verifier"
 import type { Background } from "./shared/request-pool"
 import { unavailableStravaClient, type StravaClient } from "./shared/strava-client"
 import { createStrava } from "./strava"
@@ -47,6 +52,9 @@ export interface AppDependencies {
   readonly emailVerificationRepository: EmailVerificationRepository
   readonly emailChangeRepository: EmailChangeRepository
   readonly passwordResetRepository: PasswordResetRepository
+  readonly passkeyRepository: PasskeyRepository
+  readonly passkeyRegistrationRepository: PasskeyRegistrationRepository
+  readonly secondFactorRepository: SecondFactorRepository
   readonly notificationRepository: NotificationRepository
   readonly notificationSettingsRepository: NotificationSettingsRepository
   readonly pushRegistrationRepository: PushRegistrationRepository
@@ -57,6 +65,8 @@ export interface AppDependencies {
   readonly appBaseUrl: string
   readonly cookieSecure: boolean
   readonly clientAddress: ClientAddress
+  // The WebAuthn ceremonies (D24). Absent means the SimpleWebAuthn adapter.
+  readonly passkeyVerifier?: PasskeyVerifier
   // Off unless the caller opens or guards the docs.
   readonly docsAccess?: DocsAccess
   // Absent means photo storage is unavailable (D30).
@@ -86,6 +96,9 @@ export const createApp = ({
   emailVerificationRepository,
   emailChangeRepository,
   passwordResetRepository,
+  passkeyRepository,
+  passkeyRegistrationRepository,
+  secondFactorRepository,
   notificationRepository,
   notificationSettingsRepository,
   pushRegistrationRepository,
@@ -95,6 +108,7 @@ export const createApp = ({
   appBaseUrl,
   cookieSecure,
   clientAddress,
+  passkeyVerifier = createSimpleWebAuthnVerifier(),
   stravaConfig = { mode: "disabled", missing: [] },
   stravaClient = unavailableStravaClient,
   docsAccess = { mode: "off" },
@@ -167,6 +181,10 @@ export const createApp = ({
     emailVerificationRepository,
     emailChangeRepository,
     passwordResetRepository,
+    passkeyRepository,
+    passkeyRegistrationRepository,
+    secondFactorRepository,
+    passkeyVerifier,
     mailer,
     now,
     appBaseUrl,

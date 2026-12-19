@@ -29,6 +29,8 @@ final class AppDependencies {
     /// One of each repository for the app; both share the one storage, whose generation guard sees every save and clear (D16, D57).
     /// They are built for one environment and rebuilt when the environment changes, since their client holds the base URL.
     private var repositories: Repositories?
+    /// One for the app: it keeps the browser sheet it presents.
+    private lazy var passkeyBrowserSession = WebAuthenticationPasskeyBrowserSession()
     /// The latest URL that reached the app before the environment was known, when no root view model existed yet (D32).
     private var pendingURL: URL?
 
@@ -76,6 +78,10 @@ final class AppDependencies {
 
     func makeResetPasswordViewModel(router: any RouterModel) -> ResetPasswordViewModel {
         ResetPasswordViewModel(repository: makeAuthRepository(), clock: ContinuousClock(), router: router)
+    }
+
+    func makeSecondFactorViewModel(router: any RouterModel) -> SecondFactorViewModel {
+        SecondFactorViewModel(repository: makeAuthRepository(), browserSession: makePasskeyBrowserSession(), router: router)
     }
 
     func makeSignedInViewModel(user: User, router: any RouterModel, tabRouter: (any TabRouterModel)? = nil) -> SignedInViewModel {
@@ -133,7 +139,7 @@ final class AppDependencies {
     }
 
     func makeSecurityViewModel(router: any RouterModel) -> SecurityViewModel {
-        SecurityViewModel(router: router)
+        SecurityViewModel(repository: makeUserRepository(), router: router)
     }
 
     func makeDevicesViewModel() -> DevicesViewModel {
@@ -192,6 +198,10 @@ final class AppDependencies {
 
     func makeStravaAuthorizationLauncher() -> some StravaAuthorizationLauncher {
         DefaultStravaAuthorizationLauncher()
+    }
+
+    func makePasskeyBrowserSession() -> some PasskeyBrowserSession {
+        passkeyBrowserSession
     }
 
     func makeAvatarImageProcessor() -> some AvatarImageProcessor {
@@ -280,7 +290,11 @@ private extension AppDependencies {
         let user = DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage, uploadService: makeAvatarUploadService())
         let built = Repositories(
             environment: activeEnvironment.current,
-            auth: DefaultAuthRepository(networkService: makeAuthNetworkService(), storage: sessionStorage),
+            auth: DefaultAuthRepository(
+                networkService: makeAuthNetworkService(),
+                storage: sessionStorage,
+                webBaseURL: (activeEnvironment.current ?? .staging).webURL
+            ),
             user: user,
             notification: DefaultNotificationRepository(networkService: makeNotificationNetworkService(), storage: sessionStorage, userRepository: user),
             strava: DefaultStravaRepository(networkService: makeStravaNetworkService(), storage: sessionStorage, userRepository: user)

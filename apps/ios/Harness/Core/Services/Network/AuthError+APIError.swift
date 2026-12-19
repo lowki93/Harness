@@ -21,6 +21,7 @@ extension AuthError {
         case .httpStatus(_, "strava_connection_ended"): .stravaConnectionEnded
         case .httpStatus(_, "strava_scope_missing"): .stravaScopeMissing
         case .httpStatus(_, "strava_unavailable"): .stravaUnavailable
+        case .httpStatus(_, "passkey_rejected"): .passkeyRejected
         case .httpStatus, .invalidURL, .invalidResponse: .unexpected
         }
     }

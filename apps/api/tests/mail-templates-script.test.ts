@@ -45,7 +45,7 @@ const createFake = (options: FakeOptions = {}) => {
         }
         if (resource === "send") {
           if (options.failSendWith !== undefined) return Promise.reject(options.failSendWith)
-          return Promise.resolve({ response: { status: 200 }, body: options.sendBody?.(call) ?? { Messages: Array.from({ length: 8 }, () => ({ Status: "success" })) } })
+          return Promise.resolve({ response: { status: 200 }, body: options.sendBody?.(call) ?? { Messages: Array.from({ length: keys.length }, () => ({ Status: "success" })) } })
         }
         if (path.length === 0) {
           return Promise.resolve({ response: { status: 201 }, body: { Data: [{ ID: nextId++ }] } })
@@ -106,7 +106,7 @@ describe("mail-templates push", () => {
     expect(results).toEqual([{ name: "harness-signup-code", id: 42 }])
   })
 
-  test("lists name and id for all eight templates and never calls send", async () => {
+  test("lists name and id for every template and never calls send", async () => {
     const { client, calls } = createFake({ existing: [{ ID: 7, Name: "harness-email-changed" }] })
 
     const results = await pushTemplates(client, contents)
@@ -122,7 +122,7 @@ describe("mail-templates push", () => {
 
     const results = await pushTemplates(client, contents)
 
-    expect(results).toHaveLength(8)
+    expect(results).toHaveLength(keys.length)
     expect(results.every((result) => "error" in result && result.error === "request failed")).toBe(true)
   })
 
@@ -149,11 +149,15 @@ const config: MailjetConfig = {
     "account-deleted": 6,
     "new-sign-in": 7,
     "device-logged-out": 8,
+    "second-factor-code": 9,
+    "passkey-added": 10,
+    "passkey-removed": 11,
+    "backup-code-sign-in": 12,
   },
 }
 
 describe("mail-templates check", () => {
-  test("sends the eight configured ids in one sandbox v3.1 call to MAIL_FROM with sample variables", async () => {
+  test("sends every configured id in one sandbox v3.1 call to MAIL_FROM with sample variables", async () => {
     const { client, calls } = createFake()
 
     const results = await checkTemplates(client, config)
@@ -165,7 +169,7 @@ describe("mail-templates check", () => {
     expect(body).toHaveProperty("SandboxMode", true)
     const sentMessages: unknown = typeof body === "object" && body !== null && "Messages" in body ? body.Messages : []
     const messages: Record<string, unknown>[] = Array.isArray(sentMessages) ? sentMessages : []
-    expect(messages).toHaveLength(8)
+    expect(messages).toHaveLength(keys.length)
     expect(messages[0]).toEqual({
       From: { Email: "noreply@example.com", Name: "Harness" },
       To: [{ Email: "noreply@example.com" }],
@@ -195,12 +199,7 @@ describe("mail-templates check", () => {
         Messages: [
           { Status: "success" },
           { Status: "error", Errors: [{ ErrorCode: "mj-0004", ErrorMessage: "Template not found" }] },
-          { Status: "success" },
-          { Status: "success" },
-          { Status: "success" },
-          { Status: "success" },
-          { Status: "success" },
-          { Status: "success" },
+          ...Array.from({ length: keys.length - 2 }, () => ({ Status: "success" })),
         ],
       }),
     })
@@ -249,13 +248,13 @@ describe("mail-templates check", () => {
 
     const results = await checkTemplates(failing, config)
 
-    expect(results).toHaveLength(8)
+    expect(results).toHaveLength(keys.length)
     expect(results.every((result) => !result.ok && result.error === "HTTP 401")).toBe(true)
   })
 })
 
 describe("template files", () => {
-  test("loads subject, html and text for the eight templates", async () => {
+  test("loads subject, html and text for every template", async () => {
     const loaded = await loadTemplateContents()
 
     expect(loaded.map((template) => template.key)).toEqual(keys)

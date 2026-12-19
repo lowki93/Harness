@@ -141,6 +141,16 @@ struct UserEndpointTests {
         #expect(sut.requiresAuthentication)
         #expect(sut.body == nil)
     }
+
+    @Test func givenPasskeys_thenGetsTheListAuthenticated() {
+        let sut = UserEndpoint.passkeys
+
+        #expect(sut.path == "/v1/users/me/passkeys")
+        #expect(sut.method == .get)
+        #expect(sut.body == nil)
+        #expect(sut.headers.isEmpty)
+        #expect(sut.requiresAuthentication)
+    }
 }
 
 private extension UserEndpointTests {

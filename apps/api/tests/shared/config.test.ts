@@ -109,6 +109,10 @@ describe("parseMailerConfig", () => {
           "account-deleted": 8596326,
           "new-sign-in": 8628237,
           "device-logged-out": 8628238,
+          "second-factor-code": 8628239,
+          "passkey-added": 8628240,
+          "passkey-removed": 8628241,
+          "backup-code-sign-in": 8628242,
         },
       },
     })

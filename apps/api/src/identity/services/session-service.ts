@@ -5,7 +5,11 @@ import { noNotifier, type Notifier } from "../../shared/notifier"
 import { closeProfileStreams, type ProfileEvents, noProfileEvents } from "../../shared/profile-events"
 import { hashPassword, verifyPassword } from "../../shared/password"
 import { normaliseEmail } from "../domain/email"
+import { SECOND_FACTOR_LIFETIME_MS } from "../domain/second-factor"
+import { generateVerificationToken, hashSecret } from "../domain/verification"
 import type { AuthenticatedSession, EndedSession } from "../domain/session"
+import type { PasskeyRepository } from "../repositories/passkey-repository"
+import type { SecondFactorRepository } from "../repositories/second-factor-repository"
 import type { SessionRepository } from "../repositories/session-repository"
 import type { UserRepository } from "../repositories/user-repository"
 import { createLogInAttemptThrottle } from "./throttle"
@@ -19,6 +23,9 @@ export interface SessionServiceDependencies {
   readonly users: UserRepository
   readonly sessions: SessionRepository
   readonly verification: VerificationService
+  // A User with a passkey needs a second factor to get a session (D14): the step is kept in the second-factor repository.
+  readonly passkeys: PasskeyRepository
+  readonly secondFactorSteps: SecondFactorRepository
   readonly now: () => Date
   readonly profileEvents?: ProfileEvents
   readonly notifier?: Notifier
@@ -30,6 +37,8 @@ export const createSessionService = ({
   users,
   sessions,
   verification,
+  passkeys,
+  secondFactorSteps,
   now,
   profileEvents = noProfileEvents,
   notifier = noNotifier,
@@ -89,6 +98,25 @@ export const createSessionService = ({
           const verificationToken = await verification.issue(user)
           attempt.succeed()
           return { ok: true, status: "verification_required", verificationToken, email: user.email } as const
+        }
+        if ((await passkeys.listByUserId(user.id)).length > 0) {
+          // Email verification came first above (D21); now the password alone is not enough (D14): no session, no new sign-in.
+          const secondFactorToken = generateVerificationToken()
+          const saved = await secondFactorSteps.save({
+            userId: user.id,
+            tokenHash: hashSecret(secondFactorToken),
+            passwordHash: user.passwordHash,
+            expiresAt: new Date(now().getTime() + SECOND_FACTOR_LIFETIME_MS),
+          })
+          if (!saved) {
+            // The password changed between the check and the step: the checked one no longer holds.
+            attempt.fail()
+            logInfo("auth_log_in_failed", { user_id: user.id })
+            return { ok: false, code: "unauthenticated" } as const
+          }
+          attempt.succeed()
+          logInfo("auth_second_factor_required", { user_id: user.id })
+          return { ok: true, status: "second_factor_required", secondFactorToken, email: user.email } as const
         }
         const opened = await open(user.id, user.passwordHash, deviceLabel)
         if (opened === undefined) {

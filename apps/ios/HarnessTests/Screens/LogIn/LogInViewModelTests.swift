@@ -582,6 +582,61 @@ struct LogInViewModelTests {
             #expect(sut.notice == nil)
         }
     }
+
+    enum SecondFactor {
+        @MainActor @Test static func givenSecondFactorRequired_whenSubmit_thenPushesTheSecondFactorRoute() async {
+            let router = RouterSpy(root: AuthRoute.logIn)
+            let repository = AuthRepositoryMock(authResult: .success(.secondFactorRequired))
+            let sut = LogInViewModel(authRepository: repository, userRepository: UserRepositoryMock(), router: router)
+            sut.email = "ada@example.com"
+            sut.password = "secret123"
+
+            await sut.submit()
+
+            #expect(router.pushedRoutes.map { $0 as? AuthRoute } == [.secondFactor])
+            #expect(sut.error == nil)
+        }
+
+        @MainActor @Test static func givenPasswordChangedNotice_whenLoad_thenShowsIt() async {
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock(logInNotice: .passwordReset))
+
+            await sut.load()
+
+            #expect(sut.notice == .passwordReset)
+            #expect(sut.error == nil)
+        }
+
+        @MainActor @Test static func givenExpiredSecondFactorNotice_whenLoad_thenShowsIt() async {
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock(logInNotice: .secondFactorExpired))
+
+            await sut.load()
+
+            #expect(sut.notice == .secondFactorExpired)
+        }
+
+        @MainActor @Test static func givenNoNotice_whenLoad_thenShowsNone() async {
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock())
+
+            await sut.load()
+
+            #expect(sut.notice == nil)
+        }
+
+        @MainActor @Test static func givenNoticeShown_whenSubmit_thenTheNoticeClears() async {
+            let test = LogInViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock(logInNotice: .passwordReset))
+            await sut.load()
+            sut.email = "ada@example.com"
+            sut.password = "secret123"
+
+            await sut.submit()
+
+            #expect(sut.notice == nil)
+        }
+    }
 }
 
 private extension LogInViewModelTests {

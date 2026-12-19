@@ -1,0 +1,19 @@
+{
+  "rpId": "harness.example",
+  "origin": "https://harness.example",
+  "challenge": "WLZxO6rh3gWAPUQVXcPUmGOsIhKEg_jMrQNQnsCCDO8",
+  "response": {
+    "id": "IOFT6pF4gmwdLnn1ug49T2hUddXtnph7hjC3-92yEBg",
+    "rawId": "IOFT6pF4gmwdLnn1ug49T2hUddXtnph7hjC3-92yEBg",
+    "type": "public-key",
+    "clientExtensionResults": {},
+    "response": {
+      "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoiV0xaeE82cmgzZ1dBUFVRVlhjUFVtR09zSWhLRWdfak1yUU5RbnNDQ0RPOCIsIm9yaWdpbiI6Imh0dHBzOi8vaGFybmVzcy5leGFtcGxlIiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+      "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVikOF78fIP4q7u2bgS36pq9DXtmEZBWFoFum1QWfLZ7JxVFAAAAAAAAAAAAAAAAAAAAAAAAAAAAICDhU-qReIJsHS559boOPU9oVHXV7Z6Ye4Ywt_vdshAYpQECAyYgASFYIMZwu04B3vPP0Xm9HhGrKwW6gZW3RVjaBC-KLH7ZR4zgIlggj2u3i_edp84vsOgnPrvZi0NxzhoFDqkvRh4Uk2pAIz4",
+      "transports": [
+        "internal",
+        "hybrid"
+      ]
+    }
+  }
+}

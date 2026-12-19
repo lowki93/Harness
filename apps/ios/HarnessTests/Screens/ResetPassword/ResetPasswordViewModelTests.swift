@@ -363,6 +363,34 @@ struct ResetPasswordViewModelTests {
             #expect(!sut.linkNotice)
         }
     }
+
+    enum PasswordChanged {
+        @MainActor @Test static func givenResetWithoutSession_whenSubmit_thenGoesBackToLogInWithoutAnError() async {
+            let test = ResetPasswordViewModelTests()
+            let repository = AuthRepositoryMock(resetPasswordResult: .success(.passwordChanged))
+            let sut = test.makeSUT(repository)
+            sut.code = "482971"
+            sut.newPassword = "secret123"
+
+            await sut.submit()
+
+            #expect(test.router.popToRootCallCount == 1)
+            #expect(sut.error == nil)
+            #expect(sut.codeError == nil)
+            #expect(!sut.isSending)
+        }
+
+        @MainActor @Test static func givenResetWithSession_whenSubmit_thenDoesNotNavigate() async {
+            let test = ResetPasswordViewModelTests()
+            let sut = test.makeSUT(AuthRepositoryMock(resetPasswordResult: .success(.signedIn)))
+            sut.code = "482971"
+            sut.newPassword = "secret123"
+
+            await sut.submit()
+
+            #expect(test.router.popToRootCallCount == 0)
+        }
+    }
 }
 
 private extension ResetPasswordViewModelTests {

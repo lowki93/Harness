@@ -20,7 +20,7 @@ const validate = (email: string, password: string): FieldErrors => ({
 })
 
 export const LogInPage = () => {
-  const { signIn, startVerification, notice, prepareReset } = useSession()
+  const { signIn, startVerification, startSecondFactor, notice, prepareReset } = useSession()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [edited, setEdited] = useState<ReadonlySet<Field>>(new Set())
@@ -29,6 +29,11 @@ export const LogInPage = () => {
     mutationFn: logIn,
     onSuccess: (outcome) => {
       if (outcome.status === "signedIn") return signIn(outcome.email)
+      if (outcome.status === "secondFactorRequired") {
+        startSecondFactor({ secondFactorToken: outcome.secondFactorToken })
+        navigate("/second-factor")
+        return
+      }
       startVerification(outcome)
       navigate("/verify")
     },

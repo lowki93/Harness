@@ -1,0 +1,5 @@
+A passkey was added to your Harness account: {{var:passkeyName}}.
+
+Added on {{var:addedAt}}.
+
+If this was not you, log in and remove the passkey, then change your password.

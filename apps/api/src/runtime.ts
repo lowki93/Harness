@@ -1,6 +1,9 @@
 import { createApp } from "./app"
 import { createEmailChangeDatabase } from "./identity/database/email-change-database"
 import { createEmailVerificationDatabase } from "./identity/database/email-verification-database"
+import { createPasskeyDatabase } from "./identity/database/passkey-database"
+import { createPasskeyRegistrationDatabase } from "./identity/database/passkey-registration-database"
+import { createSecondFactorDatabase } from "./identity/database/second-factor-database"
 import { createPasswordResetDatabase } from "./identity/database/password-reset-database"
 import { createSessionDatabase } from "./identity/database/session-database"
 import { createUserDatabase } from "./identity/database/user-database"
@@ -68,6 +71,9 @@ export const createRuntime = (
     emailVerificationRepository: createEmailVerificationDatabase(database),
     emailChangeRepository: createEmailChangeDatabase(database),
     passwordResetRepository: createPasswordResetDatabase(database),
+    passkeyRepository: createPasskeyDatabase(database),
+    passkeyRegistrationRepository: createPasskeyRegistrationDatabase(database),
+    secondFactorRepository: createSecondFactorDatabase(database),
     notificationRepository: createNotificationDatabase(database),
     notificationSettingsRepository: createNotificationSettingsDatabase(database),
     pushRegistrationRepository: createPushRegistrationDatabase(database),

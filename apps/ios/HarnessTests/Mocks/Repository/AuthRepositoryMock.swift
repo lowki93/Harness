@@ -17,6 +17,14 @@ actor AuthRepositoryMock: AuthRepository {
         case pendingResetEmail
         case resetPassword(code: VerificationCode, newPassword: Password)
         case dropPasswordReset
+        case hasPendingSecondFactor
+        case passkeyURL
+        case sendSecondFactorEmailCode
+        case verifySecondFactorEmailCode(code: VerificationCode)
+        case checkSecondFactor
+        case completePasskey(handoffCode: String)
+        case dropSecondFactor
+        case consumeLogInNotice
         case open(AuthLink)
         case incomingLinks
         case discardLink
@@ -33,7 +41,13 @@ actor AuthRepositoryMock: AuthRepository {
     private let resendResult: Result<Void, AuthError>
     private let email: String?
     private let requestResetResult: Result<Void, AuthError>
-    private let resetPasswordResult: Result<Void, AuthError>
+    private let resetPasswordResult: Result<AuthOutcome, AuthError>
+    private let secondFactorPending: Bool
+    private let url: URL?
+    private let sendEmailCodeResult: Result<Void, AuthError>
+    private let secondFactorResult: Result<Void, AuthError>
+    private let checkResult: Result<Void, AuthError>
+    private let logInNotice: SignOutReason?
     private let resetEmail: String?
     private let prefill: String?
     private let holdsAuthentication: Bool
@@ -48,7 +62,13 @@ actor AuthRepositoryMock: AuthRepository {
         resendResult: Result<Void, AuthError> = .success(()),
         pendingEmail: String? = "ada@example.com",
         requestResetResult: Result<Void, AuthError> = .success(()),
-        resetPasswordResult: Result<Void, AuthError> = .success(()),
+        resetPasswordResult: Result<AuthOutcome, AuthError> = .success(.signedIn),
+        hasPendingSecondFactor: Bool = true,
+        passkeyURL: URL? = URL(string: "https://web.example.com/second-factor/mobile#token=sf_abc123"),
+        sendEmailCodeResult: Result<Void, AuthError> = .success(()),
+        secondFactorResult: Result<Void, AuthError> = .success(()),
+        checkResult: Result<Void, AuthError> = .success(()),
+        logInNotice: SignOutReason? = nil,
         pendingResetEmail: String? = "ada@example.com",
         resetEmailPrefill: String? = nil,
         holdsAuthentication: Bool = false,
@@ -62,6 +82,12 @@ actor AuthRepositoryMock: AuthRepository {
         email = pendingEmail
         self.requestResetResult = requestResetResult
         self.resetPasswordResult = resetPasswordResult
+        secondFactorPending = hasPendingSecondFactor
+        url = passkeyURL
+        self.sendEmailCodeResult = sendEmailCodeResult
+        self.secondFactorResult = secondFactorResult
+        self.checkResult = checkResult
+        self.logInNotice = logInNotice
         resetEmail = pendingResetEmail
         prefill = resetEmailPrefill
         self.holdsAuthentication = holdsAuthentication
@@ -115,9 +141,51 @@ actor AuthRepositoryMock: AuthRepository {
         return resetEmail
     }
 
-    func resetPassword(code: VerificationCode, newPassword: Password) async throws(AuthError) {
+    @discardableResult
+    func resetPassword(code: VerificationCode, newPassword: Password) async throws(AuthError) -> AuthOutcome {
         calls.append(.resetPassword(code: code, newPassword: newPassword))
-        try resetPasswordResult.get()
+        return try resetPasswordResult.get()
+    }
+
+    func hasPendingSecondFactor() async -> Bool {
+        calls.append(.hasPendingSecondFactor)
+        return secondFactorPending
+    }
+
+    func passkeyURL() async -> URL? {
+        calls.append(.passkeyURL)
+        return url
+    }
+
+    func sendSecondFactorEmailCode() async throws(AuthError) {
+        calls.append(.sendSecondFactorEmailCode)
+        try sendEmailCodeResult.get()
+    }
+
+    func verifySecondFactorEmailCode(_ code: VerificationCode) async throws(AuthError) {
+        calls.append(.verifySecondFactorEmailCode(code: code))
+        if holdsAuthentication { await hold() }
+        try secondFactorResult.get()
+    }
+
+    func checkSecondFactor() async throws(AuthError) {
+        calls.append(.checkSecondFactor)
+        try checkResult.get()
+    }
+
+    func completePasskey(handoffCode: String) async throws(AuthError) {
+        calls.append(.completePasskey(handoffCode: handoffCode))
+        if holdsAuthentication { await hold() }
+        try secondFactorResult.get()
+    }
+
+    func dropSecondFactor() async {
+        calls.append(.dropSecondFactor)
+    }
+
+    func consumeLogInNotice() async -> SignOutReason? {
+        calls.append(.consumeLogInNotice)
+        return logInNotice
     }
 
     func dropPasswordReset() async {
