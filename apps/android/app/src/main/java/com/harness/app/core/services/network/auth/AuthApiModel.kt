@@ -1,6 +1,7 @@
 package com.harness.app.core.services.network.auth
 
 import com.harness.app.core.model.PendingPasswordReset
+import com.harness.app.core.model.PendingSecondFactor
 import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
 import kotlinx.serialization.Serializable
@@ -54,4 +55,30 @@ internal fun PasswordResetApiModel.toModel(email: String): PendingPasswordReset 
 @Serializable
 internal class PasswordResetConfirmApiModel(val resetToken: String, val code: String, val newPassword: String) {
     override fun toString(): String = "PasswordResetConfirmApiModel(resetToken=redacted, code=redacted, newPassword=redacted)"
+}
+
+/** `SecondFactorRequiredResponse` of log in for a User with passkeys (202). */
+@Serializable
+internal data class SecondFactorRequiredApiModel(val secondFactorToken: String) {
+    override fun toString(): String = "SecondFactorRequiredApiModel(secondFactorToken=redacted)"
+}
+
+internal fun SecondFactorRequiredApiModel.toModel(): PendingSecondFactor = PendingSecondFactor(token = secondFactorToken)
+
+/** Request body of the email code send. */
+@Serializable
+internal class SecondFactorTokenApiModel(val secondFactorToken: String) {
+    override fun toString(): String = "SecondFactorTokenApiModel(secondFactorToken=redacted)"
+}
+
+/** Request body of the email code verification. */
+@Serializable
+internal class SecondFactorEmailCodeApiModel(val secondFactorToken: String, val code: String) {
+    override fun toString(): String = "SecondFactorEmailCodeApiModel(secondFactorToken=redacted, code=redacted)"
+}
+
+/** Request body of the handoff exchange: the code the web page handed back, bound to the token the app holds (D26). */
+@Serializable
+internal class HandoffApiModel(val secondFactorToken: String, val handoffCode: String) {
+    override fun toString(): String = "HandoffApiModel(secondFactorToken=redacted, handoffCode=redacted)"
 }

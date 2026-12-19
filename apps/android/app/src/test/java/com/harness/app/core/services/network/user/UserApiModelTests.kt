@@ -2,6 +2,7 @@ package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.Device
 import com.harness.app.core.model.Profile
+import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.User
 import com.harness.app.mock.fixtures.fixture
 import java.time.Instant
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
@@ -133,6 +135,24 @@ class UserApiModelTests {
             val model = SessionApiModel("ses_1", null, "2026-12-02T10:00:00Z", "2026-12-05T11:30:00Z", current = true)
 
             assertNull(model.toModel().label)
+        }
+    }
+
+    class PasskeysMapping {
+        @Test
+        fun givenTwoPasskeys_whenMapping_thenTwoFactorIsOnWithTwoPasskeys() {
+            val model = Json { ignoreUnknownKeys = true }.decodeFromString<PasskeysApiModel>(fixture("passkeys.json").decodeToString())
+
+            assertEquals(TwoFactorStatus(passkeyCount = 2), model.toModel())
+            assertTrue(model.toModel().isEnabled)
+        }
+
+        @Test
+        fun givenNoPasskey_whenMapping_thenTwoFactorIsOff() {
+            val model = Json { ignoreUnknownKeys = true }.decodeFromString<PasskeysApiModel>(fixture("passkeys-empty.json").decodeToString())
+
+            assertEquals(TwoFactorStatus(passkeyCount = 0), model.toModel())
+            assertFalse(model.toModel().isEnabled)
         }
     }
 }

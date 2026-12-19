@@ -16,11 +16,25 @@ internal data class PendingPasswordReset(val email: String, val token: String) {
     override fun toString(): String = "PendingPasswordReset(email=$email, token=redacted)"
 }
 
-/** What sign up and log in lead to: a saved session, or a code to type first (D30). */
+/**
+ * Log in answered that the password was right but a second factor is needed (D14): the secret that binds the second-factor
+ * step to this log in. Kept in memory only (D26); never prints the token.
+ */
+internal data class PendingSecondFactor(val token: String) {
+    override fun toString(): String = "PendingSecondFactor(token=redacted)"
+}
+
+/** What sign up, log in and the password reset lead to: a saved session, a code or second factor to give first, or a changed password (D30). */
 internal sealed interface AuthOutcome {
     /** The session is saved; the session state swaps the root, so no navigation is needed. */
     data object SignedIn : AuthOutcome
 
     /** No session: the Check your email screen shows [email], backed by the repository's pending verification. */
     data class VerificationRequired(val email: String) : AuthOutcome
+
+    /** No session: the second-factor screen asks for a passkey or an emailed code, backed by the repository's pending step (D14). */
+    data object SecondFactorRequired : AuthOutcome
+
+    /** A password reset of a User with two-factor: the password changed, no session was opened, Log in says so (D10, D27). */
+    data object PasswordChanged : AuthOutcome
 }

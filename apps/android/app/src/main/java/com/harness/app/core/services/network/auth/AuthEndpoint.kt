@@ -27,6 +27,13 @@ internal sealed class AuthEndpoint : Endpoint {
     /** Plain class, so printing never shows the token, the code or the new password. */
     class ConfirmPasswordReset(val resetToken: String, val code: VerificationCode, val newPassword: Password) : AuthEndpoint()
 
+    /** Plain classes, so printing never shows the second-factor token, the emailed code or the handoff code. */
+    class SendSecondFactorEmailCode(val secondFactorToken: String) : AuthEndpoint()
+
+    class VerifySecondFactorEmailCode(val secondFactorToken: String, val code: VerificationCode) : AuthEndpoint()
+
+    class Handoff(val secondFactorToken: String, val handoffCode: String) : AuthEndpoint()
+
     data object LogOut : AuthEndpoint()
 
     override val path: String
@@ -38,17 +45,21 @@ internal sealed class AuthEndpoint : Endpoint {
             is ResendVerification -> "/v1/auth/verification/resend"
             is RequestPasswordReset -> "/v1/auth/password-reset"
             is ConfirmPasswordReset -> "/v1/auth/password-reset/confirm"
+            is SendSecondFactorEmailCode -> "/v1/auth/second-factor/email-code"
+            is VerifySecondFactorEmailCode -> "/v1/auth/second-factor/email-code/verify"
+            is Handoff -> "/v1/auth/second-factor/handoff"
         }
 
     override val method: HttpMethod
         get() = when (this) {
-            is SignUp, is LogIn, is Verify, is ResendVerification, is RequestPasswordReset, is ConfirmPasswordReset, LogOut ->
-                HttpMethod.POST
+            is SignUp, is LogIn, is Verify, is ResendVerification, is RequestPasswordReset, is ConfirmPasswordReset,
+            is SendSecondFactorEmailCode, is VerifySecondFactorEmailCode, is Handoff, LogOut -> HttpMethod.POST
         }
 
     override val requiresAuthentication: Boolean
         get() = when (this) {
-            is SignUp, is LogIn, is Verify, is ResendVerification, is RequestPasswordReset, is ConfirmPasswordReset -> false
+            is SignUp, is LogIn, is Verify, is ResendVerification, is RequestPasswordReset, is ConfirmPasswordReset,
+            is SendSecondFactorEmailCode, is VerifySecondFactorEmailCode, is Handoff -> false
             LogOut -> true
         }
 
@@ -61,6 +72,10 @@ internal sealed class AuthEndpoint : Endpoint {
             is RequestPasswordReset -> Json.encodeToString(PasswordResetRequestApiModel(email.value)).toByteArray()
             is ConfirmPasswordReset ->
                 Json.encodeToString(PasswordResetConfirmApiModel(resetToken, code.value, newPassword.value)).toByteArray()
+            is SendSecondFactorEmailCode -> Json.encodeToString(SecondFactorTokenApiModel(secondFactorToken)).toByteArray()
+            is VerifySecondFactorEmailCode ->
+                Json.encodeToString(SecondFactorEmailCodeApiModel(secondFactorToken, code.value)).toByteArray()
+            is Handoff -> Json.encodeToString(HandoffApiModel(secondFactorToken, handoffCode)).toByteArray()
             LogOut -> null
         }
 }

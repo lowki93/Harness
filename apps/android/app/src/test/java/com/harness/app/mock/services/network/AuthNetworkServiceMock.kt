@@ -3,11 +3,14 @@ package com.harness.app.mock.services.network
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.PendingPasswordReset
+import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.PendingSecondFactor
 import com.harness.app.core.model.PendingVerification
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.auth.AuthNetworkResult
 import com.harness.app.core.services.network.auth.AuthNetworkService
+import com.harness.app.core.services.network.auth.PasswordResetNetworkResult
 import kotlinx.coroutines.CompletableDeferred
 
 /**
@@ -21,10 +24,14 @@ internal class AuthNetworkServiceMock(
     private val result: Result<AuthNetworkResult> = sessionResult.map { AuthNetworkResult.SignedIn(it) },
     private val resendResult: Result<Unit> = Result.success(Unit),
     var requestResetResult: Result<PendingPasswordReset> = Result.success(pendingReset),
+    private val resetResult: Result<PasswordResetNetworkResult> = sessionResult.map { PasswordResetNetworkResult.SignedIn(it) },
 ) : AuthNetworkService {
     private val recordedCalls = mutableListOf<Call>()
     val calls: List<Call> get() = recordedCalls
     var gate: CompletableDeferred<Unit>? = null
+
+    /** Fails the second-factor calls (email code send and verify, handoff) with it when set. */
+    var secondFactorError: AuthError? = null
 
     /** Runs when a log out call starts, so a test can record the order of calls across mocks. */
     var onLogOut: (() -> Unit)? = null
@@ -36,6 +43,9 @@ internal class AuthNetworkServiceMock(
         data class ResendVerification(val token: String) : Call
         data class RequestPasswordReset(val email: String) : Call
         data class ResetPassword(val token: String, val code: String, val newPassword: String) : Call
+        data class SendSecondFactorEmailCode(val token: String) : Call
+        data class VerifySecondFactorEmailCode(val token: String, val code: String) : Call
+        data class ExchangeHandoff(val token: String, val handoffCode: String) : Call
         data object LogOut : Call
     }
 
@@ -69,9 +79,29 @@ internal class AuthNetworkServiceMock(
         return requestResetResult.getOrThrow()
     }
 
-    override suspend fun resetPassword(resetToken: String, code: VerificationCode, newPassword: Password): Session {
+    override suspend fun resetPassword(resetToken: String, code: VerificationCode, newPassword: Password): PasswordResetNetworkResult {
         recordedCalls += Call.ResetPassword(resetToken, code.value, newPassword.value)
         gate?.await()
+        return resetResult.getOrThrow()
+    }
+
+    override suspend fun sendSecondFactorEmailCode(secondFactorToken: String) {
+        recordedCalls += Call.SendSecondFactorEmailCode(secondFactorToken)
+        gate?.await()
+        secondFactorError?.let { throw it }
+    }
+
+    override suspend fun verifySecondFactorEmailCode(secondFactorToken: String, code: VerificationCode): Session {
+        recordedCalls += Call.VerifySecondFactorEmailCode(secondFactorToken, code.value)
+        gate?.await()
+        secondFactorError?.let { throw it }
+        return sessionResult.getOrThrow()
+    }
+
+    override suspend fun exchangeHandoff(secondFactorToken: String, handoffCode: String): Session {
+        recordedCalls += Call.ExchangeHandoff(secondFactorToken, handoffCode)
+        gate?.await()
+        secondFactorError?.let { throw it }
         return sessionResult.getOrThrow()
     }
 
@@ -85,5 +115,6 @@ internal class AuthNetworkServiceMock(
     companion object {
         val pending = PendingVerification(email = "ada@example.com", token = "vtok_abc123")
         val pendingReset = PendingPasswordReset(email = "ada@example.com", token = "rtok_abc123")
+        val pendingSecondFactor = PendingSecondFactor(token = "sftok_abc123")
     }
 }

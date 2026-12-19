@@ -9,9 +9,12 @@ import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
 import com.harness.app.core.model.PendingPasswordReset
 import com.harness.app.core.model.PendingVerification
+import com.harness.app.core.model.PendingSecondFactor
 import com.harness.app.core.model.Session
+import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.auth.AuthNetworkResult
+import com.harness.app.core.services.network.auth.PasswordResetNetworkResult
 import com.harness.app.mock.services.network.AuthNetworkServiceMock
 import com.harness.app.mock.services.network.AuthNetworkServiceMock.Call
 import com.harness.app.mock.services.storage.SessionStorageMock
@@ -46,8 +49,185 @@ private val verificationRequired = Result.success<AuthNetworkResult>(AuthNetwork
 private val pendingReset = PendingPasswordReset(email = "ada@example.com", token = "rtok_abc123")
 private val newPassword = Password.new("newsecret1")!!
 
+private val expectedStep = PendingSecondFactor(token = "sftok_abc123")
+private val secondFactorRequired = Result.success<AuthNetworkResult>(AuthNetworkResult.SecondFactorRequired(expectedStep))
+private const val webOrigin = "https://harness-staging.kevinbudain.fr"
+
 @RunWith(Enclosed::class)
 class AuthRepositoryTests {
+
+    class SecondFactor {
+        private val storage = SessionStorageMock()
+
+        private fun repository(network: AuthNetworkServiceMock = AuthNetworkServiceMock(result = secondFactorRequired)) =
+            DefaultAuthRepository(network, storage, webBaseUrl = { webOrigin })
+
+        @Test
+        fun givenASecondFactorAnswer_whenLoggingIn_thenReturnsItSavesNoSessionAndKeepsTheStepInMemory() = runTest {
+            val repository = repository()
+
+            val outcome = repository.logIn(email, "secret123")
+
+            assertEquals(AuthOutcome.SecondFactorRequired, outcome)
+            assertNull(storage.session)
+            assertTrue(repository.hasPendingSecondFactor)
+            assertNull(repository.pendingVerification)
+        }
+
+        @Test
+        fun givenANewRepository_thenThereIsNoPendingSecondFactorAndNoPasskeyUrl() = runTest {
+            val repository = repository()
+
+            assertFalse(repository.hasPendingSecondFactor)
+            assertNull(repository.passkeyUrl())
+        }
+
+        @Test
+        fun givenAPendingStep_thenThePasskeyUrlIsTheWebMobilePageWithTheTokenInTheFragment() = runTest {
+            val repository = repository()
+            repository.logIn(email, "secret123")
+
+            assertEquals("$webOrigin/second-factor/mobile#token=sftok_abc123", repository.passkeyUrl())
+        }
+
+        @Test
+        fun givenAPendingStep_whenSendingTheEmailCode_thenSendsItWithTheTokenAndKeepsTheStep() = runTest {
+            val network = AuthNetworkServiceMock(result = secondFactorRequired)
+            val repository = repository(network)
+            repository.logIn(email, "secret123")
+
+            repository.sendSecondFactorEmailCode()
+
+            assertEquals(Call.SendSecondFactorEmailCode("sftok_abc123"), network.calls.last())
+            assertTrue(repository.hasPendingSecondFactor)
+        }
+
+        @Test
+        fun givenARightEmailCode_whenVerifying_thenSavesTheSessionAndEndsTheStep() = runTest {
+            val network = AuthNetworkServiceMock(result = secondFactorRequired)
+            val repository = repository(network)
+            repository.logIn(email, "secret123")
+
+            repository.verifySecondFactorEmailCode(code)
+
+            assertEquals(Call.VerifySecondFactorEmailCode("sftok_abc123", "123456"), network.calls.last())
+            assertEquals(expectedSession, storage.session)
+            assertFalse(repository.hasPendingSecondFactor)
+        }
+
+        @Test
+        fun givenAHandoffCode_whenCompletingThePasskey_thenExchangesItWithTheHeldTokenSavesTheSessionAndEndsTheStep() = runTest {
+            val network = AuthNetworkServiceMock(result = secondFactorRequired)
+            val repository = repository(network)
+            repository.logIn(email, "secret123")
+
+            repository.completePasskey("hand_abc123")
+
+            assertEquals(Call.ExchangeHandoff("sftok_abc123", "hand_abc123"), network.calls.last())
+            assertEquals(expectedSession, storage.session)
+            assertFalse(repository.hasPendingSecondFactor)
+        }
+
+        @Test
+        fun givenNoPendingStep_whenAnySecondFactorCall_thenThrowsSignedOutAndSendsNothing() = runTest {
+            val network = AuthNetworkServiceMock()
+            val repository = repository(network)
+
+            assertEquals(AuthError.SignedOut, runCatching { repository.sendSecondFactorEmailCode() }.exceptionOrNull())
+            assertEquals(AuthError.SignedOut, runCatching { repository.verifySecondFactorEmailCode(code) }.exceptionOrNull())
+            assertEquals(AuthError.SignedOut, runCatching { repository.completePasskey("hand_abc123") }.exceptionOrNull())
+            assertTrue(network.calls.isEmpty())
+        }
+
+        @Test
+        fun givenAFailedExchange_whenCompletingThePasskey_thenRethrowsAndKeepsTheStep() = runTest {
+            for (failure in listOf(AuthError.PasskeyRejected, AuthError.Transport, AuthError.Unexpected, AuthError.TooManyAttempts)) {
+                val network = AuthNetworkServiceMock(result = secondFactorRequired).apply { secondFactorError = failure }
+                val repository = repository(network)
+                repository.logIn(email, "secret123")
+
+                assertEquals(failure, runCatching { repository.completePasskey("hand_abc123") }.exceptionOrNull())
+                assertTrue(repository.hasPendingSecondFactor)
+                assertNull(repository.logInNotice.value)
+            }
+        }
+
+        @Test
+        fun givenAWrongEmailCode_whenVerifying_thenRethrowsAndKeepsTheStep() = runTest {
+            val network = AuthNetworkServiceMock(result = secondFactorRequired).apply { secondFactorError = AuthError.IncorrectCode }
+            val repository = repository(network)
+            repository.logIn(email, "secret123")
+
+            assertEquals(AuthError.IncorrectCode, runCatching { repository.verifySecondFactorEmailCode(code) }.exceptionOrNull())
+            assertTrue(repository.hasPendingSecondFactor)
+        }
+
+        @Test
+        fun givenCodeExpiredOnAnySecondFactorCall_thenEndsTheStepAndLeavesTheExpiredNotice() = runTest {
+            val calls = listOf<suspend (AuthRepository) -> Unit>(
+                { it.sendSecondFactorEmailCode() },
+                { it.verifySecondFactorEmailCode(code) },
+                { it.completePasskey("hand_abc123") },
+            )
+            for (call in calls) {
+                val network = AuthNetworkServiceMock(result = secondFactorRequired).apply { secondFactorError = AuthError.CodeExpired }
+                val repository = repository(network)
+                repository.logIn(email, "secret123")
+
+                assertEquals(AuthError.CodeExpired, runCatching { call(repository) }.exceptionOrNull())
+                assertFalse(repository.hasPendingSecondFactor)
+                assertNull(repository.passkeyUrl())
+                assertEquals(SignOutReason.SecondFactorExpired, repository.logInNotice.value)
+            }
+        }
+
+        @Test
+        fun givenAPendingStep_whenDropping_thenTheStepGoesWithNoNotice() = runTest {
+            val repository = repository()
+            repository.logIn(email, "secret123")
+
+            repository.dropSecondFactor()
+
+            assertFalse(repository.hasPendingSecondFactor)
+            assertNull(repository.logInNotice.value)
+        }
+
+        @Test
+        fun givenALogInNotice_whenConsuming_thenItIsReadOnce() = runTest {
+            val network = AuthNetworkServiceMock(result = secondFactorRequired).apply { secondFactorError = AuthError.CodeExpired }
+            val repository = repository(network)
+            repository.logIn(email, "secret123")
+            runCatching { repository.sendSecondFactorEmailCode() }
+
+            repository.consumeLogInNotice()
+
+            assertNull(repository.logInNotice.value)
+        }
+
+        @Test
+        fun givenStorageFailure_whenCompletingThePasskey_thenThrowsUnexpected() = runTest {
+            storage.saveError = IOException("disk full")
+            val repository = repository()
+            repository.logIn(email, "secret123")
+
+            assertEquals(AuthError.Unexpected, runCatching { repository.completePasskey("hand_abc123") }.exceptionOrNull())
+        }
+
+        @Test
+        fun givenAVerificationAnswer_whenLoggingIn_thenThereIsNoSecondFactorStep() = runTest {
+            val network = AuthNetworkServiceMock(result = verificationRequired)
+            val repository = DefaultAuthRepository(network, storage, webBaseUrl = { webOrigin })
+            repository.logIn(email, "secret123")
+
+            assertFalse(repository.hasPendingSecondFactor)
+            assertEquals(pending, repository.pendingVerification)
+        }
+
+        @Test
+        fun givenTheStep_whenPrinted_thenHidesTheToken() {
+            assertFalse(expectedStep.toString().contains("sftok_abc123"))
+        }
+    }
 
     class PasswordReset {
         private val storage = SessionStorageMock()
@@ -101,11 +281,26 @@ class AuthRepositoryTests {
             val repository = DefaultAuthRepository(network, storage)
             repository.requestPasswordReset(email)
 
-            repository.resetPassword(code, newPassword)
+            val outcome = repository.resetPassword(code, newPassword)
 
+            assertEquals(AuthOutcome.SignedIn, outcome)
             assertEquals(expectedSession, storage.session)
             assertNull(repository.pendingPasswordReset)
             assertEquals(Call.ResetPassword("rtok_abc123", "123456", "newsecret1"), network.calls.last())
+        }
+
+        @Test
+        fun givenAUserWithTwoFactor_whenResetting_thenSavesNoSessionDropsThePendingResetAndLeavesALogInNotice() = runTest {
+            val network = AuthNetworkServiceMock(resetResult = Result.success(PasswordResetNetworkResult.PasswordChanged))
+            val repository = DefaultAuthRepository(network, storage)
+            repository.requestPasswordReset(email)
+
+            val outcome = repository.resetPassword(code, newPassword)
+
+            assertEquals(AuthOutcome.PasswordChanged, outcome)
+            assertNull(storage.session)
+            assertNull(repository.pendingPasswordReset)
+            assertEquals(SignOutReason.PasswordReset, repository.logInNotice.value)
         }
 
         @Test

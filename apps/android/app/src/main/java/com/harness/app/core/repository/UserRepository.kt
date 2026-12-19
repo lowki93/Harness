@@ -13,6 +13,7 @@ import com.harness.app.core.model.Password
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
+import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.avatar.AvatarUploadService
@@ -123,6 +124,12 @@ internal interface UserRepository {
      * refresh does, any other failure keeps it. Same for [logOutDevice] and [logOutOtherDevices].
      */
     suspend fun devices(): List<Device>
+
+    /**
+     * Whether two-factor is on and with how many passkeys (D18). Throws [AuthError] only; a rejected session ends the session
+     * like a refresh does, any other failure keeps it.
+     */
+    suspend fun twoFactorStatus(): TwoFactorStatus
 
     suspend fun logOutDevice(id: String)
 
@@ -267,6 +274,8 @@ internal class DefaultUserRepository(
     }
 
     override suspend fun devices(): List<Device> = guarded { networkService.devices() }
+
+    override suspend fun twoFactorStatus(): TwoFactorStatus = guarded { networkService.twoFactorStatus() }
 
     override suspend fun logOutDevice(id: String) = guarded { networkService.logOutDevice(id) }
 

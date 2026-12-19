@@ -178,4 +178,50 @@ class AuthEndpointTests {
             }
         }
     }
+
+    class SecondFactor {
+        private val sendCode = AuthEndpoint.SendSecondFactorEmailCode("sftok_abc123")
+        private val verifyCode = AuthEndpoint.VerifySecondFactorEmailCode("sftok_abc123", VerificationCode.parse("123456")!!)
+        private val handoff = AuthEndpoint.Handoff("sftok_abc123", "hand_abc123")
+
+        @Test
+        fun givenSendEmailCode_thenPostsTheTokenToV1Publicly() {
+            assertEquals("/v1/auth/second-factor/email-code", sendCode.path)
+            assertEquals(HttpMethod.POST, sendCode.method)
+            assertFalse(sendCode.requiresAuthentication)
+            assertEquals(JsonObject(mapOf("secondFactorToken" to JsonPrimitive("sftok_abc123"))), sendCode.jsonBody())
+        }
+
+        @Test
+        fun givenVerifyEmailCode_thenPostsTheTokenAndCodeToV1Publicly() {
+            assertEquals("/v1/auth/second-factor/email-code/verify", verifyCode.path)
+            assertEquals(HttpMethod.POST, verifyCode.method)
+            assertFalse(verifyCode.requiresAuthentication)
+            assertEquals(
+                JsonObject(mapOf("secondFactorToken" to JsonPrimitive("sftok_abc123"), "code" to JsonPrimitive("123456"))),
+                verifyCode.jsonBody(),
+            )
+        }
+
+        @Test
+        fun givenHandoff_thenPostsTheTokenAndTheHandoffCodeToV1Publicly() {
+            assertEquals("/v1/auth/second-factor/handoff", handoff.path)
+            assertEquals(HttpMethod.POST, handoff.method)
+            assertFalse(handoff.requiresAuthentication)
+            assertEquals(
+                JsonObject(mapOf("secondFactorToken" to JsonPrimitive("sftok_abc123"), "handoffCode" to JsonPrimitive("hand_abc123"))),
+                handoff.jsonBody(),
+            )
+        }
+
+        @Test
+        fun givenAnyOfThem_whenPrinted_thenHidesTheTokenTheCodeAndTheHandoffCode() {
+            for (endpoint in listOf(sendCode, verifyCode, handoff)) {
+                val printed = endpoint.toString()
+                assertFalse(printed.contains("sftok_abc123"))
+                assertFalse(printed.contains("123456"))
+                assertFalse(printed.contains("hand_abc123"))
+            }
+        }
+    }
 }

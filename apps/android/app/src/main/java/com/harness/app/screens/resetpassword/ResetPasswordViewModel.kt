@@ -6,6 +6,7 @@ import com.harness.app.app.Navigator
 import com.harness.app.app.auth.AuthLink
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.CredentialsError
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.Password
@@ -105,8 +106,13 @@ internal class ResetPasswordViewModel(
         mutableState.update { it.copy(error = null, codeError = null, isSending = true) }
         viewModelScope.launch {
             try {
-                // The saved session changes the session state, which swaps the root (D59): no navigation here.
-                repository.resetPassword(code, password)
+                when (repository.resetPassword(code, password)) {
+                    // The saved session changes the session state, which swaps the root (D59): no navigation here.
+                    AuthOutcome.SignedIn -> Unit
+                    // A User with two-factor gets no session (D10): Log in shows "password changed" and asks for both factors.
+                    AuthOutcome.PasswordChanged -> navigator.popToRoot()
+                    is AuthOutcome.VerificationRequired, AuthOutcome.SecondFactorRequired -> Unit
+                }
             } catch (error: AuthError) {
                 fail(error)
             } finally {

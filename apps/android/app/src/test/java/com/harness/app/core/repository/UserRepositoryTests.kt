@@ -15,6 +15,7 @@ import com.harness.app.core.model.Password
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
+import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.avatar.AvatarUploadService
@@ -1076,6 +1077,41 @@ class UserRepositoryTests {
                 assertEquals(failure, runCatching { repository.devices() }.exceptionOrNull())
                 assertEquals(failure, runCatching { repository.logOutDevice("ses_other") }.exceptionOrNull())
                 assertEquals(failure, runCatching { repository.logOutOtherDevices() }.exceptionOrNull())
+                assertEquals(storedSession, storage.session)
+            }
+        }
+    }
+
+    class TwoFactor {
+        private val storage = SessionStorageMock(storedSession)
+
+        @Test
+        fun givenPasskeys_whenReadingTheStatus_thenReturnsItAndKeepsTheSession() = runTest {
+            val network = UserNetworkServiceMock(twoFactorResult = Result.success(TwoFactorStatus(passkeyCount = 2)))
+            val repository = makeRepository(network, storage)
+
+            assertEquals(TwoFactorStatus(passkeyCount = 2), repository.twoFactorStatus())
+            assertEquals(listOf<Call>(Call.TwoFactorStatus), network.calls)
+            assertEquals(storedSession, storage.session)
+        }
+
+        @Test
+        fun givenSessionExpired_whenReadingTheStatus_thenEndsTheSessionAsExpired() = runTest {
+            val repository = makeRepository(UserNetworkServiceMock(twoFactorResult = Result.failure(AuthError.SessionExpired)), storage)
+
+            val error = runCatching { repository.twoFactorStatus() }.exceptionOrNull()
+
+            assertEquals(AuthError.SessionExpired, error)
+            assertNull(storage.session)
+            assertEquals(SignOutReason.SessionExpired, repository.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenTransportOrUnexpectedFailure_whenReadingTheStatus_thenSurfacesItAndKeepsTheSession() = runTest {
+            for (failure in listOf(AuthError.Transport, AuthError.Unexpected)) {
+                val repository = makeRepository(UserNetworkServiceMock(twoFactorResult = Result.failure(failure)), storage)
+
+                assertEquals(failure, runCatching { repository.twoFactorStatus() }.exceptionOrNull())
                 assertEquals(storedSession, storage.session)
             }
         }

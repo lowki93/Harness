@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -528,6 +529,122 @@ class LogInViewModelTests {
             viewModel.submit()
 
             assertFalse(viewModel.state.value.showsLinkNotice)
+        }
+    }
+
+    class SecondFactor {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val navigator = NavigatorMock<AuthRoute>()
+
+        @Test
+        fun givenSecondFactorRequired_whenSubmitting_thenPushesTheSecondFactorScreen() = runTest {
+            val repository = AuthRepositoryMock(outcome = AuthOutcome.SecondFactorRequired)
+            val viewModel = LogInViewModel(repository, UserRepositoryMock(), navigator)
+            viewModel.fill("ada@example.com", "secret123")
+
+            viewModel.submit()
+
+            assertEquals(listOf(AuthRoute.SecondFactor), navigator.pushes)
+            assertNull(viewModel.state.value.error)
+            assertFalse(viewModel.state.value.isSending)
+        }
+
+        @Test
+        fun givenAStepThatEndedExpired_whenTheNoticeIsLeft_thenShowsItOnceAndConsumesIt() = runTest {
+            val repository = AuthRepositoryMock()
+            val viewModel = LogInViewModel(repository, UserRepositoryMock(), navigator)
+
+            repository.leaveNotice(SignOutReason.SecondFactorExpired)
+
+            assertEquals(SignOutReason.SecondFactorExpired, viewModel.state.value.notice)
+            assertTrue(repository.calls.contains(Call.ConsumeLogInNotice))
+        }
+
+        @Test
+        fun givenAResetWithNoSession_whenTheNoticeIsLeft_thenShowsThePasswordChangedNotice() = runTest {
+            val repository = AuthRepositoryMock()
+            val viewModel = LogInViewModel(repository, UserRepositoryMock(), navigator)
+
+            repository.leaveNotice(SignOutReason.PasswordReset)
+
+            assertEquals(SignOutReason.PasswordReset, viewModel.state.value.notice)
+        }
+
+        @Test
+        fun givenANoticeLeftBeforeTheScreenExisted_whenCreated_thenShowsIt() = runTest {
+            val repository = AuthRepositoryMock().apply { leaveNotice(SignOutReason.SecondFactorExpired) }
+
+            val viewModel = LogInViewModel(repository, UserRepositoryMock(), navigator)
+
+            assertEquals(SignOutReason.SecondFactorExpired, viewModel.state.value.notice)
+        }
+
+        @Test
+        fun givenANotice_whenSubmittingAgain_thenTheNoticeGoes() = runTest {
+            val repository = AuthRepositoryMock()
+            val viewModel = LogInViewModel(repository, UserRepositoryMock(), navigator)
+            repository.leaveNotice(SignOutReason.PasswordReset)
+            viewModel.fill("ada@example.com", "secret123")
+
+            viewModel.submit()
+
+            assertNull(viewModel.state.value.notice)
+        }
+    }
+
+    class HandoffLink {
+        @get:Rule
+        val mainDispatcher = MainDispatcherRule()
+        private val navigator = NavigatorMock<AuthRoute>()
+
+        @Test
+        fun givenAPendingStepAndItsScreenShown_whenTheHandoffArrives_thenKeepsTheCodeForItWithoutNavigating() = runTest {
+            val auth = AuthRepositoryMock(hasPendingSecondFactor = true)
+            navigator.current = AuthRoute.SecondFactor
+            LogInViewModel(auth, UserRepositoryMock(), navigator)
+
+            auth.links.open(AuthLink.SecondFactorHandoff("hand_abc123"))
+
+            assertEquals(AuthLink.SecondFactorHandoff("hand_abc123"), auth.links.keptLinks.first())
+            assertTrue(navigator.pushes.isEmpty())
+            assertEquals(0, navigator.popToRootCount)
+        }
+
+        @Test
+        fun givenAPendingStepAndNoSecondFactorScreen_whenTheHandoffArrives_thenPushesItAndKeepsTheCode() = runTest {
+            val auth = AuthRepositoryMock(hasPendingSecondFactor = true)
+            navigator.current = AuthRoute.LogIn
+            LogInViewModel(auth, UserRepositoryMock(), navigator)
+
+            auth.links.open(AuthLink.SecondFactorHandoff("hand_abc123"))
+
+            assertEquals(listOf(AuthRoute.SecondFactor), navigator.pushes)
+            assertEquals(AuthLink.SecondFactorHandoff("hand_abc123"), auth.links.keptLinks.first())
+        }
+
+        @Test
+        fun givenNoPendingStep_whenTheHandoffArrives_thenItIsIgnoredWithNoNavigationNoNoticeAndNothingKept() = runTest {
+            val auth = AuthRepositoryMock(hasPendingSecondFactor = false)
+            val viewModel = LogInViewModel(auth, UserRepositoryMock(), navigator)
+
+            auth.links.open(AuthLink.SecondFactorHandoff("hand_abc123"))
+
+            assertTrue(navigator.pushes.isEmpty())
+            assertEquals(0, navigator.popToRootCount)
+            assertFalse(viewModel.state.value.showsLinkNotice)
+            assertNull(withTimeoutOrNull(50) { auth.links.keptLinks.first() })
+        }
+
+        @Test
+        fun givenAHandoffOpenedBeforeTheScreenExistedAndNoStep_whenCreated_thenItIsIgnored() = runTest {
+            val auth = AuthRepositoryMock(hasPendingSecondFactor = false)
+            auth.links.open(AuthLink.SecondFactorHandoff("hand_abc123"))
+
+            val viewModel = LogInViewModel(auth, UserRepositoryMock(), navigator)
+
+            assertFalse(viewModel.state.value.showsLinkNotice)
+            assertTrue(navigator.pushes.isEmpty())
         }
     }
 }

@@ -7,6 +7,7 @@ import com.harness.app.core.model.Profile
 import com.harness.app.core.model.ProfileStreamEvent
 import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.user.AvatarUploadTicket
@@ -20,7 +21,7 @@ import kotlinx.coroutines.flow.emptyFlow
  * [result] answers `me`; [actionResult] answers the change password, request and resend actions;
  * [profileResult] answers `profile`, [updateProfileResult] `updateProfile`;
  * [avatarTicketResult] answers an upload request, [confirmAvatarResult] a photo confirm and [removeAvatarResult] a photo removal;
- * [confirmResult] answers a confirm; [devicesResult] answers the device list, [actionResult] the device log outs. Every call is recorded in [calls].
+ * [confirmResult] answers a confirm; [devicesResult] answers the device list, [actionResult] the device log outs. [twoFactorResult] answers the passkey status. Every call is recorded in [calls].
  */
 internal class UserNetworkServiceMock(
     private val result: Result<User> = Result.success(User("ada@example.com")),
@@ -32,6 +33,7 @@ internal class UserNetworkServiceMock(
     private val avatarTicketResult: Result<AvatarUploadTicket> = Result.success(AvatarUploadTicket("https://r2.example.com/put", "avatars/usr_1/a.jpg")),
     private val confirmAvatarResult: Result<Profile> = Result.success(Profile("ada@example.com", avatarUrl = "https://media.example.com/avatars/usr_1/a.jpg")),
     private val removeAvatarResult: Result<Unit> = Result.success(Unit),
+    private val twoFactorResult: Result<TwoFactorStatus> = Result.success(TwoFactorStatus(passkeyCount = 0)),
 ) : UserNetworkService {
     private val recordedCalls = mutableListOf<Call>()
     val calls: List<Call> get() = recordedCalls
@@ -54,6 +56,7 @@ internal class UserNetworkServiceMock(
         data class ConfirmAvatar(val key: String) : Call
         data object RemoveAvatar : Call
         data object Devices : Call
+        data object TwoFactorStatus : Call
         data class LogOutDevice(val id: String) : Call
         data object LogOutOtherDevices : Call
         data object ProfileEvents : Call
@@ -129,6 +132,12 @@ internal class UserNetworkServiceMock(
         recordedCalls += Call.Devices
         gate?.await()
         return devicesResult.getOrThrow()
+    }
+
+    override suspend fun twoFactorStatus(): TwoFactorStatus {
+        recordedCalls += Call.TwoFactorStatus
+        gate?.await()
+        return twoFactorResult.getOrThrow()
     }
 
     override suspend fun logOutDevice(id: String) {

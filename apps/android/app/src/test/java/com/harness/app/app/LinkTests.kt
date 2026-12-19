@@ -77,4 +77,35 @@ class LinkTests {
         assertNull(Link.fromAction("android.intent.action.MAIN"))
         assertNull(Link.fromAction(null))
     }
+
+    @Test
+    fun givenTheSecondFactorReturnWithACode_whenParsing_thenIsAHandoffLink() {
+        assertEquals(Link.Auth(AuthLink.SecondFactorHandoff("hand_abc-123")), Link.parse("harness://second-factor?code=hand_abc-123"))
+    }
+
+    @Test
+    fun givenTheSecondFactorReturnWithOtherQueryParameters_whenParsing_thenReadsTheCode() {
+        assertEquals(Link.Auth(AuthLink.SecondFactorHandoff("hand_abc123")), Link.parse("harness://second-factor?x=1&code=hand_abc123"))
+    }
+
+    @Test
+    fun givenTheSecondFactorReturnWithoutAUsableCode_whenParsing_thenIsNull() {
+        assertNull(Link.parse("harness://second-factor"))
+        assertNull(Link.parse("harness://second-factor?code="))
+        assertNull(Link.parse("harness://second-factor?other=1"))
+        assertNull(Link.parse("harness://second-factor?code=has space"))
+        assertNull(Link.parse("harness://second-factor?code=" + "a".repeat(129)))
+    }
+
+    @Test
+    fun givenAnotherCustomSchemeHostOrScheme_whenParsing_thenIsNull() {
+        assertNull(Link.parse("harness://other?code=hand_abc123"))
+        assertNull(Link.parse("other://second-factor?code=hand_abc123"))
+        assertNull(Link.parse("https://harness-staging.kevinbudain.fr/second-factor?code=hand_abc123"))
+    }
+
+    @Test
+    fun givenTheSecondFactorReturn_whenLookingForAMalformedLink_thenIsNull() {
+        assertNull(Link.malformed("harness://second-factor?code=hand_abc123"))
+    }
 }
