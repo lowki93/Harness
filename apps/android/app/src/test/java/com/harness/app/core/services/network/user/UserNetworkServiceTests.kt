@@ -8,6 +8,7 @@ import com.harness.app.core.model.Profile
 import com.harness.app.core.model.ProfileStreamEvent
 import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.ApiError
@@ -556,6 +557,46 @@ class UserNetworkServiceTests {
             assertEquals(AuthError.Transport, runCatching { transport.logOutDevice("ses_other") }.exceptionOrNull())
             assertEquals(AuthError.Unexpected, runCatching { server.logOutOtherDevices() }.exceptionOrNull())
             assertEquals(AuthError.Unexpected, runCatching { server.devices() }.exceptionOrNull())
+        }
+    }
+
+    class TwoFactor {
+        @Test
+        fun givenPasskeysFixture_whenReadingTheStatus_thenCountsThemAndGetsTheList() = runTest {
+            val apiClient = ApiClientMock(fixture("passkeys.json"))
+
+            val status = DefaultUserNetworkService(apiClient, json).twoFactorStatus()
+
+            assertEquals(TwoFactorStatus(passkeyCount = 2), status)
+            assertEquals(UserEndpoint.Passkeys, apiClient.endpoints.single())
+        }
+
+        @Test
+        fun givenAnEmptyList_whenReadingTheStatus_thenTwoFactorIsOff() = runTest {
+            val status = DefaultUserNetworkService(ApiClientMock(fixture("passkeys-empty.json")), json).twoFactorStatus()
+
+            assertEquals(TwoFactorStatus(passkeyCount = 0), status)
+        }
+
+        @Test
+        fun givenFailures_whenReadingTheStatus_thenThrowsTheMatchingAuthError() = runTest {
+            val expectations = mapOf(
+                ApiError.HttpStatus(401, "session_expired") to AuthError.SessionExpired,
+                ApiError.Transport(IOException("offline")) to AuthError.Transport,
+                ApiError.HttpStatus(500) to AuthError.Unexpected,
+            )
+            for ((apiError, expected) in expectations) {
+                val service = DefaultUserNetworkService(ApiClientMock(Result.failure(apiError)), json)
+
+                assertEquals("$apiError", expected, runCatching { service.twoFactorStatus() }.exceptionOrNull())
+            }
+        }
+
+        @Test
+        fun givenAnUnreadableBody_whenReadingTheStatus_thenThrowsUnexpected() = runTest {
+            val service = DefaultUserNetworkService(ApiClientMock("nope".toByteArray()), json)
+
+            assertEquals(AuthError.Unexpected, runCatching { service.twoFactorStatus() }.exceptionOrNull())
         }
     }
 }

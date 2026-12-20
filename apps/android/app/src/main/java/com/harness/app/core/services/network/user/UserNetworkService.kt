@@ -2,6 +2,7 @@ package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Device
+import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Profile
@@ -59,6 +60,9 @@ internal interface UserNetworkService {
 
     /** The signed-in devices, this one first (the API's order). */
     suspend fun devices(): List<Device>
+
+    /** `200`: how many passkeys the User has, so the app shows whether two-factor is on. */
+    suspend fun twoFactorStatus(): TwoFactorStatus
 
     /** Ends the session [id] on the server; that device lands on Log in at its next request. */
     suspend fun logOutDevice(id: String)
@@ -125,6 +129,14 @@ internal class DefaultUserNetworkService(
     } catch (error: IllegalArgumentException) {
         throw AuthError.Unexpected
     } catch (error: DateTimeParseException) {
+        throw AuthError.Unexpected
+    }
+
+    override suspend fun twoFactorStatus(): TwoFactorStatus = try {
+        json.decodeFromString<PasskeysApiModel>(send(UserEndpoint.Passkeys).decodeToString()).toModel()
+    } catch (error: SerializationException) {
+        throw AuthError.Unexpected
+    } catch (error: IllegalArgumentException) {
         throw AuthError.Unexpected
     }
 

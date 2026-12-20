@@ -34,6 +34,9 @@ internal sealed class AuthError : Exception() {
     /** The new email is the one the account already has (shown under the email field). */
     data object EmailUnchanged : AuthError()
 
+    /** The passkey was cancelled or refused in the browser, or the browser could not be opened: try again or use the email code. */
+    data object PasskeyRejected : AuthError()
+
     /** The stored session expired on the server (shows the expired message). */
     data object SessionExpired : AuthError()
 

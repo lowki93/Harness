@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.harness.app.R
+import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.CredentialsError
 import com.harness.app.design.components.feedback.FieldError
 import com.harness.app.design.components.brand.BrandHeader
@@ -74,7 +75,7 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
             modifier = Modifier.defaultMinSize(minHeight = Size.Xl).harnessFocusRing(forgotInteraction),
         ) { Text(stringResource(R.string.auth_forgot_password)) }
         state.notice?.let {
-            ErrorBanner(stringResource(R.string.auth_notice_account_deleted), Modifier.fillMaxWidth())
+            ErrorBanner(stringResource(noticeText(it)), Modifier.fillMaxWidth())
         }
         if (state.showsLinkNotice) {
             ErrorBanner(stringResource(R.string.auth_notice_code_link), Modifier.fillMaxWidth())
@@ -104,3 +105,10 @@ internal fun LogInScreen(viewModel: LogInViewModel) {
 /** The field's error under it, announced by TalkBack; `null` hides the line. */
 private fun fieldError(error: CredentialsError?): (@Composable () -> Unit)? =
     error?.let { { FieldError(stringResource(AuthErrorFormatter.message(it))) } }
+
+/** The message of a notice shown on Log in; the two session-ending reasons never come as a notice. */
+private fun noticeText(reason: SignOutReason): Int = when (reason) {
+    SignOutReason.PasswordReset -> R.string.auth_notice_password_reset
+    SignOutReason.SecondFactorExpired -> R.string.auth_notice_second_factor_expired
+    SignOutReason.UserDeleted, SignOutReason.SessionExpired -> R.string.auth_notice_account_deleted
+}

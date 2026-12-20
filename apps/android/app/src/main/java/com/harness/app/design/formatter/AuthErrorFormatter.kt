@@ -12,7 +12,7 @@ import com.harness.app.core.model.Username
 internal object AuthErrorFormatter {
 
     /** Screen the error is shown on; `InvalidInput` reads differently on each. */
-    enum class Context { LogIn, SignUp, Verify, ChangePassword, ChangeEmail, ConfirmEmail, Devices, Profile, Photo }
+    enum class Context { LogIn, SignUp, Verify, SecondFactor, ChangePassword, ChangeEmail, ConfirmEmail, Devices, Profile, Photo }
 
     /** Errors that cannot happen on the screen (an expired session while signing up) read as unexpected. */
     fun message(error: AuthError, context: Context): StringMessage = StringMessage(
@@ -25,7 +25,7 @@ internal object AuthErrorFormatter {
                 AuthError.EmailTaken, AuthError.SignedOut, AuthError.Transport, AuthError.Unexpected,
                 AuthError.IncorrectCode, AuthError.CodeExpired, AuthError.IncorrectPassword, AuthError.EmailUnchanged,
                 AuthError.UsernameTaken, AuthError.AvatarNotUploaded, AuthError.StorageUnavailable,
-                AuthError.UnsupportedPhoto -> R.string.auth_error_unexpected
+                AuthError.UnsupportedPhoto, AuthError.PasskeyRejected -> R.string.auth_error_unexpected
             }
             Context.SignUp -> when (error) {
                 AuthError.InvalidInput -> R.string.auth_error_sign_up_invalid_input
@@ -34,7 +34,7 @@ internal object AuthErrorFormatter {
                 AuthError.InvalidCredentials, AuthError.SessionExpired, AuthError.SignedOut,
                 AuthError.Transport, AuthError.Unexpected, AuthError.IncorrectCode, AuthError.CodeExpired,
                 AuthError.IncorrectPassword, AuthError.EmailUnchanged, AuthError.UsernameTaken, AuthError.AvatarNotUploaded, AuthError.StorageUnavailable,
-                AuthError.UnsupportedPhoto -> R.string.auth_error_unexpected
+                AuthError.UnsupportedPhoto, AuthError.PasskeyRejected -> R.string.auth_error_unexpected
             }
             Context.Verify -> when (error) {
                 AuthError.IncorrectCode -> R.string.auth_error_incorrect_code
@@ -43,7 +43,14 @@ internal object AuthErrorFormatter {
                 AuthError.InvalidInput, AuthError.EmailTaken, AuthError.InvalidCredentials, AuthError.SessionExpired,
                 AuthError.SignedOut, AuthError.Transport, AuthError.Unexpected, AuthError.IncorrectPassword,
                 AuthError.EmailUnchanged, AuthError.UsernameTaken, AuthError.AvatarNotUploaded, AuthError.StorageUnavailable,
-                AuthError.UnsupportedPhoto -> R.string.auth_error_unexpected
+                AuthError.UnsupportedPhoto, AuthError.PasskeyRejected -> R.string.auth_error_unexpected
+            }
+            Context.SecondFactor -> when (error) {
+                AuthError.PasskeyRejected -> R.string.auth_error_passkey_rejected
+                AuthError.IncorrectCode -> R.string.auth_error_incorrect_code
+                AuthError.CodeExpired -> R.string.auth_error_code_expired
+                AuthError.TooManyAttempts -> R.string.auth_error_too_many_attempts
+                else -> R.string.auth_error_unexpected
             }
             Context.ChangePassword -> when (error) {
                 AuthError.IncorrectPassword -> R.string.auth_error_incorrect_password

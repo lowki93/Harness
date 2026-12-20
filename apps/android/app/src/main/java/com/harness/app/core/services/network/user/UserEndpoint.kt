@@ -38,6 +38,9 @@ internal sealed class UserEndpoint : Endpoint {
 
     data object Sessions : UserEndpoint()
 
+    /** The User's passkeys: the app only counts them, the web manages them (D18). */
+    data object Passkeys : UserEndpoint()
+
     /** The live profile stream (SSE): the current profile first, then one per change (D23). */
     data object Events : UserEndpoint()
 
@@ -57,6 +60,7 @@ internal sealed class UserEndpoint : Endpoint {
             ResendEmailChange -> "/v1/users/me/email/resend"
             is DeleteUser -> "/v1/users/me/delete"
             Sessions -> "/v1/users/me/sessions"
+            Passkeys -> "/v1/users/me/passkeys"
             Events -> "/v1/users/me/events"
             is LogOutSession -> "/v1/users/me/sessions/$id/log-out"
             LogOutOtherSessions -> "/v1/users/me/sessions/log-out-others"
@@ -64,7 +68,7 @@ internal sealed class UserEndpoint : Endpoint {
 
     override val method: HttpMethod
         get() = when (this) {
-            Me, Sessions, Events -> HttpMethod.GET
+            Me, Sessions, Passkeys, Events -> HttpMethod.GET
             is UpdateProfile, is ConfirmAvatar -> HttpMethod.PUT
             RemoveAvatar -> HttpMethod.DELETE
             is RequestAvatarUpload, is ChangePassword, is RequestEmailChange, is ConfirmEmailChange, ResendEmailChange, is DeleteUser,
@@ -76,7 +80,7 @@ internal sealed class UserEndpoint : Endpoint {
 
     override val body: ByteArray?
         get() = when (this) {
-            Me, ResendEmailChange, Sessions, Events, is LogOutSession, LogOutOtherSessions, RemoveAvatar -> null
+            Me, ResendEmailChange, Sessions, Passkeys, Events, is LogOutSession, LogOutOtherSessions, RemoveAvatar -> null
             is UpdateProfile -> Json.encodeToString(UpdateProfileApiModel(username?.value, fullName?.value)).toByteArray()
             is RequestAvatarUpload -> Json.encodeToString(AvatarUploadRequestApiModel(contentType, contentLength)).toByteArray()
             is ConfirmAvatar -> Json.encodeToString(ConfirmAvatarApiModel(key)).toByteArray()

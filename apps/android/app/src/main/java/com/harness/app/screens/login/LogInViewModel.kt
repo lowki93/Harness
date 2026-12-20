@@ -16,6 +16,7 @@ import com.harness.app.core.repository.UserRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
@@ -88,7 +89,15 @@ internal class LogInViewModel(
             when (userRepository.consumeSignOutReason()) {
                 SignOutReason.SessionExpired -> mutableState.update { it.copy(error = AuthError.SessionExpired) }
                 SignOutReason.UserDeleted -> mutableState.update { it.copy(notice = SignOutReason.UserDeleted) }
-                null -> Unit
+                // Left by the auth repository, read below.
+                SignOutReason.PasswordReset, SignOutReason.SecondFactorExpired, null -> Unit
+            }
+        }
+        // A reset that opened no session, or an ended second-factor step, sends the User back here with a notice, once (AC9, AC10, AC16).
+        viewModelScope.launch {
+            authRepository.logInNotice.filterNotNull().collect { reason ->
+                mutableState.update { it.copy(notice = reason, showsLinkNotice = false) }
+                authRepository.consumeLogInNotice()
             }
         }
         // Each link, of this flow or the other, is read once: a cold start finds the one the repository kept (D28, D30, D31).
@@ -107,6 +116,11 @@ internal class LogInViewModel(
      * A malformed link of the flow whose code screen is shown changes nothing (AC7).
      */
     private fun onLink(link: Link) {
+        val handoff = (link as? Link.Auth)?.link as? AuthLink.SecondFactorHandoff
+        if (handoff != null) {
+            onHandoff(handoff)
+            return
+        }
         val shown = navigator.current?.takeIf { it == AuthRoute.CheckEmail || it == AuthRoute.ResetPassword }
         val auth = (link as? Link.Auth)?.link
         val route = when (auth) {
@@ -129,6 +143,16 @@ internal class LogInViewModel(
                 mutableState.update { it.copy(showsLinkNotice = true) }
             }
         }
+    }
+
+    /**
+     * The passkey page handed the browser back (D26): the second-factor screen exchanges the code it finds kept. With no pending step the link
+     * is ignored, with no notice and nothing kept, so a stray `harness://second-factor` link changes nothing.
+     */
+    private fun onHandoff(link: AuthLink.SecondFactorHandoff) {
+        if (!authRepository.hasPendingSecondFactor) return
+        authRepository.links.keep(link)
+        if (navigator.current != AuthRoute.SecondFactor) navigator.push(AuthRoute.SecondFactor)
     }
 
     private val AuthLink.Malformed.route: AuthRoute?
@@ -168,6 +192,9 @@ internal class LogInViewModel(
                 when (authRepository.logIn(email, current.password)) {
                     AuthOutcome.SignedIn -> Unit
                     is AuthOutcome.VerificationRequired -> navigator.push(AuthRoute.CheckEmail)
+                    AuthOutcome.SecondFactorRequired -> navigator.push(AuthRoute.SecondFactor)
+                    // Only a password reset answers this.
+                    AuthOutcome.PasswordChanged -> Unit
                 }
             } catch (error: AuthError) {
                 mutableState.update { it.copy(error = error) }

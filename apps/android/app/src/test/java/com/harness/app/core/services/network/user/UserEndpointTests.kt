@@ -230,4 +230,16 @@ class UserEndpointTests {
             assertTrue(endpoint.requiresAuthentication)
         }
     }
+
+    class Passkeys {
+        @Test
+        fun givenPasskeys_thenGetsTheListAuthenticatedWithNoBody() {
+            val endpoint = UserEndpoint.Passkeys
+
+            assertEquals("/v1/users/me/passkeys", endpoint.path)
+            assertEquals(HttpMethod.GET, endpoint.method)
+            assertTrue(endpoint.requiresAuthentication)
+            assertNull(endpoint.body)
+        }
+    }
 }

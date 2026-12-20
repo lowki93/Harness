@@ -22,6 +22,8 @@ import com.harness.app.core.services.network.HttpSession
 import com.harness.app.core.services.network.UrlConnectionHttpSession
 import com.harness.app.core.services.image.AndroidAvatarImageProcessor
 import com.harness.app.core.services.image.AvatarImageProcessor
+import com.harness.app.core.services.browser.AndroidBrowserLauncher
+import com.harness.app.core.services.browser.BrowserLauncher
 import com.harness.app.core.services.network.auth.AuthNetworkService
 import com.harness.app.core.services.network.avatar.AvatarUploadService
 import com.harness.app.core.services.network.avatar.DefaultAvatarUploadService
@@ -53,6 +55,7 @@ import com.harness.app.screens.notifications.NotificationsViewModel
 import com.harness.app.screens.notificationsettings.NotificationSettingsViewModel
 import com.harness.app.screens.resetpassword.ResetPasswordViewModel
 import com.harness.app.screens.profile.ProfileViewModel
+import com.harness.app.screens.secondfactor.SecondFactorViewModel
 import com.harness.app.screens.security.SecurityViewModel
 import com.harness.app.screens.signedin.SignedInViewModel
 import com.harness.app.screens.signup.SignUpViewModel
@@ -107,6 +110,10 @@ internal class AppDependencies(context: Context) {
             sessionStorage,
             unregisterPush = { notificationRepository.unregisterPush() },
             deletePushToken = { makePushAvailability().deleteToken() },
+            webBaseUrl = {
+                environmentStore.load()
+                environmentStore.current.value.webUrl
+            },
         )
     }
     private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), sessionStorage, makeAvatarUploadService()) }
@@ -133,6 +140,9 @@ internal class AppDependencies(context: Context) {
 
     fun makeResetPasswordViewModel(navigator: Navigator<AuthRoute>): ResetPasswordViewModel =
         ResetPasswordViewModel(makeAuthRepository(), navigator)
+
+    fun makeSecondFactorViewModel(navigator: Navigator<AuthRoute>): SecondFactorViewModel =
+        SecondFactorViewModel(makeAuthRepository(), makeBrowserLauncher(), navigator)
 
     fun makeAppTabsViewModel(user: User): AppTabsViewModel = AppTabsViewModel(user, makeUserRepository(), makeNotificationRepository())
 
@@ -162,7 +172,7 @@ internal class AppDependencies(context: Context) {
     fun makeDevicesViewModel(navigator: Navigator<AppRoute>): DevicesViewModel =
         DevicesViewModel(makeUserRepository(), navigator)
 
-    fun makeSecurityViewModel(navigator: Navigator<AppRoute>): SecurityViewModel = SecurityViewModel(navigator)
+    fun makeSecurityViewModel(navigator: Navigator<AppRoute>): SecurityViewModel = SecurityViewModel(makeUserRepository(), navigator)
 
     // Repositories
 
@@ -196,6 +206,8 @@ internal class AppDependencies(context: Context) {
     fun makeNotificationPermission(): NotificationPermission = notificationPermission
 
     fun makePushNotificationPresenter(): PushNotificationPresenter = PushNotificationPresenter(applicationContext, notificationPermission)
+
+    fun makeBrowserLauncher(): BrowserLauncher = AndroidBrowserLauncher(applicationContext)
 
     fun makeAvatarUploadService(): AvatarUploadService = DefaultAvatarUploadService(httpSession)
 

@@ -3,6 +3,7 @@ package com.harness.app.screens.resetpassword
 import com.harness.app.app.auth.AuthLink
 import com.harness.app.app.auth.AuthRoute
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.AuthOutcome
 import com.harness.app.core.model.CredentialsError
 import com.harness.app.core.model.PendingPasswordReset
 import com.harness.app.mock.app.NavigatorMock
@@ -26,8 +27,11 @@ import org.junit.runner.RunWith
 
 private val pending = PendingPasswordReset(email = "ada@example.com", token = "rtok_abc123")
 
-private fun repository(result: Result<Unit> = Result.success(Unit), requestResult: Result<Unit> = Result.success(Unit)) =
-    AuthRepositoryMock(pendingPasswordReset = pending, requestResult = requestResult, resetResult = result)
+private fun repository(
+    result: Result<Unit> = Result.success(Unit),
+    requestResult: Result<Unit> = Result.success(Unit),
+    outcome: AuthOutcome = AuthOutcome.SignedIn,
+) = AuthRepositoryMock(pendingPasswordReset = pending, requestResult = requestResult, resetResult = result, resetOutcome = outcome)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(Enclosed::class)
@@ -192,6 +196,32 @@ class ResetPasswordViewModelTests {
                 assertEquals(error, viewModel.state.value.error)
                 assertEquals(0, navigator.popCount)
             }
+        }
+
+        @Test
+        fun givenAChangedPasswordWithNoSession_whenSubmitting_thenGoesBackToLogInWithoutAnError() = runTest {
+            val navigator = NavigatorMock<AuthRoute>()
+            val viewModel = ResetPasswordViewModel(repository(outcome = AuthOutcome.PasswordChanged), navigator)
+            viewModel.fill()
+
+            viewModel.submit()
+
+            assertEquals(1, navigator.popToRootCount)
+            assertNull(viewModel.state.value.error)
+            assertNull(viewModel.state.value.codeError)
+            assertFalse(viewModel.state.value.isSending)
+        }
+
+        @Test
+        fun givenASession_whenSubmitting_thenDoesNotNavigate() = runTest {
+            val navigator = NavigatorMock<AuthRoute>()
+            val viewModel = ResetPasswordViewModel(repository(), navigator)
+            viewModel.fill()
+
+            viewModel.submit()
+
+            assertEquals(0, navigator.popToRootCount)
+            assertEquals(0, navigator.popCount)
         }
 
         @Test

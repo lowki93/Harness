@@ -112,6 +112,8 @@ internal class SignUpViewModel(
                 when (repository.signUp(email, password)) {
                     AuthOutcome.SignedIn -> Unit
                     is AuthOutcome.VerificationRequired -> showCheckEmail()
+                    // Sign up never answers these: only log in and the password reset do.
+                    AuthOutcome.SecondFactorRequired, AuthOutcome.PasswordChanged -> Unit
                 }
             } catch (error: AuthError) {
                 mutableState.update { it.copy(error = error) }
