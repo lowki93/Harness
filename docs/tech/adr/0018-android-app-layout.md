@@ -38,3 +38,4 @@ One architecture across the owner's apps, in Kotlin idioms: a `Mutex` instead of
 | 2026-12-01 | Created |
 | 2026-12-01 | Review 27 fixes (D62): one flow store at a time, unrecoverable token reads as signed out, backup rules, failed clear remembered in memory, log out clears even when cancelled, launch check once per process |
 | 2026-12-02 | Design layout (D33, D34): tokens, theme, style/{button,textfield,card,focus}, components/{brand,control,field,feedback,content} |
+| 2026-12-20 | One API resource = one `core/services/network/` folder: `session/` (`SessionEndpoint`, `SessionNetworkService`, `SessionApiModel`), `passkey/` and `event/` (`/v1/events`) sit beside `auth/`, `notification/` and `user/`, which keeps profile, avatar, email, password and delete; repositories keep their public API and receive the new services by injection, screens unchanged, same split as iOS ([0017](0017-ios-app-layout.md), D12) |

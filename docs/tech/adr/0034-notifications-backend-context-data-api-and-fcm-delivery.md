@@ -55,3 +55,4 @@ Ports match the existing pattern; no event bus or queue is needed at two types. 
 | 2026-12-13 | Created |
 | 2026-12-18 | D36 amended: unread freshness is live via the `notifications` signal on the profile stream; fetch triggers kept as fallback; `unreadCount` in the event rejected |
 | 2026-12-20 | D34 routes moved to `/v1/notifications`, `/v1/notifications/read`, `/v1/notifications/settings`, `/v1/notifications/push-registration` (rejected `/v1/notification-settings`, `/v1/push-registration`); the signal rides `GET /v1/events`; old paths answer 404, no aliases, see [0014](0014-auth-mechanism-and-contract.md) |
+| 2026-12-20 | The notifications context receives `requireSession` as a parameter and mounts `/v1/notifications/*` itself, like `strava.register(app, requireSession)`; the ordering dependency on identity registration in `app.ts` goes away (D10) |
