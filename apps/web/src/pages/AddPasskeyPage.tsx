@@ -21,7 +21,6 @@ import { useSession } from "../services/session"
 const maxNameLength = 64
 
 const isIncorrectPassword = (error: unknown) => error instanceof HttpError && error.code === "incorrect_password"
-const isConsumed = (error: unknown) => error instanceof HttpError && (error.code === "code_expired" || error.code === "passkey_rejected")
 const isUnauthenticated = (error: unknown) => error instanceof HttpError && error.status === 401
 
 type Options = Awaited<ReturnType<typeof requestRegistrationOptions>>
@@ -34,7 +33,8 @@ export const AddPasskeyPage = () => {
   const [options, setOptions] = useState<Options>()
   const [name, setName] = useState(() => defaultPasskeyName(navigator.userAgent))
   const [nameProblem, setNameProblem] = useState<"missing" | "length">()
-  const [restartMessage, setRestartMessage] = useState<string>()
+  // The failed save that sent the User back to the password step; its copy is formatted at render.
+  const [restart, setRestart] = useState<{ readonly error: unknown }>()
   const nameRef = useRef<HTMLDivElement>(null)
   const passwordRef = useRef<HTMLDivElement>(null)
 
@@ -43,7 +43,6 @@ export const AddPasskeyPage = () => {
     onSuccess: (received) => {
       // The password has done its job: it is not kept any longer.
       setPassword("")
-      setRestartMessage(undefined)
       save.reset()
       setOptions(received)
     },
@@ -56,24 +55,25 @@ export const AddPasskeyPage = () => {
     onSuccess: ({ name: saved }) => navigate("/account/security", { state: { passkeyAdded: saved } }),
     onError: (error) => {
       dropIfUnauthenticated(error)
-      // The server consumes the challenge on every verify attempt, and it expires after 5 minutes: back to the password for fresh options.
-      if (isConsumed(error)) {
-        setOptions(undefined)
-        setRestartMessage(apiErrorMessage(error, "passkeys"))
-      }
+      // The server consumes the challenge on every verify attempt, and it expires after 5 minutes: any failed save goes back to the password for fresh options.
+      // A cancelled prompt never reached the server, so the challenge is still good and the User retries on the name step.
+      if (error instanceof PasskeyPromptError || isUnauthenticated(error)) return
+      setOptions(undefined)
+      setRestart({ error })
     },
   })
 
   // The password step is replaced by the name step: move focus to the new field so keyboard and screen reader follow.
   useEffect(() => {
     if (options) nameRef.current?.querySelector("input")?.focus()
-    else if (restartMessage) passwordRef.current?.querySelector("input")?.focus()
-  }, [options, restartMessage])
+    else if (restart) passwordRef.current?.querySelector("input")?.focus()
+  }, [options, restart])
 
   const submitPassword = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (start.isPending) return
     start.reset()
+    setRestart(undefined)
     if (password.length === 0) {
       setMissingPassword(true)
       return
@@ -149,7 +149,7 @@ export const AddPasskeyPage = () => {
               error={passwordError}
             />
           </div>
-          {restartMessage ? <ErrorBanner>{restartMessage}</ErrorBanner> : null}
+          {restart ? <ErrorBanner>{apiErrorMessage(restart.error, "passkeys")}</ErrorBanner> : null}
           {startBanner ? <ErrorBanner>{startBanner}</ErrorBanner> : null}
           <Button type="submit" loading={start.isPending} incomplete={password.length === 0}>
             Continue
