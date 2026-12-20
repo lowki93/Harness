@@ -24,7 +24,7 @@ protocol UserRepository: Sendable {
     /// The profile held for this session, then every change: the launch fetch, a save, a photo change and each stream event
     /// all write to it, and signing out empties it (D22). Screens observe it instead of fetching.
     func profileStates() async -> AsyncStream<Profile?>
-    /// Follows `/v1/users/me/events` and writes each profile it sends to the store, the first one included (D23).
+    /// Follows `/v1/events` and writes each profile it sends to the store, the first one included (D23).
     /// Each signal that the user's notifications changed calls `onNotificationsChanged`, once, in stream order (D22).
     /// Returns when the stream ends (server close, lifetime) or the calling task is cancelled; throws when it cannot connect
     /// or the connection drops. A rejected session is ended like on any other call (D25).
@@ -51,16 +51,6 @@ protocol UserRepository: Sendable {
     /// The clear runs here, in the actor, so it completes even if the caller's task is cancelled afterwards.
     func deleteUser(currentPassword: String) async throws(AuthError)
 
-    /// The signed-in devices, this one first. A rejected session is ended like on refresh.
-    func devices() async throws(AuthError) -> [Device]
-    /// Ends another device's session; success also when it is already gone.
-    func logOutDevice(id: String) async throws(AuthError)
-    /// Ends every session but this one, which stays signed in.
-    func logOutOtherDevices() async throws(AuthError)
-
-    /// Whether two-factor is on, and with how many passkeys. A rejected session is ended like on refresh.
-    func twoFactorStatus() async throws(AuthError) -> TwoFactorStatus
-
     /// Keeps the link, replacing an earlier one, until a screen has read it (D32). Whether a change is pending is checked by the readers.
     func open(_ link: AppLink) async
     /// Keeps a `/code-link/` URL that did not parse, so the root screen takes AC7 (a notice unless a code screen is shown).
@@ -81,6 +71,7 @@ protocol UserRepository: Sendable {
 
 actor DefaultUserRepository: UserRepository {
     private let networkService: any UserNetworkService
+    private let eventService: any EventNetworkService
     private let storage: any SessionStorage
     private let uploadService: any AvatarUploadService
     /// Kept in memory only: it is not a stored fact, just a message for the next Log in screen.
@@ -93,8 +84,9 @@ actor DefaultUserRepository: UserRepository {
     private var isLive = false
     private let links = LinkSlot<LinkEvent<AppLink>>()
 
-    init(networkService: any UserNetworkService, storage: any SessionStorage, uploadService: any AvatarUploadService) {
+    init(networkService: any UserNetworkService, eventService: any EventNetworkService, storage: any SessionStorage, uploadService: any AvatarUploadService) {
         self.networkService = networkService
+        self.eventService = eventService
         self.storage = storage
         self.uploadService = uploadService
     }
@@ -155,7 +147,7 @@ actor DefaultUserRepository: UserRepository {
     func followProfileEvents(onNotificationsChanged: @escaping @MainActor @Sendable () -> Void) async throws(AuthError) {
         let startedAt = await storage.generation()
         try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
-            let events = try await networkService.profileEvents()
+            let events = try await eventService.profileEvents()
             isLive = true
             defer { isLive = false }
             do {
@@ -242,34 +234,6 @@ actor DefaultUserRepository: UserRepository {
         }
         pendingEmail = nil
         await endSession(ifGenerationIs: startedAt, reason: .userDeleted)
-    }
-
-    func devices() async throws(AuthError) -> [Device] {
-        let startedAt = await storage.generation()
-        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
-            try await networkService.sessions()
-        }
-    }
-
-    func logOutDevice(id: String) async throws(AuthError) {
-        let startedAt = await storage.generation()
-        try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
-            try await networkService.logOutSession(id: id)
-        }
-    }
-
-    func twoFactorStatus() async throws(AuthError) -> TwoFactorStatus {
-        let startedAt = await storage.generation()
-        return try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
-            try await networkService.twoFactorStatus()
-        }
-    }
-
-    func logOutOtherDevices() async throws(AuthError) {
-        let startedAt = await storage.generation()
-        try await endingSessionOnRejection(startedAt: startedAt) { () async throws(AuthError) in
-            try await networkService.logOutOtherSessions()
-        }
     }
 
     func sessionStates() async -> AsyncStream<SessionState> {

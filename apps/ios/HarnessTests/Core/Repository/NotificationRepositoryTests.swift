@@ -11,7 +11,7 @@ struct NotificationRepositoryTests {
         service: NotificationNetworkServiceMock,
         storage: any SessionStorage
     ) -> (sut: DefaultNotificationRepository, users: DefaultUserRepository) {
-        let users = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
+        let users = DefaultUserRepository(networkService: UserNetworkServiceMock(), eventService: EventNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
         return (DefaultNotificationRepository(networkService: service, storage: storage, userRepository: users), users)
     }
 

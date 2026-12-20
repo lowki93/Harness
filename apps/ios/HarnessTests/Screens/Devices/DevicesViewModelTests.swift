@@ -10,7 +10,7 @@ private let third = Device.fixture(id: "third", label: nil)
 struct DevicesViewModelTests {
     enum Load {
         @MainActor @Test static func givenCurrentListedLast_whenLoad_thenThisDeviceComesFirst() async {
-            let repository = UserRepositoryMock(devicesResults: [.success([other, third, current])])
+            let repository = SessionRepositoryMock(devicesResults: [.success([other, third, current])])
             let sut = makeSUT(repository)
 
             await sut.load()
@@ -20,7 +20,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenOnlyThisDevice_whenLoad_thenNoOtherDevice() async {
-            let sut = makeSUT(UserRepositoryMock(devicesResults: [.success([current])]))
+            let sut = makeSUT(SessionRepositoryMock(devicesResults: [.success([current])]))
 
             await sut.load()
 
@@ -28,7 +28,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenAnotherDevice_whenLoad_thenHasOtherDevices() async {
-            let sut = makeSUT(UserRepositoryMock(devicesResults: [.success([current, other])]))
+            let sut = makeSUT(SessionRepositoryMock(devicesResults: [.success([current, other])]))
 
             await sut.load()
 
@@ -38,7 +38,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenFailure_whenLoad_thenErrorIsSetAndListEmpty() async {
-            let sut = makeSUT(UserRepositoryMock(devicesResults: [.failure(.transport)]))
+            let sut = makeSUT(SessionRepositoryMock(devicesResults: [.failure(.transport)]))
 
             await sut.load()
 
@@ -48,7 +48,7 @@ struct DevicesViewModelTests {
 
         @MainActor @Test(arguments: [AuthError.sessionExpired, .signedOut])
         static func givenSessionEnded_whenLoad_thenNoBanner(error: AuthError) async {
-            let sut = makeSUT(UserRepositoryMock(devicesResults: [.failure(error)]))
+            let sut = makeSUT(SessionRepositoryMock(devicesResults: [.failure(error)]))
 
             await sut.load()
 
@@ -58,7 +58,7 @@ struct DevicesViewModelTests {
 
     enum LogOutOne {
         @MainActor @Test static func givenOtherDevice_whenLogOut_thenCallsTheRouteThenReloads() async {
-            let repository = UserRepositoryMock(devicesResults: [.success([current, other]), .success([current])])
+            let repository = SessionRepositoryMock(devicesResults: [.success([current, other]), .success([current])])
             let sut = makeSUT(repository)
             await sut.load()
 
@@ -70,7 +70,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenFailure_whenLogOut_thenBannerAndListUnchanged() async {
-            let repository = UserRepositoryMock(changeResult: .failure(.transport), devicesResults: [.success([current, other])])
+            let repository = SessionRepositoryMock(devicesResults: [.success([current, other])], changeResult: .failure(.transport))
             let sut = makeSUT(repository)
             await sut.load()
 
@@ -82,7 +82,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenBannerShown_whenLogOutSucceeds_thenBannerGoes() async {
-            let repository = UserRepositoryMock(devicesResults: [.failure(.transport), .success([current])])
+            let repository = SessionRepositoryMock(devicesResults: [.failure(.transport), .success([current])])
             let sut = makeSUT(repository)
             await sut.load()
             #expect(sut.error == .transport)
@@ -93,7 +93,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenLabelledDevice_whenLogOutSucceeds_thenNamesTheDevice() async {
-            let repository = UserRepositoryMock(devicesResults: [.success([current, other]), .success([current])])
+            let repository = SessionRepositoryMock(devicesResults: [.success([current, other]), .success([current])])
             let sut = makeSUT(repository)
             await sut.load()
 
@@ -103,7 +103,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenUnlabelledDevice_whenLogOutSucceeds_thenKeepsTheDevice() async {
-            let repository = UserRepositoryMock(devicesResults: [.success([current, third]), .success([current])])
+            let repository = SessionRepositoryMock(devicesResults: [.success([current, third]), .success([current])])
             let sut = makeSUT(repository)
             await sut.load()
 
@@ -113,7 +113,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenFailure_whenLogOut_thenNoDeviceStatus() async {
-            let repository = UserRepositoryMock(changeResult: .failure(.transport), devicesResults: [.success([current, other])])
+            let repository = SessionRepositoryMock(devicesResults: [.success([current, other])], changeResult: .failure(.transport))
             let sut = makeSUT(repository)
             await sut.load()
 
@@ -123,7 +123,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenDeviceStatus_whenOthersLoggedOut_thenDeviceStatusGoes() async {
-            let repository = UserRepositoryMock(devicesResults: [.success([current, other, third])])
+            let repository = SessionRepositoryMock(devicesResults: [.success([current, other, third])])
             let sut = makeSUT(repository)
             await sut.load()
             await sut.logOut(other)
@@ -138,7 +138,7 @@ struct DevicesViewModelTests {
 
     enum LogOutOthers {
         @MainActor @Test static func whenRequested_thenAsksForConfirmationAndCallsNothing() async {
-            let repository = UserRepositoryMock()
+            let repository = SessionRepositoryMock()
             let sut = makeSUT(repository)
 
             sut.requestLogOutOthers()
@@ -148,7 +148,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenConfirmation_whenCancelled_thenCallsNothing() async {
-            let repository = UserRepositoryMock()
+            let repository = SessionRepositoryMock()
             let sut = makeSUT(repository)
             sut.requestLogOutOthers()
 
@@ -160,7 +160,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenConfirmation_whenConfirmed_thenCallsTheRouteReloadsAndShowsStatus() async {
-            let repository = UserRepositoryMock(devicesResults: [.success([current, other]), .success([current])])
+            let repository = SessionRepositoryMock(devicesResults: [.success([current, other]), .success([current])])
             let sut = makeSUT(repository)
             await sut.load()
             sut.requestLogOutOthers()
@@ -175,7 +175,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenFailure_whenConfirmed_thenBannerListUnchangedAndNoStatus() async {
-            let repository = UserRepositoryMock(changeResult: .failure(.unexpected), devicesResults: [.success([current, other])])
+            let repository = SessionRepositoryMock(devicesResults: [.success([current, other])], changeResult: .failure(.unexpected))
             let sut = makeSUT(repository)
             await sut.load()
             sut.requestLogOutOthers()
@@ -188,7 +188,7 @@ struct DevicesViewModelTests {
         }
 
         @MainActor @Test static func givenStatusShown_whenAnotherDeviceLoggedOut_thenStatusGoes() async {
-            let repository = UserRepositoryMock(devicesResults: [.success([current, other, third])])
+            let repository = SessionRepositoryMock(devicesResults: [.success([current, other, third])])
             let sut = makeSUT(repository)
             await sut.load()
             await sut.confirmLogOutOthers()
@@ -201,6 +201,6 @@ struct DevicesViewModelTests {
     }
 }
 
-@MainActor private func makeSUT(_ repository: UserRepositoryMock = UserRepositoryMock()) -> DevicesViewModel {
+@MainActor private func makeSUT(_ repository: SessionRepositoryMock = SessionRepositoryMock()) -> DevicesViewModel {
     DevicesViewModel(repository: repository)
 }

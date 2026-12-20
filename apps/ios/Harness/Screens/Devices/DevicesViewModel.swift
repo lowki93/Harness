@@ -20,9 +20,9 @@ final class DevicesViewModel {
     var otherDevices: [Device] { devices.filter { !$0.isCurrent } }
     var hasOtherDevices: Bool { devices.contains { !$0.isCurrent } }
 
-    @ObservationIgnored private let repository: any UserRepository
+    @ObservationIgnored private let repository: any SessionRepository
 
-    init(repository: any UserRepository) {
+    init(repository: any SessionRepository) {
         self.repository = repository
     }
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The one mapping from request failures to domain errors, shared by the Auth and User network services (D56).
+/// The one mapping from request failures to domain errors, shared by every network service (D56).
 extension AuthError {
     init(_ error: APIError) {
         self = switch error {
@@ -19,6 +19,17 @@ extension AuthError {
         case .httpStatus(_, "code_expired"): .codeExpired
         case .httpStatus(_, "passkey_rejected"): .passkeyRejected
         case .httpStatus, .invalidURL, .invalidResponse: .unexpected
+        }
+    }
+}
+
+extension AuthError {
+    /// Like the shared mapping, except any other 401 means the stored session is no longer valid.
+    init(sessionError error: APIError) {
+        self = switch error {
+        case .httpStatus(401, "session_expired"): .sessionExpired
+        case .httpStatus(401, _): .signedOut
+        default: AuthError(error)
         }
     }
 }
