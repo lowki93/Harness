@@ -6,6 +6,7 @@ import com.harness.app.core.model.ProfileStreamEvent
 import com.harness.app.core.model.Session
 import com.harness.app.core.repository.DefaultUserRepository
 import com.harness.app.mock.services.network.AvatarUploadServiceMock
+import com.harness.app.mock.services.network.EventNetworkServiceMock
 import com.harness.app.mock.services.network.UserNetworkServiceMock
 import com.harness.app.mock.services.storage.SessionStorageMock
 import kotlinx.coroutines.CompletableDeferred
@@ -317,14 +318,14 @@ class RootViewModelTests {
         fun givenAStreamThatDropsAfterEachEvent_whenReconnecting_thenTheStoreHoldsTheLatestFirstEvent() = runTest {
             val storage = SessionStorageMock(Session("tok_abc123", "ada@example.com"))
             var connection = 0
-            val service = UserNetworkServiceMock().apply {
+            val events = EventNetworkServiceMock().apply {
                 eventsFlow = flow {
                     connection++
                     emit(ProfileStreamEvent.Profile(Profile("ada@example.com", username = "v$connection")))
                     throw AuthError.Transport
                 }
             }
-            val repository = DefaultUserRepository(service, storage, AvatarUploadServiceMock())
+            val repository = DefaultUserRepository(UserNetworkServiceMock(), events, storage, AvatarUploadServiceMock())
             val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it })
             viewModel.setForeground(true)
             assertEquals("v1", storage.profileStates().value?.username)
@@ -339,8 +340,8 @@ class RootViewModelTests {
         @Test
         fun givenARejectedSession_whenTheStreamStarts_thenTheSessionIsClearedAndTheStoreEmpty() = runTest {
             val storage = SessionStorageMock(Session("tok_abc123", "ada@example.com"))
-            val service = UserNetworkServiceMock().apply { eventsFlow = flow { throw AuthError.SessionExpired } }
-            val repository = DefaultUserRepository(service, storage, AvatarUploadServiceMock())
+            val events = EventNetworkServiceMock().apply { eventsFlow = flow { throw AuthError.SessionExpired } }
+            val repository = DefaultUserRepository(UserNetworkServiceMock(), events, storage, AvatarUploadServiceMock())
             val viewModel = RootViewModel(repository, NotificationRepositoryMock(), jitter = { it })
 
             viewModel.setForeground(true)

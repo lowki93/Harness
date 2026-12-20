@@ -6,7 +6,7 @@ import com.harness.app.app.Navigator
 import com.harness.app.app.main.AppRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.TwoFactorStatus
-import com.harness.app.core.repository.UserRepository
+import com.harness.app.core.repository.PasskeyRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,7 +27,7 @@ internal data class SecurityUiState(
  * The app only shows the status; passkeys are added and removed on the web (D18).
  */
 internal class SecurityViewModel(
-    private val repository: UserRepository,
+    private val repository: PasskeyRepository,
     private val navigator: Navigator<AppRoute>,
 ) : ViewModel() {
 

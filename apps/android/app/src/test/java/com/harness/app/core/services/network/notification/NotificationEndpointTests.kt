@@ -22,7 +22,7 @@ class NotificationEndpointTests {
         fun givenList_thenGetsTheNotificationsAuthenticated() {
             val endpoint = NotificationEndpoint.Notifications
 
-            assertEquals("/v1/users/me/notifications", endpoint.path)
+            assertEquals("/v1/notifications", endpoint.path)
             assertEquals(HttpMethod.GET, endpoint.method)
             assertNull(endpoint.body)
             assertTrue(endpoint.requiresAuthentication)
@@ -32,7 +32,7 @@ class NotificationEndpointTests {
         fun givenMarkAllRead_thenPostsWithoutABodyAuthenticated() {
             val endpoint = NotificationEndpoint.MarkAllRead
 
-            assertEquals("/v1/users/me/notifications/read", endpoint.path)
+            assertEquals("/v1/notifications/read", endpoint.path)
             assertEquals(HttpMethod.POST, endpoint.method)
             assertNull(endpoint.body)
             assertTrue(endpoint.requiresAuthentication)
@@ -44,7 +44,7 @@ class NotificationEndpointTests {
         fun givenSettings_thenGetsTheMatrixAuthenticated() {
             val endpoint = NotificationEndpoint.Settings
 
-            assertEquals("/v1/users/me/notification-settings", endpoint.path)
+            assertEquals("/v1/notifications/settings", endpoint.path)
             assertEquals(HttpMethod.GET, endpoint.method)
             assertNull(endpoint.body)
             assertTrue(endpoint.requiresAuthentication)
@@ -56,7 +56,7 @@ class NotificationEndpointTests {
                 NotificationSettings(newSignIn = ChannelSwitches(email = true, push = false), deviceLoggedOut = ChannelSwitches(email = false, push = true)),
             )
 
-            assertEquals("/v1/users/me/notification-settings", endpoint.path)
+            assertEquals("/v1/notifications/settings", endpoint.path)
             assertEquals(HttpMethod.PUT, endpoint.method)
             assertTrue(endpoint.requiresAuthentication)
             val expected = JsonObject(
@@ -74,7 +74,7 @@ class NotificationEndpointTests {
         fun givenRegisterPush_thenPutsTheTokenAuthenticated() {
             val endpoint = NotificationEndpoint.RegisterPush("fcm_tok_123")
 
-            assertEquals("/v1/users/me/push-registration", endpoint.path)
+            assertEquals("/v1/notifications/push-registration", endpoint.path)
             assertEquals(HttpMethod.PUT, endpoint.method)
             assertTrue(endpoint.requiresAuthentication)
             val expected = JsonObject(mapOf("token" to JsonPrimitive("fcm_tok_123")))
@@ -90,7 +90,7 @@ class NotificationEndpointTests {
         fun givenUnregisterPush_thenDeletesWithoutABodyAuthenticated() {
             val endpoint = NotificationEndpoint.UnregisterPush
 
-            assertEquals("/v1/users/me/push-registration", endpoint.path)
+            assertEquals("/v1/notifications/push-registration", endpoint.path)
             assertEquals(HttpMethod.DELETE, endpoint.method)
             assertNull(endpoint.body)
             assertTrue(endpoint.requiresAuthentication)

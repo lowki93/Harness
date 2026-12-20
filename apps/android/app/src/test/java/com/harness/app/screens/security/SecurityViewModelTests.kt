@@ -5,7 +5,7 @@ import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.mock.app.NavigatorMock
 import com.harness.app.mock.coroutines.MainDispatcherRule
-import com.harness.app.mock.repository.UserRepositoryMock
+import com.harness.app.mock.repository.PasskeyRepositoryMock
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,7 +23,7 @@ class SecurityViewModelTests {
         @get:Rule
         val mainDispatcher = MainDispatcherRule()
         private val navigator = NavigatorMock<AppRoute>()
-        private val viewModel = SecurityViewModel(UserRepositoryMock(), navigator)
+        private val viewModel = SecurityViewModel(PasskeyRepositoryMock(), navigator)
 
         @Test
         fun givenChangeEmail_thenPushesTheChangeEmailRoute() {
@@ -69,7 +69,7 @@ class SecurityViewModelTests {
 
         @Test
         fun givenTheStatusInFlight_thenIsLoadingWithNoStatus() {
-            val repository = UserRepositoryMock().apply { gate = CompletableDeferred() }
+            val repository = PasskeyRepositoryMock().apply { gate = CompletableDeferred() }
 
             val viewModel = SecurityViewModel(repository, navigator)
 
@@ -81,7 +81,7 @@ class SecurityViewModelTests {
 
         @Test
         fun givenPasskeys_whenShown_thenTwoFactorIsOnWithTheirCount() {
-            val repository = UserRepositoryMock().apply { twoFactor = TwoFactorStatus(passkeyCount = 3) }
+            val repository = PasskeyRepositoryMock().apply { twoFactor = TwoFactorStatus(passkeyCount = 3) }
 
             val viewModel = SecurityViewModel(repository, navigator)
 
@@ -92,7 +92,7 @@ class SecurityViewModelTests {
 
         @Test
         fun givenNoPasskey_whenShown_thenTwoFactorIsOff() {
-            val viewModel = SecurityViewModel(UserRepositoryMock(), navigator)
+            val viewModel = SecurityViewModel(PasskeyRepositoryMock(), navigator)
 
             assertEquals(TwoFactorStatus(passkeyCount = 0), viewModel.state.value.twoFactor)
             assertFalse(viewModel.state.value.twoFactor!!.isEnabled)
@@ -100,7 +100,7 @@ class SecurityViewModelTests {
 
         @Test
         fun givenTheStatusCannotBeRead_thenSaysUnavailableAndTheRestStillWorks() {
-            val repository = UserRepositoryMock(actionError = AuthError.Transport)
+            val repository = PasskeyRepositoryMock(actionError = AuthError.Transport)
 
             val viewModel = SecurityViewModel(repository, navigator)
             viewModel.changeEmail()

@@ -11,6 +11,7 @@ import com.harness.app.core.model.Session
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.services.push.PushAvailability
 import com.harness.app.mock.services.network.AvatarUploadServiceMock
+import com.harness.app.mock.services.network.EventNetworkServiceMock
 import com.harness.app.mock.services.network.NotificationNetworkServiceMock
 import com.harness.app.mock.services.push.PushAvailabilityMock
 import com.harness.app.mock.services.network.NotificationNetworkServiceMock.Call
@@ -38,7 +39,7 @@ private val feed = NotificationFeed(listOf(item), unreadCount = 4)
 private fun notificationRepository(
     service: NotificationNetworkServiceMock,
     storage: SessionStorageMock,
-    users: UserRepository = DefaultUserRepository(UserNetworkServiceMock(), storage, AvatarUploadServiceMock()),
+    users: UserRepository = DefaultUserRepository(UserNetworkServiceMock(), EventNetworkServiceMock(), storage, AvatarUploadServiceMock()),
     push: PushAvailability = PushAvailabilityMock(),
 ) = DefaultNotificationRepository(service, storage, users, push)
 
@@ -167,7 +168,7 @@ class NotificationRepositoryTests {
         @Test
         fun givenAnExpiredSession_whenReadingTheList_thenTheSignOutReasonIsSessionExpired() = runTest {
             val service = NotificationNetworkServiceMock(feedResult = Result.failure(AuthError.SessionExpired))
-            val users = DefaultUserRepository(UserNetworkServiceMock(), storage, AvatarUploadServiceMock())
+            val users = DefaultUserRepository(UserNetworkServiceMock(), EventNetworkServiceMock(), storage, AvatarUploadServiceMock())
             val repository = notificationRepository(service, storage, users)
 
             runCatching { repository.notifications() }
@@ -392,7 +393,7 @@ class NotificationRepositoryTests {
         @Test
         fun givenAnExpiredSession_whenUnregistering_thenTheSessionAndTheSignOutReasonAreUntouched() = runTest {
             val service = NotificationNetworkServiceMock(unregisterResult = Result.failure(AuthError.SessionExpired))
-            val users = DefaultUserRepository(UserNetworkServiceMock(), storage, AvatarUploadServiceMock())
+            val users = DefaultUserRepository(UserNetworkServiceMock(), EventNetworkServiceMock(), storage, AvatarUploadServiceMock())
             val repository = notificationRepository(service, storage, users, PushAvailabilityMock())
 
             runCatching { repository.unregisterPush() }

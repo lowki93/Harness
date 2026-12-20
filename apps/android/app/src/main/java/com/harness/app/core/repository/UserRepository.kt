@@ -3,7 +3,6 @@ package com.harness.app.core.repository
 import com.harness.app.app.main.AppLink
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
-import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Profile
@@ -13,10 +12,10 @@ import com.harness.app.core.model.Password
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
-import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.avatar.AvatarUploadService
+import com.harness.app.core.services.network.event.EventNetworkService
 import com.harness.app.core.services.network.user.UserNetworkService
 import com.harness.app.core.services.storage.SessionStorage
 import java.util.concurrent.atomic.AtomicBoolean
@@ -119,28 +118,13 @@ internal interface UserRepository {
      */
     suspend fun deleteUser(currentPassword: String)
 
-    /**
-     * The signed-in devices, this one first. Throws [AuthError] only; a rejected session ends the session like a
-     * refresh does, any other failure keeps it. Same for [logOutDevice] and [logOutOtherDevices].
-     */
-    suspend fun devices(): List<Device>
-
-    /**
-     * Whether two-factor is on and with how many passkeys (D18). Throws [AuthError] only; a rejected session ends the session
-     * like a refresh does, any other failure keeps it.
-     */
-    suspend fun twoFactorStatus(): TwoFactorStatus
-
-    suspend fun logOutDevice(id: String)
-
-    suspend fun logOutOtherDevices()
-
     /** What the last change achieved, once: the next call returns `null` (D27). */
     suspend fun consumeChangeStatus(): ChangeStatus?
 }
 
 internal class DefaultUserRepository(
     private val networkService: UserNetworkService,
+    private val eventService: EventNetworkService,
     private val storage: SessionStorage,
     private val avatarUploader: AvatarUploadService,
 ) : UserRepository {
@@ -197,7 +181,7 @@ internal class DefaultUserRepository(
     override suspend fun followProfileEvents(onNotificationsChanged: () -> Unit) {
         try {
             guarded { generation ->
-                networkService.profileEvents().collect { event ->
+                eventService.profileEvents().collect { event ->
                     isLive.set(true)
                     when (event) {
                         is ProfileStreamEvent.Profile -> storage.saveProfile(event.profile, generation)
@@ -272,14 +256,6 @@ internal class DefaultUserRepository(
         // The user is gone on the server: leaving the screen must not leave a dead session behind.
         withContext(NonCancellable) { endSession(startedAt, SignOutReason.UserDeleted) }
     }
-
-    override suspend fun devices(): List<Device> = guarded { networkService.devices() }
-
-    override suspend fun twoFactorStatus(): TwoFactorStatus = guarded { networkService.twoFactorStatus() }
-
-    override suspend fun logOutDevice(id: String) = guarded { networkService.logOutDevice(id) }
-
-    override suspend fun logOutOtherDevices() = guarded { networkService.logOutOtherDevices() }
 
     override fun cancelEmailChange() {
         links.consumeKept()
