@@ -93,7 +93,7 @@ struct RootViewModelTests {
             loadError: SessionStorageMockError.unreadable,
             finishesStates: true
         )
-        let repository = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
+        let repository = DefaultUserRepository(networkService: UserNetworkServiceMock(), eventService: EventNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
         let sut = RootViewModel(repository: repository, authRepository: AuthRepositoryMock())
 
         await sut.observe()

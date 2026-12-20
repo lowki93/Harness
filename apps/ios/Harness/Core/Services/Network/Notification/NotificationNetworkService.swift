@@ -61,14 +61,3 @@ private extension DefaultNotificationNetworkService {
         }
     }
 }
-
-private extension AuthError {
-    /// Like the shared mapping, except any other 401 means the stored session is no longer valid.
-    init(sessionError error: APIError) {
-        self = switch error {
-        case .httpStatus(401, "session_expired"): .sessionExpired
-        case .httpStatus(401, _): .signedOut
-        default: AuthError(error)
-        }
-    }
-}

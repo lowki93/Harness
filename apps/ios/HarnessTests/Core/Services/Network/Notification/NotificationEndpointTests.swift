@@ -6,7 +6,7 @@ struct NotificationEndpointTests {
     @Test func givenList_thenGetsAuthenticatedWithNoBody() {
         let sut = NotificationEndpoint.list
 
-        #expect(sut.path == "/v1/users/me/notifications")
+        #expect(sut.path == "/v1/notifications")
         #expect(sut.method == .get)
         #expect(sut.body == nil)
         #expect(sut.requiresAuthentication)
@@ -15,7 +15,7 @@ struct NotificationEndpointTests {
     @Test func givenMarkAllRead_thenPostsAuthenticatedWithNoBody() {
         let sut = NotificationEndpoint.markAllRead
 
-        #expect(sut.path == "/v1/users/me/notifications/read")
+        #expect(sut.path == "/v1/notifications/read")
         #expect(sut.method == .post)
         #expect(sut.body == nil)
         #expect(sut.requiresAuthentication)
@@ -24,7 +24,7 @@ struct NotificationEndpointTests {
     @Test func givenSettings_thenGetsAuthenticatedWithNoBody() {
         let sut = NotificationEndpoint.settings
 
-        #expect(sut.path == "/v1/users/me/notification-settings")
+        #expect(sut.path == "/v1/notifications/settings")
         #expect(sut.method == .get)
         #expect(sut.body == nil)
         #expect(sut.requiresAuthentication)
@@ -37,7 +37,7 @@ struct NotificationEndpointTests {
         )
         let sut = NotificationEndpoint.updateSettings(settings)
 
-        #expect(sut.path == "/v1/users/me/notification-settings")
+        #expect(sut.path == "/v1/notifications/settings")
         #expect(sut.method == .put)
         #expect(sut.requiresAuthentication)
         let body = try #require(sut.body)

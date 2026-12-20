@@ -120,11 +120,11 @@ final class AppDependencies {
     }
 
     func makeSecurityViewModel(router: any RouterModel) -> SecurityViewModel {
-        SecurityViewModel(repository: makeUserRepository(), router: router)
+        SecurityViewModel(repository: makePasskeyRepository(), router: router)
     }
 
     func makeDevicesViewModel() -> DevicesViewModel {
-        DevicesViewModel(repository: makeUserRepository())
+        DevicesViewModel(repository: makeSessionRepository())
     }
 
     #if DEBUG
@@ -151,6 +151,14 @@ final class AppDependencies {
         currentRepositories.notification
     }
 
+    func makeSessionRepository() -> some SessionRepository {
+        currentRepositories.session
+    }
+
+    func makePasskeyRepository() -> some PasskeyRepository {
+        currentRepositories.passkey
+    }
+
     // MARK: - Services
 
     func makeAuthNetworkService() -> some AuthNetworkService {
@@ -163,6 +171,18 @@ final class AppDependencies {
 
     func makeNotificationNetworkService() -> some NotificationNetworkService {
         DefaultNotificationNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
+    }
+
+    func makeSessionNetworkService() -> some SessionNetworkService {
+        DefaultSessionNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
+    }
+
+    func makePasskeyNetworkService() -> some PasskeyNetworkService {
+        DefaultPasskeyNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
+    }
+
+    func makeEventNetworkService() -> some EventNetworkService {
+        DefaultEventNetworkService(apiClient: makeAPIClient(), decoder: makeJSONDecoder())
     }
 
     func makePasskeyBrowserSession() -> some PasskeyBrowserSession {
@@ -247,11 +267,18 @@ private extension AppDependencies {
         let auth: DefaultAuthRepository
         let user: DefaultUserRepository
         let notification: DefaultNotificationRepository
+        let session: DefaultSessionRepository
+        let passkey: DefaultPasskeyRepository
     }
 
     var currentRepositories: Repositories {
         if let repositories, repositories.environment == activeEnvironment.current { return repositories }
-        let user = DefaultUserRepository(networkService: makeUserNetworkService(), storage: sessionStorage, uploadService: makeAvatarUploadService())
+        let user = DefaultUserRepository(
+            networkService: makeUserNetworkService(),
+            eventService: makeEventNetworkService(),
+            storage: sessionStorage,
+            uploadService: makeAvatarUploadService()
+        )
         let built = Repositories(
             environment: activeEnvironment.current,
             auth: DefaultAuthRepository(
@@ -260,7 +287,9 @@ private extension AppDependencies {
                 webBaseURL: (activeEnvironment.current ?? .staging).webURL
             ),
             user: user,
-            notification: DefaultNotificationRepository(networkService: makeNotificationNetworkService(), storage: sessionStorage, userRepository: user)
+            notification: DefaultNotificationRepository(networkService: makeNotificationNetworkService(), storage: sessionStorage, userRepository: user),
+            session: DefaultSessionRepository(networkService: makeSessionNetworkService(), storage: sessionStorage, userRepository: user),
+            passkey: DefaultPasskeyRepository(networkService: makePasskeyNetworkService(), storage: sessionStorage, userRepository: user)
         )
         repositories = built
         return built
