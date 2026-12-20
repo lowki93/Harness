@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { apiErrorMessage, avatarMessage, passwordChangedMessage, passkeyPromptFailedMessage, secondFactorExpiredMessage, credentialsMessage, photoMessage, profileMessage, userDeletedMessage, activityInputMessage } from "../../src/services/messages"
+import { apiErrorMessage, passkeyAddCancelledMessage, passkeyNameMessage, passkeyLimitMessage, passkeyRegistrationExpiredMessage, avatarMessage, passwordChangedMessage, passkeyPromptFailedMessage, secondFactorExpiredMessage, credentialsMessage, photoMessage, profileMessage, userDeletedMessage, activityInputMessage } from "../../src/services/messages"
 import { HttpError, TransportError } from "../../src/services/requests/errors"
 
 describe("credentialsMessage", () => {
@@ -187,5 +187,39 @@ describe("second-factor messages", () => {
     expect(secondFactorExpiredMessage).toBe("Your sign-in timed out. Log in again.")
     expect(passwordChangedMessage).toBe("Your password was changed. Log in to continue.")
     expect(passkeyPromptFailedMessage).toBe("The passkey prompt was cancelled or failed. Try again, or ask for a code by email.")
+  })
+})
+
+describe("passkey management copy", () => {
+  test("a cancelled registration prompt asks to try again", () => {
+    expect(passkeyAddCancelledMessage).toBe("The passkey prompt was cancelled or failed. Try again.")
+  })
+
+  test("the limit message names the limit from the API", () => {
+    expect(passkeyLimitMessage(10)).toBe("You have reached the limit of 10 passkeys. Remove one to add another.")
+  })
+
+  test("an expired registration asks for the password again", () => {
+    expect(passkeyRegistrationExpiredMessage).toBe("This took too long. Enter your password to start again.")
+    expect(apiErrorMessage(new HttpError(400, "code_expired"), "passkeys")).toBe(passkeyRegistrationExpiredMessage)
+  })
+
+  test.each([
+    ["incorrect_password", "Incorrect password"],
+    ["too_many_attempts", "Too many attempts, try again later"],
+    ["passkey_limit_reached", "You have reached the limit of 10 passkeys."],
+    ["passkey_rejected", "This passkey was not accepted. Try again."],
+    ["invalid_input", "Something went wrong, try again later"],
+  ] as const)("%s reads %s while managing passkeys", (code, message) => {
+    expect(apiErrorMessage(new HttpError(400, code), "passkeys")).toBe(message)
+  })
+})
+
+describe("passkeyNameMessage", () => {
+  test.each([
+    ["missing", "Enter a name for this passkey"],
+    ["length", "Name can be up to 64 characters"],
+  ] as const)("%s reads %s", (problem, message) => {
+    expect(passkeyNameMessage(problem)).toBe(message)
   })
 })

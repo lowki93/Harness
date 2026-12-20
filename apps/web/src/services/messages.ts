@@ -4,7 +4,7 @@ import type { PhotoError } from "./photo-file"
 import type { ProfileError } from "./profile-input"
 import { HttpError } from "./requests/errors"
 
-export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "secondFactor" | "devices" | "updateProfile" | "notifications" | "strava"
+export type AuthContext = "logIn" | "signUp" | "verify" | "changePassword" | "changeEmail" | "deleteUser" | "confirmEmail" | "forgotPassword" | "resetPassword" | "secondFactor" | "passkeys" | "devices" | "updateProfile" | "notifications" | "strava"
 
 export const sessionExpiredMessage = "Your session has expired, please log in again"
 
@@ -13,6 +13,17 @@ export const secondFactorExpiredMessage = "Your sign-in timed out. Log in again.
 export const passwordChangedMessage = "Your password was changed. Log in to continue."
 
 export const passkeyPromptFailedMessage = "The passkey prompt was cancelled or failed. Try again, or ask for a code by email."
+
+export const passkeyAddCancelledMessage = "The passkey prompt was cancelled or failed. Try again."
+
+// The registration challenge lives 5 minutes (D25): past that the User confirms the password again.
+export const passkeyRegistrationExpiredMessage = "This took too long. Enter your password to start again."
+
+// The name is 1–64 characters once trimmed (T1 contract).
+export const passkeyNameMessage = (problem: "missing" | "length") =>
+  problem === "missing" ? "Enter a name for this passkey" : "Name can be up to 64 characters"
+
+export const passkeyLimitMessage = (limit: number) => `You have reached the limit of ${limit} passkeys. Remove one to add another.`
 
 export const mobileSecondFactorExpiredMessage = "Your sign-in timed out. Go back to the app and log in again."
 
@@ -44,6 +55,7 @@ const invalidInputMessage = (context: AuthContext) => {
     case "forgotPassword":
     case "resetPassword":
     case "secondFactor":
+    case "passkeys":
     case "devices":
     case "updateProfile":
     case "notifications":
@@ -66,7 +78,7 @@ export const apiErrorMessage = (error: unknown, context: AuthContext) => {
     case "incorrect_code":
       return "Incorrect code"
     case "code_expired":
-      return "This code has expired, send a new one"
+      return context === "passkeys" ? passkeyRegistrationExpiredMessage : "This code has expired, send a new one"
     case "incorrect_password":
       return "Incorrect password"
     case "email_unchanged":
