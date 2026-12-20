@@ -112,47 +112,4 @@ class UserApiModelTests {
             assertFalse(model.toString().contains("old-secret1"))
         }
     }
-
-    class DeviceMapping {
-        @Test
-        fun givenSessionApiModel_whenMapping_thenKeepsEveryFieldAndParsesTheDates() {
-            val model = SessionApiModel("ses_1", "Chrome on macOS", "2026-12-02T10:00:00.000Z", "2026-12-05T11:30:00.000Z", current = false)
-
-            assertEquals(
-                Device(
-                    id = "ses_1",
-                    label = "Chrome on macOS",
-                    signedInAt = Instant.parse("2026-12-02T10:00:00Z"),
-                    lastActiveAt = Instant.parse("2026-12-05T11:30:00Z"),
-                    isCurrent = false,
-                ),
-                model.toModel(),
-            )
-        }
-
-        @Test
-        fun givenANullLabel_whenMapping_thenTheLabelStaysNull() {
-            val model = SessionApiModel("ses_1", null, "2026-12-02T10:00:00Z", "2026-12-05T11:30:00Z", current = true)
-
-            assertNull(model.toModel().label)
-        }
-    }
-
-    class PasskeysMapping {
-        @Test
-        fun givenTwoPasskeys_whenMapping_thenTwoFactorIsOnWithTwoPasskeys() {
-            val model = Json { ignoreUnknownKeys = true }.decodeFromString<PasskeysApiModel>(fixture("passkeys.json").decodeToString())
-
-            assertEquals(TwoFactorStatus(passkeyCount = 2), model.toModel())
-            assertTrue(model.toModel().isEnabled)
-        }
-
-        @Test
-        fun givenNoPasskey_whenMapping_thenTwoFactorIsOff() {
-            val model = Json { ignoreUnknownKeys = true }.decodeFromString<PasskeysApiModel>(fixture("passkeys-empty.json").decodeToString())
-
-            assertEquals(TwoFactorStatus(passkeyCount = 0), model.toModel())
-            assertFalse(model.toModel().isEnabled)
-        }
-    }
 }

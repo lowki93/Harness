@@ -426,11 +426,11 @@ class DefaultApiClientTests {
         fun givenAnAuthenticatedEndpoint_whenReadingLines_thenSendsTheBearerTokenAndTheUserAgent() = runTest {
             session.linesFlow = flowOf("event: profile")
 
-            val lines = client().lines(TestEndpoint("/v1/users/me/events", requiresAuthentication = true)).toList()
+            val lines = client().lines(TestEndpoint("/v1/events", requiresAuthentication = true)).toList()
 
             val request = session.requests.single()
             assertEquals(listOf("event: profile"), lines)
-            assertEquals("http://10.0.2.2:3000/v1/users/me/events", request.url.toString())
+            assertEquals("http://10.0.2.2:3000/v1/events", request.url.toString())
             assertEquals("Bearer tok_abc123", request.headers["Authorization"])
             assertEquals(USER_AGENT, request.headers["User-Agent"])
         }

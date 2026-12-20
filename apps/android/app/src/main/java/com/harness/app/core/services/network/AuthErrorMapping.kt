@@ -2,7 +2,7 @@ package com.harness.app.core.services.network
 
 import com.harness.app.core.model.AuthError
 
-/** The one mapping from request failures to domain errors, shared by the auth and user network services (D56). */
+/** The one mapping from request failures to domain errors, shared by the network services (D56). */
 internal fun ApiError.toAuthError(): AuthError = when (this) {
     is ApiError.Transport -> AuthError.Transport
     is ApiError.HttpStatus if errorCode == "invalid_input" -> AuthError.InvalidInput
@@ -19,4 +19,11 @@ internal fun ApiError.toAuthError(): AuthError = when (this) {
     is ApiError.HttpStatus if errorCode == "unauthenticated" -> AuthError.InvalidCredentials
     is ApiError.HttpStatus if errorCode == "session_expired" -> AuthError.SessionExpired
     is ApiError.HttpStatus, ApiError.InvalidUrl -> AuthError.Unexpected
+}
+
+/** Like [toAuthError], except any other 401 means the stored session is no longer valid: for every route behind a session. */
+internal fun ApiError.toSessionError(): AuthError = when (this) {
+    is ApiError.HttpStatus if code == 401 && errorCode == "session_expired" -> AuthError.SessionExpired
+    is ApiError.HttpStatus if code == 401 -> AuthError.SignedOut
+    else -> toAuthError()
 }

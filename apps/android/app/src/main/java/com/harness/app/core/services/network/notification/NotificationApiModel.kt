@@ -35,7 +35,7 @@ internal fun NotificationApiModel.toModel(): NotificationItem = NotificationItem
     isRead = read,
 )
 
-/** `NotificationList` of `GET /v1/users/me/notifications`. */
+/** `NotificationList` of `GET /v1/notifications`. */
 @Serializable
 internal data class NotificationListApiModel(val items: List<NotificationApiModel>, val unreadCount: Int)
 
@@ -46,7 +46,7 @@ internal fun NotificationListApiModel.toModel(): NotificationFeed =
 @Serializable
 internal data class ChannelSwitchesApiModel(val email: Boolean, val push: Boolean)
 
-/** `NotificationSettings`: the body of `PUT /v1/users/me/notification-settings` and the answer of both calls. */
+/** `NotificationSettings`: the body of `PUT /v1/notifications/settings` and the answer of both calls. */
 @Serializable
 internal data class NotificationSettingsApiModel(val newSignIn: ChannelSwitchesApiModel, val deviceLoggedOut: ChannelSwitchesApiModel) {
     fun toModel(): NotificationSettings = NotificationSettings(newSignIn.toModel(), deviceLoggedOut.toModel())

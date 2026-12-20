@@ -1,10 +1,7 @@
 package com.harness.app.core.services.network.user
 
-import com.harness.app.core.model.Device
-import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.Profile
 import com.harness.app.core.model.User
-import java.time.Instant
 import kotlinx.serialization.Serializable
 
 /** `CurrentUserResponse` of `GET /v1/users/me` and `PUT /v1/users/me/profile`. */
@@ -61,36 +58,3 @@ internal class ConfirmEmailChangeApiModel(val code: String) {
 internal class DeleteUserApiModel(val currentPassword: String) {
     override fun toString(): String = "DeleteUserApiModel(currentPassword=redacted)"
 }
-
-/** One entry of `SessionsResponse.sessions` of `GET /v1/users/me/sessions`. */
-@Serializable
-internal data class SessionApiModel(
-    val id: String,
-    val label: String?,
-    val signedInAt: String,
-    val lastActiveAt: String,
-    val current: Boolean,
-)
-
-/** Throws `DateTimeParseException` on a date that is not ISO 8601; the network service maps it to an unexpected error. */
-internal fun SessionApiModel.toModel(): Device = Device(
-    id = id,
-    label = label,
-    signedInAt = Instant.parse(signedInAt),
-    lastActiveAt = Instant.parse(lastActiveAt),
-    isCurrent = current,
-)
-
-/** `GET /v1/users/me/sessions`, current device first. */
-@Serializable
-internal data class SessionsApiModel(val sessions: List<SessionApiModel>)
-
-/** One `PasskeyItem` of `GET /v1/users/me/passkeys`; only its presence matters here, the web lists and manages them (D18). */
-@Serializable
-internal data class PasskeyApiModel(val id: String)
-
-/** `PasskeyListResponse`: the app only counts the passkeys. */
-@Serializable
-internal data class PasskeysApiModel(val passkeys: List<PasskeyApiModel>)
-
-internal fun PasskeysApiModel.toModel(): TwoFactorStatus = TwoFactorStatus(passkeyCount = passkeys.size)

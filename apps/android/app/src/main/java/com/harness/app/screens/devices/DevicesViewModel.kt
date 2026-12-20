@@ -6,7 +6,7 @@ import com.harness.app.app.Navigator
 import com.harness.app.app.main.AppRoute
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Device
-import com.harness.app.core.repository.UserRepository
+import com.harness.app.core.repository.SessionRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,7 +35,7 @@ internal data class DevicesUiState(
 internal data class LoggedOutDevice(val name: String?)
 
 internal class DevicesViewModel(
-    private val repository: UserRepository,
+    private val repository: SessionRepository,
     private val navigator: Navigator<AppRoute>,
 ) : ViewModel() {
 
