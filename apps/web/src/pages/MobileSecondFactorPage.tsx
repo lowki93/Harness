@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
+import { useEffect, useState } from "react"
 import { Button } from "../components/control/Button"
 import { ErrorBanner } from "../components/feedback/ErrorBanner"
 import { missingMobileTokenMessage, mobileSecondFactorExpiredMessage } from "../services/messages"
@@ -14,7 +15,11 @@ const failureMessage = (error: unknown) =>
 // Runs the passkey for a mobile app, then hands the browser back to it with a one-time code (D26). The prompt starts from a tap:
 // browsers want a user gesture for it.
 export const MobileSecondFactorPage = () => {
-  const token = readToken()
+  // Read once, before the fragment is cleared below: the token stays out of browser history.
+  const [token] = useState(readToken)
+  useEffect(() => {
+    window.history.replaceState(null, "", window.location.pathname)
+  }, [])
   const handoff = useMutation({
     mutationFn: async () => {
       const { handoffCode } = await authenticateForHandoff(token)

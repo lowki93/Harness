@@ -63,6 +63,18 @@ describe("MobileSecondFactorPage", () => {
     expect(localStorage).toHaveLength(0)
   })
 
+  test("clears the token from the address so it stays out of browser history, and still uses it", async () => {
+    const fetch = stubApi()
+    renderAt("/second-factor/mobile#token=step-token")
+
+    expect(window.location.hash).toBe("")
+    expect(window.location.pathname).toBe("/second-factor/mobile")
+    fireEvent.click(screen.getByRole("button", { name: "Use your passkey" }))
+
+    await waitFor(() => expect(redirectToApp).toHaveBeenCalledWith("harness://second-factor?code=code-1"))
+    expect(await callsTo(fetch, optionsPath)[0]?.[0].json()).toEqual({ secondFactorToken: "step-token" })
+  })
+
   test("is reachable while signed in", async () => {
     localStorage.setItem("harness.email", "ada@example.com")
     stubApi({ "/api/v1/users/me": () => Response.json({ email: "ada@example.com", username: null, fullName: null, avatarUrl: null }) })
