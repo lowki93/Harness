@@ -253,6 +253,45 @@ describe("AddPasskeyPage", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
+  test.each([
+    ["a server error", () => Response.json({ code: "internal_error" }, { status: 500 })],
+    [
+      "a transport failure",
+      () => {
+        throw new TypeError("Failed to fetch")
+      },
+    ],
+  ])("%s while saving goes back to the password step for fresh options", async (_label, failure) => {
+    const fetch = stubApi({ [`POST ${passkeysPath}`]: failure })
+    renderAtAddPage()
+
+    await reachNameStep()
+    fireEvent.click(screen.getByRole("button", { name: "Add passkey" }))
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Passkey name")).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Current password")).toHaveValue("")
+    expect(screen.getByLabelText("Current password")).toHaveFocus()
+
+    await reachNameStep()
+    expect(callsTo(fetch, "POST", optionsPath)).toHaveLength(2)
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
+  test("a failing retry after a restart shows exactly one alert", async () => {
+    stubApi({ [`POST ${passkeysPath}`]: () => Response.json({ code: "passkey_rejected" }, { status: 400 }) })
+    renderAtAddPage()
+
+    await reachNameStep()
+    fireEvent.click(screen.getByRole("button", { name: "Add passkey" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("This passkey was not accepted. Try again.")
+
+    confirmPassword("throttled")
+
+    expect(await screen.findByText("Too many attempts, try again later")).toBeInTheDocument()
+    expect(screen.getAllByRole("alert")).toHaveLength(1)
+  })
+
   test("a 401 while saving sends the visitor to Log in", async () => {
     stubApi({ [`POST ${passkeysPath}`]: () => Response.json({ code: "session_expired" }, { status: 401 }) })
     renderAtAddPage()
