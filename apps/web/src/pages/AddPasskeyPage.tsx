@@ -10,7 +10,6 @@ import {
   credentialsMessage,
   passkeyAddCancelledMessage,
   passkeyNameMessage,
-  passkeyRegistrationExpiredMessage,
 } from "../services/messages"
 import { PasskeyPromptError } from "../services/passkey-authentication"
 import { defaultPasskeyName, registerPasskey } from "../services/passkey-registration"
@@ -22,7 +21,7 @@ import { useSession } from "../services/session"
 const maxNameLength = 64
 
 const isIncorrectPassword = (error: unknown) => error instanceof HttpError && error.code === "incorrect_password"
-const isExpired = (error: unknown) => error instanceof HttpError && error.code === "code_expired"
+const isConsumed = (error: unknown) => error instanceof HttpError && (error.code === "code_expired" || error.code === "passkey_rejected")
 const isUnauthenticated = (error: unknown) => error instanceof HttpError && error.status === 401
 
 type Options = Awaited<ReturnType<typeof requestRegistrationOptions>>
@@ -35,15 +34,17 @@ export const AddPasskeyPage = () => {
   const [options, setOptions] = useState<Options>()
   const [name, setName] = useState(() => defaultPasskeyName(navigator.userAgent))
   const [nameProblem, setNameProblem] = useState<"missing" | "length">()
-  const [expired, setExpired] = useState(false)
+  const [restartMessage, setRestartMessage] = useState<string>()
   const nameRef = useRef<HTMLDivElement>(null)
+  const passwordRef = useRef<HTMLDivElement>(null)
 
   const start = useMutation({
     mutationFn: requestRegistrationOptions,
     onSuccess: (received) => {
       // The password has done its job: it is not kept any longer.
       setPassword("")
-      setExpired(false)
+      setRestartMessage(undefined)
+      save.reset()
       setOptions(received)
     },
     onError: dropIfUnauthenticated,
@@ -55,10 +56,10 @@ export const AddPasskeyPage = () => {
     onSuccess: ({ name: saved }) => navigate("/account/security", { state: { passkeyAdded: saved } }),
     onError: (error) => {
       dropIfUnauthenticated(error)
-      // The challenge is gone (5 minutes): back to the password.
-      if (isExpired(error)) {
+      // The server consumes the challenge on every verify attempt, and it expires after 5 minutes: back to the password for fresh options.
+      if (isConsumed(error)) {
         setOptions(undefined)
-        setExpired(true)
+        setRestartMessage(apiErrorMessage(error, "passkeys"))
       }
     },
   })
@@ -66,7 +67,8 @@ export const AddPasskeyPage = () => {
   // The password step is replaced by the name step: move focus to the new field so keyboard and screen reader follow.
   useEffect(() => {
     if (options) nameRef.current?.querySelector("input")?.focus()
-  }, [options])
+    else if (restartMessage) passwordRef.current?.querySelector("input")?.focus()
+  }, [options, restartMessage])
 
   const submitPassword = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -137,15 +139,17 @@ export const AddPasskeyPage = () => {
       ) : (
         <form className="page-form" onSubmit={submitPassword} noValidate>
           <p className="page-lead">Enter your current password to add a passkey.</p>
-          <PasswordField
-            id="current"
-            label="Current password"
-            autoComplete="current-password"
-            value={password}
-            onChange={changePassword}
-            error={passwordError}
-          />
-          {expired ? <ErrorBanner>{passkeyRegistrationExpiredMessage}</ErrorBanner> : null}
+          <div ref={passwordRef}>
+            <PasswordField
+              id="current"
+              label="Current password"
+              autoComplete="current-password"
+              value={password}
+              onChange={changePassword}
+              error={passwordError}
+            />
+          </div>
+          {restartMessage ? <ErrorBanner>{restartMessage}</ErrorBanner> : null}
           {startBanner ? <ErrorBanner>{startBanner}</ErrorBanner> : null}
           <Button type="submit" loading={start.isPending} incomplete={password.length === 0}>
             Continue

@@ -220,15 +220,21 @@ describe("AddPasskeyPage", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Sign-in & security" })).toBeInTheDocument()
   })
 
-  test("a rejected passkey shows an alert and stays on the name step", async () => {
-    stubApi({ [`POST ${passkeysPath}`]: () => Response.json({ code: "passkey_rejected" }, { status: 400 }) })
+  test("a rejected passkey goes back to the password step, and a retry fetches fresh options with no stale alert", async () => {
+    const fetch = stubApi({ [`POST ${passkeysPath}`]: () => Response.json({ code: "passkey_rejected" }, { status: 400 }) })
     renderAtAddPage()
 
     await reachNameStep()
     fireEvent.click(screen.getByRole("button", { name: "Add passkey" }))
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This passkey was not accepted. Try again.")
-    expect(screen.getByLabelText("Passkey name")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Passkey name")).not.toBeInTheDocument()
+    expect(screen.getByLabelText("Current password")).toHaveValue("")
+    expect(screen.getByLabelText("Current password")).toHaveFocus()
+
+    await reachNameStep()
+    expect(callsTo(fetch, "POST", optionsPath)).toHaveLength(2)
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
   test("an expired registration goes back to the password step with an alert and an empty password", async () => {
@@ -240,7 +246,11 @@ describe("AddPasskeyPage", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This took too long. Enter your password to start again.")
     expect(screen.getByLabelText("Current password")).toHaveValue("")
+    expect(screen.getByLabelText("Current password")).toHaveFocus()
     expect(screen.queryByLabelText("Passkey name")).not.toBeInTheDocument()
+
+    await reachNameStep()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
   test("a 401 while saving sends the visitor to Log in", async () => {
