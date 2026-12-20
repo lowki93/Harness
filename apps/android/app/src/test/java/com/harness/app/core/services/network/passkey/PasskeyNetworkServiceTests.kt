@@ -15,6 +15,8 @@ import org.junit.runner.RunWith
 
 private val json = Json { ignoreUnknownKeys = true }
 
+private fun errorCode(name: String): String = Json.decodeFromString<Map<String, String>>(fixture(name).decodeToString()).getValue("code")
+
 @RunWith(Enclosed::class)
 class PasskeyNetworkServiceTests {
 
@@ -42,6 +44,20 @@ class PasskeyNetworkServiceTests {
                 ApiError.HttpStatus(401, "session_expired") to AuthError.SessionExpired,
                 ApiError.Transport(IOException("offline")) to AuthError.Transport,
                 ApiError.HttpStatus(500) to AuthError.Unexpected,
+            )
+            for ((apiError, expected) in expectations) {
+                val service = DefaultPasskeyNetworkService(ApiClientMock(Result.failure(apiError)), json)
+
+                assertEquals("$apiError", expected, runCatching { service.twoFactorStatus() }.exceptionOrNull())
+            }
+        }
+
+        @Test
+        fun givenEach401_whenReadingTheStatus_thenOnlySessionExpiredShowsAsExpired() = runTest {
+            val expectations = mapOf(
+                ApiError.HttpStatus(401, errorCode("error-session-expired.json")) to AuthError.SessionExpired,
+                ApiError.HttpStatus(401, errorCode("error-unauthenticated.json")) to AuthError.SignedOut,
+                ApiError.HttpStatus(401, null) to AuthError.SignedOut,
             )
             for ((apiError, expected) in expectations) {
                 val service = DefaultPasskeyNetworkService(ApiClientMock(Result.failure(apiError)), json)
