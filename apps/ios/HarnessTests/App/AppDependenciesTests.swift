@@ -37,8 +37,28 @@ struct AppDependenciesTests {
         _ = try? await service.notifications()
 
         let request = try #require(await session.requests.first)
-        #expect(request.url?.path() == "/api/v1/users/me/notifications")
+        #expect(request.url?.path() == "/api/v1/notifications")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok_abc123")
+    }
+
+    /// The session list is its own resource: `/v1/sessions`, no longer under `/v1/users/me`.
+    @Test func givenSavedSession_whenDevicesRequested_thenCarriesTheStoredBearerOnTheSessionsRoute() async throws {
+        try await sut.sessionStorage.save(Session(token: "tok_abc123", email: "ada@example.com"))
+
+        _ = try? await sut.makeSessionRepository().devices()
+
+        let request = try #require(await session.requests.first)
+        #expect(request.url?.path() == "/api/v1/sessions")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok_abc123")
+    }
+
+    @Test func givenSavedSession_whenTwoFactorStatusRequested_thenItUsesThePasskeysRoute() async throws {
+        try await sut.sessionStorage.save(Session(token: "tok_abc123", email: "ada@example.com"))
+
+        _ = try? await sut.makePasskeyRepository().twoFactorStatus()
+
+        let request = try #require(await session.requests.first)
+        #expect(request.url?.path() == "/api/v1/passkeys")
     }
 
     @Test func whenMakeNotificationSettingsViewModel_thenEverySwitchStartsOn() {
@@ -67,7 +87,7 @@ struct AppDependenciesTests {
     }
 
     @Test func givenInjectedSession_whenFollowingTheStream_thenItCarriesTheStreamToo() async throws {
-        _ = try await sut.makeAPIClient().lines(for: UserEndpoint.events)
+        _ = try await sut.makeAPIClient().lines(for: EventEndpoint.profileEvents)
 
         #expect(await session.linesRequests.count == 1)
     }

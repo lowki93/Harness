@@ -19,7 +19,7 @@ export const UserSessionsResponse = z.object({ sessions: z.array(UserSession) })
 export const revokeSessionRoute = createRoute({
   method: "post",
   tags: [AccountTag],
-  path: "/v1/users/me/sessions/{id}/log-out",
+  path: "/v1/sessions/{id}/log-out",
   security: sessionSecurity,
   request: { params: z.object({ id: z.uuid() }) },
   responses: {
@@ -35,7 +35,7 @@ export const revokeSessionRoute = createRoute({
 export const revokeOtherSessionsRoute = createRoute({
   method: "post",
   tags: [AccountTag],
-  path: "/v1/users/me/sessions/log-out-others",
+  path: "/v1/sessions/log-out-others",
   security: sessionSecurity,
   responses: {
     204: { description: "Every session of the caller except the current one is ended" },
@@ -46,7 +46,7 @@ export const revokeOtherSessionsRoute = createRoute({
 export const listSessionsRoute = createRoute({
   method: "get",
   tags: [AccountTag],
-  path: "/v1/users/me/sessions",
+  path: "/v1/sessions",
   security: sessionSecurity,
   responses: {
     200: {

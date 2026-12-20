@@ -24,6 +24,8 @@ Sign up, log in and log out ([0010](0010-accounts-email-password-self-sign-up.md
 | `POST /v1/auth/log-out` | 204, 401 |
 | `GET /v1/users/me` | 200 `{email}`, 401 |
 
+**Convention (amended 2026-12-20).** Session-derived resources are top-level per bounded context (`/v1/sessions`, `/v1/passkeys`, `/v1/notifications`, `/v1/events`, `/v1/strava`): identity comes from the session, no `users/me` segment. `/v1/users/me` is kept for attributes of the user only (profile, avatar, email, password, delete). Every such prefix is guarded by `requireSession`; no valid session answers 401 before any route.
+
 **Error bodies (D28).** Always `{code}`: `session_expired` or `unauthenticated` (401), `invalid_input` (400), `email_taken` (409), `too_many_attempts` (429). Clients map codes to copy; only `session_expired` shows the expired message. Web and mobile error types carry the decoded code.
 
 **Test seams (D39).** Services are tested with in-memory repositories and a fake clock; routes in-process through `createApp(deps)`. The Kysely repositories have an integration test that runs only when `DATABASE_URL` is set; api CI sets it after migrate. Clients keep existing seams (fetch stub, `HTTPSession` / `HttpSession` mocks) plus repository mocks for view models.
@@ -52,3 +54,5 @@ JWT: rejected, revocation on log out needs server state anyway.
 | 2026-12-17 | Strava routes live under `/v1/strava/*` with their own `requireSession` registration, a deliberate deviation from the `/v1/users/me/*` convention, see [0037](0037-strava-integration.md) (D30) |
 | 2026-12-18 | Log in for a User with passkey 2FA returns no session after the password, only a pending second-factor step; contract shape decided in the plan ([ADR-0039](0039-passkey-as-an-opt-in-second-factor.md) D14) |
 | 2026-12-19 | Log in for a User with passkeys returns `202 { secondFactorToken }` and routes under `/v1/auth/second-factor`, see [0040](0040-passkey-second-factor-implementation.md) (D28) |
+| 2026-12-20 | Convention reversed: top-level session-derived resources are the rule and `/v1/users/me/*` is only for user attributes; sessions, passkeys, notifications, push registration and the events stream moved off it (hard switch, old paths answer 404, no aliases), see [0028](0028-device-list-and-remote-log-out.md), [0030](0030-live-profile-updates-over-sse.md), [0034](0034-notifications-backend-context-data-api-and-fcm-delivery.md), [0040](0040-passkey-second-factor-implementation.md) |
+| 2026-12-20 | `requireSession` is mounted per prefix by the owning context: identity on `/v1/sessions/*`, `/v1/passkeys/*`, `/v1/events` and `/v1/users/me/*`; notifications and Strava receive it as a parameter (D10) |

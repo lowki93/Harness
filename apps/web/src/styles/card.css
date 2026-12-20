@@ -121,6 +121,12 @@
   color: var(--color-text-secondary);
 }
 
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
 .dialog-actions {
   display: flex;
   flex-direction: column;
@@ -497,4 +503,29 @@
 
 .activity-placeholder-figures {
   width: 50%;
+}
+
+.passkey-placeholder-bar {
+  height: var(--space-sm);
+}
+
+.passkey-placeholder-name {
+  width: 50%;
+}
+
+.passkey-placeholder-meta {
+  margin-top: var(--space-xs);
+  width: 70%;
+}
+
+.passkey-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.passkey-section-title {
+  margin: 0;
+  font-size: var(--text-headline);
+  font-weight: 600;
 }

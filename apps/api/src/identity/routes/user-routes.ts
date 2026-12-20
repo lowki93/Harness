@@ -13,7 +13,7 @@ export const CurrentUserResponse = z
   })
   .openapi("CurrentUserResponse")
 
-// The data of every `profile` event of GET /v1/users/me/events: exactly the GET /v1/users/me body.
+// The data of every `profile` event of GET /v1/events: exactly the GET /v1/users/me body.
 export const ProfileEvent = z
   .object({
     email: z.string(),
@@ -23,7 +23,7 @@ export const ProfileEvent = z
   })
   .openapi("ProfileEvent")
 
-// The data of every `notifications` event of GET /v1/users/me/events: always an empty object, a signal to refetch.
+// The data of every `notifications` event of GET /v1/events: always an empty object, a signal to refetch.
 export const NotificationsEvent = z.object({}).openapi("NotificationsEvent")
 
 // Raw strings, only bounded here: the username and full name rules live in the profile service.
@@ -68,7 +68,7 @@ export const updateProfileRoute = createRoute({
 export const profileEventsRoute = createRoute({
   method: "get",
   tags: [AccountTag],
-  path: "/v1/users/me/events",
+  path: "/v1/events",
   security: sessionSecurity,
   responses: {
     200: {

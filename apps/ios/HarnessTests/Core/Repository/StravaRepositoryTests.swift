@@ -10,7 +10,7 @@ struct StravaRepositoryTests {
         service: StravaNetworkServiceMock,
         storage: any SessionStorage
     ) -> (sut: DefaultStravaRepository, users: DefaultUserRepository) {
-        let users = DefaultUserRepository(networkService: UserNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
+        let users = DefaultUserRepository(networkService: UserNetworkServiceMock(), eventService: EventNetworkServiceMock(), storage: storage, uploadService: AvatarUploadServiceMock())
         return (DefaultStravaRepository(networkService: service, storage: storage, userRepository: users), users)
     }
 

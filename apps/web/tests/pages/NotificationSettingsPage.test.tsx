@@ -5,7 +5,7 @@ import { App } from "../../src/App"
 
 type Handler = (request: Request) => Response | Promise<Response>
 
-const settingsPath = "/api/v1/users/me/notification-settings"
+const settingsPath = "/api/v1/notifications/settings"
 
 const allOn = {
   newSignIn: { email: true, push: true },
@@ -18,7 +18,7 @@ const stubApi = (handlers: Record<string, Handler> = {}) => {
     const handler = handlers[pathname]
     if (handler) return handler(request)
     if (pathname === "/api/v1/users/me") return Response.json({ email: "ada@example.com" })
-    if (pathname === "/api/v1/users/me/notifications") return Response.json({ items: [], unreadCount: 0 })
+    if (pathname === "/api/v1/notifications") return Response.json({ items: [], unreadCount: 0 })
     if (pathname === "/api/health") return Response.json({ status: "ok" })
     return new Response("not stubbed", { status: 500 })
   })

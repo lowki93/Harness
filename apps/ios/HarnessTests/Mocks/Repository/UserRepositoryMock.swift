@@ -17,10 +17,6 @@ actor UserRepositoryMock: UserRepository {
         case cancelEmailChange
         case consumeChangeStatus
         case deleteUser(currentPassword: String)
-        case devices
-        case logOutDevice(id: String)
-        case logOutOtherDevices
-        case twoFactorStatus
         case uploadAvatar(jpeg: Data)
         case removeAvatar
         case profileStates
@@ -47,9 +43,6 @@ actor UserRepositoryMock: UserRepository {
     private let removeAvatarResult: Result<Void, AuthError>
     private let confirmResult: Result<Void, AuthError>?
     private let pendingEmail: String?
-    /// Answers `devices()` in order, the last one again and again.
-    private var devicesResults: [Result<[Device], AuthError>]
-    private let twoFactorResult: Result<TwoFactorStatus, AuthError>
     private let changeStatus: ChangeStatus?
     private let links: AsyncStream<LinkEvent<AppLink>>
     private let linksContinuation: AsyncStream<LinkEvent<AppLink>>.Continuation
@@ -81,8 +74,6 @@ actor UserRepositoryMock: UserRepository {
         confirmResult: Result<Void, AuthError>? = nil,
         pendingEmail: String? = nil,
         changeStatus: ChangeStatus? = nil,
-        devicesResults: [Result<[Device], AuthError>] = [.success([])],
-        twoFactorResult: Result<TwoFactorStatus, AuthError> = .success(TwoFactorStatus(passkeyCount: 0)),
         holdsChanges: Bool = false,
         refreshProfileResult: Result<Void, AuthError> = .success(()),
         followResults: [Result<Void, AuthError>] = []
@@ -103,8 +94,6 @@ actor UserRepositoryMock: UserRepository {
         self.removeAvatarResult = removeAvatarResult
         self.confirmResult = confirmResult
         self.pendingEmail = pendingEmail
-        self.devicesResults = devicesResults
-        self.twoFactorResult = twoFactorResult
         self.changeStatus = changeStatus
         self.holdsChanges = holdsChanges
     }
@@ -183,27 +172,6 @@ extension UserRepositoryMock {
     func deleteUser(currentPassword: String) async throws(AuthError) {
         calls.append(.deleteUser(currentPassword: currentPassword))
         try await answerChange()
-    }
-
-    func devices() async throws(AuthError) -> [Device] {
-        calls.append(.devices)
-        let result = devicesResults.count > 1 ? devicesResults.removeFirst() : devicesResults[0]
-        return try result.get()
-    }
-
-    func logOutDevice(id: String) async throws(AuthError) {
-        calls.append(.logOutDevice(id: id))
-        try await answerChange()
-    }
-
-    func logOutOtherDevices() async throws(AuthError) {
-        calls.append(.logOutOtherDevices)
-        try await answerChange()
-    }
-
-    func twoFactorStatus() async throws(AuthError) -> TwoFactorStatus {
-        calls.append(.twoFactorStatus)
-        return try twoFactorResult.get()
     }
 
     func uploadAvatar(jpeg: Data) async throws(AuthError) -> Profile {

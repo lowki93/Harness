@@ -8,6 +8,7 @@ import com.harness.app.core.model.Profile
 import com.harness.app.core.model.ProfileStreamEvent
 import com.harness.app.core.model.Username
 import com.harness.app.core.model.Password
+import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.ApiError
@@ -32,77 +33,6 @@ private fun errorCode(name: String): String = Json.decodeFromString<Map<String, 
 
 @RunWith(Enclosed::class)
 class UserNetworkServiceTests {
-
-    class ProfileEvents {
-        private val data = fixture("me.json").decodeToString()
-
-        @Test
-        fun givenProfileEventsAndPings_whenFollowing_thenEmitsOneProfilePerProfileEventAndAsksForTheStream() = runTest {
-            val apiClient = ApiClientMock().apply {
-                linesFlow = flowOf(": ping", "", "event: profile", "data: $data", "", ": ping", "event: profile", "data: $data")
-            }
-
-            val events = DefaultUserNetworkService(apiClient, json).profileEvents().toList()
-
-            val expected = ProfileStreamEvent.Profile(Profile("ada@example.com", "ada", "Ada Lovelace", "https://media.example.com/avatars/usr_1/photo.jpg"))
-            assertEquals(listOf(expected, expected), events)
-            assertEquals(UserEndpoint.Events, apiClient.endpoints.single())
-        }
-
-        @Test
-        fun givenANotificationsEvent_whenFollowing_thenEmitsNotificationsChangedBetweenProfiles() = runTest {
-            val apiClient = ApiClientMock().apply {
-                linesFlow = flowOf("event: profile", "data: $data", "", "event: notifications", "data: {}", "")
-            }
-
-            val events = DefaultUserNetworkService(apiClient, json).profileEvents().toList()
-
-            assertEquals(2, events.size)
-            assertTrue(events[0] is ProfileStreamEvent.Profile)
-            assertEquals(ProfileStreamEvent.NotificationsChanged, events[1])
-        }
-
-        @Test
-        fun givenAnotherEventName_whenFollowing_thenIgnoresIt() = runTest {
-            val apiClient = ApiClientMock().apply { linesFlow = flowOf("event: other", "data: $data") }
-
-            assertEquals(emptyList<ProfileStreamEvent>(), DefaultUserNetworkService(apiClient, json).profileEvents().toList())
-        }
-
-        @Test
-        fun givenAMalformedEvent_whenFollowing_thenFailsWithUnexpected() = runTest {
-            val apiClient = ApiClientMock().apply { linesFlow = flowOf("event: profile", "data: not json") }
-
-            val error = runCatching { DefaultUserNetworkService(apiClient, json).profileEvents().toList() }.exceptionOrNull()
-
-            assertEquals(AuthError.Unexpected, error)
-        }
-
-        @Test
-        fun givenEach401_whenFollowing_thenOnlySessionExpiredShowsAsExpired() = runTest {
-            val cases = listOf(
-                ApiError.HttpStatus(401, errorCode("error-session-expired.json")) to AuthError.SessionExpired,
-                ApiError.HttpStatus(401, errorCode("error-unauthenticated.json")) to AuthError.SignedOut,
-                ApiError.HttpStatus(401, null) to AuthError.SignedOut,
-            )
-            cases.forEach { (apiError, expected) ->
-                val apiClient = ApiClientMock().apply { linesFlow = flow { throw apiError } }
-
-                val error = runCatching { DefaultUserNetworkService(apiClient, json).profileEvents().toList() }.exceptionOrNull()
-
-                assertEquals(expected, error)
-            }
-        }
-
-        @Test
-        fun givenATransportFailure_whenFollowing_thenFailsWithTransport() = runTest {
-            val apiClient = ApiClientMock().apply { linesFlow = flow { throw ApiError.Transport(IOException("reset")) } }
-
-            val error = runCatching { DefaultUserNetworkService(apiClient, json).profileEvents().toList() }.exceptionOrNull()
-
-            assertEquals(AuthError.Transport, error)
-        }
-    }
 
     class Avatar {
         @Test
@@ -478,84 +408,6 @@ class UserNetworkServiceTests {
 
             assertEquals(AuthError.Transport, runCatching { service.changePassword("old-secret1", newPassword) }.exceptionOrNull())
             assertEquals(AuthError.Transport, runCatching { service.confirmEmailChange(code) }.exceptionOrNull())
-        }
-    }
-
-    class Devices {
-        @Test
-        fun givenSessionsFixture_whenListingDevices_thenMapsThemInOrderAndSendsTheEndpoint() = runTest {
-            val apiClient = ApiClientMock(fixture("sessions.json"))
-
-            val devices = DefaultUserNetworkService(apiClient, json).devices()
-
-            assertEquals(
-                listOf(
-                    Device("ses_current", "Harness-Android", Instant.parse("2026-11-28T09:30:00Z"), Instant.parse("2026-12-06T08:00:00Z"), true),
-                    Device("ses_other", null, Instant.parse("2026-11-12T10:00:00Z"), Instant.parse("2026-11-14T10:00:00Z"), false),
-                ),
-                devices,
-            )
-            assertEquals(UserEndpoint.Sessions, apiClient.endpoints.single())
-        }
-
-        @Test
-        fun givenMalformedBody_whenListingDevices_thenThrowsUnexpected() = runTest {
-            val service = DefaultUserNetworkService(ApiClientMock("not json".toByteArray()), json)
-
-            assertEquals(AuthError.Unexpected, runCatching { service.devices() }.exceptionOrNull())
-        }
-
-        @Test
-        fun givenAnUnparsableDate_whenListingDevices_thenThrowsUnexpected() = runTest {
-            val body = """{"sessions":[{"id":"a","label":null,"signedInAt":"yesterday","lastActiveAt":"today","current":true}]}"""
-            val service = DefaultUserNetworkService(ApiClientMock(body.toByteArray()), json)
-
-            assertEquals(AuthError.Unexpected, runCatching { service.devices() }.exceptionOrNull())
-        }
-    }
-
-    class LogOutDevices {
-        @Test
-        fun givenSuccess_whenLoggingOutOneDevice_thenSendsTheEndpointWithItsId() = runTest {
-            val apiClient = ApiClientMock(ByteArray(0), statusCode = 204)
-
-            DefaultUserNetworkService(apiClient, json).logOutDevice("ses_other")
-
-            assertEquals("/v1/users/me/sessions/ses_other/log-out", apiClient.endpoints.single().path)
-        }
-
-        @Test
-        fun givenSuccess_whenLoggingOutOtherDevices_thenSendsTheEndpoint() = runTest {
-            val apiClient = ApiClientMock(ByteArray(0), statusCode = 204)
-
-            DefaultUserNetworkService(apiClient, json).logOutOtherDevices()
-
-            assertEquals(UserEndpoint.LogOutOtherSessions, apiClient.endpoints.single())
-        }
-
-        @Test
-        fun givenEach401_whenAnyDeviceCall_thenOnlySessionExpiredShowsAsExpired() = runTest {
-            val expectations = mapOf(
-                ApiError.HttpStatus(401, errorCode("error-session-expired.json")) to AuthError.SessionExpired,
-                ApiError.HttpStatus(401, errorCode("error-unauthenticated.json")) to AuthError.SignedOut,
-            )
-            for ((apiError, expected) in expectations) {
-                val service = DefaultUserNetworkService(ApiClientMock(Result.failure(apiError)), json)
-
-                assertEquals("$apiError", expected, runCatching { service.devices() }.exceptionOrNull())
-                assertEquals("$apiError", expected, runCatching { service.logOutDevice("ses_other") }.exceptionOrNull())
-                assertEquals("$apiError", expected, runCatching { service.logOutOtherDevices() }.exceptionOrNull())
-            }
-        }
-
-        @Test
-        fun givenTransportOrServerFailure_whenAnyDeviceCall_thenSurfacesWithoutSigningOut() = runTest {
-            val transport = DefaultUserNetworkService(ApiClientMock(Result.failure(ApiError.Transport(IOException("offline")))), json)
-            val server = DefaultUserNetworkService(ApiClientMock(Result.failure(ApiError.HttpStatus(500))), json)
-
-            assertEquals(AuthError.Transport, runCatching { transport.logOutDevice("ses_other") }.exceptionOrNull())
-            assertEquals(AuthError.Unexpected, runCatching { server.logOutOtherDevices() }.exceptionOrNull())
-            assertEquals(AuthError.Unexpected, runCatching { server.devices() }.exceptionOrNull())
         }
     }
 }

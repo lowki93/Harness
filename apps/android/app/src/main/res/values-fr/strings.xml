@@ -154,4 +154,28 @@
     <string name="push_blocked_action">Ouvrir les réglages du système</string>
     <string name="push_channel_name">Activité du compte</string>
     <string name="push_channel_description">Nouvelles connexions et appareils déconnectés de votre compte.</string>
+
+    <string name="second_factor_title">Confirmez que c\'est vous</string>
+    <string name="second_factor_message_choice">Confirmez avec votre clé d\'accès, ou recevez un code par e-mail.</string>
+    <string name="second_factor_message_code">Nous avons envoyé un code à 6 chiffres à votre e-mail.</string>
+    <string name="second_factor_hint">Valable 5 minutes</string>
+    <string name="second_factor_use_passkey">Utiliser une clé d\'accès</string>
+    <string name="second_factor_send_code">Envoyer un code par e-mail</string>
+    <string name="second_factor_verify">Vérifier</string>
+    <string name="second_factor_resend">Renvoyer le code</string>
+    <string name="second_factor_use_passkey_instead">Utiliser une clé d\'accès à la place</string>
+    <string name="second_factor_back_prompt">Mauvais compte ? </string>
+    <string name="second_factor_back_action">Retour à la connexion</string>
+    <string name="auth_error_passkey_rejected">La clé d\'accès n\'a pas abouti. Réessayez ou recevez un code par e-mail.</string>
+    <string name="auth_notice_password_reset">Votre mot de passe a été modifié. Connectez-vous avec votre nouveau mot de passe.</string>
+    <string name="auth_notice_second_factor_expired">Cette étape a expiré. Saisissez à nouveau votre mot de passe pour continuer.</string>
+    <string name="security_two_factor_label">Authentification à deux facteurs</string>
+    <string name="security_two_factor_off">Désactivée</string>
+    <plurals name="security_two_factor_on">
+        <item quantity="one">Activée · %1$d clé d\'accès</item>
+        <item quantity="other">Activée · %1$d clés d\'accès</item>
+    </plurals>
+    <string name="security_two_factor_unavailable">Indisponible</string>
+    <string name="security_two_factor_loading">Chargement du statut de la double authentification</string>
+    <string name="security_two_factor_hint">Ajoutez ou retirez des clés d\'accès sur le web.</string>
 </resources>

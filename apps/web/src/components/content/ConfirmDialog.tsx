@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useId, useRef } from "react"
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react"
 import { Button } from "../control/Button"
 
 interface ConfirmDialogProps {
@@ -7,19 +7,24 @@ interface ConfirmDialogProps {
   readonly cancelLabel: string
   readonly confirmLabel: string
   readonly loading?: boolean
+  // A field or message between the description and the actions (the current password to confirm with).
+  readonly children?: ReactNode
   readonly onCancel: () => void
   readonly onConfirm: () => void
 }
 
-// A modal over a scrim: focus moves to Cancel on open and back to the opener on close, Tab stays inside, Escape cancels.
-export const ConfirmDialog = ({ title, description, cancelLabel, confirmLabel, loading = false, onCancel, onConfirm }: ConfirmDialogProps) => {
+const focusable = "input:not(:disabled), button:not(:disabled)"
+
+// A modal over a scrim: focus moves to its first field (Cancel when it has none) on open and back to the opener on close,
+// Tab stays inside, Escape cancels, Enter in a field confirms.
+export const ConfirmDialog = ({ title, description, cancelLabel, confirmLabel, loading = false, children, onCancel, onConfirm }: ConfirmDialogProps) => {
   const titleId = useId()
   const descriptionId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const opener = document.activeElement
-    dialogRef.current?.querySelector("button")?.focus()
+    dialogRef.current?.querySelector<HTMLElement>(children ? "input" : "button")?.focus()
     return () => {
       if (opener instanceof HTMLElement) opener.focus()
     }
@@ -32,9 +37,9 @@ export const ConfirmDialog = ({ title, description, cancelLabel, confirmLabel, l
       return
     }
     if (event.key !== "Tab") return
-    const buttons = dialogRef.current?.querySelectorAll<HTMLButtonElement>("button")
-    const first = buttons?.[0]
-    const last = buttons?.[buttons.length - 1]
+    const controls = dialogRef.current?.querySelectorAll<HTMLElement>(focusable)
+    const first = controls?.[0]
+    const last = controls?.[controls.length - 1]
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault()
       last?.focus()
@@ -42,6 +47,11 @@ export const ConfirmDialog = ({ title, description, cancelLabel, confirmLabel, l
       event.preventDefault()
       first?.focus()
     }
+  }
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!loading) onConfirm()
   }
 
   return (
@@ -61,14 +71,17 @@ export const ConfirmDialog = ({ title, description, cancelLabel, confirmLabel, l
         <p id={descriptionId} className="dialog-description">
           {description}
         </p>
-        <div className="dialog-actions">
-          <Button variant="secondary" disabled={loading} onClick={onCancel}>
-            {cancelLabel}
-          </Button>
-          <Button variant="danger" loading={loading} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </div>
+        <form className="dialog-form" onSubmit={submit} noValidate>
+          {children}
+          <div className="dialog-actions">
+            <Button variant="secondary" disabled={loading} onClick={onCancel}>
+              {cancelLabel}
+            </Button>
+            <Button type="submit" variant="danger" loading={loading}>
+              {confirmLabel}
+            </Button>
+          </div>
+        </form>
       </div>
     </div>
   )

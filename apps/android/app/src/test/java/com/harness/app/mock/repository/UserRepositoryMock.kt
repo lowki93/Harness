@@ -3,7 +3,6 @@ package com.harness.app.mock.repository
 import com.harness.app.app.main.AppLink
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.ChangeStatus
-import com.harness.app.core.model.Device
 import com.harness.app.core.model.Email
 import com.harness.app.core.model.FullName
 import com.harness.app.core.model.Profile
@@ -25,7 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
  * Every change action is recorded in [calls] and fails with [actionError] when set; [gate] keeps one in flight.
  * [profile] answers the profile read and [updateProfile] the save, both failing with [actionError] when set; a save returns what was sent.
  * An avatar upload gives the profile a new avatar URL and a removal clears it; both fail with [actionError] when set and are recorded in [calls].
- * [devices] answers the device list; the device log outs are recorded in [calls] and fail with [actionError].
  * A request sets the pending change and a confirm clears it, like the real repository.
  */
 internal class UserRepositoryMock(
@@ -35,7 +33,6 @@ internal class UserRepositoryMock(
     private var changeStatus: ChangeStatus? = null,
     override var pendingEmailChange: String? = null,
     var actionError: AuthError? = null,
-    var devices: List<Device> = emptyList(),
     var profile: Profile = Profile("ada@example.com"),
     var profileError: AuthError? = null,
 ) : UserRepository {
@@ -73,9 +70,6 @@ internal class UserRepositoryMock(
         data class UpdateProfile(val username: String?, val fullName: String?) : Call
         class UploadAvatar(val bytes: ByteArray) : Call
         data object RemoveAvatar : Call
-        data object Devices : Call
-        data class LogOutDevice(val id: String) : Call
-        data object LogOutOtherDevices : Call
     }
 
     override suspend fun sessionStates(): StateFlow<SessionState?> = states
@@ -180,23 +174,4 @@ internal class UserRepositoryMock(
     }
 
     override suspend fun consumeChangeStatus(): ChangeStatus? = changeStatus.also { changeStatus = null }
-
-    override suspend fun devices(): List<Device> {
-        recordedCalls += Call.Devices
-        gate?.await()
-        actionError?.let { throw it }
-        return devices
-    }
-
-    override suspend fun logOutDevice(id: String) {
-        recordedCalls += Call.LogOutDevice(id)
-        gate?.await()
-        actionError?.let { throw it }
-    }
-
-    override suspend fun logOutOtherDevices() {
-        recordedCalls += Call.LogOutOtherDevices
-        gate?.await()
-        actionError?.let { throw it }
-    }
 }

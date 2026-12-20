@@ -157,4 +157,28 @@
     <string name="push_blocked_action">Open system settings</string>
     <string name="push_channel_name">Account activity</string>
     <string name="push_channel_description">New sign-ins and devices logged out of your account.</string>
+
+    <string name="second_factor_title">Verify it\'s you</string>
+    <string name="second_factor_message_choice">Confirm with your passkey, or get a code by email.</string>
+    <string name="second_factor_message_code">We sent a 6-digit code to your email.</string>
+    <string name="second_factor_hint">Valid for 5 minutes</string>
+    <string name="second_factor_use_passkey">Use passkey</string>
+    <string name="second_factor_send_code">Send a code by email</string>
+    <string name="second_factor_verify">Verify</string>
+    <string name="second_factor_resend">Resend code</string>
+    <string name="second_factor_use_passkey_instead">Use a passkey instead</string>
+    <string name="second_factor_back_prompt">Wrong account? </string>
+    <string name="second_factor_back_action">Back to log in</string>
+    <string name="auth_error_passkey_rejected">The passkey did not go through. Try again or get a code by email.</string>
+    <string name="auth_notice_password_reset">Your password was changed. Log in with your new password.</string>
+    <string name="auth_notice_second_factor_expired">That step expired. Enter your password again to continue.</string>
+    <string name="security_two_factor_label">Two-factor authentication</string>
+    <string name="security_two_factor_off">Off</string>
+    <plurals name="security_two_factor_on">
+        <item quantity="one">On · %1$d passkey</item>
+        <item quantity="other">On · %1$d passkeys</item>
+    </plurals>
+    <string name="security_two_factor_unavailable">Unavailable</string>
+    <string name="security_two_factor_loading">Loading two-factor status</string>
+    <string name="security_two_factor_hint">Add or remove passkeys on the web.</string>
 </resources>

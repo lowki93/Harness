@@ -9,10 +9,10 @@ final class SecurityViewModel {
     /// The status could not be read: the row says so and the rest of the screen still works.
     private(set) var loadFailed = false
 
-    @ObservationIgnored private let repository: any UserRepository
+    @ObservationIgnored private let repository: any PasskeyRepository
     @ObservationIgnored private let router: any RouterModel
 
-    init(repository: any UserRepository, router: any RouterModel) {
+    init(repository: any PasskeyRepository, router: any RouterModel) {
         self.repository = repository
         self.router = router
     }

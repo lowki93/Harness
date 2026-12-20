@@ -2,6 +2,7 @@ package com.harness.app.core.services.network.user
 
 import com.harness.app.core.model.Device
 import com.harness.app.core.model.Profile
+import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.User
 import com.harness.app.mock.fixtures.fixture
 import java.time.Instant
@@ -10,6 +11,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.experimental.runners.Enclosed
 import org.junit.runner.RunWith
@@ -108,31 +110,6 @@ class UserApiModelTests {
 
             assertEquals("""{"currentPassword":"old-secret1"}""", Json.encodeToString(model))
             assertFalse(model.toString().contains("old-secret1"))
-        }
-    }
-
-    class DeviceMapping {
-        @Test
-        fun givenSessionApiModel_whenMapping_thenKeepsEveryFieldAndParsesTheDates() {
-            val model = SessionApiModel("ses_1", "Chrome on macOS", "2026-12-02T10:00:00.000Z", "2026-12-05T11:30:00.000Z", current = false)
-
-            assertEquals(
-                Device(
-                    id = "ses_1",
-                    label = "Chrome on macOS",
-                    signedInAt = Instant.parse("2026-12-02T10:00:00Z"),
-                    lastActiveAt = Instant.parse("2026-12-05T11:30:00Z"),
-                    isCurrent = false,
-                ),
-                model.toModel(),
-            )
-        }
-
-        @Test
-        fun givenANullLabel_whenMapping_thenTheLabelStaysNull() {
-            val model = SessionApiModel("ses_1", null, "2026-12-02T10:00:00Z", "2026-12-05T11:30:00Z", current = true)
-
-            assertNull(model.toModel().label)
         }
     }
 }

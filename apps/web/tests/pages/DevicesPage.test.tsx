@@ -6,9 +6,9 @@ import { App } from "../../src/App"
 type Handler = (request: Request) => Response | Promise<Response>
 
 const mePath = "/api/v1/users/me"
-const sessionsPath = "/api/v1/users/me/sessions"
-const logOutOthersPath = "/api/v1/users/me/sessions/log-out-others"
-const logOutPath = (id: string) => `/api/v1/users/me/sessions/${id}/log-out`
+const sessionsPath = "/api/v1/sessions"
+const logOutOthersPath = "/api/v1/sessions/log-out-others"
+const logOutPath = (id: string) => `/api/v1/sessions/${id}/log-out`
 
 interface Device {
   readonly id: string

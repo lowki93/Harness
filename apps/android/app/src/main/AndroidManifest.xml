@@ -32,6 +32,15 @@
                     android:host="harness-staging.kevinbudain.fr"
                     android:pathPrefix="/code-link/" />
             </intent-filter>
+            <!-- The return of the passkey page of the second factor, handed back to the app with a one-time code (D26). The code alone is useless. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="harness"
+                    android:host="second-factor" />
+            </intent-filter>
         </activity>
 
         <!-- Receives the data messages and token refreshes; never called when the build has no google-services.json (D39). -->

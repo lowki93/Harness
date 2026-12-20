@@ -10,7 +10,7 @@ import com.harness.app.core.services.network.HttpMethod
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** The `/v1/users` routes. The client adds the Bearer token (D48). */
+/** The `/v1/users/me` attribute routes: profile, photo, email, password, deletion. The client adds the Bearer token (D48). */
 internal sealed class UserEndpoint : Endpoint {
     data object Me : UserEndpoint()
 
@@ -36,15 +36,6 @@ internal sealed class UserEndpoint : Endpoint {
 
     class DeleteUser(val currentPassword: String) : UserEndpoint()
 
-    data object Sessions : UserEndpoint()
-
-    /** The live profile stream (SSE): the current profile first, then one per change (D23). */
-    data object Events : UserEndpoint()
-
-    class LogOutSession(val id: String) : UserEndpoint()
-
-    data object LogOutOtherSessions : UserEndpoint()
-
     override val path: String
         get() = when (this) {
             Me -> "/v1/users/me"
@@ -56,27 +47,19 @@ internal sealed class UserEndpoint : Endpoint {
             is ConfirmEmailChange -> "/v1/users/me/email/verify"
             ResendEmailChange -> "/v1/users/me/email/resend"
             is DeleteUser -> "/v1/users/me/delete"
-            Sessions -> "/v1/users/me/sessions"
-            Events -> "/v1/users/me/events"
-            is LogOutSession -> "/v1/users/me/sessions/$id/log-out"
-            LogOutOtherSessions -> "/v1/users/me/sessions/log-out-others"
         }
 
     override val method: HttpMethod
         get() = when (this) {
-            Me, Sessions, Events -> HttpMethod.GET
+            Me -> HttpMethod.GET
             is UpdateProfile, is ConfirmAvatar -> HttpMethod.PUT
             RemoveAvatar -> HttpMethod.DELETE
-            is RequestAvatarUpload, is ChangePassword, is RequestEmailChange, is ConfirmEmailChange, ResendEmailChange, is DeleteUser,
-            is LogOutSession, LogOutOtherSessions -> HttpMethod.POST
+            is RequestAvatarUpload, is ChangePassword, is RequestEmailChange, is ConfirmEmailChange, ResendEmailChange, is DeleteUser -> HttpMethod.POST
         }
-
-    override val headers: Map<String, String>
-        get() = if (this == Events) mapOf("Accept" to "text/event-stream") else emptyMap()
 
     override val body: ByteArray?
         get() = when (this) {
-            Me, ResendEmailChange, Sessions, Events, is LogOutSession, LogOutOtherSessions, RemoveAvatar -> null
+            Me, ResendEmailChange, RemoveAvatar -> null
             is UpdateProfile -> Json.encodeToString(UpdateProfileApiModel(username?.value, fullName?.value)).toByteArray()
             is RequestAvatarUpload -> Json.encodeToString(AvatarUploadRequestApiModel(contentType, contentLength)).toByteArray()
             is ConfirmAvatar -> Json.encodeToString(ConfirmAvatarApiModel(key)).toByteArray()

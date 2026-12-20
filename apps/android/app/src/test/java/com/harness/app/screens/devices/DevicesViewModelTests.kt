@@ -5,8 +5,8 @@ import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Device
 import com.harness.app.mock.app.NavigatorMock
 import com.harness.app.mock.coroutines.MainDispatcherRule
-import com.harness.app.mock.repository.UserRepositoryMock
-import com.harness.app.mock.repository.UserRepositoryMock.Call
+import com.harness.app.mock.repository.SessionRepositoryMock
+import com.harness.app.mock.repository.SessionRepositoryMock.Call
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
@@ -33,7 +33,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenTheCallInFlight_thenIsLoadingWithNoDevices() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current)).apply { gate = CompletableDeferred() }
+            val repository = SessionRepositoryMock(devices = listOf(current)).apply { gate = CompletableDeferred() }
 
             val viewModel = DevicesViewModel(repository, navigator)
 
@@ -44,7 +44,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenDevices_whenShown_thenListsThemInOrderAndStopsLoading() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome, unknown))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome, unknown))
 
             val viewModel = DevicesViewModel(repository, navigator)
 
@@ -55,14 +55,14 @@ class DevicesViewModelTests {
 
         @Test
         fun givenOnlyThisDevice_thenThereAreNoOtherDevices() = runTest {
-            val viewModel = DevicesViewModel(UserRepositoryMock(devices = listOf(current)), navigator)
+            val viewModel = DevicesViewModel(SessionRepositoryMock(devices = listOf(current)), navigator)
 
             assertFalse(viewModel.state.value.hasOtherDevices)
         }
 
         @Test
         fun givenAnotherDevice_thenThereAreOtherDevices() = runTest {
-            val viewModel = DevicesViewModel(UserRepositoryMock(devices = listOf(current, chrome)), navigator)
+            val viewModel = DevicesViewModel(SessionRepositoryMock(devices = listOf(current, chrome)), navigator)
 
             assertTrue(viewModel.state.value.hasOtherDevices)
         }
@@ -70,7 +70,7 @@ class DevicesViewModelTests {
         @Test
         fun givenAFailure_whenLoading_thenShowsTheErrorAndStopsLoading() = runTest {
             for (failure in listOf(AuthError.Transport, AuthError.Unexpected)) {
-                val viewModel = DevicesViewModel(UserRepositoryMock(actionError = failure), navigator)
+                val viewModel = DevicesViewModel(SessionRepositoryMock(actionError = failure), navigator)
 
                 assertEquals("$failure", failure, viewModel.state.value.error)
                 assertFalse("$failure", viewModel.state.value.isLoading)
@@ -80,7 +80,7 @@ class DevicesViewModelTests {
         @Test
         fun givenTheSessionEnded_whenLoading_thenShowsNoBannerBecauseTheRootSwaps() = runTest {
             for (failure in listOf(AuthError.SessionExpired, AuthError.SignedOut)) {
-                val viewModel = DevicesViewModel(UserRepositoryMock(actionError = failure), navigator)
+                val viewModel = DevicesViewModel(SessionRepositoryMock(actionError = failure), navigator)
 
                 assertNull("$failure", viewModel.state.value.error)
             }
@@ -94,7 +94,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenAnOtherDevice_whenLoggingItOut_thenSendsItAndReloadsTheList() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome, unknown))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome, unknown))
             val viewModel = DevicesViewModel(repository, navigator)
             repository.devices = listOf(current, unknown)
 
@@ -109,7 +109,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenADeviceWithoutLabel_whenLoggingItOut_thenAnnouncesItWithANullLabel() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, unknown))
+            val repository = SessionRepositoryMock(devices = listOf(current, unknown))
             val viewModel = DevicesViewModel(repository, navigator)
             repository.devices = listOf(current)
 
@@ -120,7 +120,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenAStatusShown_whenLoggingOutAgainAndItFails_thenTheStatusClears() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome, unknown))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome, unknown))
             val viewModel = DevicesViewModel(repository, navigator)
             viewModel.logOut("ses_chrome")
             repository.actionError = AuthError.Transport
@@ -133,7 +133,7 @@ class DevicesViewModelTests {
         @Test
         fun givenAFailure_whenLoggingOut_thenShowsTheErrorAndKeepsTheList() = runTest {
             for (failure in listOf(AuthError.Transport, AuthError.Unexpected, AuthError.TooManyAttempts)) {
-                val repository = UserRepositoryMock(devices = listOf(current, chrome))
+                val repository = SessionRepositoryMock(devices = listOf(current, chrome))
                 val viewModel = DevicesViewModel(repository, navigator)
                 repository.actionError = failure
 
@@ -149,7 +149,7 @@ class DevicesViewModelTests {
         @Test
         fun givenTheSessionEnded_whenLoggingOut_thenShowsNoBanner() = runTest {
             for (failure in listOf(AuthError.SessionExpired, AuthError.SignedOut)) {
-                val repository = UserRepositoryMock(devices = listOf(current, chrome))
+                val repository = SessionRepositoryMock(devices = listOf(current, chrome))
                 val viewModel = DevicesViewModel(repository, navigator)
                 repository.actionError = failure
 
@@ -161,7 +161,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenABannerShown_whenLoggingOutAgain_thenTheBannerClears() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome))
             val viewModel = DevicesViewModel(repository, navigator)
             repository.actionError = AuthError.Transport
             viewModel.logOut("ses_chrome")
@@ -176,7 +176,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenTheCallInFlight_thenIsBusyAndASecondLogOutDoesNothing() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome))
             val viewModel = DevicesViewModel(repository, navigator)
             repository.gate = CompletableDeferred()
 
@@ -196,7 +196,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenTheButton_whenRequestingTheLogOut_thenAsksForConfirmationAndSendsNothing() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome))
             val viewModel = DevicesViewModel(repository, navigator)
 
             viewModel.requestLogOutOthers()
@@ -207,7 +207,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenTheConfirmation_whenCancelling_thenClosesItAndSendsNothing() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome))
             val viewModel = DevicesViewModel(repository, navigator)
             viewModel.requestLogOutOthers()
 
@@ -219,7 +219,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenTheConfirmation_whenConfirming_thenSendsReloadsAndAnnouncesTheStatus() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome, unknown))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome, unknown))
             val viewModel = DevicesViewModel(repository, navigator)
             viewModel.requestLogOutOthers()
             repository.devices = listOf(current)
@@ -236,7 +236,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenAFailure_whenConfirming_thenShowsTheErrorWithoutStatusAndKeepsTheList() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome))
             val viewModel = DevicesViewModel(repository, navigator)
             viewModel.requestLogOutOthers()
             repository.actionError = AuthError.Transport
@@ -252,7 +252,7 @@ class DevicesViewModelTests {
         @Test
         fun givenTheSessionEnded_whenConfirming_thenShowsNoBannerAndNoStatus() = runTest {
             for (failure in listOf(AuthError.SessionExpired, AuthError.SignedOut)) {
-                val repository = UserRepositoryMock(devices = listOf(current, chrome))
+                val repository = SessionRepositoryMock(devices = listOf(current, chrome))
                 val viewModel = DevicesViewModel(repository, navigator)
                 repository.actionError = failure
 
@@ -265,7 +265,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenAStatusShown_whenLoggingOutADeviceOrRetrying_thenTheStatusClears() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome))
             val viewModel = DevicesViewModel(repository, navigator)
             viewModel.confirmLogOutOthers()
             repository.devices = listOf(current, unknown)
@@ -277,7 +277,7 @@ class DevicesViewModelTests {
 
         @Test
         fun givenADeviceStatusShown_whenLoggingOutOthers_thenTheDeviceStatusClears() = runTest {
-            val repository = UserRepositoryMock(devices = listOf(current, chrome, unknown))
+            val repository = SessionRepositoryMock(devices = listOf(current, chrome, unknown))
             val viewModel = DevicesViewModel(repository, navigator)
             viewModel.logOut("ses_chrome")
 
@@ -296,7 +296,7 @@ class DevicesViewModelTests {
         fun givenBack_thenPopsTheScreen() = runTest {
             val navigator = NavigatorMock<AppRoute>()
 
-            DevicesViewModel(UserRepositoryMock(), navigator).back()
+            DevicesViewModel(SessionRepositoryMock(), navigator).back()
 
             assertEquals(1, navigator.popCount)
         }

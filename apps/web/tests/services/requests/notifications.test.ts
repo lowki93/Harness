@@ -39,14 +39,14 @@ const settings = {
 const pathOf = (request: Request | undefined) => new URL(request?.url ?? "").pathname
 
 describe("fetchNotifications", () => {
-  test("resolves to the list and asks GET /api/v1/users/me/notifications", async () => {
+  test("resolves to the list and asks GET /api/v1/notifications", async () => {
     const fetchStub = stubFetch(() => Response.json(list))
 
     await expect(fetchNotifications()).resolves.toEqual(list)
 
     const request = fetchStub.mock.calls[0]?.[0]
     expect(request?.method).toBe("GET")
-    expect(pathOf(request)).toBe("/api/v1/users/me/notifications")
+    expect(pathOf(request)).toBe("/api/v1/notifications")
     expect(request?.credentials).toBe("same-origin")
   })
 
@@ -70,14 +70,14 @@ describe("fetchNotifications", () => {
 })
 
 describe("markNotificationsRead", () => {
-  test("resolves to nothing and asks POST /api/v1/users/me/notifications/read", async () => {
+  test("resolves to nothing and asks POST /api/v1/notifications/read", async () => {
     const fetchStub = stubFetch(() => new Response(null, { status: 204 }))
 
     await expect(markNotificationsRead()).resolves.toBeUndefined()
 
     const request = fetchStub.mock.calls[0]?.[0]
     expect(request?.method).toBe("POST")
-    expect(pathOf(request)).toBe("/api/v1/users/me/notifications/read")
+    expect(pathOf(request)).toBe("/api/v1/notifications/read")
   })
 
   test("throws a TransportError when the fetch rejects", async () => {
@@ -94,14 +94,14 @@ describe("markNotificationsRead", () => {
 })
 
 describe("fetchNotificationSettings", () => {
-  test("resolves to the matrix and asks GET /api/v1/users/me/notification-settings", async () => {
+  test("resolves to the matrix and asks GET /api/v1/notifications/settings", async () => {
     const fetchStub = stubFetch(() => Response.json(settings))
 
     await expect(fetchNotificationSettings()).resolves.toEqual(settings)
 
     const request = fetchStub.mock.calls[0]?.[0]
     expect(request?.method).toBe("GET")
-    expect(pathOf(request)).toBe("/api/v1/users/me/notification-settings")
+    expect(pathOf(request)).toBe("/api/v1/notifications/settings")
   })
 
   test("throws a TransportError when the fetch rejects", async () => {
@@ -124,14 +124,14 @@ describe("fetchNotificationSettings", () => {
 })
 
 describe("saveNotificationSettings", () => {
-  test("sends the full matrix with PUT /api/v1/users/me/notification-settings and resolves to the saved one", async () => {
+  test("sends the full matrix with PUT /api/v1/notifications/settings and resolves to the saved one", async () => {
     const fetchStub = stubFetch(() => Response.json(settings))
 
     await expect(saveNotificationSettings(settings)).resolves.toEqual(settings)
 
     const request = fetchStub.mock.calls[0]?.[0]
     expect(request?.method).toBe("PUT")
-    expect(pathOf(request)).toBe("/api/v1/users/me/notification-settings")
+    expect(pathOf(request)).toBe("/api/v1/notifications/settings")
     expect(await request?.json()).toEqual(settings)
   })
 

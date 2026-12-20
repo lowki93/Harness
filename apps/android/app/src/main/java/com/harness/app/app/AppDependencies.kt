@@ -13,7 +13,11 @@ import com.harness.app.core.repository.DefaultAuthRepository
 import com.harness.app.core.repository.DefaultEnvironmentRepository
 import com.harness.app.core.repository.DefaultNotificationRepository
 import com.harness.app.core.repository.NotificationRepository
+import com.harness.app.core.repository.DefaultPasskeyRepository
+import com.harness.app.core.repository.DefaultSessionRepository
 import com.harness.app.core.repository.DefaultUserRepository
+import com.harness.app.core.repository.PasskeyRepository
+import com.harness.app.core.repository.SessionRepository
 import com.harness.app.core.repository.UserRepository
 import com.harness.app.core.services.network.ApiClient
 import com.harness.app.core.services.network.ApiConfiguration
@@ -22,11 +26,19 @@ import com.harness.app.core.services.network.HttpSession
 import com.harness.app.core.services.network.UrlConnectionHttpSession
 import com.harness.app.core.services.image.AndroidAvatarImageProcessor
 import com.harness.app.core.services.image.AvatarImageProcessor
+import com.harness.app.core.services.browser.AndroidBrowserLauncher
+import com.harness.app.core.services.browser.BrowserLauncher
 import com.harness.app.core.services.network.auth.AuthNetworkService
 import com.harness.app.core.services.network.avatar.AvatarUploadService
 import com.harness.app.core.services.network.avatar.DefaultAvatarUploadService
 import com.harness.app.core.services.network.auth.DefaultAuthNetworkService
+import com.harness.app.core.services.network.event.DefaultEventNetworkService
+import com.harness.app.core.services.network.event.EventNetworkService
 import com.harness.app.core.services.network.notification.DefaultNotificationNetworkService
+import com.harness.app.core.services.network.passkey.DefaultPasskeyNetworkService
+import com.harness.app.core.services.network.passkey.PasskeyNetworkService
+import com.harness.app.core.services.network.session.DefaultSessionNetworkService
+import com.harness.app.core.services.network.session.SessionNetworkService
 import com.harness.app.core.services.network.notification.NotificationNetworkService
 import com.harness.app.core.services.push.AndroidNotificationPermission
 import com.harness.app.core.services.push.FirebasePushAvailability
@@ -53,6 +65,7 @@ import com.harness.app.screens.notifications.NotificationsViewModel
 import com.harness.app.screens.notificationsettings.NotificationSettingsViewModel
 import com.harness.app.screens.resetpassword.ResetPasswordViewModel
 import com.harness.app.screens.profile.ProfileViewModel
+import com.harness.app.screens.secondfactor.SecondFactorViewModel
 import com.harness.app.screens.security.SecurityViewModel
 import com.harness.app.screens.signedin.SignedInViewModel
 import com.harness.app.screens.signup.SignUpViewModel
@@ -107,12 +120,20 @@ internal class AppDependencies(context: Context) {
             sessionStorage,
             unregisterPush = { notificationRepository.unregisterPush() },
             deletePushToken = { makePushAvailability().deleteToken() },
+            webBaseUrl = {
+                environmentStore.load()
+                environmentStore.current.value.webUrl
+            },
         )
     }
-    private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), sessionStorage, makeAvatarUploadService()) }
+    private val userRepository by lazy { DefaultUserRepository(makeUserNetworkService(), makeEventNetworkService(), sessionStorage, makeAvatarUploadService()) }
 
     /** One notification repository: the badge and the list share its unread count. */
     private val notificationRepository by lazy { DefaultNotificationRepository(makeNotificationNetworkService(), sessionStorage, userRepository, makePushAvailability()) }
+
+    /** One session repository and one passkey repository, on the notification repository's pattern: a rejected session ends through [userRepository]. */
+    private val sessionRepository by lazy { DefaultSessionRepository(makeSessionNetworkService(), sessionStorage, userRepository) }
+    private val passkeyRepository by lazy { DefaultPasskeyRepository(makePasskeyNetworkService(), sessionStorage, userRepository) }
 
     // ViewModels
 
@@ -133,6 +154,9 @@ internal class AppDependencies(context: Context) {
 
     fun makeResetPasswordViewModel(navigator: Navigator<AuthRoute>): ResetPasswordViewModel =
         ResetPasswordViewModel(makeAuthRepository(), navigator)
+
+    fun makeSecondFactorViewModel(navigator: Navigator<AuthRoute>): SecondFactorViewModel =
+        SecondFactorViewModel(makeAuthRepository(), makeBrowserLauncher(), navigator)
 
     fun makeAppTabsViewModel(user: User): AppTabsViewModel = AppTabsViewModel(user, makeUserRepository(), makeNotificationRepository())
 
@@ -160,9 +184,9 @@ internal class AppDependencies(context: Context) {
         DeleteUserViewModel(makeUserRepository(), navigator)
 
     fun makeDevicesViewModel(navigator: Navigator<AppRoute>): DevicesViewModel =
-        DevicesViewModel(makeUserRepository(), navigator)
+        DevicesViewModel(makeSessionRepository(), navigator)
 
-    fun makeSecurityViewModel(navigator: Navigator<AppRoute>): SecurityViewModel = SecurityViewModel(navigator)
+    fun makeSecurityViewModel(navigator: Navigator<AppRoute>): SecurityViewModel = SecurityViewModel(makePasskeyRepository(), navigator)
 
     // Repositories
 
@@ -172,6 +196,10 @@ internal class AppDependencies(context: Context) {
 
     fun makeNotificationRepository(): NotificationRepository = notificationRepository
 
+    fun makeSessionRepository(): SessionRepository = sessionRepository
+
+    fun makePasskeyRepository(): PasskeyRepository = passkeyRepository
+
     // Services
 
     fun makeAuthNetworkService(): AuthNetworkService = DefaultAuthNetworkService(makeApiClient(), makeJson())
@@ -179,6 +207,12 @@ internal class AppDependencies(context: Context) {
     fun makeUserNetworkService(): UserNetworkService = DefaultUserNetworkService(makeApiClient(), makeJson())
 
     fun makeNotificationNetworkService(): NotificationNetworkService = DefaultNotificationNetworkService(makeApiClient(), makeJson())
+
+    fun makeSessionNetworkService(): SessionNetworkService = DefaultSessionNetworkService(makeApiClient(), makeJson())
+
+    fun makePasskeyNetworkService(): PasskeyNetworkService = DefaultPasskeyNetworkService(makeApiClient(), makeJson())
+
+    fun makeEventNetworkService(): EventNetworkService = DefaultEventNetworkService(makeApiClient(), makeJson())
 
     /** Push exists only when the build had `google-services.json` (D39); the same instance answers everywhere. */
     private val pushAvailability: PushAvailability by lazy { FirebasePushAvailability(applicationContext) }
@@ -196,6 +230,8 @@ internal class AppDependencies(context: Context) {
     fun makeNotificationPermission(): NotificationPermission = notificationPermission
 
     fun makePushNotificationPresenter(): PushNotificationPresenter = PushNotificationPresenter(applicationContext, notificationPermission)
+
+    fun makeBrowserLauncher(): BrowserLauncher = AndroidBrowserLauncher(applicationContext)
 
     fun makeAvatarUploadService(): AvatarUploadService = DefaultAvatarUploadService(httpSession)
 

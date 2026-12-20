@@ -15,7 +15,7 @@ export const PushRegistrationRequest = z
 export const registerPushRoute = createRoute({
   method: "put",
   tags: [NotificationsTag],
-  path: "/v1/users/me/push-registration",
+  path: "/v1/notifications/push-registration",
   security: sessionSecurity,
   request: {
     body: { required: true, content: { "application/json": { schema: PushRegistrationRequest } } },
@@ -30,7 +30,7 @@ export const registerPushRoute = createRoute({
 export const unregisterPushRoute = createRoute({
   method: "delete",
   tags: [NotificationsTag],
-  path: "/v1/users/me/push-registration",
+  path: "/v1/notifications/push-registration",
   security: sessionSecurity,
   responses: {
     204: { description: "The current session has no registration any more, whether or not it had one" },

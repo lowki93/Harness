@@ -5,7 +5,7 @@ import com.harness.app.core.model.NotificationFeed
 import com.harness.app.core.model.NotificationSettings
 import com.harness.app.core.services.network.ApiClient
 import com.harness.app.core.services.network.ApiError
-import com.harness.app.core.services.network.toAuthError
+import com.harness.app.core.services.network.toSessionError
 import java.time.format.DateTimeParseException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -73,11 +73,4 @@ internal class DefaultNotificationNetworkService(
     } catch (error: DateTimeParseException) {
         throw AuthError.Unexpected
     }
-}
-
-/** Like the shared mapping, except any other 401 means the stored session is no longer valid. */
-private fun ApiError.toSessionError(): AuthError = when (this) {
-    is ApiError.HttpStatus if code == 401 && errorCode == "session_expired" -> AuthError.SessionExpired
-    is ApiError.HttpStatus if code == 401 -> AuthError.SignedOut
-    else -> toAuthError()
 }

@@ -12,7 +12,7 @@ import { createRecordingPushSender } from "../../shared/fakes/recording-push-sen
 
 const email = "ada@example.com"
 const password = "correct horse"
-const path = "/v1/users/me/push-registration"
+const path = "/v1/notifications/push-registration"
 
 let info: Mock<typeof console.info>
 let error: Mock<typeof console.error>
@@ -78,7 +78,7 @@ const registeredTokens = async (context: Context) =>
     .map((registration) => registration.token)
     .sort()
 
-describe("PUT /v1/users/me/push-registration", () => {
+describe("PUT /v1/notifications/push-registration", () => {
   test("answers 401 without a session", async () => {
     const context = setup()
 
@@ -162,7 +162,7 @@ describe("PUT /v1/users/me/push-registration", () => {
   })
 })
 
-describe("DELETE /v1/users/me/push-registration", () => {
+describe("DELETE /v1/notifications/push-registration", () => {
   test("answers 401 without a session", async () => {
     const context = setup()
 
@@ -203,7 +203,7 @@ describe("a session that ends takes its registration with it (AC25)", () => {
     await register(context, first.token, { token: "first-token" })
     await register(context, secondToken, { token: "second-token" })
 
-    await context.app.request("/v1/users/me/sessions/log-out-others", { method: "POST", headers: bearer(first.token) })
+    await context.app.request("/v1/sessions/log-out-others", { method: "POST", headers: bearer(first.token) })
 
     expect(await registeredTokens(context)).toEqual(["first-token"])
   })
@@ -234,10 +234,10 @@ describe("push delivery through the app", () => {
     await register(context, revokedToken, { token: "revoked-token" })
     await register(context, bystanderToken, { token: "bystander-token" })
     context.push.sent.length = 0
-    const listed = await context.app.request("/v1/users/me/sessions", { headers: bearer(revokedToken) })
+    const listed = await context.app.request("/v1/sessions", { headers: bearer(revokedToken) })
     const revoked = UserSessionsResponse.parse(await listed.json()).sessions.find((session) => session.current)
 
-    const response = await context.app.request(`/v1/users/me/sessions/${revoked?.id}/log-out`, { method: "POST", headers: bearer(actor.token) })
+    const response = await context.app.request(`/v1/sessions/${revoked?.id}/log-out`, { method: "POST", headers: bearer(actor.token) })
     await context.settleBackground()
 
     expect(response.status).toBe(204)
@@ -249,7 +249,7 @@ describe("push delivery through the app", () => {
     const context = setup()
     const first = await signUpVerified(context.app, context.recording)
     await register(context, first.token, { token: "first-token" })
-    await context.app.request("/v1/users/me/notification-settings", {
+    await context.app.request("/v1/notifications/settings", {
       method: "PUT",
       headers: { ...bearer(first.token), "content-type": "application/json" },
       body: JSON.stringify({ newSignIn: { email: true, push: false }, deviceLoggedOut: { email: true, push: true } }),

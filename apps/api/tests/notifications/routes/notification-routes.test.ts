@@ -61,19 +61,19 @@ const logIn = async (context: ReturnType<typeof setup>, to = email, userAgent?: 
 }
 
 const list = async (context: ReturnType<typeof setup>, token: string) => {
-  const response = await context.app.request("/v1/users/me/notifications", { headers: bearer(token) })
+  const response = await context.app.request("/v1/notifications", { headers: bearer(token) })
   expect(response.status).toBe(200)
   return NotificationListResponse.parse(await response.json())
 }
 
 const markRead = (context: ReturnType<typeof setup>, token: string) =>
-  context.app.request("/v1/users/me/notifications/read", { method: "POST", headers: bearer(token) })
+  context.app.request("/v1/notifications/read", { method: "POST", headers: bearer(token) })
 
-describe("GET /v1/users/me/notifications", () => {
+describe("GET /v1/notifications", () => {
   test("answers 401 without a session", async () => {
     const { app } = setup()
 
-    const response = await app.request("/v1/users/me/notifications")
+    const response = await app.request("/v1/notifications")
 
     expect(response.status).toBe(401)
     expect(ErrorResponse.parse(await response.json()).code).toBe("unauthenticated")
@@ -145,12 +145,12 @@ describe("GET /v1/users/me/notifications", () => {
     const second = await logIn(context, email, chromeOnMac)
     const third = await logIn(context, email, iPhoneApp)
     const sessions = UserSessionsResponse.parse(
-      await (await context.app.request("/v1/users/me/sessions", { headers: bearer(second) })).json(),
+      await (await context.app.request("/v1/sessions", { headers: bearer(second) })).json(),
     ).sessions
     const target = sessions.find((session) => session.label === "Harness app on iPhone")
     context.advance(60 * 1000)
 
-    const response = await context.app.request(`/v1/users/me/sessions/${target?.id}/log-out`, {
+    const response = await context.app.request(`/v1/sessions/${target?.id}/log-out`, {
       method: "POST",
       headers: bearer(second),
     })
@@ -174,7 +174,7 @@ describe("GET /v1/users/me/notifications", () => {
     await logIn(context, email, iPhoneApp)
     await markRead(context, first.token)
 
-    const response = await context.app.request("/v1/users/me/sessions/log-out-others", { method: "POST", headers: bearer(first.token) })
+    const response = await context.app.request("/v1/sessions/log-out-others", { method: "POST", headers: bearer(first.token) })
 
     expect(response.status).toBe(204)
     const { items, unreadCount } = await list(context, first.token)
@@ -216,11 +216,11 @@ describe("GET /v1/users/me/notifications", () => {
   })
 })
 
-describe("POST /v1/users/me/notifications/read", () => {
+describe("POST /v1/notifications/read", () => {
   test("answers 401 without a session", async () => {
     const { app } = setup()
 
-    const response = await app.request("/v1/users/me/notifications/read", { method: "POST" })
+    const response = await app.request("/v1/notifications/read", { method: "POST" })
 
     expect(response.status).toBe(401)
     expect(ErrorResponse.parse(await response.json()).code).toBe("unauthenticated")

@@ -63,7 +63,7 @@ const logIn = async (context: Context, email: string) => {
 
 // An open stream whose two opening events (`profile`, `notifications`) are already read.
 const openStream = async (context: Context, token: string) => {
-  const response = await context.app.request("/v1/users/me/events", { headers: bearer(token) })
+  const response = await context.app.request("/v1/events", { headers: bearer(token) })
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
   const next = async () => decoder.decode((await reader.read()).value)
@@ -73,7 +73,7 @@ const openStream = async (context: Context, token: string) => {
 }
 
 const markRead = (context: Context, token: string) =>
-  context.app.request("/v1/users/me/notifications/read", { method: "POST", headers: bearer(token) })
+  context.app.request("/v1/notifications/read", { method: "POST", headers: bearer(token) })
 
 describe("notifications signal end to end", () => {
   test("a log in from Device B signals Device A's open stream", async () => {

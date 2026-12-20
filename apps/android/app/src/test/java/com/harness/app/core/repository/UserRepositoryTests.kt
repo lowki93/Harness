@@ -15,13 +15,16 @@ import com.harness.app.core.model.Password
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SessionState
 import com.harness.app.core.model.SignOutReason
+import com.harness.app.core.model.TwoFactorStatus
 import com.harness.app.core.model.User
 import com.harness.app.core.model.VerificationCode
 import com.harness.app.core.services.network.avatar.AvatarUploadService
+import com.harness.app.core.services.network.event.EventNetworkService
 import com.harness.app.core.services.network.user.AvatarUploadTicket
 import com.harness.app.core.services.network.user.UserNetworkService
 import com.harness.app.core.services.storage.SessionStorage
 import com.harness.app.mock.services.network.AvatarUploadServiceMock
+import com.harness.app.mock.services.network.EventNetworkServiceMock
 import com.harness.app.mock.services.network.UserNetworkServiceMock.Call
 import com.harness.app.mock.services.network.UserNetworkServiceMock
 import com.harness.app.mock.services.storage.SessionStorageMock
@@ -60,8 +63,9 @@ private fun failingActions(error: AuthError) = UserNetworkServiceMock(
 private fun makeRepository(
     service: UserNetworkService,
     storage: SessionStorage,
+    events: EventNetworkService = EventNetworkServiceMock(),
     uploader: AvatarUploadService = AvatarUploadServiceMock(),
-) = DefaultUserRepository(service, storage, uploader)
+) = DefaultUserRepository(service, events, storage, uploader)
 
 private val newPassword = Password.new("new-secret1")!!
 private val newEmail = Email.parse("new@example.com")!!
@@ -150,8 +154,8 @@ class UserRepositoryTests {
 
         @Test
         fun givenEvents_whenFollowing_thenEachOneIsWrittenToTheStoreAndItReturnsWhenTheStreamEnds() = runTest(UnconfinedTestDispatcher()) {
-            val service = UserNetworkServiceMock().apply { eventsFlow = flowOf(ProfileStreamEvent.Profile(ada), ProfileStreamEvent.Profile(countess)) }
-            val repository = makeRepository(service, storage)
+            val events = EventNetworkServiceMock().apply { eventsFlow = flowOf(ProfileStreamEvent.Profile(ada), ProfileStreamEvent.Profile(countess)) }
+            val repository = makeRepository(UserNetworkServiceMock(), storage, events)
             val seen = mutableListOf<Profile?>()
             val collector = launch { storage.profileStates().collect { seen += it } }
 
@@ -159,12 +163,12 @@ class UserRepositoryTests {
             collector.cancel()
 
             assertEquals(listOf(null, ada, countess), seen)
-            assertEquals(listOf<Call>(Call.ProfileEvents), service.calls)
+            assertEquals(listOf<EventNetworkServiceMock.Call>(EventNetworkServiceMock.Call.ProfileEvents), events.calls)
         }
 
         @Test
         fun givenANotificationsSignal_whenFollowing_thenCallsBackOncePerSignalAndStillSavesProfiles() = runTest(UnconfinedTestDispatcher()) {
-            val service = UserNetworkServiceMock().apply {
+            val events = EventNetworkServiceMock().apply {
                 eventsFlow = flowOf(
                     ProfileStreamEvent.Profile(ada),
                     ProfileStreamEvent.NotificationsChanged,
@@ -172,7 +176,7 @@ class UserRepositoryTests {
                     ProfileStreamEvent.Profile(countess),
                 )
             }
-            val repository = makeRepository(service, storage)
+            val repository = makeRepository(UserNetworkServiceMock(), storage, events)
             var signals = 0
 
             repository.followProfileEvents { signals++ }
@@ -184,18 +188,18 @@ class UserRepositoryTests {
         @Test
         fun givenAnOpenStreamWithItsFirstEvent_whenRefreshingUnlessLive_thenNoRequestIsMade() = runTest(UnconfinedTestDispatcher()) {
             val open = CompletableDeferred<Unit>()
-            val service = UserNetworkServiceMock().apply {
+            val events = EventNetworkServiceMock().apply {
                 eventsFlow = flow {
                     emit(ProfileStreamEvent.Profile(ada))
                     open.await()
                 }
             }
-            val repository = makeRepository(service, storage)
+            val repository = makeRepository(UserNetworkServiceMock(), storage, events)
             val following = launch { repository.followProfileEvents {} }
 
             repository.refreshProfileUnlessLive()
 
-            assertEquals(listOf<Call>(Call.ProfileEvents), service.calls)
+            assertEquals(listOf<EventNetworkServiceMock.Call>(EventNetworkServiceMock.Call.ProfileEvents), events.calls)
             open.complete(Unit)
             following.join()
         }
@@ -212,67 +216,75 @@ class UserRepositoryTests {
 
         @Test
         fun givenAStreamThatEnded_whenRefreshingUnlessLive_thenFetchesTheProfile() = runTest {
-            val service = UserNetworkServiceMock(profileResult = Result.success(countess)).apply { eventsFlow = flowOf(ProfileStreamEvent.Profile(ada)) }
-            val repository = makeRepository(service, storage)
+            val service = UserNetworkServiceMock(profileResult = Result.success(countess))
+            val events = EventNetworkServiceMock().apply { eventsFlow = flowOf(ProfileStreamEvent.Profile(ada)) }
+            val repository = makeRepository(service, storage, events)
             repository.followProfileEvents {}
 
             repository.refreshProfileUnlessLive()
 
-            assertEquals(listOf<Call>(Call.ProfileEvents, Call.Profile), service.calls)
+            assertEquals(listOf<EventNetworkServiceMock.Call>(EventNetworkServiceMock.Call.ProfileEvents), events.calls)
+            assertEquals(listOf<Call>(Call.Profile), service.calls)
             assertEquals(countess, storage.profileStates().value)
         }
 
         @Test
         fun givenAStreamThatOpenedWithoutAnEventYet_whenRefreshingUnlessLive_thenFetchesTheProfile() = runTest(UnconfinedTestDispatcher()) {
             val open = CompletableDeferred<Unit>()
-            val service = UserNetworkServiceMock(profileResult = Result.success(ada)).apply { eventsFlow = flow { open.await() } }
-            val repository = makeRepository(service, storage)
+            val service = UserNetworkServiceMock(profileResult = Result.success(ada))
+            val events = EventNetworkServiceMock().apply { eventsFlow = flow { open.await() } }
+            val repository = makeRepository(service, storage, events)
             val following = launch { repository.followProfileEvents {} }
 
             repository.refreshProfileUnlessLive()
 
-            assertEquals(listOf<Call>(Call.ProfileEvents, Call.Profile), service.calls)
+            assertEquals(listOf<EventNetworkServiceMock.Call>(EventNetworkServiceMock.Call.ProfileEvents), events.calls)
+            assertEquals(listOf<Call>(Call.Profile), service.calls)
             open.complete(Unit)
             following.join()
         }
 
         @Test
         fun givenAStreamThatFailedAfterAnEvent_whenRefreshingUnlessLive_thenFetchesTheProfile() = runTest {
-            val service = UserNetworkServiceMock(profileResult = Result.success(countess)).apply {
+            val service = UserNetworkServiceMock(profileResult = Result.success(countess))
+            val events = EventNetworkServiceMock().apply {
                 eventsFlow = flow {
                     emit(ProfileStreamEvent.Profile(ada))
                     throw AuthError.Transport
                 }
             }
-            val repository = makeRepository(service, storage)
+            val repository = makeRepository(service, storage, events)
             runCatching { repository.followProfileEvents {} }
 
             repository.refreshProfileUnlessLive()
 
-            assertEquals(listOf<Call>(Call.ProfileEvents, Call.Profile), service.calls)
+            assertEquals(listOf<EventNetworkServiceMock.Call>(EventNetworkServiceMock.Call.ProfileEvents), events.calls)
+            assertEquals(listOf<Call>(Call.Profile), service.calls)
         }
 
         @Test
         fun givenAFollowingStreamThatIsCancelled_whenRefreshingUnlessLive_thenFetchesTheProfile() = runTest(UnconfinedTestDispatcher()) {
-            val service = UserNetworkServiceMock(profileResult = Result.success(ada)).apply {
+            val service = UserNetworkServiceMock(profileResult = Result.success(ada))
+            val events = EventNetworkServiceMock().apply {
                 eventsFlow = flow {
                     emit(ProfileStreamEvent.Profile(countess))
                     CompletableDeferred<Unit>().await()
                 }
             }
-            val repository = makeRepository(service, storage)
+            val repository = makeRepository(service, storage, events)
             val following = launch { repository.followProfileEvents {} }
             following.cancel()
 
             repository.refreshProfileUnlessLive()
 
-            assertEquals(listOf<Call>(Call.ProfileEvents, Call.Profile), service.calls)
+            assertEquals(listOf<EventNetworkServiceMock.Call>(EventNetworkServiceMock.Call.ProfileEvents), events.calls)
+            assertEquals(listOf<Call>(Call.Profile), service.calls)
         }
 
         @Test
         fun givenARejectedSession_whenFollowing_thenTheSessionIsClearedLikeOtherCalls() = runTest {
-            val service = UserNetworkServiceMock().apply { eventsFlow = flow { throw AuthError.SessionExpired } }
-            val repository = makeRepository(service, storage)
+            val events = EventNetworkServiceMock().apply { eventsFlow = flow { throw AuthError.SessionExpired } }
+            val repository = makeRepository(UserNetworkServiceMock(), storage, events)
 
             val error = runCatching { repository.followProfileEvents {} }.exceptionOrNull()
 
@@ -283,8 +295,8 @@ class UserRepositoryTests {
 
         @Test
         fun givenAnUnauthenticatedStream_whenFollowing_thenTheSessionIsClearedSilently() = runTest {
-            val service = UserNetworkServiceMock().apply { eventsFlow = flow { throw AuthError.SignedOut } }
-            val repository = makeRepository(service, storage)
+            val events = EventNetworkServiceMock().apply { eventsFlow = flow { throw AuthError.SignedOut } }
+            val repository = makeRepository(UserNetworkServiceMock(), storage, events)
 
             val error = runCatching { repository.followProfileEvents {} }.exceptionOrNull()
 
@@ -296,9 +308,9 @@ class UserRepositoryTests {
         @Test
         fun givenATransportFailure_whenFollowing_thenItIsThrownAndTheSessionAndProfileStay() = runTest {
             storage.saveProfile(ada, storage.generation())
-            val service = UserNetworkServiceMock().apply { eventsFlow = flow { throw AuthError.Transport } }
+            val events = EventNetworkServiceMock().apply { eventsFlow = flow { throw AuthError.Transport } }
 
-            val error = runCatching { makeRepository(service, storage).followProfileEvents {} }.exceptionOrNull()
+            val error = runCatching { makeRepository(UserNetworkServiceMock(), storage, events).followProfileEvents {} }.exceptionOrNull()
 
             assertEquals(AuthError.Transport, error)
             assertEquals(storedSession, storage.session)
@@ -307,7 +319,7 @@ class UserRepositoryTests {
 
         @Test
         fun givenAnotherUserSignedInMeanwhile_whenALateEventArrives_thenTheStoreStaysEmpty() = runTest {
-            val service = UserNetworkServiceMock().apply {
+            val events = EventNetworkServiceMock().apply {
                 eventsFlow = flow {
                     storage.clear()
                     storage.save(Session(token = "other", email = "grace@example.com"))
@@ -315,21 +327,21 @@ class UserRepositoryTests {
                 }
             }
 
-            makeRepository(service, storage).followProfileEvents {}
+            makeRepository(UserNetworkServiceMock(), storage, events).followProfileEvents {}
 
             assertNull(storage.profileStates().value)
         }
 
         @Test
         fun givenTheSessionIsCleared_whenFollowing_thenTheStoreIsEmpty() = runTest {
-            val service = UserNetworkServiceMock().apply {
+            val events = EventNetworkServiceMock().apply {
                 eventsFlow = flow {
                     emit(ProfileStreamEvent.Profile(ada))
                     throw AuthError.SignedOut
                 }
             }
 
-            runCatching { makeRepository(service, storage).followProfileEvents {} }
+            runCatching { makeRepository(UserNetworkServiceMock(), storage, events).followProfileEvents {} }
 
             assertNull(storage.profileStates().value)
         }
@@ -410,7 +422,7 @@ class UserRepositoryTests {
             val service = UserNetworkServiceMock(avatarTicketResult = Result.success(ticket), confirmAvatarResult = Result.success(confirmed))
             val uploader = AvatarUploadServiceMock()
 
-            val profile = makeRepository(service, storage, uploader).uploadAvatar(jpeg)
+            val profile = makeRepository(service, storage, uploader = uploader).uploadAvatar(jpeg)
 
             assertEquals(confirmed, profile)
             assertEquals(listOf<Call>(Call.RequestAvatarUpload("image/jpeg", 3), Call.ConfirmAvatar("avatars/usr_1/a.jpg")), service.calls)
@@ -425,7 +437,7 @@ class UserRepositoryTests {
             val service = UserNetworkServiceMock(avatarTicketResult = Result.success(ticket))
             val uploader = AvatarUploadServiceMock(Result.failure(AuthError.Transport))
 
-            val error = runCatching { makeRepository(service, storage, uploader).uploadAvatar(jpeg) }.exceptionOrNull()
+            val error = runCatching { makeRepository(service, storage, uploader = uploader).uploadAvatar(jpeg) }.exceptionOrNull()
 
             assertEquals(AuthError.Transport, error)
             assertEquals(listOf<Call>(Call.RequestAvatarUpload("image/jpeg", 3)), service.calls)
@@ -436,7 +448,7 @@ class UserRepositoryTests {
             val service = UserNetworkServiceMock(avatarTicketResult = Result.failure(AuthError.TooManyAttempts))
             val uploader = AvatarUploadServiceMock()
 
-            val error = runCatching { makeRepository(service, storage, uploader).uploadAvatar(jpeg) }.exceptionOrNull()
+            val error = runCatching { makeRepository(service, storage, uploader = uploader).uploadAvatar(jpeg) }.exceptionOrNull()
 
             assertEquals(AuthError.TooManyAttempts, error)
             assertTrue(uploader.uploads.isEmpty())
@@ -461,7 +473,7 @@ class UserRepositoryTests {
             val service = UserNetworkServiceMock()
             val uploader = AvatarUploadServiceMock()
 
-            val error = runCatching { makeRepository(service, storage, uploader).uploadAvatar(ByteArray(5 * 1024 * 1024 + 1)) }.exceptionOrNull()
+            val error = runCatching { makeRepository(service, storage, uploader = uploader).uploadAvatar(ByteArray(5 * 1024 * 1024 + 1)) }.exceptionOrNull()
 
             assertEquals(AuthError.UnsupportedPhoto, error)
             assertTrue(service.calls.isEmpty())
@@ -876,7 +888,7 @@ class UserRepositoryTests {
             val renamed = ada.copy(email = "new@example.com", username = "countess")
             val first = CompletableDeferred<Unit>()
             val second = CompletableDeferred<Unit>()
-            val network = UserNetworkServiceMock().apply {
+            val events = EventNetworkServiceMock().apply {
                 eventsFlow = flow {
                     emit(ProfileStreamEvent.Profile(ada))
                     first.await()
@@ -884,7 +896,7 @@ class UserRepositoryTests {
                     second.await()
                 }
             }
-            val repository = makeRepository(network, storage)
+            val repository = makeRepository(UserNetworkServiceMock(), storage, events)
             val following = launch { repository.followProfileEvents {} }
             repository.requestEmailChange(newEmail, "old-secret1")
 
@@ -999,85 +1011,6 @@ class UserRepositoryTests {
             runCatching { repository.confirmEmailChange(code) }
 
             assertNull(repository.pendingEmailChange)
-        }
-    }
-
-    class Devices {
-        private val storage = SessionStorageMock(storedSession)
-        private val devices = listOf(Device("ses_current", "Harness-Android", Instant.EPOCH, Instant.EPOCH, true))
-
-        @Test
-        fun givenSuccess_whenListingDevices_thenReturnsThemAndKeepsTheSession() = runTest {
-            val repository = makeRepository(UserNetworkServiceMock(devicesResult = Result.success(devices)), storage)
-
-            assertEquals(devices, repository.devices())
-            assertEquals(storedSession, storage.session)
-        }
-
-        @Test
-        fun givenSuccess_whenLoggingOutDevices_thenSendsEachCallAndKeepsTheSession() = runTest {
-            val network = UserNetworkServiceMock()
-            val repository = makeRepository(network, storage)
-
-            repository.logOutDevice("ses_other")
-            repository.logOutOtherDevices()
-
-            assertEquals(listOf<Call>(Call.LogOutDevice("ses_other"), Call.LogOutOtherDevices), network.calls)
-            assertEquals(storedSession, storage.session)
-        }
-
-        @Test
-        fun givenSessionExpired_whenAnyDeviceCall_thenEndsTheSessionAsExpired() = runTest {
-            val calls = listOf<suspend (UserRepository) -> Unit>(
-                { it.devices() },
-                { it.logOutDevice("ses_other") },
-                { it.logOutOtherDevices() },
-            )
-            for (call in calls) {
-                val storage = SessionStorageMock(storedSession)
-                val network = UserNetworkServiceMock(
-                    actionResult = Result.failure(AuthError.SessionExpired),
-                    devicesResult = Result.failure(AuthError.SessionExpired),
-                )
-                val repository = makeRepository(network, storage)
-
-                val error = runCatching { call(repository) }.exceptionOrNull()
-
-                assertEquals(AuthError.SessionExpired, error)
-                assertNull(storage.session)
-                assertEquals(SignOutReason.SessionExpired, repository.consumeSignOutReason())
-            }
-        }
-
-        @Test
-        fun givenSignedOut_whenAnyDeviceCall_thenEndsTheSessionSilently() = runTest {
-            val network = UserNetworkServiceMock(
-                actionResult = Result.failure(AuthError.SignedOut),
-                devicesResult = Result.failure(AuthError.SignedOut),
-            )
-            val repository = makeRepository(network, storage)
-
-            val error = runCatching { repository.devices() }.exceptionOrNull()
-
-            assertEquals(AuthError.SignedOut, error)
-            assertNull(storage.session)
-            assertNull(repository.consumeSignOutReason())
-        }
-
-        @Test
-        fun givenOtherErrors_whenAnyDeviceCall_thenSurfaceThemAndKeepTheSession() = runTest {
-            for (failure in listOf(AuthError.Transport, AuthError.Unexpected, AuthError.TooManyAttempts)) {
-                val network = UserNetworkServiceMock(
-                    actionResult = Result.failure(failure),
-                    devicesResult = Result.failure(failure),
-                )
-                val repository = makeRepository(network, storage)
-
-                assertEquals(failure, runCatching { repository.devices() }.exceptionOrNull())
-                assertEquals(failure, runCatching { repository.logOutDevice("ses_other") }.exceptionOrNull())
-                assertEquals(failure, runCatching { repository.logOutOtherDevices() }.exceptionOrNull())
-                assertEquals(storedSession, storage.session)
-            }
         }
     }
 }

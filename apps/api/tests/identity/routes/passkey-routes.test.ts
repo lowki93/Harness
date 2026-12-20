@@ -48,20 +48,20 @@ type Context = ReturnType<typeof setup>
 const bearer = (token: string) => ({ authorization: `Bearer ${token}`, "content-type": "application/json" })
 
 const list = (context: Context, token?: string) =>
-  context.app.request("/v1/users/me/passkeys", { headers: token === undefined ? {} : bearer(token) })
+  context.app.request("/v1/passkeys", { headers: token === undefined ? {} : bearer(token) })
 
 const askOptions = (context: Context, token: string, body: unknown = { currentPassword: password }) =>
-  context.app.request("/v1/users/me/passkeys/registration-options", {
+  context.app.request("/v1/passkeys/registration-options", {
     method: "POST",
     headers: bearer(token),
     body: JSON.stringify(body),
   })
 
 const save = (context: Context, token: string, body: unknown) =>
-  context.app.request("/v1/users/me/passkeys", { method: "POST", headers: bearer(token), body: JSON.stringify(body) })
+  context.app.request("/v1/passkeys", { method: "POST", headers: bearer(token), body: JSON.stringify(body) })
 
 const remove = (context: Context, token: string, id: string, body: unknown = { currentPassword: password }) =>
-  context.app.request(`/v1/users/me/passkeys/${id}`, { method: "DELETE", headers: bearer(token), body: JSON.stringify(body) })
+  context.app.request(`/v1/passkeys/${id}`, { method: "DELETE", headers: bearer(token), body: JSON.stringify(body) })
 
 const codeOf = async (response: Response) => ErrorResponse.parse(await response.json()).code
 
@@ -81,7 +81,7 @@ afterEach(() => {
   logged.mockRestore()
 })
 
-describe("GET /v1/users/me/passkeys", () => {
+describe("GET /v1/passkeys", () => {
   test("lists no passkeys and the limit for a User without any", async () => {
     const context = setup()
     const { token } = await signUpVerified(context.app, context.recording)
@@ -113,7 +113,7 @@ describe("GET /v1/users/me/passkeys", () => {
   })
 })
 
-describe("POST /v1/users/me/passkeys/registration-options", () => {
+describe("POST /v1/passkeys/registration-options", () => {
   test("answers creation options for the right password", async () => {
     const context = setup()
     const { token } = await signUpVerified(context.app, context.recording)
@@ -192,7 +192,7 @@ describe("POST /v1/users/me/passkeys/registration-options", () => {
   test("answers 401 without a session", async () => {
     const context = setup()
 
-    const response = await context.app.request("/v1/users/me/passkeys/registration-options", {
+    const response = await context.app.request("/v1/passkeys/registration-options", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ currentPassword: password }),
@@ -202,7 +202,7 @@ describe("POST /v1/users/me/passkeys/registration-options", () => {
   })
 })
 
-describe("POST /v1/users/me/passkeys", () => {
+describe("POST /v1/passkeys", () => {
   test("saves the verified passkey and answers 201 with it", async () => {
     const context = setup()
     const { token } = await signUpVerified(context.app, context.recording)
@@ -323,7 +323,7 @@ describe("POST /v1/users/me/passkeys", () => {
   })
 })
 
-describe("DELETE /v1/users/me/passkeys/{id}", () => {
+describe("DELETE /v1/passkeys/{id}", () => {
   test("removes the passkey with the right password, answers 204 and sends the passkey-removed notice", async () => {
     const context = setup()
     const { token } = await signUpVerified(context.app, context.recording)
@@ -404,7 +404,7 @@ describe("DELETE /v1/users/me/passkeys/{id}", () => {
   test("answers 401 without a session", async () => {
     const context = setup()
 
-    const response = await context.app.request(`/v1/users/me/passkeys/${unknownId}`, {
+    const response = await context.app.request(`/v1/passkeys/${unknownId}`, {
       method: "DELETE",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ currentPassword: password }),

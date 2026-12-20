@@ -6,6 +6,7 @@ import { TopNavigation } from "./components/content/TopNavigation"
 import { ActivitiesPage } from "./pages/ActivitiesPage"
 import { AddActivityPage } from "./pages/AddActivityPage"
 import { ChangeEmailPage } from "./pages/ChangeEmailPage"
+import { AddPasskeyPage } from "./pages/AddPasskeyPage"
 import { ConfirmEmailChangePage } from "./pages/ConfirmEmailChangePage"
 import { ChangePasswordPage } from "./pages/ChangePasswordPage"
 import { CodeLinkPage } from "./pages/CodeLinkPage"
@@ -127,6 +128,8 @@ const Page = ({ route }: { route: Route }) => {
       return <ProfilePage />
     case "/account/security":
       return <SecurityPage />
+    case "/account/passkeys/new":
+      return <AddPasskeyPage />
     case "/account/email/verify":
       return <ConfirmEmailChangePage />
     case "/code-link/verify":

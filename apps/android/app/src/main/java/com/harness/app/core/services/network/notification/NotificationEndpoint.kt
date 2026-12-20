@@ -6,7 +6,7 @@ import com.harness.app.core.services.network.HttpMethod
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** The notification routes under `/v1/users/me`. The client adds the Bearer token (D48). */
+/** The `/v1/notifications` routes. The client adds the Bearer token (D48). */
 internal sealed class NotificationEndpoint : Endpoint {
     /** The 50 most recent, newest first, with the unread count; no side effect. */
     data object Notifications : NotificationEndpoint()
@@ -29,10 +29,10 @@ internal sealed class NotificationEndpoint : Endpoint {
 
     override val path: String
         get() = when (this) {
-            Notifications -> "/v1/users/me/notifications"
-            MarkAllRead -> "/v1/users/me/notifications/read"
-            Settings, is UpdateSettings -> "/v1/users/me/notification-settings"
-            is RegisterPush, UnregisterPush -> "/v1/users/me/push-registration"
+            Notifications -> "/v1/notifications"
+            MarkAllRead -> "/v1/notifications/read"
+            Settings, is UpdateSettings -> "/v1/notifications/settings"
+            is RegisterPush, UnregisterPush -> "/v1/notifications/push-registration"
         }
 
     override val method: HttpMethod

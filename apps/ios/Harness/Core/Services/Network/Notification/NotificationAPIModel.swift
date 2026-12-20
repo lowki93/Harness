@@ -1,6 +1,6 @@
 import Foundation
 
-/// `NotificationList` of `GET /v1/users/me/notifications`: at most 50 items, newest first.
+/// `NotificationList` of `GET /v1/notifications`: at most 50 items, newest first.
 struct NotificationListAPIModel: Decodable, Sendable {
     let items: [NotificationAPIModel]
     let unreadCount: Int
@@ -57,7 +57,7 @@ struct ChannelSwitchesAPIModel: Codable, Sendable {
     let push: Bool
 }
 
-/// `NotificationSettings`, the response of `GET` and `PUT /v1/users/me/notification-settings` and the body of the `PUT`.
+/// `NotificationSettings`, the response of `GET` and `PUT /v1/notifications/settings` and the body of the `PUT`.
 struct NotificationSettingsAPIModel: Codable, Sendable {
     let newSignIn: ChannelSwitchesAPIModel
     let deviceLoggedOut: ChannelSwitchesAPIModel

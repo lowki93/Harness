@@ -1,4 +1,5 @@
 import type { OpenAPIHono } from "@hono/zod-openapi"
+import type { MiddlewareHandler } from "hono"
 
 import type { SessionEnv } from "../identity/controllers/session-middleware"
 import type { Mailer } from "../shared/mailer"
@@ -33,7 +34,7 @@ export interface NotificationsDependencies {
 }
 
 // Builds the notifications context in two steps: identity needs the notifier before it registers its session
-// middleware, and the routes must register after that middleware (they sit under /v1/users/me).
+// middleware, and the routes then register with that middleware, like Strava.
 export const createNotifications = ({
   notificationRepository,
   notificationSettingsRepository,
@@ -69,7 +70,9 @@ export const createNotifications = ({
 
   return {
     notifier,
-    register: (app: OpenAPIHono<SessionEnv>) => {
+    register: (app: OpenAPIHono<SessionEnv>, requireSession: MiddlewareHandler<SessionEnv>) => {
+      // The wildcard also covers /v1/notifications itself, and answers 401 before any route.
+      app.use("/v1/notifications/*", requireSession)
       app.openapi(listNotificationsRoute, controller.list)
       app.openapi(markNotificationsReadRoute, controller.markRead)
       app.openapi(getNotificationSettingsRoute, settingsController.get)

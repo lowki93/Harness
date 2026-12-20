@@ -21,7 +21,7 @@ export const NotificationSettingsResponse = z
 export const getNotificationSettingsRoute = createRoute({
   method: "get",
   tags: [NotificationsTag],
-  path: "/v1/users/me/notification-settings",
+  path: "/v1/notifications/settings",
   security: sessionSecurity,
   responses: {
     200: {
@@ -35,7 +35,7 @@ export const getNotificationSettingsRoute = createRoute({
 export const updateNotificationSettingsRoute = createRoute({
   method: "put",
   tags: [NotificationsTag],
-  path: "/v1/users/me/notification-settings",
+  path: "/v1/notifications/settings",
   security: sessionSecurity,
   request: {
     body: { required: true, content: { "application/json": { schema: NotificationSettingsResponse } } },

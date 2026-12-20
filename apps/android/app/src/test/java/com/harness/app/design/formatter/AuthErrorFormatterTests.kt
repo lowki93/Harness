@@ -16,7 +16,7 @@ class AuthErrorFormatterTests {
 
     private companion object {
         /** Every `AuthError` case: a new one must be added to both context maps. */
-        const val ALL_AUTH_ERRORS = 16
+        const val ALL_AUTH_ERRORS = 17
     }
 
     class LogIn {
@@ -31,6 +31,7 @@ class AuthErrorFormatterTests {
                 AuthError.EmailTaken to R.string.auth_error_unexpected,
                 AuthError.Transport to R.string.auth_error_unexpected,
                 AuthError.Unexpected to R.string.auth_error_unexpected,
+                AuthError.PasskeyRejected to R.string.auth_error_unexpected,
                 AuthError.IncorrectCode to R.string.auth_error_unexpected,
                 AuthError.CodeExpired to R.string.auth_error_unexpected,
                 AuthError.IncorrectPassword to R.string.auth_error_unexpected,
@@ -67,6 +68,7 @@ class AuthErrorFormatterTests {
                 AuthError.SignedOut to R.string.auth_error_unexpected,
                 AuthError.Transport to R.string.auth_error_unexpected,
                 AuthError.Unexpected to R.string.auth_error_unexpected,
+                AuthError.PasskeyRejected to R.string.auth_error_unexpected,
                 AuthError.IncorrectCode to R.string.auth_error_unexpected,
                 AuthError.CodeExpired to R.string.auth_error_unexpected,
                 AuthError.IncorrectPassword to R.string.auth_error_unexpected,
@@ -105,6 +107,7 @@ class AuthErrorFormatterTests {
                 AuthError.SignedOut to R.string.auth_error_unexpected,
                 AuthError.Transport to R.string.auth_error_unexpected,
                 AuthError.Unexpected to R.string.auth_error_unexpected,
+                AuthError.PasskeyRejected to R.string.auth_error_unexpected,
                 AuthError.IncorrectPassword to R.string.auth_error_unexpected,
                 AuthError.EmailUnchanged to R.string.auth_error_unexpected,
                 AuthError.UsernameTaken to R.string.auth_error_unexpected,
@@ -150,6 +153,7 @@ class AuthErrorFormatterTests {
                 AuthError.SignedOut to R.string.auth_error_unexpected,
                 AuthError.Transport to R.string.auth_error_unexpected,
                 AuthError.Unexpected to R.string.auth_error_unexpected,
+                AuthError.PasskeyRejected to R.string.auth_error_unexpected,
                 AuthError.EmailUnchanged to R.string.auth_error_unexpected,
                 AuthError.UsernameTaken to R.string.auth_error_unexpected,
                 AuthError.AvatarNotUploaded to R.string.auth_error_unexpected,
@@ -306,6 +310,24 @@ class AuthErrorFormatterTests {
             )
             for ((error, message) in expectations) {
                 assertEquals("$error", message, AuthErrorFormatter.message(error))
+            }
+        }
+    }
+
+    class SecondFactor {
+        @Test
+        fun givenEachAuthError_whenFormattingForTheSecondFactor_thenUsesItsString() {
+            val specific = mapOf(
+                AuthError.PasskeyRejected to R.string.auth_error_passkey_rejected,
+                AuthError.IncorrectCode to R.string.auth_error_incorrect_code,
+                AuthError.CodeExpired to R.string.auth_error_code_expired,
+                AuthError.TooManyAttempts to R.string.auth_error_too_many_attempts,
+            )
+            for ((error, id) in specific) {
+                assertEquals("$error", StringMessage(id), AuthErrorFormatter.message(error, Context.SecondFactor))
+            }
+            for (error in listOf(AuthError.Transport, AuthError.Unexpected, AuthError.SignedOut, AuthError.InvalidInput)) {
+                assertEquals("$error", StringMessage(R.string.auth_error_unexpected), AuthErrorFormatter.message(error, Context.SecondFactor))
             }
         }
     }
