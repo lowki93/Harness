@@ -26,7 +26,7 @@ describe("openProfileEvents", () => {
     open()
 
     expect(FakeEventSource.instances).toHaveLength(1)
-    expect(new URL(FakeEventSource.instances[0]?.url ?? "").pathname).toBe("/api/v1/users/me/events")
+    expect(new URL(FakeEventSource.instances[0]?.url ?? "").pathname).toBe("/api/v1/events")
     expect(new URL(FakeEventSource.instances[0]?.url ?? "").origin).toBe(window.location.origin)
   })
 

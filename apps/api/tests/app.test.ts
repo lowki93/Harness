@@ -6,6 +6,7 @@ import { createApp, type DocsAccess } from "../src/app"
 import { HealthDegradedResponse, HealthResponse } from "../src/health"
 import { createInMemoryRepositories } from "./identity/fakes/in-memory-repositories"
 import { createRecordingMailer } from "./shared/fakes/recording-mailer"
+import { signUpVerified } from "./identity/services/support"
 
 const buildApp = (checkDatabase: () => Promise<void>, docsAccess: DocsAccess = { mode: "open" }) =>
   createApp({
@@ -117,11 +118,11 @@ describe("GET /openapi.json", () => {
     })
     const document = z
       .object({
-        paths: z.object({ "/v1/users/me/events": eventsPath }),
+        paths: z.object({ "/v1/events": eventsPath }),
         components: z.object({ schemas: z.record(z.string(), z.unknown()) }),
       })
       .parse(await response.json())
-    const ok = document.paths["/v1/users/me/events"].get.responses["200"]
+    const ok = document.paths["/v1/events"].get.responses["200"]
     expect(ok.content["text/event-stream"].schema.oneOf.map((entry) => entry.$ref)).toEqual([
       "#/components/schemas/ProfileEvent",
       "#/components/schemas/NotificationsEvent",
@@ -149,7 +150,7 @@ describe("GET /openapi.json", () => {
           ? "Auth"
           : path.startsWith("/v1/strava")
             ? "Strava"
-            : path.startsWith("/v1/users/me/notification") || path === "/v1/users/me/push-registration"
+            : path.startsWith("/v1/notifications")
               ? "Notifications"
               : "Account"
     const operations = Object.entries(document.paths).flatMap(([path, methods]) =>
@@ -157,10 +158,95 @@ describe("GET /openapi.json", () => {
     )
     expect(operations).toHaveLength(42)
     for (const { path, tags } of operations) expect(tags).toEqual([tagFor(path)])
+    const allowedPrefixes = [
+      "/health",
+      "/v1/auth/",
+      "/v1/strava",
+      "/v1/sessions",
+      "/v1/passkeys",
+      "/v1/notifications",
+      "/v1/events",
+      "/v1/users/me",
+    ]
     for (const path of Object.keys(document.paths)) {
-      expect(path === "/health" || path.startsWith("/v1/auth/") || path.startsWith("/v1/strava") || path === "/v1/users/me" || path.startsWith("/v1/users/me/")).toBe(true)
+      expect(allowedPrefixes.some((prefix) => path.startsWith(prefix))).toBe(true)
     }
   })
+
+  test("keeps /v1/users/me to the attributes of the User", async () => {
+    const response = await healthyApp().request("/openapi.json")
+
+    const document = TaggedDocument.parse(await response.json())
+    const userOperations = Object.entries(document.paths)
+      .filter(([path]) => path === "/v1/users/me" || path.startsWith("/v1/users/me/"))
+      .flatMap(([path, methods]) => Object.keys(methods).map((method) => `${method.toUpperCase()} ${path}`))
+    expect(userOperations.sort()).toEqual(
+      [
+        "GET /v1/users/me",
+        "PUT /v1/users/me/profile",
+        "POST /v1/users/me/avatar/upload",
+        "PUT /v1/users/me/avatar",
+        "DELETE /v1/users/me/avatar",
+        "POST /v1/users/me/email",
+        "POST /v1/users/me/email/verify",
+        "POST /v1/users/me/email/resend",
+        "POST /v1/users/me/password",
+        "POST /v1/users/me/delete",
+      ].sort(),
+    )
+  })
+})
+
+describe("moved routes", () => {
+  const movedPaths: ReadonlyArray<readonly [string, string]> = [
+    ["GET", "/v1/users/me/sessions"],
+    ["POST", "/v1/users/me/sessions/00000000-0000-4000-8000-000000000000/log-out"],
+    ["POST", "/v1/users/me/sessions/log-out-others"],
+    ["GET", "/v1/users/me/passkeys"],
+    ["POST", "/v1/users/me/passkeys/registration-options"],
+    ["POST", "/v1/users/me/passkeys"],
+    ["DELETE", "/v1/users/me/passkeys/00000000-0000-4000-8000-000000000000"],
+    ["GET", "/v1/users/me/notifications"],
+    ["POST", "/v1/users/me/notifications/read"],
+    ["GET", "/v1/users/me/notification-settings"],
+    ["PUT", "/v1/users/me/notification-settings"],
+    ["PUT", "/v1/users/me/push-registration"],
+    ["DELETE", "/v1/users/me/push-registration"],
+    ["GET", "/v1/users/me/events"],
+  ]
+
+  test.each(movedPaths)("%s %s answers 404 with a valid session", async (method, path) => {
+    const recording = createRecordingMailer()
+    const app = createApp({
+      checkDatabase: async () => {},
+      ...createInMemoryRepositories(),
+      mailer: recording.mailer,
+      now: () => new Date("2026-01-01T00:00:00Z"),
+      appBaseUrl: "https://harness.example.com",
+      cookieSecure: true,
+      clientAddress: () => "unknown",
+    })
+    const { token } = await signUpVerified(app, recording)
+
+    const response = await app.request(path, { method, headers: { authorization: `Bearer ${token}` } })
+
+    expect(response.status).toBe(404)
+  })
+
+  test.each(movedPaths)("%s %s answers 401 without a session", async (method, path) => {
+    const response = await healthyApp().request(path, { method })
+
+    expect(response.status).toBe(401)
+  })
+
+  test.each(["/v1/sessions", "/v1/passkeys", "/v1/notifications", "/v1/events"])(
+    "%s answers 401 without a session",
+    async (path) => {
+      const response = await healthyApp().request(path)
+
+      expect(response.status).toBe(401)
+    },
+  )
 })
 
 describe("API docs access", () => {

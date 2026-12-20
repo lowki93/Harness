@@ -196,8 +196,7 @@ export const createApp = ({
     ...(avatarStorage === undefined ? {} : { avatarStorage }),
     ...(background === undefined ? {} : { background }),
   })
-  // After identity: its session middleware must already guard /v1/users/me/*.
-  notifications.register(app)
+  notifications.register(app, requireSession)
   strava.register(app, requireSession)
 
   if (docsAccess.mode !== "off") {

@@ -18,14 +18,14 @@ const body = {
 }
 
 describe("fetchSessions", () => {
-  test("resolves to the sessions and asks GET /api/v1/users/me/sessions", async () => {
+  test("resolves to the sessions and asks GET /api/v1/sessions", async () => {
     const fetchStub = stubFetch(() => Response.json(body))
 
     await expect(fetchSessions()).resolves.toEqual(body.sessions)
 
     const request = fetchStub.mock.calls[0]?.[0]
     expect(request?.method).toBe("GET")
-    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/users/me/sessions")
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/sessions")
     expect(request?.credentials).toBe("same-origin")
   })
 
@@ -56,7 +56,7 @@ describe("logOutSession", () => {
 
     const request = fetchStub.mock.calls[0]?.[0]
     expect(request?.method).toBe("POST")
-    expect(new URL(request?.url ?? "").pathname).toBe(`/api/v1/users/me/sessions/${sessionId}/log-out`)
+    expect(new URL(request?.url ?? "").pathname).toBe(`/api/v1/sessions/${sessionId}/log-out`)
   })
 
   test("throws a TransportError when the fetch rejects", async () => {
@@ -79,14 +79,14 @@ describe("logOutSession", () => {
 })
 
 describe("logOutOtherSessions", () => {
-  test("resolves on a 204 and posts to /api/v1/users/me/sessions/log-out-others", async () => {
+  test("resolves on a 204 and posts to /api/v1/sessions/log-out-others", async () => {
     const fetchStub = stubFetch(() => new Response(null, { status: 204 }))
 
     await expect(logOutOtherSessions()).resolves.toBeUndefined()
 
     const request = fetchStub.mock.calls[0]?.[0]
     expect(request?.method).toBe("POST")
-    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/users/me/sessions/log-out-others")
+    expect(new URL(request?.url ?? "").pathname).toBe("/api/v1/sessions/log-out-others")
   })
 
   test("throws a TransportError when the fetch rejects", async () => {

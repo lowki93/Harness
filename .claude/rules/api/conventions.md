@@ -27,6 +27,9 @@ Rules for `apps/api`, the Hono API. The OpenAPI contract is generated from this 
 - Domain types are plain data; the rules live in services (light domain model). Small pure helpers shared by several services may live in `domain/` (example: `normaliseEmail` in `domain/email.ts`).
 - `src/shared/` is the shared kernel (config, log, error schema, database). `health` stays outside any context.
 - Business routes live under `/v1` (example: `/v1/auth/log-in`). `/health` is unversioned.
+- Business routes are top-level resources per bounded context under `/v1` (`/v1/<resource>`), sub-resources nested (example: `/v1/notifications/settings`). The User comes from the session: never a user id nor a `users/me` segment in a path.
+- `/v1/users/me` is only for attributes of the User (profile, profile photo, email, password, User deletion); `apps/api/tests/app.test.ts` keeps a closed list of its operations.
+- Each context mounts `requireSession` on its own prefixes, `registerX(app, requireSession)` (examples: Strava and notifications).
 - Schemas are named with `.openapi("Name")`, in PascalCase, and exported so tests reuse them.
 - Routes are named `<action>Route` (example: `logInRoute`).
 - Every response status a route can return is declared in `responses`, with a description and a schema.

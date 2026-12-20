@@ -85,7 +85,7 @@ export const RemovePasskeyRequest = z
 export const listPasskeysRoute = createRoute({
   method: "get",
   tags: [AccountTag],
-  path: "/v1/users/me/passkeys",
+  path: "/v1/passkeys",
   security: sessionSecurity,
   responses: {
     200: {
@@ -99,7 +99,7 @@ export const listPasskeysRoute = createRoute({
 export const passkeyRegistrationOptionsRoute = createRoute({
   method: "post",
   tags: [AccountTag],
-  path: "/v1/users/me/passkeys/registration-options",
+  path: "/v1/passkeys/registration-options",
   security: sessionSecurity,
   request: {
     body: { required: true, content: { "application/json": { schema: PasskeyRegistrationOptionsRequest } } },
@@ -120,7 +120,7 @@ export const passkeyRegistrationOptionsRoute = createRoute({
 export const addPasskeyRoute = createRoute({
   method: "post",
   tags: [AccountTag],
-  path: "/v1/users/me/passkeys",
+  path: "/v1/passkeys",
   security: sessionSecurity,
   request: { body: { required: true, content: { "application/json": { schema: AddPasskeyRequest } } } },
   responses: {
@@ -139,7 +139,7 @@ export const addPasskeyRoute = createRoute({
 export const removePasskeyRoute = createRoute({
   method: "delete",
   tags: [AccountTag],
-  path: "/v1/users/me/passkeys/{id}",
+  path: "/v1/passkeys/{id}",
   security: sessionSecurity,
   request: {
     params: z.object({ id: z.uuid() }),

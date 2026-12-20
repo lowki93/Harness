@@ -24,7 +24,7 @@ const stubApi = (overrides: Record<string, Handler> = {}) => {
     }
     if (pathname === activitiesPath) return Response.json({ activities: list })
     if (pathname === "/api/v1/users/me") return Response.json({ email: "ada@example.com" })
-    if (pathname === "/api/v1/users/me/notifications") return Response.json({ items: [], unreadCount: 0 })
+    if (pathname === "/api/v1/notifications") return Response.json({ items: [], unreadCount: 0 })
     if (pathname === "/api/health") return Response.json({ status: "ok" })
     return new Response("not stubbed", { status: 500 })
   })

@@ -842,7 +842,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/events": {
+    "/v1/events": {
         parameters: {
             query?: never;
             header?: never;
@@ -1062,7 +1062,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/sessions": {
+    "/v1/sessions": {
         parameters: {
             query?: never;
             header?: never;
@@ -1106,7 +1106,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/sessions/{id}/log-out": {
+    "/v1/sessions/{id}/log-out": {
         parameters: {
             query?: never;
             header?: never;
@@ -1159,7 +1159,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/sessions/log-out-others": {
+    "/v1/sessions/log-out-others": {
         parameters: {
             query?: never;
             header?: never;
@@ -1555,7 +1555,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/passkeys": {
+    "/v1/passkeys": {
         parameters: {
             query?: never;
             header?: never;
@@ -1649,7 +1649,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/passkeys/registration-options": {
+    "/v1/passkeys/registration-options": {
         parameters: {
             query?: never;
             header?: never;
@@ -1733,7 +1733,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/passkeys/{id}": {
+    "/v1/passkeys/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1808,7 +1808,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/notifications": {
+    "/v1/notifications": {
         parameters: {
             query?: never;
             header?: never;
@@ -1852,7 +1852,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/notifications/read": {
+    "/v1/notifications/read": {
         parameters: {
             query?: never;
             header?: never;
@@ -1894,7 +1894,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/notification-settings": {
+    "/v1/notifications/settings": {
         parameters: {
             query?: never;
             header?: never;
@@ -1979,7 +1979,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/push-registration": {
+    "/v1/notifications/push-registration": {
         parameters: {
             query?: never;
             header?: never;

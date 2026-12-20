@@ -21,13 +21,13 @@ const sentBody = async (fetchStub: ReturnType<typeof stubFetch>) => (await fetch
 const pathOf = (fetchStub: ReturnType<typeof stubFetch>) => new URL(fetchStub.mock.calls[0]?.[0].url ?? "").pathname
 
 describe("fetchPasskeys", () => {
-  test("resolves to the list and the limit and asks GET /api/v1/users/me/passkeys", async () => {
+  test("resolves to the list and the limit and asks GET /api/v1/passkeys", async () => {
     const fetchStub = stubFetch(() => Response.json({ passkeys: [item], limit: 10 }))
 
     await expect(fetchPasskeys()).resolves.toEqual({ passkeys: [item], limit: 10 })
 
     expect(fetchStub.mock.calls[0]?.[0].method).toBe("GET")
-    expect(pathOf(fetchStub)).toBe("/api/v1/users/me/passkeys")
+    expect(pathOf(fetchStub)).toBe("/api/v1/passkeys")
   })
 
   test("throws a TransportError when the fetch rejects", async () => {
@@ -56,7 +56,7 @@ describe("requestRegistrationOptions", () => {
     await expect(requestRegistrationOptions("hunter22")).resolves.toEqual(options)
 
     expect(fetchStub.mock.calls[0]?.[0].method).toBe("POST")
-    expect(pathOf(fetchStub)).toBe("/api/v1/users/me/passkeys/registration-options")
+    expect(pathOf(fetchStub)).toBe("/api/v1/passkeys/registration-options")
     expect(await sentBody(fetchStub)).toEqual({ currentPassword: "hunter22" })
   })
 
@@ -92,7 +92,7 @@ describe("addPasskey", () => {
     await expect(addPasskey({ name: "Chrome on macOS", response: registration })).resolves.toEqual(item)
 
     expect(fetchStub.mock.calls[0]?.[0].method).toBe("POST")
-    expect(pathOf(fetchStub)).toBe("/api/v1/users/me/passkeys")
+    expect(pathOf(fetchStub)).toBe("/api/v1/passkeys")
     expect(await sentBody(fetchStub)).toEqual({ name: "Chrome on macOS", response: registration })
   })
 
@@ -128,7 +128,7 @@ describe("removePasskey", () => {
     await expect(removePasskey({ id: passkeyId, currentPassword: "hunter22" })).resolves.toBeUndefined()
 
     expect(fetchStub.mock.calls[0]?.[0].method).toBe("DELETE")
-    expect(pathOf(fetchStub)).toBe(`/api/v1/users/me/passkeys/${passkeyId}`)
+    expect(pathOf(fetchStub)).toBe(`/api/v1/passkeys/${passkeyId}`)
     expect(await sentBody(fetchStub)).toEqual({ currentPassword: "hunter22" })
   })
 

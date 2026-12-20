@@ -26,7 +26,7 @@ export const NotificationListResponse = z
 export const listNotificationsRoute = createRoute({
   method: "get",
   tags: [NotificationsTag],
-  path: "/v1/users/me/notifications",
+  path: "/v1/notifications",
   security: sessionSecurity,
   responses: {
     200: {
@@ -41,7 +41,7 @@ export const listNotificationsRoute = createRoute({
 export const markNotificationsReadRoute = createRoute({
   method: "post",
   tags: [NotificationsTag],
-  path: "/v1/users/me/notifications/read",
+  path: "/v1/notifications/read",
   security: sessionSecurity,
   responses: {
     204: { description: "Every unread notification of the caller is marked read" },
