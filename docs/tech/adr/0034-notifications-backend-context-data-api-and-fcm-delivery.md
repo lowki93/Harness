@@ -19,14 +19,14 @@
 | `notification_opt_outs` | user_id, type, channel; only switched-off cells, no row = on |
 | `push_registrations` | session_id (PK, FK `user_sessions` cascade), user_id, token (unique) |
 
-**API (D34).** Under `/v1/users/me`, session auth:
+**API (D34).** Under `/v1/notifications` (moved off `/v1/users/me` on 2026-12-20), session auth; paths below are relative to `/v1`:
 
 | Route | Behaviour |
 |---|---|
 | `GET /notifications` | `{items (max 50, newest first), unreadCount}`, no side effect |
 | `POST /notifications/read` | marks all read, 204 |
-| `GET` / `PUT /notification-settings` | full matrix `{newSignIn:{email,push}, deviceLoggedOut:{email,push}}` |
-| `PUT` / `DELETE /push-registration` | `{token}` for the current session |
+| `GET` / `PUT /notifications/settings` | full matrix `{newSignIn:{email,push}, deviceLoggedOut:{email,push}}` |
+| `PUT` / `DELETE /notifications/push-registration` | `{token}` for the current session |
 
 **FCM delivery (D35).** FCM HTTP v1 called directly with `fetch`: RS256 service-account JWT signed with WebCrypto, access token cached per isolate. Secrets `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`; any missing = push disabled, no error. An UNREGISTERED or invalid-token answer deletes the registration. Tokens are never logged.
 
@@ -54,3 +54,4 @@ Ports match the existing pattern; no event bus or queue is needed at two types. 
 |---|---|
 | 2026-12-13 | Created |
 | 2026-12-18 | D36 amended: unread freshness is live via the `notifications` signal on the profile stream; fetch triggers kept as fallback; `unreadCount` in the event rejected |
+| 2026-12-20 | D34 routes moved to `/v1/notifications`, `/v1/notifications/read`, `/v1/notifications/settings`, `/v1/notifications/push-registration` (rejected `/v1/notification-settings`, `/v1/push-registration`); the signal rides `GET /v1/events`; old paths answer 404, no aliases, see [0014](0014-auth-mechanism-and-contract.md) |

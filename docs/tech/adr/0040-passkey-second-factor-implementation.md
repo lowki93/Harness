@@ -16,7 +16,7 @@
 | D26 | Mobile handoff code: the app opens the web origin (iOS `ASWebAuthenticationSession`, Android `ACTION_VIEW`, as ADR-0038) with the second-factor token in the URL fragment. After the passkey, the page redirects to `harness://second-factor?code=...`. The app exchanges that code plus its own token for a session; the code alone is useless. |
 | D27 | Password reset confirm returns `204 No Content` with no session for a User with passkeys; the three clients show "password changed, log in" and go to log in. Users without passkeys keep `200` with a session. |
 | D28 | Log in for a User with passkeys returns `202 { secondFactorToken }`, key-discriminated like `verificationToken`. Routes under `/v1/auth/second-factor`: `passkey/options`, `passkey` (returns a session, or a `handoffCode` for mobile), `email-code` (sends a code), `email-code/verify`, `handoff` (code plus token for a session). |
-| D29 | Passkey management under `/v1/users/me/passkeys`: `GET` list (also feeds the mobile 2FA status), `POST registration-options { currentPassword }`, `POST { name, response }`, `DELETE /:id { currentPassword }`. |
+| D29 | Passkey management under `/v1/passkeys` (moved off `/v1/users/me` on 2026-12-20): `GET` list (also feeds the mobile 2FA status), `POST registration-options { currentPassword }`, `POST { name, response }`, `DELETE /:id { currentPassword }`. |
 | D30 | RP ID is the hostname of `APP_BASE_URL`; expected origin is its origin. Attestation `none`, `userVerification` preferred, `residentKey` preferred, `allowCredentials` is the User's passkeys. The sign counter is stored and updated but not enforced. Dev limit: mobile passkeys are only testable against staging. |
 
 **Minor defaults**
@@ -47,3 +47,4 @@ Hand-rolled CBOR/COSE and signature checks are a security risk and the repo has 
 | Date | Change |
 |---|---|
 | 2026-12-19 | Created (technical decisions D24-D32 of work item `20261218-passkey-2fa`) |
+| 2026-12-20 | D29 routes moved to `/v1/passkeys` (`GET`, `POST /registration-options`, `POST`, `DELETE /{id}`); `/v1/auth/second-factor/passkey*` unchanged; old paths answer 404, see [0014](0014-auth-mechanism-and-contract.md) |

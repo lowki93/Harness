@@ -20,10 +20,10 @@ A User session lasts until its device logs out or 30 days without use ([ADR-0013
   - Logs (D12): `user_session_revoked` and `other_user_sessions_revoked`, ids and a count only; no email sent after a revocation.
   - Copy (D12): the UI says "Log out", never "Sign out"; glossary term "Device".
 - **Label storage (D14).** When a User session opens, the API derives the label from the `User-Agent` header with a small in-house matcher (no dependency) and stores only the label, in a nullable `user_sessions.device_label` column (migration 0005). The raw User-Agent is never stored. iOS sends `User-Agent: Harness-iOS/<version> (iPhone|iPad)` and Android `Harness-Android/<version>`, since their default User-Agents name neither the app nor the device type. A `null` label shows as "Unknown device" on the client.
-- **Contract (D15).** Behind the `/v1/users/me/*` session middleware:
-  - `GET /v1/users/me/sessions` → `200 {sessions: [{id, label | null, signedInAt, lastActiveAt, current}]}`, non-expired sessions of the caller only.
-  - `POST /v1/users/me/sessions/{id}/log-out` → `204`; unknown, ended or foreign id → `204` with no effect; malformed id → `400 invalid_input`; the current id → same as Log out, cookie cleared.
-  - `POST /v1/users/me/sessions/log-out-others` → `204`, reusing the Password change's "delete others" primitive.
+- **Contract (D15).** Behind the `/v1/sessions/*` session middleware (moved off `/v1/users/me` on 2026-12-20):
+  - `GET /v1/sessions` → `200 {sessions: [{id, label | null, signedInAt, lastActiveAt, current}]}`, non-expired sessions of the caller only.
+  - `POST /v1/sessions/{id}/log-out` → `204`; unknown, ended or foreign id → `204` with no effect; malformed id → `400 invalid_input`; the current id → same as Log out, cookie cleared.
+  - `POST /v1/sessions/log-out-others` → `204`, reusing the Password change's "delete others" primitive.
 
 ## Rationale
 
@@ -50,3 +50,4 @@ Closes the known risk of a stolen session staying valid for 30 days without forc
 |---|---|
 | 2026-12-06 | Created |
 | 2026-12-06 | Technical shape added: label storage (D14) and contract (D15) |
+| 2026-12-20 | Routes moved to `/v1/sessions`, `/v1/sessions/{id}/log-out`, `/v1/sessions/log-out-others`; old `/v1/users/me/sessions*` paths answer 404, no aliases; bodies and statuses unchanged, see [0014](0014-auth-mechanism-and-contract.md) |
