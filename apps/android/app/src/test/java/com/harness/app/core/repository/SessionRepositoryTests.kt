@@ -4,6 +4,7 @@ package com.harness.app.core.repository
 
 import com.harness.app.core.model.AuthError
 import com.harness.app.core.model.Device
+import com.harness.app.core.model.Email
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.services.network.session.SessionNetworkService
@@ -140,6 +141,17 @@ class SessionRepositoryTests {
 
             assertEquals(AuthError.SignedOut, error)
             assertEquals(before, storage.generation())
+        }
+
+        @Test
+        fun givenAPendingEmailChange_whenARequestIsRejected_thenThePendingChangeIsDropped() = runTest {
+            val network = SessionNetworkServiceMock(devicesResult = Result.failure(AuthError.SessionExpired))
+            val (repository, users) = makeSessionRepository(network, storage)
+            users.requestEmailChange(Email.parse("new@example.com")!!, "old-secret1")
+
+            runCatching { repository.devices() }
+
+            assertNull(users.pendingEmailChange)
         }
     }
 }

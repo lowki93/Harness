@@ -3,6 +3,7 @@
 package com.harness.app.core.repository
 
 import com.harness.app.core.model.AuthError
+import com.harness.app.core.model.Email
 import com.harness.app.core.model.Session
 import com.harness.app.core.model.SignOutReason
 import com.harness.app.core.model.TwoFactorStatus
@@ -93,6 +94,28 @@ class PasskeyRepositoryTests {
             assertEquals(AuthError.SessionExpired, call.await())
             assertEquals(other, storage.session)
             assertNull(users.consumeSignOutReason())
+        }
+
+        @Test
+        fun givenAPendingEmailChange_whenARequestIsRejected_thenThePendingChangeIsDropped() = runTest {
+            val (repository, users) = makePasskeyRepository(PasskeyNetworkServiceMock(Result.failure(AuthError.SessionExpired)), storage)
+            users.requestEmailChange(Email.parse("new@example.com")!!, "old-secret1")
+
+            runCatching { repository.twoFactorStatus() }
+
+            assertNull(users.pendingEmailChange)
+        }
+
+        @Test
+        fun givenNoStoredSession_whenARequestIsRejected_thenNothingIsEnded() = runTest {
+            val storage = SessionStorageMock()
+            val (repository, _) = makePasskeyRepository(PasskeyNetworkServiceMock(Result.failure(AuthError.SignedOut)), storage)
+            val before = storage.generation()
+
+            val error = runCatching { repository.twoFactorStatus() }.exceptionOrNull()
+
+            assertEquals(AuthError.SignedOut, error)
+            assertEquals(before, storage.generation())
         }
     }
 }

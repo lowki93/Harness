@@ -283,8 +283,8 @@ internal class DefaultUserRepository(
     }
 
     override suspend fun endRejectedSession(generation: Int, error: AuthError): Boolean = when (error) {
-        AuthError.SessionExpired -> endSession(generation, SignOutReason.SessionExpired)
-        AuthError.SignedOut -> endSession(generation, reason = null)
+        AuthError.SessionExpired -> endSession(generation, SignOutReason.SessionExpired).also { if (it) pendingEmailChange = null }
+        AuthError.SignedOut -> endSession(generation, reason = null).also { if (it) pendingEmailChange = null }
         else -> false
     }
 
