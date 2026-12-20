@@ -58,7 +58,7 @@ const buildApp = () => {
       app.request(path, { method: "POST", headers: token === undefined ? {} : { authorization: `Bearer ${token}` } }),
     me: (token: string) => app.request("/v1/users/me", { headers: { authorization: `Bearer ${token}` } }),
     list: async (token: string) => {
-      const response = await app.request("/v1/users/me/sessions", { headers: { authorization: `Bearer ${token}` } })
+      const response = await app.request("/v1/sessions", { headers: { authorization: `Bearer ${token}` } })
       expect(response.status).toBe(200)
       return UserSessionsResponse.parse(await response.json()).sessions
     },
@@ -73,7 +73,7 @@ afterEach(() => {
   logged.mockRestore()
 })
 
-describe("GET /v1/users/me/sessions", () => {
+describe("GET /v1/sessions", () => {
   test("lists the session opened by a Chrome on macOS log in as the current one", async () => {
     const harness = buildApp()
     await harness.signUpVerified()
@@ -159,14 +159,14 @@ describe("GET /v1/users/me/sessions", () => {
   test("returns 401 unauthenticated without a session", async () => {
     const harness = buildApp()
 
-    const response = await harness.app.request("/v1/users/me/sessions")
+    const response = await harness.app.request("/v1/sessions")
 
     expect(response.status).toBe(401)
     expect(ErrorResponse.parse(await response.json()).code).toBe("unauthenticated")
   })
 })
 
-describe("POST /v1/users/me/sessions/{id}/log-out", () => {
+describe("POST /v1/sessions/{id}/log-out", () => {
   const otherSessionOf = async (harness: ReturnType<typeof buildApp>, current: string) => {
     const other = await harness.logIn(email, chromeOnMac)
     const sessions = await harness.list(current)
@@ -179,7 +179,7 @@ describe("POST /v1/users/me/sessions/{id}/log-out", () => {
     const current = await harness.signUpVerified()
     const { other, id } = await otherSessionOf(harness, current)
 
-    const response = await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
+    const response = await harness.post(`/v1/sessions/${id}/log-out`, current)
 
     expect(response.status).toBe(204)
     const revoked = await harness.me(other)
@@ -195,7 +195,7 @@ describe("POST /v1/users/me/sessions/{id}/log-out", () => {
     const strangerToken = await harness.signUpVerified("grace@example.com")
     const strangerId = (await harness.list(strangerToken))[0]?.id ?? ""
 
-    const response = await harness.post(`/v1/users/me/sessions/${strangerId}/log-out`, current)
+    const response = await harness.post(`/v1/sessions/${strangerId}/log-out`, current)
 
     expect(response.status).toBe(204)
     expect((await harness.me(strangerToken)).status).toBe(200)
@@ -205,10 +205,10 @@ describe("POST /v1/users/me/sessions/{id}/log-out", () => {
     const harness = buildApp()
     const current = await harness.signUpVerified()
     const { id } = await otherSessionOf(harness, current)
-    await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
+    await harness.post(`/v1/sessions/${id}/log-out`, current)
 
-    const again = await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
-    const unknown = await harness.post(`/v1/users/me/sessions/${crypto.randomUUID()}/log-out`, current)
+    const again = await harness.post(`/v1/sessions/${id}/log-out`, current)
+    const unknown = await harness.post(`/v1/sessions/${crypto.randomUUID()}/log-out`, current)
 
     expect(again.status).toBe(204)
     expect(unknown.status).toBe(204)
@@ -218,7 +218,7 @@ describe("POST /v1/users/me/sessions/{id}/log-out", () => {
     const harness = buildApp()
     const current = await harness.signUpVerified()
 
-    const response = await harness.post("/v1/users/me/sessions/not-a-uuid/log-out", current)
+    const response = await harness.post("/v1/sessions/not-a-uuid/log-out", current)
 
     expect(response.status).toBe(400)
     expect(ErrorResponse.parse(await response.json()).code).toBe("invalid_input")
@@ -229,7 +229,7 @@ describe("POST /v1/users/me/sessions/{id}/log-out", () => {
     const current = await harness.signUpVerified()
     const id = (await harness.list(current))[0]?.id ?? ""
 
-    const response = await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
+    const response = await harness.post(`/v1/sessions/${id}/log-out`, current)
 
     expect(response.status).toBe(204)
     expect(response.headers.get("set-cookie") ?? "").toContain("Max-Age=0")
@@ -239,7 +239,7 @@ describe("POST /v1/users/me/sessions/{id}/log-out", () => {
   test("returns 401 unauthenticated without a session", async () => {
     const harness = buildApp()
 
-    const response = await harness.post(`/v1/users/me/sessions/${crypto.randomUUID()}/log-out`)
+    const response = await harness.post(`/v1/sessions/${crypto.randomUUID()}/log-out`)
 
     expect(response.status).toBe(401)
     expect(ErrorResponse.parse(await response.json()).code).toBe("unauthenticated")
@@ -252,8 +252,8 @@ describe("POST /v1/users/me/sessions/{id}/log-out", () => {
     const userId = ((await (await harness.me(current)).json()) as { id?: string }).id
     logged.mockClear()
 
-    await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
-    await harness.post(`/v1/users/me/sessions/${id}/log-out`, current)
+    await harness.post(`/v1/sessions/${id}/log-out`, current)
+    await harness.post(`/v1/sessions/${id}/log-out`, current)
 
     // The notifications context logs its own notification_created and notifications_event_published lines (covered by its own tests).
     const lines = logged.mock.calls.map((call) => String(call[0])).filter((line) => !line.includes("notification_created") && !line.includes("notifications_event_published"))
@@ -269,14 +269,14 @@ describe("POST /v1/users/me/sessions/{id}/log-out", () => {
   })
 })
 
-describe("POST /v1/users/me/sessions/log-out-others", () => {
+describe("POST /v1/sessions/log-out-others", () => {
   test("ends every other session, keeps the current one listed and working", async () => {
     const harness = buildApp()
     const current = await harness.signUpVerified()
     const second = await harness.logIn(email, chromeOnMac)
     const third = await harness.logIn(email, iPhoneApp)
 
-    const response = await harness.post("/v1/users/me/sessions/log-out-others", current)
+    const response = await harness.post("/v1/sessions/log-out-others", current)
 
     expect(response.status).toBe(204)
     const sessions = await harness.list(current)
@@ -291,7 +291,7 @@ describe("POST /v1/users/me/sessions/log-out-others", () => {
     const harness = buildApp()
     const current = await harness.signUpVerified()
 
-    const response = await harness.post("/v1/users/me/sessions/log-out-others", current)
+    const response = await harness.post("/v1/sessions/log-out-others", current)
 
     expect(response.status).toBe(204)
     expect((await harness.me(current)).status).toBe(200)
@@ -302,7 +302,7 @@ describe("POST /v1/users/me/sessions/log-out-others", () => {
     const current = await harness.signUpVerified()
     const strangerToken = await harness.signUpVerified("grace@example.com")
 
-    await harness.post("/v1/users/me/sessions/log-out-others", current)
+    await harness.post("/v1/sessions/log-out-others", current)
 
     expect((await harness.me(strangerToken)).status).toBe(200)
   })
@@ -310,7 +310,7 @@ describe("POST /v1/users/me/sessions/log-out-others", () => {
   test("returns 401 unauthenticated without a session", async () => {
     const harness = buildApp()
 
-    const response = await harness.post("/v1/users/me/sessions/log-out-others")
+    const response = await harness.post("/v1/sessions/log-out-others")
 
     expect(response.status).toBe(401)
     expect(ErrorResponse.parse(await response.json()).code).toBe("unauthenticated")
@@ -323,7 +323,7 @@ describe("POST /v1/users/me/sessions/log-out-others", () => {
     await harness.logIn(email, iPhoneApp)
     logged.mockClear()
 
-    await harness.post("/v1/users/me/sessions/log-out-others", current)
+    await harness.post("/v1/sessions/log-out-others", current)
 
     // The notifications context logs its own notification_created and notifications_event_published lines (covered by its own tests).
     const lines = logged.mock.calls.map((call) => String(call[0])).filter((line) => !line.includes("notification_created") && !line.includes("notifications_event_published"))

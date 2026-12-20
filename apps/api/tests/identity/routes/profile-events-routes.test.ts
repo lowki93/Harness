@@ -45,7 +45,7 @@ const setup = (wrapEvents: (events: ProfileEvents, repositories: Repositories) =
 type Context = ReturnType<typeof setup>
 
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` })
-const openEvents = (context: Context, headers: Record<string, string>) => context.app.request("/v1/users/me/events", { headers })
+const openEvents = (context: Context, headers: Record<string, string>) => context.app.request("/v1/events", { headers })
 
 // Reads the events of a response body one chunk at a time.
 const streamOf = (response: Response) => {
@@ -75,7 +75,7 @@ afterEach(() => {
   info.mockRestore()
 })
 
-describe("GET /v1/users/me/events", () => {
+describe("GET /v1/events", () => {
   test("answers 401 JSON before any stream without a session", async () => {
     const context = setup()
 

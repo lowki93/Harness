@@ -6,8 +6,8 @@ import { fakeAttestation, fakeAttestationOnTheWire, installFakeCredentials, remo
 
 type Handler = (request: Request) => Response | Promise<Response>
 
-const optionsPath = "/api/v1/users/me/passkeys/registration-options"
-const passkeysPath = "/api/v1/users/me/passkeys"
+const optionsPath = "/api/v1/passkeys/registration-options"
+const passkeysPath = "/api/v1/passkeys"
 
 const options = {
   challenge: "Y2hhbGxlbmdl",

@@ -7,8 +7,8 @@ import { FakeEventSource, installFakeEventSource } from "../support/fake-event-s
 type Handler = (request: Request) => Response | Promise<Response>
 
 const mePath = "/api/v1/users/me"
-const listPath = "/api/v1/users/me/notifications"
-const readPath = "/api/v1/users/me/notifications/read"
+const listPath = "/api/v1/notifications"
+const readPath = "/api/v1/notifications/read"
 
 const stubApi = (handlers: Record<string, Handler> = {}) => {
   const fetch = vi.fn(async (request: Request) => {

@@ -2,7 +2,7 @@ import type { components } from "@harness/web-client"
 
 export type ProfileEvent = components["schemas"]["ProfileEvent"]
 
-const eventsPath = "/api/v1/users/me/events"
+const eventsPath = "/api/v1/events"
 const firstDelayMs = 1_000
 const maxDelayMs = 30_000
 const jitterShare = 0.25

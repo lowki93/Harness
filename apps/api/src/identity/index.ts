@@ -216,8 +216,11 @@ export const registerIdentity = (
   })
 
   const requireSession = createSessionMiddleware(sessionService, cookieSecure)
-  // The wildcard also covers /v1/users/me itself.
+  // Each wildcard also covers its bare prefix (/v1/users/me, /v1/sessions, ...).
   app.use("/v1/users/me/*", requireSession)
+  app.use("/v1/sessions/*", requireSession)
+  app.use("/v1/passkeys/*", requireSession)
+  app.use("/v1/events", requireSession)
   app.use("/v1/auth/log-out", requireSession)
 
   app.openapi(signUpRoute, authController.signUp)

@@ -31,7 +31,7 @@ Code conventions for the React web app in `apps/web`. They describe what the cur
 - Server state goes through TanStack Query: `useQuery` with a stable `queryKey` (example: `["health"]`).
 - Query functions live outside the component (example: `fetchHealth` in `src/services/requests/health.ts`).
 - A query function throws on failure so the query reaches its error state. Never return an error value as data.
-- Request functions live in `src/services/requests/`, one module per resource (`health.ts`), never in components.
+- Request functions live in `src/services/requests/`, one module per API resource prefix (`health.ts` → `/health`, `sessions.ts` → `/v1/sessions`, `passkeys.ts` → `/v1/passkeys`, `notifications.ts` → `/v1/notifications`), never in components.
 - The `QueryClient` is created and provided in `main.tsx`; components never create one.
 
 ## 4) API access

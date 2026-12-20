@@ -10,7 +10,7 @@ import { createRecordingMailer, signUpVerified } from "../../identity/services/s
 
 const email = "ada@example.com"
 const password = "correct horse"
-const path = "/v1/users/me/notification-settings"
+const path = "/v1/notifications/settings"
 
 let info: Mock<typeof console.info>
 let error: Mock<typeof console.error>
@@ -72,7 +72,7 @@ const post = (context: ReturnType<typeof setup>, token: string, route: string, b
 const allOff = { newSignIn: { email: false, push: false }, deviceLoggedOut: { email: false, push: false } }
 const allOn = { newSignIn: { email: true, push: true }, deviceLoggedOut: { email: true, push: true } }
 
-describe("GET /v1/users/me/notification-settings", () => {
+describe("GET /v1/notifications/settings", () => {
   test("answers 401 without a session", async () => {
     const { app } = setup()
 
@@ -90,7 +90,7 @@ describe("GET /v1/users/me/notification-settings", () => {
   })
 })
 
-describe("PUT /v1/users/me/notification-settings", () => {
+describe("PUT /v1/notifications/settings", () => {
   test("answers 401 without a session", async () => {
     const { app } = setup()
 
@@ -211,7 +211,7 @@ describe("notification emails through the app", () => {
     })
 
     expect(response.status).toBe(200)
-    const listed = await failing.request("/v1/users/me/notifications", { headers: bearer(token) })
+    const listed = await failing.request("/v1/notifications", { headers: bearer(token) })
     expect(NotificationListResponse.parse(await listed.json()).items).toHaveLength(1)
   })
 })
