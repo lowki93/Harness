@@ -10,7 +10,7 @@ interface Passkey {
   readonly lastUsedAt: string | null
 }
 
-const passkeysPath = "/api/v1/users/me/passkeys"
+const passkeysPath = "/api/v1/passkeys"
 const passkeyPath = (id: string) => `${passkeysPath}/${id}`
 
 // Local noon keeps every date on the same calendar day whatever the time zone of the machine.
