@@ -517,15 +517,3 @@
   margin-top: var(--space-xs);
   width: 70%;
 }
-
-.passkey-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.passkey-section-title {
-  margin: 0;
-  font-size: var(--text-headline);
-  font-weight: 600;
-}

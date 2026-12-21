@@ -52,7 +52,7 @@ export const AddPasskeyPage = () => {
   const save = useMutation({
     mutationFn: async ({ received, trimmed }: { readonly received: Options; readonly trimmed: string }) =>
       addPasskey({ name: trimmed, response: await registerPasskey(received) }),
-    onSuccess: ({ name: saved }) => navigate("/account/security", { state: { passkeyAdded: saved } }),
+    onSuccess: ({ name: saved }) => navigate("/account/security/passkeys", { state: { passkeyAdded: saved } }),
     onError: (error) => {
       dropIfUnauthenticated(error)
       // The server consumes the challenge on every verify attempt, and it expires after 5 minutes: any failed save goes back to the password for fresh options.
@@ -116,7 +116,7 @@ export const AddPasskeyPage = () => {
 
   return (
     <section className="page">
-      <PageBar title="Add a passkey" href="/account/security" onBack={followLink("/account/security")} />
+      <PageBar title="Add a passkey" href="/account/security/passkeys" onBack={followLink("/account/security/passkeys")} />
       {options ? (
         <form className="page-form" onSubmit={submitName} noValidate>
           <p className="page-lead">Name this passkey so you can tell it apart, then follow your browser's prompt.</p>

@@ -17,6 +17,7 @@ import { ForgotPasswordPage } from "./pages/ForgotPasswordPage"
 import { LogInPage } from "./pages/LogInPage"
 import { NotificationSettingsPage } from "./pages/NotificationSettingsPage"
 import { NotificationsPage } from "./pages/NotificationsPage"
+import { PasskeysPage } from "./pages/PasskeysPage"
 import { ProfilePage } from "./pages/ProfilePage"
 import { ResetPasswordPage } from "./pages/ResetPasswordPage"
 import { MobileSecondFactorPage } from "./pages/MobileSecondFactorPage"
@@ -128,7 +129,9 @@ const Page = ({ route }: { route: Route }) => {
       return <ProfilePage />
     case "/account/security":
       return <SecurityPage />
-    case "/account/passkeys/new":
+    case "/account/security/passkeys":
+      return <PasskeysPage />
+    case "/account/security/passkeys/new":
       return <AddPasskeyPage />
     case "/account/email/verify":
       return <ConfirmEmailChangePage />
