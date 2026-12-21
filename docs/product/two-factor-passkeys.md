@@ -4,9 +4,11 @@ Opt-in second factor at log in, decided in [ADR-0039](../tech/adr/0039-passkey-a
 
 ## What a User gets
 
-A leaked password alone no longer opens the account. A User turns on **two-factor authentication (2FA)** by registering a **passkey** on the web **Sign-in & security** screen. From then on, log in takes the password and a **second factor**: the passkey, or an emailed backup code. Users who add no passkey see no change anywhere.
+A leaked password alone no longer opens the account. A User turns on **two-factor authentication (2FA)** by registering a **passkey** on the web **Passkeys** page (Sign-in & security › Passkeys). From then on, log in takes the password and a **second factor**: the passkey, or an emailed backup code. Users who add no passkey see no change anywhere.
 
 ## Managing passkeys (web only)
+
+On the **Passkeys** page (`/account/security/passkeys`), opened from Sign-in & security.
 
 - **Add**: Add a passkey, then the current password, then a name (prefilled with a sensible default, not editable after), then the browser passkey prompt. The passkey is listed with name, date added and last used. The first passkey turns 2FA on. The User's other sessions stay open.
 - **Limit**: up to 10 passkeys per User; at 10 the Add action is disabled with a message that the limit is reached.
