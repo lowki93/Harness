@@ -10,6 +10,8 @@ enum AppRoute: Route {
     case deleteUser
     case devices
     case security
+    /// Root of the Activities tab.
+    case activities
     /// Root of the Notifications tab.
     case notifications
     case notificationSettings
@@ -24,6 +26,7 @@ enum AppRoute: Route {
         case .deleteUser: "deleteUser"
         case .devices: "devices"
         case .security: "security"
+        case .activities: "activities"
         case .notifications: "notifications"
         case .notificationSettings: "notificationSettings"
         }

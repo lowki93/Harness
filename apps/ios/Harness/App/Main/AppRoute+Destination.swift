@@ -15,6 +15,7 @@ private struct AppRouteDestination: View {
     @Environment(\.router) private var router
     @Environment(\.tabRouter) private var tabRouter
     @Environment(\.notificationsViewModel) private var notifications
+    @Environment(\.activitiesViewModel) private var activities
     let route: AppRoute
 
     var body: some View {
@@ -38,6 +39,10 @@ private struct AppRouteDestination: View {
             DevicesScreen(viewModel: appDependencies.makeDevicesViewModel())
         case (.security, _):
             SecurityScreen(viewModel: appDependencies.makeSecurityViewModel(router: router))
+        case (.activities, _):
+            if let activities {
+                ActivitiesScreen(viewModel: activities)
+            }
         case (.notifications, _):
             if let notifications {
                 NotificationsScreen(viewModel: notifications)

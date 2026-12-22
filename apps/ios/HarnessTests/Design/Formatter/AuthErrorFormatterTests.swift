@@ -182,6 +182,20 @@ struct AuthErrorFormatterTests {
         #expect(english.string(for: status) == en)
         #expect(french.string(for: status) == fr)
     }
+
+    @Test(arguments: [
+        (AuthError.stravaCancelled, "Strava connection cancelled.", "Connexion à Strava annulée."),
+        (.stravaScopeMissing, "Harness needs permission to read and create your activities.", "Harness a besoin de l'autorisation de lire et de créer vos activités."),
+        (.stravaConnectionEnded, "Your Strava connection has ended. Connect again.", "Votre connexion à Strava a pris fin. Reconnectez-vous."),
+        (.stravaNotConnected, "Your Strava connection has ended. Connect again.", "Votre connexion à Strava a pris fin. Reconnectez-vous."),
+        (.stravaUnavailable, "Strava is unavailable right now. Try again.", "Strava est indisponible pour le moment. Réessayez."),
+        (.transport, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+        (.unexpected, "Something went wrong, try again later", "Une erreur s'est produite, réessayez plus tard"),
+    ] as [(AuthError, String, String)])
+    func givenAuthErrorInStrava_whenString_thenReturnsEnglishAndFrenchCopy(error: AuthError, en: String, fr: String) {
+        #expect(english.string(for: error, context: .strava) == en)
+        #expect(french.string(for: error, context: .strava) == fr)
+    }
 }
 
 struct AuthErrorFormatterSecondFactorTests {

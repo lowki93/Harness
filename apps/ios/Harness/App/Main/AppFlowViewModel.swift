@@ -16,13 +16,26 @@ final class AppFlowViewModel {
     /// The profile photo the tab icon draws; `nil` while it loads, when there is none or it cannot be read: the icon shows the initials.
     private(set) var tabPhoto: UIImage?
 
+    /// The tab shown. The app opens on Settings, so opening it never marks notifications read (D3, AC1).
+    var selectedTab = AppTab.settings
+
     @ObservationIgnored private let userRepository: any UserRepository
     @ObservationIgnored private let imageLoader: any AvatarImageLoader
+    @ObservationIgnored private let stravaAuthorization: any StravaAuthorizationRepository
 
-    init(user: User, userRepository: any UserRepository, imageLoader: any AvatarImageLoader) {
+    init(user: User, userRepository: any UserRepository, imageLoader: any AvatarImageLoader, stravaAuthorization: any StravaAuthorizationRepository) {
         self.email = user.email
         self.userRepository = userRepository
         self.imageLoader = imageLoader
+        self.stravaAuthorization = stravaAuthorization
+    }
+
+    /// Brings Activities forward each time a Strava return has been judged, whatever it came to: the result shows there (D7).
+    /// Runs until the stream ends or the caller is cancelled.
+    func observeStravaReturns() async {
+        for await _ in await stravaAuthorization.outcomes() {
+            selectedTab = .activities
+        }
     }
 
     /// Follows the profile store until the stream ends or the caller is cancelled: a photo uploaded, replaced or removed here,
