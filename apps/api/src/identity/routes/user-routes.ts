@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi"
 
 import { errorContent } from "../../shared/errors"
-import { AccountTag } from "../../shared/openapi-tags"
+import { AccountTag, EventsTag } from "../../shared/openapi-tags"
 import { sessionSecurity } from "./auth-routes"
 
 export const CurrentUserResponse = z
@@ -67,7 +67,7 @@ export const updateProfileRoute = createRoute({
 
 export const profileEventsRoute = createRoute({
   method: "get",
-  tags: [AccountTag],
+  tags: [EventsTag],
   path: "/v1/events",
   security: sessionSecurity,
   responses: {
