@@ -55,13 +55,17 @@ describe("resolveRoute with a pending verification", () => {
 })
 
 describe("resolveRoute for the account pages", () => {
-  test.each(["/account/password", "/account/email", "/account/delete", "/account/devices", "/account/security", "/account/passkeys/new"] as const)("keeps a signed-in user on %s", (path) => {
+  test.each(["/account/password", "/account/email", "/account/delete", "/account/devices", "/account/security", "/account/security/passkeys", "/account/security/passkeys/new"] as const)("keeps a signed-in user on %s", (path) => {
     expect(resolveRoute(path, true, false, false)).toBe(path)
   })
 
-  test.each(["/account/password", "/account/email", "/account/delete", "/account/security", "/account/passkeys/new", "/account/email/verify"])("sends a signed-out visitor of %s to /login", (path) => {
+  test.each(["/account/password", "/account/email", "/account/delete", "/account/security", "/account/security/passkeys", "/account/security/passkeys/new", "/account/email/verify"])("sends a signed-out visitor of %s to /login", (path) => {
     expect(resolveRoute(path, false, false, false)).toBe("/login")
     expect(resolveRoute(path, false, false, true)).toBe("/login")
+  })
+
+  test("sends a signed-in user on the old /account/passkeys/new to /notifications", () => {
+    expect(resolveRoute("/account/passkeys/new", true, false, false)).toBe("/notifications")
   })
 
   test("keeps a signed-in user with a pending email change on /account/email/verify", () => {

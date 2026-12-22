@@ -50,7 +50,7 @@ const callsTo = (fetch: ReturnType<typeof stubApi>, method: string, path: string
   fetch.mock.calls.filter(([request]) => request.method === method && new URL(request.url).pathname === path)
 
 const renderAtAddPage = () => {
-  window.history.replaceState(null, "", "/account/passkeys/new")
+  window.history.replaceState(null, "", "/account/security/passkeys/new")
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <App />
@@ -88,14 +88,14 @@ describe("AddPasskeyPage", () => {
     expect(document.querySelector(".app-card .brand-header")).toBeNull()
   })
 
-  test("Back returns to Sign-in & security", async () => {
+  test("Back returns to Passkeys", async () => {
     stubApi()
     renderAtAddPage()
 
     fireEvent.click(screen.getByRole("link", { name: "Back" }))
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Sign-in & security" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/account/security")
+    expect(await screen.findByRole("heading", { level: 1, name: "Passkeys" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/security/passkeys")
   })
 
   test("asks for the password when it is empty, without a request", async () => {
@@ -161,7 +161,7 @@ describe("AddPasskeyPage", () => {
     expect(credentials.create).not.toHaveBeenCalled()
   })
 
-  test("saves the edited name with the browser's response, then shows the new passkey on Sign-in & security", async () => {
+  test("saves the edited name with the browser's response, then shows the new passkey on Passkeys", async () => {
     const fetch = stubApi()
     renderAtAddPage()
 
@@ -169,8 +169,8 @@ describe("AddPasskeyPage", () => {
     fireEvent.change(field, { target: { value: "  Work laptop  " } })
     fireEvent.click(screen.getByRole("button", { name: "Add passkey" }))
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Sign-in & security" })).toBeInTheDocument()
-    expect(window.location.pathname).toBe("/account/security")
+    expect(await screen.findByRole("heading", { level: 1, name: "Passkeys" })).toBeInTheDocument()
+    expect(window.location.pathname).toBe("/account/security/passkeys")
     expect(await screen.findByRole("list", { name: "Passkeys" })).toHaveTextContent("Work laptop")
     expect(screen.getByText("Passkey “Work laptop” added.")).toHaveAttribute("role", "status")
     expect(credentials.create).toHaveBeenCalledOnce()
@@ -217,7 +217,7 @@ describe("AddPasskeyPage", () => {
     credentials.create.mockResolvedValue(fakeAttestation)
     fireEvent.click(screen.getByRole("button", { name: "Add passkey" }))
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Sign-in & security" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { level: 1, name: "Passkeys" })).toBeInTheDocument()
   })
 
   test("a rejected passkey goes back to the password step, and a retry fetches fresh options with no stale alert", async () => {
