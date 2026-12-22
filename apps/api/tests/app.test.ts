@@ -131,20 +131,22 @@ describe("GET /openapi.json", () => {
     expect(Object.keys(document.components.schemas)).toContain("NotificationsEvent")
   })
 
-  test("declares the Health, Auth, Account, Sessions, Passkeys, Events, Notifications and Strava tags in order, each described", async () => {
+  // One tag per top-level resource, with no default: a new resource fails the tests below until it gets its own entry. Same order as the docs.
+  const tagByResource = new Map([
+    ["auth", "Auth"],
+    ["users", "Account"],
+    ["sessions", "Sessions"],
+    ["passkeys", "Passkeys"],
+    ["events", "Events"],
+    ["notifications", "Notifications"],
+    ["strava", "Strava"],
+  ])
+
+  test("declares the Health tag then one tag per resource, in order, each described", async () => {
     const response = await healthyApp().request("/openapi.json")
 
     const document = TaggedDocument.parse(await response.json())
-    expect(document.tags.map((tag) => tag.name)).toEqual([
-      "Health",
-      "Auth",
-      "Account",
-      "Sessions",
-      "Passkeys",
-      "Events",
-      "Notifications",
-      "Strava",
-    ])
+    expect(document.tags.map((tag) => tag.name)).toEqual(["Health", ...tagByResource.values()])
     for (const tag of document.tags) expect(tag.description.length).toBeGreaterThan(0)
   })
 
@@ -152,16 +154,6 @@ describe("GET /openapi.json", () => {
     const response = await healthyApp().request("/openapi.json")
 
     const document = TaggedDocument.parse(await response.json())
-    // One tag per top-level resource, with no default: a new resource fails here until it gets its own entry.
-    const tagByResource = new Map([
-      ["auth", "Auth"],
-      ["users", "Account"],
-      ["sessions", "Sessions"],
-      ["passkeys", "Passkeys"],
-      ["events", "Events"],
-      ["notifications", "Notifications"],
-      ["strava", "Strava"],
-    ])
     const tagFor = (path: string) => {
       if (path === "/health") return "Health"
       const [, version, resource = ""] = path.split("/")
@@ -171,11 +163,12 @@ describe("GET /openapi.json", () => {
       Object.values(methods).map((operation) => ({ path, tags: operation.tags })),
     )
     expect(operations).toHaveLength(42)
-    for (const { path, tags } of operations) expect<unknown>({ path, tags }).toEqual({ path, tags: [tagFor(path)] })
+    for (const { path, tags } of operations) expect<unknown>({ path, tags }).toStrictEqual({ path, tags: [tagFor(path)] })
     // /v1/events is mounted exactly behind requireSession, and under /v1/users only /me exists.
     for (const path of Object.keys(document.paths)) {
-      const allowed = !path.startsWith("/v1/events/") && !/^\/v1\/users(?!\/me(\/|$))/.test(path)
-      expect({ path, allowed }).toEqual({ path, allowed: true })
+      const belowEvents = path.startsWith("/v1/events/")
+      const outsideMe = path.startsWith("/v1/users") && !`${path}/`.startsWith("/v1/users/me/")
+      expect({ path, belowEvents, outsideMe }).toEqual({ path, belowEvents: false, outsideMe: false })
     }
   })
 

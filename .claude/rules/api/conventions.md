@@ -29,8 +29,7 @@ Rules for `apps/api`, the Hono API. The OpenAPI contract is generated from this 
 - Business routes live under `/v1` (example: `/v1/auth/log-in`). `/health` is unversioned.
 - Business routes are top-level resources per bounded context under `/v1` (`/v1/<resource>`), sub-resources nested (example: `/v1/notifications/settings`). The User comes from the session: never a user id nor a `users/me` segment in a path.
 - `/v1/users/me` is only for attributes of the User (profile, profile photo, email, password, User deletion); `apps/api/tests/app.test.ts` keeps a closed list of its operations.
-- The API docs are grouped by domain, like the paths: one tag per top-level resource, declared with a description in `src/shared/openapi-tags.ts` (`/v1/users/me` is tagged Account). `apps/api/tests/app.test.ts` enforces it.
-- A new resource, or a route moved to another resource, takes that resource's tag and never borrows another's.
+- The API docs are grouped by domain, like the paths: one OpenAPI tag per top-level resource, declared with a description in `src/shared/openapi-tags.ts` (example: `/v1/passkeys/{id}` is tagged Passkeys; `/v1/users/me` is tagged Account). A new resource gets its own tag, and a route moved to another resource takes that resource's tag. `apps/api/tests/app.test.ts` enforces it.
 - Each context mounts `requireSession` on its own prefixes, `registerX(app, requireSession)` (examples: Strava and notifications).
 - Schemas are named with `.openapi("Name")`, in PascalCase, and exported so tests reuse them.
 - Routes are named `<action>Route` (example: `logInRoute`).
