@@ -18,6 +18,18 @@
       "description": "The signed-in user: profile, password, email and account deletion"
     },
     {
+      "name": "Sessions",
+      "description": "The signed-in user's sessions: list and log out"
+    },
+    {
+      "name": "Passkeys",
+      "description": "The signed-in user's passkeys: list, add and remove"
+    },
+    {
+      "name": "Events",
+      "description": "The signed-in user's event stream: profile and notifications changes"
+    },
+    {
       "name": "Notifications",
       "description": "The signed-in user's notifications: list, mark read, settings and the Android push registration"
     },
@@ -2057,7 +2069,7 @@
     "/v1/events": {
       "get": {
         "tags": [
-          "Account"
+          "Events"
         ],
         "security": [
           {
@@ -2283,7 +2295,7 @@
     "/v1/sessions": {
       "get": {
         "tags": [
-          "Account"
+          "Sessions"
         ],
         "security": [
           {
@@ -2320,7 +2332,7 @@
     "/v1/sessions/{id}/log-out": {
       "post": {
         "tags": [
-          "Account"
+          "Sessions"
         ],
         "security": [
           {
@@ -2371,7 +2383,7 @@
     "/v1/sessions/log-out-others": {
       "post": {
         "tags": [
-          "Account"
+          "Sessions"
         ],
         "security": [
           {
@@ -2738,7 +2750,7 @@
     "/v1/passkeys": {
       "get": {
         "tags": [
-          "Account"
+          "Passkeys"
         ],
         "security": [
           {
@@ -2773,7 +2785,7 @@
       },
       "post": {
         "tags": [
-          "Account"
+          "Passkeys"
         ],
         "security": [
           {
@@ -2840,7 +2852,7 @@
     "/v1/passkeys/registration-options": {
       "post": {
         "tags": [
-          "Account"
+          "Passkeys"
         ],
         "security": [
           {
@@ -2927,7 +2939,7 @@
     "/v1/passkeys/{id}": {
       "delete": {
         "tags": [
-          "Account"
+          "Passkeys"
         ],
         "security": [
           {

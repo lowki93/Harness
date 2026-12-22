@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi"
 
 import { errorContent } from "../../shared/errors"
-import { AccountTag } from "../../shared/openapi-tags"
+import { PasskeysTag } from "../../shared/openapi-tags"
 import { PASSKEY_NAME_MAX_LENGTH } from "../domain/passkey"
 import { sessionSecurity } from "./auth-routes"
 
@@ -84,7 +84,7 @@ export const RemovePasskeyRequest = z
 
 export const listPasskeysRoute = createRoute({
   method: "get",
-  tags: [AccountTag],
+  tags: [PasskeysTag],
   path: "/v1/passkeys",
   security: sessionSecurity,
   responses: {
@@ -98,7 +98,7 @@ export const listPasskeysRoute = createRoute({
 
 export const passkeyRegistrationOptionsRoute = createRoute({
   method: "post",
-  tags: [AccountTag],
+  tags: [PasskeysTag],
   path: "/v1/passkeys/registration-options",
   security: sessionSecurity,
   request: {
@@ -119,7 +119,7 @@ export const passkeyRegistrationOptionsRoute = createRoute({
 
 export const addPasskeyRoute = createRoute({
   method: "post",
-  tags: [AccountTag],
+  tags: [PasskeysTag],
   path: "/v1/passkeys",
   security: sessionSecurity,
   request: { body: { required: true, content: { "application/json": { schema: AddPasskeyRequest } } } },
@@ -138,7 +138,7 @@ export const addPasskeyRoute = createRoute({
 
 export const removePasskeyRoute = createRoute({
   method: "delete",
-  tags: [AccountTag],
+  tags: [PasskeysTag],
   path: "/v1/passkeys/{id}",
   security: sessionSecurity,
   request: {

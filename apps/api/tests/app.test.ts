@@ -131,11 +131,20 @@ describe("GET /openapi.json", () => {
     expect(Object.keys(document.components.schemas)).toContain("NotificationsEvent")
   })
 
-  test("declares the Health, Auth, Account, Notifications and Strava tags in order, each described", async () => {
+  test("declares the Health, Auth, Account, Sessions, Passkeys, Events, Notifications and Strava tags in order, each described", async () => {
     const response = await healthyApp().request("/openapi.json")
 
     const document = TaggedDocument.parse(await response.json())
-    expect(document.tags.map((tag) => tag.name)).toEqual(["Health", "Auth", "Account", "Notifications", "Strava"])
+    expect(document.tags.map((tag) => tag.name)).toEqual([
+      "Health",
+      "Auth",
+      "Account",
+      "Sessions",
+      "Passkeys",
+      "Events",
+      "Notifications",
+      "Strava",
+    ])
     for (const tag of document.tags) expect(tag.description.length).toBeGreaterThan(0)
   })
 
@@ -143,28 +152,29 @@ describe("GET /openapi.json", () => {
     const response = await healthyApp().request("/openapi.json")
 
     const document = TaggedDocument.parse(await response.json())
-    // A prefix matches itself or a path below it on a segment boundary: /v1/users/meta is not under /v1/users/me.
-    const isUnder = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`)
-    const tagFor = (path: string) =>
-      path === "/health"
-        ? "Health"
-        : isUnder(path, "/v1/auth")
-          ? "Auth"
-          : isUnder(path, "/v1/strava")
-            ? "Strava"
-            : isUnder(path, "/v1/notifications")
-              ? "Notifications"
-              : "Account"
+    // One tag per top-level resource, with no default: a new resource fails here until it gets its own entry.
+    const tagByResource = new Map([
+      ["auth", "Auth"],
+      ["users", "Account"],
+      ["sessions", "Sessions"],
+      ["passkeys", "Passkeys"],
+      ["events", "Events"],
+      ["notifications", "Notifications"],
+      ["strava", "Strava"],
+    ])
+    const tagFor = (path: string) => {
+      if (path === "/health") return "Health"
+      const [, version, resource = ""] = path.split("/")
+      return version === "v1" ? tagByResource.get(resource) : undefined
+    }
     const operations = Object.entries(document.paths).flatMap(([path, methods]) =>
       Object.values(methods).map((operation) => ({ path, tags: operation.tags })),
     )
     expect(operations).toHaveLength(42)
-    for (const { path, tags } of operations) expect(tags).toEqual([tagFor(path)])
-    // /v1/events is mounted exactly behind requireSession, so nothing may sit below it.
-    const allowedPaths = ["/health", "/v1/events"]
-    const allowedPrefixes = ["/v1/auth", "/v1/strava", "/v1/sessions", "/v1/passkeys", "/v1/notifications", "/v1/users/me"]
+    for (const { path, tags } of operations) expect<unknown>({ path, tags }).toEqual({ path, tags: [tagFor(path)] })
+    // /v1/events is mounted exactly behind requireSession, and under /v1/users only /me exists.
     for (const path of Object.keys(document.paths)) {
-      const allowed = allowedPaths.includes(path) || allowedPrefixes.some((prefix) => isUnder(path, prefix))
+      const allowed = !path.startsWith("/v1/events/") && !/^\/v1\/users(?!\/me(\/|$))/.test(path)
       expect({ path, allowed }).toEqual({ path, allowed: true })
     }
   })

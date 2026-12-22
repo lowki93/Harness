@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi"
 
 import { errorContent } from "../../shared/errors"
-import { AccountTag } from "../../shared/openapi-tags"
+import { SessionsTag } from "../../shared/openapi-tags"
 import { sessionSecurity } from "./auth-routes"
 
 export const UserSession = z
@@ -18,7 +18,7 @@ export const UserSessionsResponse = z.object({ sessions: z.array(UserSession) })
 
 export const revokeSessionRoute = createRoute({
   method: "post",
-  tags: [AccountTag],
+  tags: [SessionsTag],
   path: "/v1/sessions/{id}/log-out",
   security: sessionSecurity,
   request: { params: z.object({ id: z.uuid() }) },
@@ -34,7 +34,7 @@ export const revokeSessionRoute = createRoute({
 
 export const revokeOtherSessionsRoute = createRoute({
   method: "post",
-  tags: [AccountTag],
+  tags: [SessionsTag],
   path: "/v1/sessions/log-out-others",
   security: sessionSecurity,
   responses: {
@@ -45,7 +45,7 @@ export const revokeOtherSessionsRoute = createRoute({
 
 export const listSessionsRoute = createRoute({
   method: "get",
-  tags: [AccountTag],
+  tags: [SessionsTag],
   path: "/v1/sessions",
   security: sessionSecurity,
   responses: {
